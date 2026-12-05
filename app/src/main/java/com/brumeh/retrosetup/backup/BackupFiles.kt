@@ -3,6 +3,7 @@ package com.brumeh.retrosetup.backup
 import android.content.Context
 import android.os.Build
 import com.brumeh.retrosetup.BuildConfig
+import com.brumeh.retrosetup.controls.connectedPads
 import com.brumeh.retrosetup.folders.Folders
 import com.brumeh.retrosetup.retroarch.Catalog
 import com.brumeh.retrosetup.retroarch.RetroArch
@@ -29,7 +30,13 @@ private data class ImportLog(val files: List<Written> = emptyList(), val prefs: 
 private data class Written(val path: String, val kept: Boolean, val wasThere: Boolean)
 
 /** A settings file opened for import: what it holds, per section, in words. */
-data class BackupPreview(val file: File, val manifest: Manifest, val sections: Map<Section, String>)
+data class BackupPreview(
+    val file: File,
+    val manifest: Manifest,
+    val sections: Map<Section, String>,
+    /** The file's controller profiles fit none of this device's pads; names this device's pad. */
+    val otherPad: String? = null,
+)
 
 /** Writes and reads settings files (zip). Needs all-files access, which RetroArch.grantOwnStorage gives. */
 class BackupFiles(private val context: Context, private val retroArch: RetroArch, private val shaders: ShaderInstaller) {
@@ -81,10 +88,11 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             val names = zip.entries().toList().filter { !it.isDirectory }.map { it.name }
             fun count(prefix: String) = names.count { it.startsWith(prefix) }
             val sd = sdCard()
+            val profiles = names.filter { it.startsWith(Backup.AUTOCONFIG) }.map { zip.text(zip.getEntry(it)) }
+            val here = connectedPads()
             val sections = buildMap {
                 keys.keys.count { Backup.sectionOf(it) == Section.SETTINGS }.takeIf { it > 0 }?.let { put(Section.SETTINGS, "$it settings") }
-                val pads = names.filter { it.startsWith(Backup.AUTOCONFIG) }
-                    .map { RetroArchCfg.parse(zip.text(zip.getEntry(it)))["input_device"] ?: it.substringAfter('/') }
+                val pads = profiles.map { RetroArchCfg.parse(it)["input_device"] ?: "a controller" }
                 if (pads.isNotEmpty() || keys.keys.any { Backup.sectionOf(it) == Section.CONTROLS }) {
                     put(Section.CONTROLS, pads.joinToString().ifEmpty { "Hotkeys only" })
                 }
@@ -94,7 +102,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                 if (count(Backup.SAVES) + count(Backup.STATES) > 0) put(Section.SAVES, "${count(Backup.SAVES)} saves, ${count(Backup.STATES)} states")
                 if (keys.keys.any { Backup.sectionOf(it) == Section.SIGN_INS }) put(Section.SIGN_INS, "RetroAchievements, netplay or cloud sync logins")
             }
-            BackupPreview(file, manifest, sections)
+            BackupPreview(file, manifest, sections, here.firstOrNull()?.name?.takeIf { Backup.padsDiffer(profiles, here) })
         }
     }
 

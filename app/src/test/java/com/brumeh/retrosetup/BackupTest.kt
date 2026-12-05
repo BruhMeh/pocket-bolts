@@ -59,6 +59,16 @@ class BackupTest {
         assertEquals(mapOf("roms" to JsonPrimitive("/storage/emulated/0/ROMs"), "menu_theme" to JsonPrimitive(3)), imported)
     }
 
+    @Test fun warnsWhenTheControllerModeDiffers() {
+        val aya = "# Made by RetroSetup\ninput_device = \"AYANEO Controller\"\ninput_vendor_id = \"16385\"\ninput_product_id = \"1064\"\n"
+        val xbox = com.brumeh.retrosetup.controls.Pad(7, "Microsoft X-box 360 pad", 1118, 654, true, true)
+        val ayaPad = com.brumeh.retrosetup.controls.Pad(44, "AYANEO Controller", 16385, 1064, true, true)
+        assertTrue(Backup.padsDiffer(listOf(aya), listOf(xbox)))
+        assertFalse(Backup.padsDiffer(listOf(aya), listOf(xbox, ayaPad)))
+        assertFalse("nothing to compare", Backup.padsDiffer(listOf(aya), emptyList()))
+        assertFalse(Backup.padsDiffer(emptyList(), listOf(xbox)))
+    }
+
     @Test fun samePadByIdsOrName() {
         val ours = "# Made by RetroSetup\ninput_device = \"AYANEO Controller\"\ninput_vendor_id = \"16385\"\ninput_product_id = \"1064\"\n"
         assertTrue(sameDevice("input_vendor_id = \"16385\"\ninput_product_id = \"1064\"\n", ours))

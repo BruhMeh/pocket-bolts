@@ -1,7 +1,9 @@
 package com.brumeh.retrosetup.backup
 
 import com.brumeh.retrosetup.controls.Bind
+import com.brumeh.retrosetup.controls.Pad
 import com.brumeh.retrosetup.controls.PadMapping
+import com.brumeh.retrosetup.controls.sameDevice
 import com.brumeh.retrosetup.controls.Role
 import com.brumeh.retrosetup.folders.Folders
 import com.brumeh.retrosetup.looks.Aspect
@@ -118,6 +120,18 @@ object Backup {
         val m = Regex("^/storage/[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}(/.*)?$").find(path) ?: return path
         return (sd ?: INTERNAL) + m.groupValues[1]
     }
+
+    /**
+     * Whether controller profiles from a file fit none of the pads here. Same device, other pad:
+     * AYANEO and Konkr handhelds show "AYANEO Controller" or "Microsoft X-box 360 pad" depending
+     * on the controller mode in AyaSettings. False with no profiles or no pad to compare with.
+     */
+    fun padsDiffer(profiles: List<String>, here: List<Pad>): Boolean =
+        profiles.isNotEmpty() && here.isNotEmpty() && profiles.none { p ->
+            here.any { pad ->
+                sameDevice(p, RetroArchCfg.merge("", mapOf("input_device" to pad.name, "input_vendor_id" to "${pad.vendorId}", "input_product_id" to "${pad.productId}")))
+            }
+        }
 
     /** Files of RetroArch's config folder worth sharing: core options, overrides, remaps, presets. */
     fun isConfigFile(name: String) =

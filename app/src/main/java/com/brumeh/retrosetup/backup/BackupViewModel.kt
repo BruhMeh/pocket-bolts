@@ -57,8 +57,10 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
             input.use { i -> incoming.outputStream().use { i.copyTo(it) } }
         }
         val preview = files.open(incoming)
-        // Sign-ins are someone's account: never ticked by default.
-        _ui.update { it.copy(preview = preview, chosen = preview.sections.keys - Section.SIGN_INS, done = null) }
+        // Sign-ins are someone's account: never ticked by default. Another pad's hotkeys would
+        // point at the wrong buttons.
+        val off = setOfNotNull(Section.SIGN_INS, Section.CONTROLS.takeIf { preview.otherPad != null })
+        _ui.update { it.copy(preview = preview, chosen = preview.sections.keys - off, done = null) }
     }
 
     fun toggle(section: Section) = _ui.update { u ->

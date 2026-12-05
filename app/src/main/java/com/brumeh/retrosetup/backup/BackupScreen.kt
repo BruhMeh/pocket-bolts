@@ -88,6 +88,14 @@ fun BackupScreen(vm: BackupViewModel) {
                     Column(Modifier.padding(start = 12.dp)) {
                         Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (section == Section.SIGN_INS) Text("Replaces this device's logins.", style = MaterialTheme.typography.bodySmall, color = WarnColor)
+                        if (section == Section.CONTROLS && preview.otherPad != null) {
+                            Text(
+                                "Made for another controller: this device has ${preview.otherPad}, so the hotkeys would point at the wrong buttons. " +
+                                    "On AYANEO and Konkr devices the controller mode in AyaSettings (Xbox or AYANEO) changes this: switch it and load the file again, or map the controls here.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = WarnColor,
+                            )
+                        }
                     }
                 }
             }

@@ -15,6 +15,17 @@ import kotlinx.coroutines.launch
 
 data class Pad(val id: Int, val name: String, val vendorId: Int, val productId: Int, val leftStick: Boolean, val rightStick: Boolean)
 
+/** Gamepads Android sees now, real ones only, those with sticks first. */
+fun connectedPads(): List<Pad> = InputDevice.getDeviceIds().asSequence()
+    .mapNotNull { InputDevice.getDevice(it) }
+    .filter { !it.isVirtual && it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD }
+    .sortedByDescending { it.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK }
+    .map { d ->
+        fun has(axis: Int) = d.getMotionRange(axis, InputDevice.SOURCE_JOYSTICK) != null
+        Pad(d.id, d.name, d.vendorId, d.productId, has(MotionEvent.AXIS_X) && has(MotionEvent.AXIS_Y), has(MotionEvent.AXIS_Z) && has(MotionEvent.AXIS_RZ))
+    }
+    .toList()
+
 data class ControlsUi(
     val pad: Pad? = null,
     /** The button being asked for; null when not capturing. */
@@ -168,15 +179,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
     private fun fromPad(deviceId: Int) = deviceId == _ui.value.pad?.id
 
     /** The built-in controller: the first gamepad that is not a virtual device. */
-    private fun findPad(): Pad? = InputDevice.getDeviceIds().asSequence()
-        .mapNotNull { InputDevice.getDevice(it) }
-        .filter { !it.isVirtual && it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD }
-        .sortedByDescending { it.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK }
-        .firstOrNull()
-        ?.let { d ->
-            fun has(axis: Int) = d.getMotionRange(axis, InputDevice.SOURCE_JOYSTICK) != null
-            Pad(d.id, d.name, d.vendorId, d.productId, has(MotionEvent.AXIS_X) && has(MotionEvent.AXIS_Y), has(MotionEvent.AXIS_Z) && has(MotionEvent.AXIS_RZ))
-        }
+    private fun findPad(): Pad? = connectedPads().firstOrNull()
 
     private companion object {
         const val KEY_SAVED = "controls_saved"
