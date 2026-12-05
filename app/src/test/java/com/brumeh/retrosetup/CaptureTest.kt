@@ -75,4 +75,14 @@ class CaptureTest {
         val both = Capture.rolesFor(leftStick = true, rightStick = true)
         assertTrue(Role.R3 in both && Role.LS_DOWN in both)
     }
+
+    @Test fun noLeftStickDropsItsStepsWhereTheUserIs() {
+        val c = Capture(listOf(Role.START, Role.LS_UP, Role.LS_DOWN, Role.L3, Role.RS_UP))
+        c.tap(108)
+        assertEquals(Role.LS_UP, c.current)
+        c.dropSide('l')
+        assertEquals(Role.RS_UP, c.current)
+        assertEquals(listOf(Role.START, Role.RS_UP), c.roles)
+        assertEquals(Bind.key(108), c.binds[Role.START])
+    }
 }

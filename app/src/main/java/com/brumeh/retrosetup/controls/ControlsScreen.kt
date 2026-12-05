@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.retrosetup.ui.focusRing
 import com.brumeh.retrosetup.ui.theme.OkColor
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ControlsScreen(vm: ControlsViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -61,10 +62,16 @@ fun ControlsScreen(vm: ControlsViewModel) {
                     Text("Step ${ui.step} of ${ui.steps}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Press: ${ui.asking!!.label}", style = MaterialTheme.typography.titleLarge)
                     // While capturing every pad button is taken, so these work by touch.
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         OutlinedButton(onClick = vm::skip) { Text("Skip") }
                         OutlinedButton(onClick = vm::back) { Text("Previous") }
                         OutlinedButton(onClick = vm::cancel) { Text("Cancel") }
+                        ui.asking?.side?.let { side ->
+                            OutlinedButton(onClick = vm::noStick) { Text("My device has no ${if (side == 'l') "left" else "right"} stick") }
+                        }
                     }
                 }
                 else -> {

@@ -12,7 +12,8 @@
           "AYANEO_PocketDMG"
         ]
       },
-      "form": "vertical"
+      "form": "vertical",
+      "sticks": 1
     },
     {
       "id": "pocket_vert",
@@ -160,7 +161,8 @@
           "Pocket_Micro_Classic"
         ]
       },
-      "form": "square"
+      "form": "square",
+      "sticks": 0
     },
     {
       "id": "konkr_pocket_fit",
@@ -199,7 +201,8 @@
           "Pocket_Block"
         ]
       },
-      "form": "vertical"
+      "form": "vertical",
+      "sticks": 0
     },
     {
       "id": "pocket_air",

@@ -10,7 +10,8 @@ enum class CaptureResult { RECORDED, DUPLICATE, IGNORED }
  * One physical press can send several things at once (AYANEO triggers: BRAKE, the LTRIGGER copy
  * Android adds, and BUTTON_L2), so a new press only counts when everything is released.
  */
-class Capture(val roles: List<Role>) {
+class Capture(roles: List<Role>) {
+    val roles = roles.toMutableList()
     val binds = linkedMapOf<Role, Bind>()
     var index = 0
         private set
@@ -72,6 +73,13 @@ class Capture(val roles: List<Role>) {
 
     fun skip() {
         if (!done) index++
+    }
+
+    /** The device has no such stick ('l' or 'r'): its directions and click leave the list. */
+    fun dropSide(side: Char) {
+        index -= roles.take(index).count { it.side == side }
+        roles.filter { it.side == side }.forEach { binds.remove(it) }
+        roles.removeAll { it.side == side }
     }
 
     fun back() {

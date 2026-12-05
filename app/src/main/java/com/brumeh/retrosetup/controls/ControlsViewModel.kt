@@ -88,6 +88,15 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
         publish()
     }
 
+    /** "My device has no left/right stick", said while the capture asks for that stick. */
+    fun noStick() {
+        val c = capture ?: return
+        val side = c.current?.side ?: return
+        c.dropSide(side)
+        _ui.update { u -> u.copy(pad = u.pad?.let { if (side == 'l') it.copy(leftStick = false) else it.copy(rightStick = false) }) }
+        publish()
+    }
+
     fun back() {
         capture?.back()
         publish()
