@@ -20,13 +20,30 @@ enum class Aspect(val label: String, val detail: String) {
  * Colours for original Game Boy games, as core options of SameBoy (strong chips) or Gambatte
  * (weak chips). Values come from each core's option list.
  */
-enum class GbPalette(val label: String, private val sameboy: Map<String, String>, private val gambatte: Map<String, String>) {
-    GREY("Greyscale", mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "greyscale"), mapOf("gambatte_gb_colorization" to "disabled")),
-    DMG("Game Boy green", mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "lime"), mapOf("gambatte_gb_colorization" to "internal", "gambatte_gb_internal_palette" to "GB - DMG")),
-    POCKET("Game Boy Pocket", mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "olive"), mapOf("gambatte_gb_colorization" to "internal", "gambatte_gb_internal_palette" to "GB - Pocket")),
-    LIGHT("Game Boy Light", mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "teal"), mapOf("gambatte_gb_colorization" to "internal", "gambatte_gb_internal_palette" to "GB - Light")),
-    GBC("Game Boy Color colours", mapOf("sameboy_model" to "Game Boy Color"), mapOf("gambatte_gb_colorization" to "GBC")),
-    SGB("Super Game Boy", mapOf("sameboy_model" to "Auto (SGB)", "sameboy_auto_sgb_model" to "Super Game Boy"), mapOf("gambatte_gb_colorization" to "SGB")),
+enum class GbPalette(
+    val label: String,
+    private val sameboy: Map<String, String>,
+    private val gambatte: Map<String, String>,
+    /**
+     * Preview colours, darkest first. Mono ones are SameBoy's (Core/display.c: GREY, DMG = lime,
+     * MGB = olive, GBL = teal). GBC and SGB pick colours per game: these are their defaults.
+     */
+    val preview: IntArray,
+    /** The colours on screen depend on the game. */
+    val perGame: Boolean = false,
+) {
+    GREY("Greyscale", mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "greyscale"), mapOf("gambatte_gb_colorization" to "disabled"),
+        rgb(0x000000, 0x555555, 0xAAAAAA, 0xFFFFFF)),
+    DMG("Game Boy green", mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "lime"), mapOf("gambatte_gb_colorization" to "internal", "gambatte_gb_internal_palette" to "GB - DMG"),
+        rgb(0x081810, 0x396139, 0x84A563, 0xC6DE8C)),
+    POCKET("Game Boy Pocket", mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "olive"), mapOf("gambatte_gb_colorization" to "internal", "gambatte_gb_internal_palette" to "GB - Pocket"),
+        rgb(0x07100E, 0x3A4C3A, 0x818D66, 0xC2CE93)),
+    LIGHT("Game Boy Light", mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "teal"), mapOf("gambatte_gb_colorization" to "internal", "gambatte_gb_internal_palette" to "GB - Light"),
+        rgb(0x0A1C15, 0x357862, 0x56B495, 0x7FE2C3)),
+    GBC("Game Boy Color colours", mapOf("sameboy_model" to "Game Boy Color"), mapOf("gambatte_gb_colorization" to "GBC"),
+        rgb(0x000000, 0x0063C5, 0x7BFF31, 0xFFFFFF), perGame = true),
+    SGB("Super Game Boy", mapOf("sameboy_model" to "Auto (SGB)", "sameboy_auto_sgb_model" to "Super Game Boy"), mapOf("gambatte_gb_colorization" to "SGB"),
+        rgb(0x301850, 0xA82820, 0xD89048, 0xF8E8C8), perGame = true),
     ;
 
     /** Options for the core RetroArch runs Game Boy games with; empty for any other core. */
@@ -34,6 +51,12 @@ enum class GbPalette(val label: String, private val sameboy: Map<String, String>
         "sameboy" -> sameboy
         "gambatte" -> gambatte
         else -> emptyMap()
+    }
+
+    /** A 4-shade Game Boy frame (black to white) in these colours. */
+    fun recolor(pixels: IntArray): IntArray = IntArray(pixels.size) { i ->
+        val grey = pixels[i] shr 16 and 0xFF
+        preview[when { grey < 43 -> 0; grey < 120 -> 1; grey < 204 -> 2; else -> 3 }]
     }
 
     companion object {
@@ -45,6 +68,8 @@ enum class GbPalette(val label: String, private val sameboy: Map<String, String>
             RetroArchCfg.merge(globalOpt.orEmpty(), palette.options(coreLib))
     }
 }
+
+private fun rgb(vararg c: Int) = IntArray(c.size) { 0xFF000000.toInt() or c[it] }
 
 /** RetroArch menu look: a driver and one of its colour themes (indices from menu_defines.h). */
 enum class MenuDriver(val id: String, val label: String, val themeKey: String, val themes: List<String>, val firstTheme: Int = 0) {

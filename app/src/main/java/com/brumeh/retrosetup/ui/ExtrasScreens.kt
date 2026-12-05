@@ -54,6 +54,12 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             }
             Text(ui.style.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        item {
+            // Forty on the Game Boy Color line: grid filters draw lines between the pixels.
+            val gbc = ui.choice["gbc"]
+            GamePreview("forty", grid = gbc != null && gbc.preset != null)
+            Text("Game Boy Color: ${gbc?.label ?: "Off"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         items(Catalog.systems) { s ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(s.name, Modifier.weight(1f))
@@ -165,7 +171,13 @@ fun LooksScreen(vm: ExtrasViewModel) {
                     FilterChip(ui.palette == p, { vm.setPalette(p) }, { Text(p.label) }, Modifier.focusRing(8))
                 }
             }
-            Text("For original Game Boy games in the gb folder.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "For original Game Boy games in the gb folder." + if (ui.palette.perGame) " The colours change with each game; this is the default set." else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // RAM Rush, built as a pure Game Boy game.
+            GamePreview("ramrush", palette = ui.palette)
         }
         item {
             Text("RetroArch menu", style = MaterialTheme.typography.titleMedium)

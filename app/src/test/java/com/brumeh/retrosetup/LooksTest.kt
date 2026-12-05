@@ -27,6 +27,13 @@ class LooksTest {
         assertEquals("sync to system clock", v["sameboy_rtc"])
     }
 
+    @Test fun previewMapsTheFourShades() {
+        // PyBoy's DMG frame: black, 0x55, 0x99, white.
+        val frame = intArrayOf(0xFF000000.toInt(), 0xFF555555.toInt(), 0xFF999999.toInt(), 0xFFFFFFFF.toInt())
+        val out = GbPalette.DMG.recolor(frame)
+        assertEquals(GbPalette.DMG.preview.toList(), out.toList())
+    }
+
     @Test fun rguiSkipsTheCustomTheme() {
         assertEquals(1, MenuDriver.RGUI.nextTheme(MenuDriver.RGUI.themes.lastIndex))
         assertEquals("1", MenuDriver.RGUI.cfg(0)["rgui_menu_color_theme"])
