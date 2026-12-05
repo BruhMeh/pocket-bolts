@@ -11,6 +11,9 @@ import com.brumeh.retrosetup.bios.BiosScanner
 import com.brumeh.retrosetup.bios.BiosState
 import com.brumeh.retrosetup.bios.BiosStatus
 import com.brumeh.retrosetup.device.DeviceTier
+import com.brumeh.retrosetup.looks.Aspect
+import com.brumeh.retrosetup.looks.GbPalette
+import com.brumeh.retrosetup.looks.MenuDriver
 import com.brumeh.retrosetup.retroarch.Catalog
 import com.brumeh.retrosetup.shaders.ShaderInstaller
 import com.brumeh.retrosetup.shaders.ShaderOption
@@ -31,6 +34,11 @@ data class ExtrasUi(
     val shadersApplied: Boolean = false,
     val bios: List<BiosStatus> = emptyList(),
     val biosDir: String = "",
+    val aspect: Aspect = Aspect.ORIGINAL,
+    val palette: GbPalette = GbPalette.DMG,
+    val menu: MenuDriver = MenuDriver.OZONE,
+    val menuTheme: Int = 1,
+    val looksApplied: Boolean = false,
     val busy: String? = null,
     val progress: Float? = null,
     val error: String? = null,
@@ -65,6 +73,11 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
                 packsInstalled = installer.packsInstalled(),
                 shadersApplied = prefs.getBoolean(KEY_SHADERS, false),
                 biosDir = biosDir(),
+                aspect = enumOr(prefs.getString("aspect", null), Aspect.ORIGINAL),
+                palette = enumOr(prefs.getString("gb_palette", null), GbPalette.DMG),
+                menu = enumOr(prefs.getString("menu_driver", null), MenuDriver.OZONE),
+                menuTheme = prefs.getInt("menu_theme", 1),
+                looksApplied = prefs.getBoolean(KEY_LOOKS, false),
             )
         }
     }
@@ -96,6 +109,31 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             u.choice.forEach { (id, o) -> putString("shader_$id", o.id) }
         }.apply()
         _ui.update { it.copy(packsInstalled = true, shadersApplied = true) }
+    }
+
+    fun setAspect(a: Aspect) = _ui.update { it.copy(aspect = a, looksApplied = false) }
+
+    fun setPalette(p: GbPalette) = _ui.update { it.copy(palette = p, looksApplied = false) }
+
+    fun setMenu(m: MenuDriver) = _ui.update { it.copy(menu = m, menuTheme = m.firstTheme, looksApplied = false) }
+
+    fun nextMenuTheme() = _ui.update { it.copy(menuTheme = it.menu.nextTheme(it.menuTheme), looksApplied = false) }
+
+    /** Aspect and menu go to retroarch.cfg; the palette to the Game Boy folder's core options. */
+    fun applyLooks() = run("Applying") {
+        val u = _ui.value
+        retroArch.grantOwnStorage()
+        val core = Catalog.systems.first { it.id == "gb" }.coreFor(tier)
+        val dir = File(retroArch.configDir(), core.configDir)
+        val folderOpt = File(dir, "gb.opt")
+        // Start from this folder's own options if any, else the core's global ones.
+        val base = listOf(folderOpt, File(dir, "${core.configDir}.opt")).firstOrNull { it.exists() }?.readText()
+        dir.mkdirs()
+        folderOpt.writeText(GbPalette.folderOptions(base, u.palette, core.lib))
+        retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
+        prefs.edit().putString("aspect", u.aspect.name).putString("gb_palette", u.palette.name)
+            .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true).apply()
+        _ui.update { it.copy(looksApplied = true) }
     }
 
     /** Looks for BIOS by content in the BIOS folder, Download and everything near the games. */
@@ -132,5 +170,9 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val KEY_STYLE = "shader_style"
         const val KEY_SHADERS = "shaders_applied"
+        const val KEY_LOOKS = "looks_applied"
+
+        inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+            name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default
     }
 }

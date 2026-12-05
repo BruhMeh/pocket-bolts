@@ -22,7 +22,7 @@ import com.brumeh.retrosetup.ui.SetupScreen
 import com.brumeh.retrosetup.ui.SetupViewModel
 import com.brumeh.retrosetup.ui.theme.RetroSetupTheme
 
-enum class Screen { SETUP, FOLDERS, CONTROLS, SHADERS, BIOS }
+enum class Screen { SETUP, FOLDERS, CONTROLS, SHADERS, BIOS, LOOKS }
 
 class MainActivity : ComponentActivity() {
     private val setup: SetupViewModel by viewModels()
@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
                         Screen.CONTROLS -> ControlsScreen(controls)
                         Screen.SHADERS -> com.brumeh.retrosetup.ui.ShadersScreen(extras)
                         Screen.BIOS -> com.brumeh.retrosetup.ui.BiosScreen(extras)
+                        Screen.LOOKS -> com.brumeh.retrosetup.ui.LooksScreen(extras)
                     }
                 }
             }

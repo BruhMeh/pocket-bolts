@@ -145,6 +145,15 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit) {
             }
             item {
                 Step(
+                    stringResource(R.string.step_looks),
+                    stringResource(R.string.looks_detail),
+                    done = ui.looksApplied,
+                ) {
+                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.LOOKS) })
+                }
+            }
+            item {
+                Step(
                     stringResource(R.string.step_bios),
                     stringResource(R.string.bios_detail),
                     done = false,

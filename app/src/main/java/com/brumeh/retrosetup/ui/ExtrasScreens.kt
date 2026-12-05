@@ -139,3 +139,50 @@ private fun Busy(busy: String?, progress: Float?, error: String?) {
     }
     error?.let { Text("Something went wrong: $it", color = MaterialTheme.colorScheme.error) }
 }
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun LooksScreen(vm: ExtrasViewModel) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    LazyColumn(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text("Looks", style = MaterialTheme.typography.headlineSmall)
+            Text("Screen shape, Game Boy colours and the RetroArch menu.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Text("Screen shape", style = MaterialTheme.typography.titleMedium)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.brumeh.retrosetup.looks.Aspect.entries.forEach { a ->
+                    FilterChip(ui.aspect == a, { vm.setAspect(a) }, { Text(a.label) }, Modifier.focusRing(8))
+                }
+            }
+            Text(ui.aspect.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Text("Game Boy colours", style = MaterialTheme.typography.titleMedium)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.brumeh.retrosetup.looks.GbPalette.entries.forEach { p ->
+                    FilterChip(ui.palette == p, { vm.setPalette(p) }, { Text(p.label) }, Modifier.focusRing(8))
+                }
+            }
+            Text("For original Game Boy games in the gb folder.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Text("RetroArch menu", style = MaterialTheme.typography.titleMedium)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.brumeh.retrosetup.looks.MenuDriver.entries.forEach { m ->
+                    FilterChip(ui.menu == m, { vm.setMenu(m) }, { Text(m.label) }, Modifier.focusRing(8))
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Colours: ", Modifier.padding(end = 8.dp))
+                OutlinedButton(onClick = vm::nextMenuTheme, modifier = Modifier.focusRing()) { Text(ui.menu.themes[ui.menuTheme.coerceIn(0, ui.menu.themes.lastIndex)]) }
+            }
+        }
+        item {
+            Busy(ui.busy, ui.progress, ui.error)
+            Button(onClick = vm::applyLooks, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text("Use these looks") }
+            if (ui.looksApplied && ui.busy == null) Text("Done.", color = OkColor)
+        }
+    }
+}
