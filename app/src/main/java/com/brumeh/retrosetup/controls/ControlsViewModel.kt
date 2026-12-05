@@ -13,7 +13,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class Pad(val id: Int, val name: String, val vendorId: Int, val productId: Int, val leftStick: Boolean, val rightStick: Boolean)
+data class Pad(val id: Int, val name: String, val vendorId: Int, val productId: Int, val leftStick: Boolean, val rightStick: Boolean) {
+    val sticks get() = (if (leftStick) 1 else 0) + (if (rightStick) 1 else 0)
+
+    fun withSticks(n: Int) = copy(leftStick = n >= 1, rightStick = n >= 2)
+}
 
 /** Gamepads Android sees now, real ones only, those with sticks first. */
 fun connectedPads(): List<Pad> = InputDevice.getDeviceIds().asSequence()
@@ -60,8 +64,17 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
 
     val capturing get() = capture != null || _ui.value.askingHotkey
 
+    /** Sticks the model is known to have; Android cannot tell (the Xbox 360 driver always declares them). */
+    private val knownSticks = runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(app)?.sticks }.getOrNull()
+
     fun detect() {
-        _ui.update { it.copy(pad = findPad()) }
+        _ui.update { it.copy(pad = findPad()?.let { p -> knownSticks?.let { n -> p.withSticks(n) } ?: p }) }
+    }
+
+    /** The user says how many analog sticks the device has (0, 1 or 2); binds of a missing stick go. */
+    fun setSticks(n: Int) = _ui.update { u ->
+        val pad = u.pad?.withSticks(n) ?: return@update u
+        u.copy(pad = pad, binds = u.binds.filterKeys { r -> r.side == null || (r.side == 'l' && pad.leftStick) || (r.side == 'r' && pad.rightStick) })
     }
 
     fun start() {

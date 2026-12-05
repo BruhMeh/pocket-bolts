@@ -51,13 +51,7 @@ fun ControlsScreen(vm: ControlsViewModel) {
                 Button(onClick = vm::detect, modifier = Modifier.focusRing()) { Text("Look again") }
                 return@Column
             }
-            Text(
-                "${pad.name} · " + listOfNotNull(
-                    if (pad.leftStick) "left stick" else null,
-                    if (pad.rightStick) "right stick" else null,
-                ).ifEmpty { listOf("no sticks") }.joinToString(" and "),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(pad.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 ui.askingHotkey -> {
                     Text("Press the button to hold for hotkeys", style = MaterialTheme.typography.titleLarge)
@@ -79,6 +73,13 @@ fun ControlsScreen(vm: ControlsViewModel) {
                         else "Press any button to test it: it lights up on the drawing.",
                     )
                     Button(onClick = vm::start, modifier = Modifier.focusRing()) { Text(if (ui.binds.isEmpty()) "Start" else "Map again") }
+                    // Android cannot tell: some pad drivers declare sticks the body does not have.
+                    Text("Analog sticks")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("None", "Left", "Both").forEachIndexed { n, label ->
+                            androidx.compose.material3.FilterChip(pad.sticks == n, { vm.setSticks(n) }, { Text(label) }, Modifier.focusRing(8))
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Bottom button confirms")

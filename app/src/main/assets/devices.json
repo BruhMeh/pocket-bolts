@@ -1,0 +1,218 @@
+{
+  "version": 1,
+  "profiles": [
+    {
+      "id": "pocket_dmg",
+      "name": "AYANEO Pocket DMG",
+      "match": {
+        "device": [
+          "PocketDMG"
+        ],
+        "product": [
+          "AYANEO_PocketDMG"
+        ]
+      },
+      "form": "vertical"
+    },
+    {
+      "id": "pocket_vert",
+      "name": "AYANEO Pocket VERT",
+      "match": {
+        "device": [
+          "PocketVERT"
+        ],
+        "product": [
+          "AYANEO_PocketVERT"
+        ]
+      },
+      "form": "vertical"
+    },
+    {
+      "id": "pocket_ace",
+      "name": "AYANEO Pocket ACE",
+      "match": {
+        "device": [
+          "PocketACE"
+        ],
+        "product": [
+          "AYANEO_PocketACE"
+        ]
+      },
+      "form": "wide"
+    },
+    {
+      "id": "pocket_ds",
+      "name": "AYANEO Pocket DS",
+      "match": {
+        "device": [
+          "PocketDS"
+        ],
+        "product": [
+          "AYANEO_PocketDS"
+        ]
+      },
+      "form": "dual"
+    },
+    {
+      "id": "pocket_s2_pro",
+      "name": "AYANEO Pocket S2 Pro",
+      "match": {
+        "device": [
+          "PocketS2Pro"
+        ],
+        "product": [
+          "AYANEO_PocketS2_Pro"
+        ]
+      },
+      "form": "wide"
+    },
+    {
+      "id": "pocket_micro2",
+      "name": "AYANEO Pocket MICRO 2",
+      "match": {
+        "model": [
+          "AYANEO Pocket MICRO 2"
+        ]
+      },
+      "form": "square"
+    },
+    {
+      "id": "konkr_pocket_advance",
+      "name": "Konkr Pocket Advance",
+      "match": {
+        "device": [
+          "GT78-VN"
+        ],
+        "product": [
+          "GT78-VN"
+        ],
+        "build": [
+          "BW03"
+        ]
+      },
+      "form": "square",
+      "sticks": 0
+    },
+    {
+      "id": "pocket_air_mini",
+      "name": "AYANEO Pocket Air Mini",
+      "match": {
+        "device": [
+          "GT78-VN"
+        ],
+        "product": [
+          "GT78-VN"
+        ],
+        "build": [
+          "MP40AY"
+        ]
+      },
+      "form": "square"
+    },
+    {
+      "id": "pocket_evo",
+      "name": "AYANEO Pocket EVO",
+      "match": {
+        "device": [
+          "PocketEVO"
+        ],
+        "product": [
+          "AYANEO_PocketEVO"
+        ]
+      },
+      "form": "wide"
+    },
+    {
+      "id": "pocket_s",
+      "name": "AYANEO Pocket S",
+      "match": {
+        "device": [
+          "PocketS"
+        ],
+        "product": [
+          "AYANEO_PocketS"
+        ]
+      },
+      "form": "wide",
+      "sticks": 2
+    },
+    {
+      "id": "pocket_s_mini",
+      "name": "AYANEO Pocket S mini",
+      "match": {
+        "device": [
+          "PocketSmini"
+        ],
+        "product": [
+          "AYANEO_PocketSmini"
+        ]
+      },
+      "form": "square"
+    },
+    {
+      "id": "pocket_micro_classic",
+      "name": "AYANEO Pocket Micro Classic",
+      "match": {
+        "device": [
+          "Pocket_Micro_Classic"
+        ],
+        "product": [
+          "Pocket_Micro_Classic"
+        ]
+      },
+      "form": "square"
+    },
+    {
+      "id": "konkr_pocket_fit",
+      "name": "Konkr Pocket FIT",
+      "match": {
+        "device": [
+          "PocketFIT"
+        ],
+        "product": [
+          "AYANEO_Pocket_FIT"
+        ]
+      },
+      "form": "wide"
+    },
+    {
+      "id": "konkr_pocket_fit_elite",
+      "name": "Konkr Pocket FIT Elite",
+      "match": {
+        "device": [
+          "PocketFITElite"
+        ],
+        "product": [
+          "AYANEO_Pocket_FIT_Elite"
+        ]
+      },
+      "form": "wide"
+    },
+    {
+      "id": "konkr_pocket_block",
+      "name": "Konkr Pocket Block",
+      "match": {
+        "device": [
+          "Pocket_Block"
+        ],
+        "product": [
+          "Pocket_Block"
+        ]
+      },
+      "form": "vertical"
+    },
+    {
+      "id": "pocket_air",
+      "name": "AYANEO Pocket AIR",
+      "match": {
+        "device": [
+          "AYANEO_Pocket_AIR"
+        ],
+        "product": [
+          "AYANEO_Pocket_AIR"
+        ]
+      },
+      "form": "wide"
+    }
+  ]
+}
