@@ -1,0 +1,203 @@
+package com.brumeh.retrosetup.retroarch
+
+import android.content.Context
+import com.brumeh.retrosetup.shell.Apk
+import com.brumeh.retrosetup.shell.Privilege
+import com.brumeh.retrosetup.shell.ShellManager
+import com.brumeh.retrosetup.shell.sq
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.zip.ZipInputStream
+
+data class RetroArchState(
+    /** versionName of com.retroarch.aarch64, null when not installed. */
+    val version: String? = null,
+    /** The Play Store build is installed: it cannot take sideloaded cores. */
+    val playStoreBuild: Boolean = false,
+    /** RetroArch ran once: its cores folder and retroarch.cfg exist. */
+    val firstRunDone: Boolean = false,
+    /** We changed retroarch.cfg and kept the original next to it. */
+    val hasBackup: Boolean = false,
+    /** Whether this build can install cores without root (stable declares CoreSideloadActivity). */
+    val canSideload: Boolean = false,
+)
+
+/**
+ * RetroArch (buildbot build, `com.retroarch.aarch64`) as seen through uid shell or root:
+ * install, first run, cores and retroarch.cfg. All steps were measured on the Konkr Pocket Advance
+ * with Shizuku only (see internal/DESIGN.md).
+ */
+class RetroArch(private val context: Context, private val shell: ShellManager) {
+
+    /** Our own external files dir: we write it without permissions and uid shell can read it. */
+    private val staging get() = File(context.getExternalFilesDir(null), "staging").apply { mkdirs() }
+
+    fun state(): RetroArchState {
+        val pm = context.packageManager
+        val info = runCatching { pm.getPackageInfo(PKG, 0) }.getOrNull()
+        val play = runCatching { pm.getPackageInfo(PLAY_PKG, 0) }.isSuccess
+        val canSideload = info != null && runCatching {
+            pm.getActivityInfo(android.content.ComponentName(PKG, SIDELOAD_ACTIVITY), 0).exported
+        }.getOrDefault(false)
+        return RetroArchState(version = info?.versionName, playStoreBuild = play, canSideload = canSideload)
+    }
+
+    /** Fills in what only a shell can see (files in RetroArch's Android/data folder). */
+    suspend fun probe(): RetroArchState {
+        val s = state()
+        if (s.version == null || !shell.status.value.hasShell) return s
+        val r = shell.exec(Privilege.SHELL, "[ -f ${sq(CFG)} ] && echo cfg; [ -f ${sq(BACKUP)} ] && echo bak")
+        return s.copy(firstRunDone = "cfg" in r.output, hasBackup = "bak" in r.output)
+    }
+
+    /** Downloads the newest stable APK from the buildbot and installs it. */
+    suspend fun installStable(onProgress: (Float?) -> Unit) = withContext(Dispatchers.IO) {
+        val version = latestStable(Apk.get(STABLE_INDEX)) ?: error("no stable version on the buildbot")
+        val apk = File(staging, "RetroArch_aarch64.apk")
+        Apk.download("https://buildbot.libretro.com/stable/$version/android/RetroArch_aarch64.apk", apk, onProgress)
+        onProgress(null)
+        // pm reads the file as system_server: /data/local/tmp is the place it can always open.
+        // Play Protect may show "Unsafe app blocked" here (targetSdk 30): pm waits for the user.
+        val r = shell.exec(
+            Privilege.SHELL,
+            "cp ${sq(apk.path)} $TMP/ra.apk && pm install -r $TMP/ra.apk; rm -f $TMP/ra.apk",
+            INSTALL_TIMEOUT_MS,
+        )
+        apk.delete()
+        // pm can outlive our timeout while Play Protect waits for the user: trust the package, not pm's output.
+        check(r.output.contains("Success") || state().version?.startsWith(version) == true) {
+            if (r.timedOut) "the install was not confirmed in time" else r.output.ifBlank { "pm install failed" }.takeLast(300)
+        }
+    }
+
+    /**
+     * Grants storage (so RetroArch never asks) and opens it once: that run creates the cores folder
+     * and retroarch.cfg. Core sideloads fail before it.
+     */
+    suspend fun firstRun() {
+        shell.exec(
+            Privilege.SHELL,
+            "pm grant $PKG android.permission.READ_EXTERNAL_STORAGE; " +
+                "pm grant $PKG android.permission.WRITE_EXTERNAL_STORAGE; " +
+                "appops set --uid $PKG MANAGE_EXTERNAL_STORAGE allow; " +
+                "monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1",
+        )
+        repeat(30) {
+            delay(1_000)
+            if (shell.exec(Privilege.SHELL, "[ -f ${sq(CFG)} ]").ok) {
+                // Let it finish writing before we stop it.
+                delay(2_000)
+                stop()
+                return
+            }
+        }
+        error("RetroArch did not create its config")
+    }
+
+    /** Downloads [core] from the buildbot and puts it into RetroArch's private cores folder. */
+    suspend fun installCore(core: Core) {
+        val so = withContext(Dispatchers.IO) { downloadCore(core.lib) }
+        try {
+            // Some "root" cannot enter another app's data dir (Pocket Block's ytsu: euid 0, no
+            // capabilities), so a failed copy falls back to the sideload.
+            val copied = shell.status.value.hasRoot && runCatching { copyAsRoot(so) }.isSuccess
+            if (!copied) sideload(so)
+        } finally {
+            so.delete()
+        }
+    }
+
+    /** Merges [values] into retroarch.cfg; the first change keeps the original as [BACKUP]. */
+    suspend fun applyConfig(values: Map<String, String>) {
+        stop()
+        val current = shell.exec(Privilege.SHELL, "cat ${sq(CFG)}")
+        check(current.ok) { "cannot read retroarch.cfg: ${current.output.takeLast(200)}" }
+        val merged = RetroArchCfg.merge(current.output, values)
+        val tmp = File(staging, "retroarch.cfg")
+        withContext(Dispatchers.IO) { tmp.writeText(merged) }
+        val r = shell.exec(Privilege.SHELL, "[ -f ${sq(BACKUP)} ] || cp ${sq(CFG)} ${sq(BACKUP)}; cp ${sq(tmp.path)} ${sq(CFG)}")
+        tmp.delete()
+        check(r.ok) { r.output.takeLast(200) }
+    }
+
+    /** Puts back the retroarch.cfg the user had before our first change. */
+    suspend fun restoreConfig() {
+        stop()
+        val r = shell.exec(Privilege.SHELL, "[ -f ${sq(BACKUP)} ] && cp ${sq(BACKUP)} ${sq(CFG)} && rm ${sq(BACKUP)}")
+        check(r.ok) { "no backup to restore" }
+    }
+
+    /** RetroArch rewrites retroarch.cfg on exit, so it must not run while we edit it. */
+    suspend fun stop() {
+        shell.exec(Privilege.SHELL, "am force-stop $PKG")
+    }
+
+    private fun downloadCore(lib: String): File {
+        val zip = File(staging, "$lib.zip")
+        Apk.download(Catalog.coreUrl(lib), zip) {}
+        val so = File(staging, "${lib}_libretro_android.so")
+        ZipInputStream(zip.inputStream()).use { z ->
+            generateSequence { z.nextEntry }.firstOrNull { it.name == so.name } ?: error("${so.name} not in the zip")
+            so.outputStream().use { z.copyTo(it) }
+        }
+        zip.delete()
+        return so
+    }
+
+    private suspend fun copyAsRoot(so: File) {
+        // Owner and SELinux label (with the app's MLS categories, which restorecon leaves out) come
+        // from RetroArch's own data dir, never hardcoded.
+        val r = shell.exec(
+            Privilege.ROOT,
+            "d=/data/data/$PKG; [ -d \$d ] || exit 1; mkdir -p \$d/cores && cp ${sq(so.path)} \$d/cores/ && " +
+                "chown -R $(stat -c %u:%g \$d) \$d/cores && chmod 755 \$d/cores/${so.name} && chcon -R $(stat -c %C \$d) \$d/cores",
+        )
+        check(r.ok) { r.output.takeLast(200) }
+    }
+
+    /**
+     * Stable RetroArch copies a core into its own folder when asked through its exported
+     * CoreSideloadActivity, then opens with that core loaded: we wait for that and close it.
+     */
+    private suspend fun sideload(so: File) {
+        val tmp = "$TMP/${so.name}"
+        stop()
+        val r = shell.exec(
+            Privilege.SHELL,
+            "cp ${sq(so.path)} $tmp && chmod 644 $tmp && " +
+                "am start -W -n $PKG/$SIDELOAD_ACTIVITY -e LIBRETRO $tmp",
+        )
+        try {
+            check(r.ok) { r.output.takeLast(200) }
+            repeat(40) {
+                delay(500)
+                if (shell.exec(Privilege.SHELL, "dumpsys window | grep mCurrentFocus").output.contains(FUTURE_ACTIVITY)) return
+            }
+            error("RetroArch did not load ${so.name}")
+        } finally {
+            stop()
+            shell.exec(Privilege.SHELL, "rm -f $tmp")
+        }
+    }
+
+    companion object {
+        const val PKG = "com.retroarch.aarch64"
+        const val PLAY_PKG = "com.retroarch"
+        const val SIDELOAD_ACTIVITY = "com.retroarch.browser.debug.CoreSideloadActivity"
+        private const val FUTURE_ACTIVITY = "RetroActivityFuture"
+        const val CFG = "/storage/emulated/0/Android/data/$PKG/files/retroarch.cfg"
+        const val BACKUP = "$CFG.before-retrosetup"
+        private const val TMP = "/data/local/tmp"
+        private const val STABLE_INDEX = "https://buildbot.libretro.com/stable/"
+        private const val INSTALL_TIMEOUT_MS = 600_000L
+
+        /** Highest `x.y.z` linked from the buildbot's stable index page. */
+        fun latestStable(indexHtml: String): String? =
+            Regex("""href="/stable/(\d+)\.(\d+)\.(\d+)/"""").findAll(indexHtml)
+                .map { m -> m.groupValues.drop(1).map(String::toInt) }
+                .maxWithOrNull(compareBy<List<Int>>({ it[0] }, { it[1] }, { it[2] }))
+                ?.joinToString(".")
+    }
+}

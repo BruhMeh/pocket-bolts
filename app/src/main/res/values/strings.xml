@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RetroSetup</string>
+
+    <string name="setup_title">Set up RetroArch</string>
+    <string name="setup_tier">Device power: %1$s</string>
+    <string name="setup_error">Something went wrong: %1$s</string>
+    <string name="hint_bar">Ⓐ Select    Ⓑ Back</string>
+
+    <string name="step_access">System access</string>
+    <string name="access_root">Root access ready</string>
+    <string name="access_shizuku">Shizuku ready</string>
+    <string name="shizuku_status">Shizuku: %1$s</string>
+    <string name="shizuku_not_installed">not installed</string>
+    <string name="shizuku_not_running">installed but not running</string>
+    <string name="shizuku_no_permission">running, permission not granted</string>
+    <string name="shizuku_ready">ready</string>
+    <string name="shizuku_install">Install Shizuku</string>
+    <string name="shizuku_open">Open Shizuku</string>
+    <string name="shizuku_grant">Allow access</string>
+
+    <string name="step_retroarch">RetroArch</string>
+    <string name="retroarch_missing">Not installed. We install the stable build from libretro.</string>
+    <string name="retroarch_play_store">The Play Store build is installed. It cannot take cores from this app: install the libretro build next to it.</string>
+    <string name="retroarch_installed">Version %1$s</string>
+    <string name="retroarch_no_sideload">Version %1$s. This build cannot take cores without root: use the stable build.</string>
+    <string name="retroarch_install">Install</string>
+    <string name="retroarch_installing">Installing RetroArch. If Google Play Protect says \"Unsafe app blocked\", tap More details, then Install anyway: it only means RetroArch targets an older Android.</string>
+
+    <string name="step_first_run">First start</string>
+    <string name="first_run_todo">RetroArch has to open once to create its folders.</string>
+    <string name="first_run_done">Done</string>
+    <string name="first_run_action">Open once</string>
+
+    <string name="step_cores">Cores</string>
+    <string name="cores_detail">%1$d recommended for this device: %2$s</string>
+    <string name="cores_install">Install</string>
+    <string name="cores_reinstall">Install again</string>
+
+    <string name="step_profile">Recommended settings</string>
+    <string name="profile_todo">Vulkan, integer scale, run-ahead, rewind, auto save states and hotkeys. Your current config is kept as a backup.</string>
+    <string name="profile_applied">Applied. Your previous config is kept as a backup.</string>
+    <string name="profile_apply">Apply</string>
+    <string name="profile_restore">Restore my config</string>
+</resources>
