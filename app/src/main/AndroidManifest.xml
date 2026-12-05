@@ -17,6 +17,8 @@
         <package android:name="moe.shizuku.privileged.api" />
         <package android:name="com.retroarch.aarch64" />
         <package android:name="com.retroarch" />
+        <package android:name="com.nanodata.armsx" />
+        <package android:name="com.github.stenzek.duckstation" />
     </queries>
 
     <application

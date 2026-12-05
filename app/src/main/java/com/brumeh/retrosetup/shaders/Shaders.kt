@@ -24,7 +24,7 @@ data class ShaderOption(val id: String, @StringRes val label: Int, val preset: S
 object ShaderPlan {
     const val ROOT = "/storage/emulated/0/RetroArch/shaders"
     const val SLANG_ZIP = "https://buildbot.libretro.com/assets/frontend/shaders_slang.zip"
-    const val RC_RELEASE_API = "https://api.github.com/repos/RetroCrisis/Retro-Crisis-GDV-NTSC/releases/latest"
+    const val RC_REPO = "RetroCrisis/Retro-Crisis-GDV-NTSC"
     const val GB_PRESET = "retrosetup/gb-lcd-transparency.slangp"
     /** Marks files we wrote, so Off removes ours and never the user's. */
     const val MARK = "# Made by RetroSetup"

@@ -63,16 +63,25 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         val apk = File(staging, "RetroArch_aarch64.apk")
         Apk.download(version?.let { "https://buildbot.libretro.com/stable/$it/android/RetroArch_aarch64.apk" } ?: NIGHTLY_APK, apk, onProgress)
         onProgress(null)
-        // pm reads the file as system_server: /data/local/tmp is the place it can always open.
-        // Play Protect may show "Unsafe app blocked" here (targetSdk 30): pm waits for the user.
+        installApk(apk) { version != null && state().version?.startsWith(version) == true }
+    }
+
+    /** A file in our own external files dir: we write it without permissions and uid shell can read it. */
+    fun stagingFile(name: String) = File(staging, name)
+
+    /**
+     * Installs [apk] through the shell and deletes it. pm reads the file as system_server, so it goes
+     * through /data/local/tmp. Play Protect may show "Unsafe app blocked" for older targetSdks and pm
+     * then waits for the user, possibly past our timeout: [installed] checks the package instead.
+     */
+    suspend fun installApk(apk: File, installed: () -> Boolean) {
         val r = shell.exec(
             Privilege.SHELL,
-            "cp ${sq(apk.path)} $TMP/ra.apk && pm install -r $TMP/ra.apk; rm -f $TMP/ra.apk",
+            "cp ${sq(apk.path)} $TMP/install.apk && pm install -r $TMP/install.apk; rm -f $TMP/install.apk",
             INSTALL_TIMEOUT_MS,
         )
         apk.delete()
-        // pm can outlive our timeout while Play Protect waits for the user: trust the package, not pm's output.
-        check(r.output.contains("Success") || (version != null && state().version?.startsWith(version) == true)) {
+        check(r.output.contains("Success") || installed()) {
             if (r.timedOut) "the install was not confirmed in time" else r.output.ifBlank { "pm install failed" }.takeLast(300)
         }
     }

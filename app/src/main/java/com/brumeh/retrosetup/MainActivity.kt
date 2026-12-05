@@ -23,13 +23,14 @@ import com.brumeh.retrosetup.ui.SetupScreen
 import com.brumeh.retrosetup.ui.SetupViewModel
 import com.brumeh.retrosetup.ui.theme.RetroSetupTheme
 
-enum class Screen { SETUP, FOLDERS, CONTROLS, SHADERS, BIOS, LOOKS, BACKUP, ABOUT }
+enum class Screen { SETUP, EMULATORS, FOLDERS, CONTROLS, SHADERS, BIOS, LOOKS, BACKUP, ABOUT }
 
 class MainActivity : ComponentActivity() {
     private val setup: SetupViewModel by viewModels()
     private val controls: ControlsViewModel by viewModels()
     private val extras: com.brumeh.retrosetup.ui.ExtrasViewModel by viewModels()
     private val backup: com.brumeh.retrosetup.backup.BackupViewModel by viewModels()
+    private val emulators: com.brumeh.retrosetup.emulators.EmulatorsViewModel by viewModels()
     private var screen by mutableStateOf(Screen.SETUP)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
             Screen.SETUP -> SetupScreen(setup, onOpen = ::go, onRecommended = {
                 setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() }
             })
+            Screen.EMULATORS -> com.brumeh.retrosetup.emulators.EmulatorsScreen(emulators)
             Screen.FOLDERS -> FoldersScreen(setup)
             Screen.CONTROLS -> ControlsScreen(controls)
             Screen.SHADERS -> com.brumeh.retrosetup.ui.ShadersScreen(extras)
@@ -108,5 +110,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         setup.refresh()
+        emulators.refresh()
     }
 }

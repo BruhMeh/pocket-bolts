@@ -6,8 +6,6 @@ import com.brumeh.retrosetup.retroarch.RetroArch
 import com.brumeh.retrosetup.shell.Apk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.zip.ZipInputStream
 
@@ -33,7 +31,7 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
         unzip(slangZip, slang) { it }
         slangZip.delete()
 
-        val rcUrl = json.decodeFromString(Release.serializer(), Apk.get(ShaderPlan.RC_RELEASE_API)).assets
+        val rcUrl = com.brumeh.retrosetup.shell.Github.latest(ShaderPlan.RC_REPO).assets
             .first { it.name.endsWith(".zip") }.browser_download_url
         val rcZip = File(cache, "retro-crisis.zip")
         Apk.download(rcUrl, rcZip) { onProgress(context.getString(R.string.progress_dl_rc), it) }
@@ -85,15 +83,5 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
                 }
             }
         }
-    }
-
-    private companion object {
-        val json = Json { ignoreUnknownKeys = true }
-
-        @Serializable
-        data class Release(val assets: List<Asset> = emptyList())
-
-        @Serializable
-        data class Asset(val name: String, val browser_download_url: String)
     }
 }

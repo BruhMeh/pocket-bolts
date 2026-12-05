@@ -32,6 +32,7 @@ import com.brumeh.retrosetup.device.DeviceReport
 /** The dashboard's sections, in order (L1/R1 walk them). */
 val SECTIONS = listOf(
     Screen.SETUP to R.string.nav_setup,
+    Screen.EMULATORS to R.string.nav_emulators,
     Screen.CONTROLS to R.string.step_controls,
     Screen.SHADERS to R.string.nav_filters,
     Screen.LOOKS to R.string.step_looks,
