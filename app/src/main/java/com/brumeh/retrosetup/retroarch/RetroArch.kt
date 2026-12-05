@@ -125,6 +125,27 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         check(r.ok) { r.output.takeLast(200) }
     }
 
+    /**
+     * Lets this app read and write shared storage itself (shader packs, presets, BIOS files): uid
+     * shell grants it, as it does for RetroArch. Thousands of shader files through the shell would
+     * be far slower.
+     */
+    suspend fun grantOwnStorage() {
+        if (android.os.Environment.isExternalStorageManager()) return
+        val r = shell.exec(Privilege.SHELL, "appops set --uid ${context.packageName} MANAGE_EXTERNAL_STORAGE allow")
+        check(r.ok && android.os.Environment.isExternalStorageManager()) { "could not get storage access: ${r.output.takeLast(200)}" }
+    }
+
+    /**
+     * RetroArch's per-core config folder (presets, options), from retroarch.cfg. Read through the
+     * shell: another app's Android/data stays closed even with all-files access.
+     */
+    suspend fun configDir(): String = cfgPath("rgui_config_directory") ?: "/storage/emulated/0/RetroArch/config"
+
+    /** An absolute folder from retroarch.cfg, null when unset ("default") or unreadable. */
+    suspend fun cfgPath(key: String): String? =
+        RetroArchCfg.parse(shell.exec(Privilege.SHELL, "cat ${sq(CFG)}").output)[key]?.takeIf { it.startsWith("/") }
+
     /** Creates the game, BIOS, saves and states folders (uid shell can write SD cards, we cannot). */
     suspend fun createFolders(folders: Folders) {
         val r = shell.exec(Privilege.SHELL, "mkdir -p " + folders.toCreate().joinToString(" ") { sq(it) })

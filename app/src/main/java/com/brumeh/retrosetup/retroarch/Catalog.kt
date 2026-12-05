@@ -3,8 +3,11 @@ package com.brumeh.retrosetup.retroarch
 /** 1 = Helio G / weak Mali, 2 = SD865 / Dimensity 1200 class, 3 = SD 8 Gen 2 and up. */
 enum class Tier { LOW, MID, HIGH }
 
-/** A libretro core as the buildbot names it: `<lib>_libretro_android.so.zip`. */
-data class Core(val lib: String, val name: String, val trait: String)
+/**
+ * A libretro core as the buildbot names it: `<lib>_libretro_android.so.zip`. [configDir] is the
+ * core's library_name, the folder RetroArch reads its per-core presets and options from.
+ */
+data class Core(val lib: String, val name: String, val trait: String, val configDir: String = name)
 
 /**
  * One system with the core we recommend. [heavy]/[light] are the accuracy or performance
@@ -40,7 +43,7 @@ object Catalog {
         GameSystem("segacd", "Sega CD", gpgx),
         GameSystem("sega32x", "32X", Core("picodrive", "PicoDrive", "The 32X core")),
         GameSystem("pcengine", "PC Engine / TurboGrafx-16", Core("mednafen_pce_fast", "Beetle PCE Fast", "Fast and accurate")),
-        GameSystem("psx", "PlayStation", Core("pcsx_rearmed", "PCSX ReARMed", "Fast, made for ARM"), heavy = Core("mednafen_psx_hw", "Beetle PSX HW", "Accurate, upscaling")),
+        GameSystem("psx", "PlayStation", Core("pcsx_rearmed", "PCSX ReARMed", "Fast, made for ARM", "PCSX-ReARMed"), heavy = Core("mednafen_psx_hw", "Beetle PSX HW", "Accurate, upscaling")),
         GameSystem("n64", "Nintendo 64", Core("mupen64plus_next_gles3", "Mupen64Plus-Next", "The standard")),
         GameSystem("nds", "Nintendo DS", Core("melondsds", "melonDS DS", "Accurate")),
         GameSystem("arcade", "Arcade", Core("fbneo", "FinalBurn Neo", "The standard")),
@@ -49,7 +52,7 @@ object Catalog {
         GameSystem("atari2600", "Atari 2600", Core("stella", "Stella", "The standard")),
         GameSystem("atarilynx", "Atari Lynx", Core("handy", "Handy", "The standard")),
         GameSystem("ngp", "Neo Geo Pocket", Core("mednafen_ngp", "Beetle NeoPop", "The standard")),
-        GameSystem("wonderswan", "WonderSwan", Core("mednafen_wswan", "Beetle Cygne", "The standard")),
+        GameSystem("wonderswan", "WonderSwan", Core("mednafen_wswan", "Beetle Cygne", "The standard", "Beetle WonderSwan")),
         GameSystem("virtualboy", "Virtual Boy", Core("mednafen_vb", "Beetle VB", "The standard")),
     )
 

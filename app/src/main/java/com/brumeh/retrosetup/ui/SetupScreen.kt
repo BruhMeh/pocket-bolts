@@ -136,6 +136,24 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit) {
             }
             item {
                 Step(
+                    stringResource(R.string.step_shaders),
+                    stringResource(R.string.shaders_detail),
+                    done = ui.shadersApplied,
+                ) {
+                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.SHADERS) })
+                }
+            }
+            item {
+                Step(
+                    stringResource(R.string.step_bios),
+                    stringResource(R.string.bios_detail),
+                    done = false,
+                ) {
+                    Action(R.string.open, idle && access, { onOpen(Screen.BIOS) })
+                }
+            }
+            item {
+                Step(
                     stringResource(R.string.step_profile),
                     stringResource(if (ui.profileApplied) R.string.profile_applied else R.string.profile_todo),
                     done = ui.profileApplied,

@@ -1,0 +1,150 @@
+package com.brumeh.retrosetup.shaders
+
+import com.brumeh.retrosetup.retroarch.Catalog
+import com.brumeh.retrosetup.retroarch.GameSystem
+import com.brumeh.retrosetup.retroarch.Tier
+
+enum class ShaderStyle(val label: String, val detail: String) {
+    OFF("Off", "Sharp pixels, no filter"),
+    LIGHT("Light", "Light LCD grid on handhelds, simple CRT on consoles. Runs on any device."),
+    BEST("Best", "LCD grid with ghosting on handhelds, Retro Crisis CRT on consoles. Needs a strong chip."),
+    CUSTOM("Custom", "Pick a filter for each system"),
+}
+
+/** A filter: a preset under the shaders folder (relative path), or none. */
+data class ShaderOption(val id: String, val label: String, val preset: String?)
+
+/**
+ * Which filter each system gets. Paths are relative to [ROOT] (video_shader_dir): the official
+ * slang pack in `shaders_slang/`, Retro Crisis in `shaders_slang/retro crisis/` (its presets
+ * reach the CRT shaders through `../../../shaders_slang/`), ours in `retrosetup/`.
+ */
+object ShaderPlan {
+    const val ROOT = "/storage/emulated/0/RetroArch/shaders"
+    const val SLANG_ZIP = "https://buildbot.libretro.com/assets/frontend/shaders_slang.zip"
+    const val RC_RELEASE_API = "https://api.github.com/repos/RetroCrisis/Retro-Crisis-GDV-NTSC/releases/latest"
+    const val GB_PRESET = "retrosetup/gb-lcd-transparency.slangp"
+    /** Marks files we wrote, so Off removes ours and never the user's. */
+    const val MARK = "# Made by RetroSetup"
+
+    private val handhelds = setOf("gb", "gbc", "gba", "gamegear", "ngp", "wonderswan", "atarilynx")
+
+    /** Retro Crisis has a preset per console. */
+    private val retroCrisis = mapOf(
+        "nes" to "NES - Clean", "snes" to "SNES - Clean", "megadrive" to "Mega Drive - Clean",
+        "mastersystem" to "Master System - Clean", "segacd" to "Mega Drive - Clean", "sega32x" to "Mega Drive - Clean",
+        "pcengine" to "PCE", "psx" to "PlayStation - Clean", "n64" to "N64", "dreamcast" to "Dreamcast - Clean",
+        "arcade" to "Arcade - Clean", "atari2600" to "2600", "virtualboy" to "VB",
+    )
+
+    val OFF = ShaderOption("off", "Off", null)
+    private val lcd3x = ShaderOption("lcd3x", "LCD", "shaders_slang/handheld/lcd3x.slangp")
+    private val lcdGrid = ShaderOption("lcd-grid", "LCD grid", "shaders_slang/handheld/lcd-grid-v2.slangp")
+    private val gbLcd = ShaderOption("gb-lcd", "LCD grid + ghosting", GB_PRESET)
+    private val gbcColor = ShaderOption("gbc-color", "LCD grid + GBC colors", "shaders_slang/presets/handheld-plus-color-mod/lcd-grid-v2-gbc-color.slangp")
+    private val gbaColor = ShaderOption("gba-color", "LCD grid + GBA SP colors", "shaders_slang/presets/handheld-plus-color-mod/lcd-grid-v2-sp101-color.slangp")
+    private val zfast = ShaderOption("zfast-crt", "Simple CRT", "shaders_slang/crt/zfast-crt.slangp")
+    private val geom = ShaderOption("crt-geom", "CRT Geom", "shaders_slang/crt/crt-geom.slangp")
+
+    /** Retro Crisis folder for the screen: its masks are tuned per resolution. */
+    fun rcFolder(screenHeight: Int, curved: Boolean = false): String {
+        val res = when {
+            screenHeight >= 2160 -> "4K"
+            screenHeight >= 1440 -> "1440p"
+            screenHeight >= 1080 -> "1080p"
+            else -> return "720p Steam Deck"
+        }
+        return "$res ${if (curved) "Curved" else "Flat"}"
+    }
+
+    /** Every filter that makes sense for [system]. */
+    fun options(system: GameSystem, screenHeight: Int): List<ShaderOption> = buildList {
+        add(OFF)
+        when (system.id) {
+            "nds", "psp" -> return@buildList // 3D and high-res output: grids and CRTs look wrong.
+            in handhelds -> {
+                add(lcd3x); add(lcdGrid)
+                if (system.id == "gb" || system.id == "gbc") add(gbLcd)
+                if (system.id == "gbc") add(gbcColor)
+                if (system.id == "gba") add(gbaColor)
+            }
+            else -> {
+                add(zfast); add(geom)
+                retroCrisis[system.id]?.let { name ->
+                    add(rc(name, screenHeight, curved = false))
+                    add(rc(name, screenHeight, curved = true))
+                }
+            }
+        }
+    }
+
+    private fun rc(name: String, screenHeight: Int, curved: Boolean) = ShaderOption(
+        if (curved) "rc-curved" else "rc",
+        if (curved) "Retro Crisis (curved)" else "Retro Crisis",
+        "shaders_slang/retro crisis/${rcFolder(screenHeight, curved)}/RC GDV-NTSC - $name.slangp",
+    )
+
+    /** The filter a style gives [system]; Best falls back to Light on weak chips. */
+    fun pick(style: ShaderStyle, system: GameSystem, tier: Tier, screenHeight: Int): ShaderOption {
+        val opts = options(system, screenHeight)
+        fun byId(id: String) = opts.firstOrNull { it.id == id }
+        val light = byId("lcd3x") ?: byId("zfast-crt") ?: OFF
+        return when (style) {
+            ShaderStyle.OFF, ShaderStyle.CUSTOM -> OFF
+            ShaderStyle.LIGHT -> light
+            ShaderStyle.BEST -> if (tier == Tier.LOW) light else when (system.id) {
+                "gb" -> byId("gb-lcd")
+                "gbc" -> byId("gbc-color")
+                "gba" -> byId("gba-color")
+                else -> byId("rc") ?: byId("lcd-grid")
+            } ?: light
+        }
+    }
+
+    /**
+     * Preset files to write, relative to RetroArch's config folder. A content-directory preset
+     * per system (named after its ROMs/<id> folder) and a core preset for the core's first system,
+     * which also covers games kept outside the system folders.
+     */
+    fun files(choice: Map<String, ShaderOption>, tier: Tier): Map<String, String?> {
+        val corePresets = linkedMapOf<String, String?>()
+        val dirPresets = linkedMapOf<String, String?>()
+        for (system in Catalog.systems) {
+            val dir = system.coreFor(tier).configDir
+            val preset = choice[system.id]?.preset
+            corePresets.putIfAbsent("$dir/$dir.slangp", preset)
+            dirPresets["$dir/${system.id}.slangp"] = preset
+        }
+        // A system left without a filter must not inherit the filter of its core's first system.
+        for ((file, preset) in dirPresets) {
+            val dir = file.substringBefore('/')
+            if (preset == null && corePresets["$dir/$dir.slangp"] != null) dirPresets[file] = NEAREST
+        }
+        return corePresets + dirPresets
+    }
+
+    private const val NEAREST = "shaders_slang/nearest.slangp"
+
+    /** A preset that only points at another one, marked as ours. */
+    fun referencePreset(target: String) = "#reference \"$ROOT/$target\"\n$MARK\n"
+
+    /**
+     * The Game Boy look from sameboy_auto_config.sh: lcd-grid-v2 + pixel transparency with its
+     * PT_* tweaks. The slang pack now ships that pair as a 5-pass preset, so we point at it; the
+     * old lcd-grid parameters (RSUBPIX_R, gain…) no longer exist there.
+     */
+    fun gbPreset(): String = """
+        #reference "../shaders_slang/presets/pixel_transparency/pixel_transparency-lcd-grid-v2.slangp"
+        $MARK
+        PT_PALETTE = "2.000000"
+        PT_BACKING_BRIGHTNESS = "0.500000"
+        PT_POLARIZER = "0.000000"
+        PT_SATURATION = "1.250000"
+        PT_HIGHLIGHTS = "0.000000"
+        PT_WHITE_BOOST = "1.000000"
+        PT_SHADOW_MOTION = "0.000000"
+        PT_SHADOW_OFFSET_X = "2.000000"
+        PT_SHADOW_OFFSET_Y = "2.000000"
+        PT_ACCEL_ENABLE = "0.000000"
+    """.trimIndent() + "\n"
+}

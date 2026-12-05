@@ -31,6 +31,7 @@ data class SetupUi(
     val foldersApplied: Boolean = false,
     val controlsSaved: Boolean = false,
     val profileApplied: Boolean = false,
+    val shadersApplied: Boolean = false,
 )
 
 /**
@@ -69,6 +70,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                     foldersApplied = prefs.getBoolean(KEY_FOLDERS, false),
                     controlsSaved = prefs.getBoolean("controls_saved", false),
                     profileApplied = prefs.getBoolean(KEY_PROFILE, false),
+                    shadersApplied = prefs.getBoolean("shaders_applied", false),
                 )
             }
         }
@@ -116,7 +118,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     fun restoreConfig() = run("Restoring your config") {
         retroArch.restoreConfig()
         // The folders and controls lived in that config: their steps are open again.
-        prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).apply()
+        prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).putBoolean("shaders_applied", false).apply()
     }
 
     fun installShizuku() = viewModelScope.launch { (getApplication<RetroSetupApp>()).shizukuInstaller.installLatest() }

@@ -49,4 +49,8 @@
     <string name="step_controls">Controls</string>
     <string name="controls_todo">Map your buttons once for every core, and set the hotkeys.</string>
     <string name="controls_done">Mapped. Hotkeys set.</string>
+    <string name="step_shaders">Screen filters</string>
+    <string name="shaders_detail">LCD looks for handhelds, CRT looks for consoles, picked for this screen.</string>
+    <string name="step_bios">BIOS</string>
+    <string name="bios_detail">Check which BIOS files you have and put them where the cores look.</string>
 </resources>
