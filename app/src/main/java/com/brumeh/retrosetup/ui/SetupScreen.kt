@@ -34,12 +34,21 @@ import com.brumeh.retrosetup.shell.ShizukuState
 import com.brumeh.retrosetup.ui.theme.OkColor
 import com.brumeh.retrosetup.ui.theme.WarnColor
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit) {
+fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val ra = ui.retroArch
     val access = ui.access.hasShell
     val idle = ui.busy == null
+    // Step by step, the list reopens on the first unfinished row (item 0 is the card).
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    androidx.compose.runtime.LaunchedEffect(ui.loaded) {
+        if (!ui.loaded || !ui.manual) return@LaunchedEffect
+        val open = listOf(access, ra.version != null, ra.firstRunDone, ui.coresDone, ui.foldersApplied, ui.controlsSaved, ui.shadersApplied, ui.looksApplied, true, ui.profileApplied)
+            .indexOfFirst { !it }
+        if (open >= 0) list.scrollToItem(open + 1)
+    }
 
     Column(Modifier.fillMaxSize().padding(24.dp)) {
         Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineSmall)
@@ -60,7 +69,13 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit) {
             Text(stringResource(R.string.setup_error, it), color = MaterialTheme.colorScheme.error)
         }
         Spacer(Modifier.size(12.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+        LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+            item {
+                when {
+                    ui.autoDone -> Picked(ui, idle, onOpen)
+                    !ui.manual -> Recommended(access, idle, onRecommended, vm::chooseManually)
+                }
+            }
             item {
                 Step(
                     stringResource(R.string.step_access),
@@ -91,7 +106,16 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit) {
                     done = ra.version != null,
                     warn = ra.version == null,
                 ) {
-                    if (ra.version == null) Action(R.string.retroarch_install, idle && access, vm::installRetroArch)
+                    if (ra.version == null) {
+                        Action(R.string.retroarch_install, idle && access) { vm.installRetroArch() }
+                        // The nightly takes cores only through root.
+                        if (ui.access.hasRoot) {
+                            Spacer(Modifier.width(8.dp))
+                            OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing()) {
+                                Text(stringResource(R.string.retroarch_nightly))
+                            }
+                        }
+                    }
                 }
             }
             item {
@@ -177,6 +201,25 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit) {
                 }
             }
             item {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val known = androidx.compose.runtime.remember { runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(context) }.getOrNull() != null }
+                Step(
+                    stringResource(R.string.step_report),
+                    stringResource(if (known) R.string.report_detail_known else R.string.report_detail_unknown),
+                    done = false,
+                    warn = !known,
+                ) {
+                    Action(R.string.report_share, true) {
+                        val d = com.brumeh.retrosetup.device.DeviceReport
+                        val report = d.build(context)
+                        runCatching { d.saveToDownloads(context, report) }.onSuccess {
+                            android.widget.Toast.makeText(context, context.getString(R.string.report_saved, it), android.widget.Toast.LENGTH_LONG).show()
+                        }
+                        runCatching { context.startActivity(d.shareIntent(report)) }
+                    }
+                }
+            }
+            item {
                 Step(stringResource(R.string.step_backup), stringResource(R.string.backup_detail), done = false) {
                     Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.BACKUP) })
                 }
@@ -188,6 +231,40 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
         )
+    }
+}
+
+@Composable
+private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onManual: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.recommended_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.recommended_detail), style = MaterialTheme.typography.bodyMedium)
+            if (!access) Text(stringResource(R.string.recommended_needs_access), color = WarnColor)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onRecommended, enabled = idle && access, modifier = Modifier.focusRing()) { Text(stringResource(R.string.recommended_go)) }
+                OutlinedButton(onClick = onManual, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.recommended_manual)) }
+            }
+        }
+    }
+}
+
+/** After the setup: what was picked, a way to change each part, and what still needs the user. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
+            ui.picks.forEach { Text("· $it", style = MaterialTheme.typography.bodyMedium) }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!ui.controlsSaved) Button(onClick = { onOpen(Screen.CONTROLS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.picked_controls)) }
+                OutlinedButton(onClick = { onOpen(Screen.BIOS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_bios)) }
+                OutlinedButton(onClick = { onOpen(Screen.FOLDERS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_folders)) }
+                OutlinedButton(onClick = { onOpen(Screen.SHADERS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_shaders)) }
+                OutlinedButton(onClick = { onOpen(Screen.LOOKS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_looks)) }
+            }
+        }
     }
 }
 

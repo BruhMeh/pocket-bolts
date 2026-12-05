@@ -33,7 +33,17 @@ data class SetupUi(
     val profileApplied: Boolean = false,
     val shadersApplied: Boolean = false,
     val looksApplied: Boolean = false,
-)
+    /** The first refresh has read the device. */
+    val loaded: Boolean = false,
+    /** The user chose to go step by step: no Recommended card. */
+    val manual: Boolean = false,
+    /** What the setup picked, in words, for the "We picked" card. */
+    val picks: List<String> = emptyList(),
+) {
+    /** Every step the Recommended setup does by itself is done. */
+    val autoDone get() = access.hasShell && retroArch.version != null && retroArch.firstRunDone && coresDone &&
+        foldersApplied && profileApplied && shadersApplied && looksApplied
+}
 
 /**
  * The setup checklist: every row reads its state from the device, so a killed app picks up at the
@@ -73,20 +83,25 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                     profileApplied = prefs.getBoolean(KEY_PROFILE, false),
                     shadersApplied = prefs.getBoolean("shaders_applied", false),
                     looksApplied = prefs.getBoolean("looks_applied", false),
+                    manual = prefs.getBoolean(KEY_MANUAL, false),
+                    loaded = true,
+                    picks = picks(),
                 )
             }
         }
     }
 
-    fun installRetroArch() = run("Downloading RetroArch") {
-        retroArch.installStable { p ->
+    fun installRetroArch(nightly: Boolean = false) = run("Downloading RetroArch") {
+        retroArch.installStable(nightly) { p ->
             _ui.update { it.copy(progress = p, busy = if (p == null) getApplication<RetroSetupApp>().getString(R.string.retroarch_installing) else "Downloading RetroArch") }
         }
     }
 
     fun firstRun() = run("Opening RetroArch once") { retroArch.firstRun() }
 
-    fun installCores() = run("Installing cores") {
+    fun installCores() = run("Installing cores") { installCoresNow() }
+
+    private suspend fun installCoresNow() {
         cores.forEachIndexed { i, core ->
             _ui.update { it.copy(busy = "Installing ${core.name} (${i + 1}/${cores.size})", progress = i.toFloat() / cores.size) }
             retroArch.installCore(core)
@@ -94,7 +109,9 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean(KEY_CORES, true).apply()
     }
 
-    fun applyProfile() = run("Applying the profile") {
+    fun applyProfile() = run("Applying the profile") { applyProfileNow() }
+
+    private suspend fun applyProfileNow() {
         retroArch.applyConfig(BaseProfile.settings)
         prefs.edit().putBoolean(KEY_PROFILE, true).apply()
     }
@@ -104,8 +121,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun changeFolder(f: Folders) = _ui.update { it.copy(folders = f, foldersApplied = false) }
 
-    fun applyFolders() = run("Creating your folders") {
-        val f = _ui.value.folders ?: return@run
+    fun applyFolders() = run("Creating your folders") { applyFoldersNow() }
+
+    private suspend fun applyFoldersNow() {
+        val f = _ui.value.folders ?: return
         retroArch.createFolders(f.toCreate())
         retroArch.applyConfig(f.retroArchKeys())
         prefs.edit().putString("roms", f.roms).putString("bios", f.bios).putString("saves", f.saves)
@@ -116,6 +135,44 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         val roms = prefs.getString("roms", null) ?: return null
         return Folders(roms, prefs.getString("bios", "")!!, prefs.getString("saves", "")!!, prefs.getString("states", "")!!)
     }
+
+    fun chooseManually() {
+        prefs.edit().putBoolean(KEY_MANUAL, true).apply()
+        _ui.update { it.copy(manual = true) }
+    }
+
+    /**
+     * The Recommended setup: every unfinished step in order, with this device's picks (SD card
+     * when there is one, filters by chip power, default looks). Controls and BIOS need the user,
+     * so the "We picked" card sends them there after. [shaders] and [looks] come from the extras
+     * screen, which owns those choices.
+     */
+    fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run("Setting up") {
+        check(_ui.value.access.hasShell) { "system access is needed first (see the first row)" }
+        fun step(label: String, p: Float? = null) = _ui.update { it.copy(busy = label, progress = p) }
+        var ra = retroArch.probe()
+        if (ra.version == null) {
+            retroArch.installStable { p -> step(if (p == null) getApplication<RetroSetupApp>().getString(R.string.retroarch_installing) else "Downloading RetroArch", p) }
+            ra = retroArch.probe()
+        }
+        if (!ra.firstRunDone) { step("Opening RetroArch once"); retroArch.firstRun() }
+        if (!prefs.getBoolean(KEY_CORES, false)) installCoresNow()
+        if (!prefs.getBoolean(KEY_FOLDERS, false)) { step("Creating your folders"); applyFoldersNow() }
+        if (!prefs.getBoolean(KEY_PROFILE, false)) { step("Applying the recommended settings"); applyProfileNow() }
+        if (!prefs.getBoolean("shaders_applied", false)) shaders { label, p -> step(label, p) }
+        if (!prefs.getBoolean("looks_applied", false)) { step("Applying the looks"); looks() }
+    }
+
+    private fun picks(): List<String> =
+        listOfNotNull(
+            "${cores.size} cores picked for a ${tier.name.lowercase()}-power chip",
+            prefs.getString("roms", null)?.let { "Games in $it" },
+            prefs.getString("shader_style", null)?.let { st ->
+                // Best falls back to Light on weak chips (ShaderPlan.pick).
+                if (st == "BEST" && tier == com.brumeh.retrosetup.retroarch.Tier.LOW) "Screen filters: light (best for this chip)" else "Screen filters: ${st.lowercase()}"
+            },
+            prefs.getString("menu_driver", null)?.let { "Menu: ${it.lowercase().replaceFirstChar(Char::uppercase)}, ${prefs.getString("aspect", "ORIGINAL")!!.lowercase()} screen shape" },
+        )
 
     fun restoreConfig() = run("Restoring your config") {
         retroArch.restoreConfig()
@@ -143,5 +200,6 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_CORES = "cores_installed"
         const val KEY_FOLDERS = "folders_applied"
         const val KEY_PROFILE = "profile_applied"
+        const val KEY_MANUAL = "setup_manual"
     }
 }

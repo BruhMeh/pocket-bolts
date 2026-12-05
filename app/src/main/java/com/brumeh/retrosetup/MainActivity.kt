@@ -44,7 +44,9 @@ class MainActivity : ComponentActivity() {
                         setup.refresh()
                     }
                     when (screen) {
-                        Screen.SETUP -> SetupScreen(setup, onOpen = { screen = it })
+                        Screen.SETUP -> SetupScreen(setup, onOpen = { screen = it }, onRecommended = {
+                            setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() }
+                        })
                         Screen.FOLDERS -> FoldersScreen(setup)
                         Screen.CONTROLS -> ControlsScreen(controls)
                         Screen.SHADERS -> com.brumeh.retrosetup.ui.ShadersScreen(extras)

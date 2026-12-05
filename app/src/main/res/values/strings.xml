@@ -21,6 +21,7 @@
 
     <string name="step_retroarch">RetroArch</string>
     <string name="retroarch_missing">Not installed. We install the stable build from libretro.</string>
+    <string name="retroarch_nightly">Nightly</string>
     <string name="retroarch_play_store">The Play Store build is installed. It cannot take cores from this app: install the libretro build next to it.</string>
     <string name="retroarch_installed">Version %1$s</string>
     <string name="retroarch_no_sideload">Version %1$s. This build cannot take cores without root: use the stable build.</string>
@@ -53,6 +54,18 @@
     <string name="shaders_detail">LCD looks for handhelds, CRT looks for consoles, picked for this screen.</string>
     <string name="step_bios">BIOS</string>
     <string name="bios_detail">Check which BIOS files you have and put them where the cores look.</string>
+    <string name="recommended_title">Recommended for this device</string>
+    <string name="recommended_detail">Installs RetroArch and the cores that suit this chip, makes your game folders (on the SD card when there is one), and turns on the settings, screen filters and looks we recommend. You can change any of it after.</string>
+    <string name="recommended_needs_access">Give system access first (first row below).</string>
+    <string name="recommended_go">Set up everything</string>
+    <string name="recommended_manual">I\'ll choose each step</string>
+    <string name="picked_title">We picked these for you. Change any?</string>
+    <string name="picked_controls">Next: map your controls</string>
+    <string name="step_report">Your device is missing something?</string>
+    <string name="report_detail_known">Share a report with what this device has, so we can fix it.</string>
+    <string name="report_detail_unknown">This device is not in our list yet. A report tells us what it has, so we can add it.</string>
+    <string name="report_share">Share a report</string>
+    <string name="report_saved">Report saved to %1$s</string>
     <string name="step_backup">Share or back up</string>
     <string name="backup_detail">Save your setup to a file, or load one from a friend or another device.</string>
     <string name="step_looks">Looks</string>

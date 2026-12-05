@@ -54,11 +54,14 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         return s.copy(firstRunDone = "cfg" in r.output, hasBackup = "bak" in r.output)
     }
 
-    /** Downloads the newest stable APK from the buildbot and installs it. */
-    suspend fun installStable(onProgress: (Float?) -> Unit) = withContext(Dispatchers.IO) {
-        val version = latestStable(Apk.get(STABLE_INDEX)) ?: error("no stable version on the buildbot")
+    /**
+     * Downloads the newest stable APK from the buildbot and installs it; [nightly] takes the
+     * nightly build instead, which no longer accepts cores without root (no CoreSideloadActivity).
+     */
+    suspend fun installStable(nightly: Boolean = false, onProgress: (Float?) -> Unit) = withContext(Dispatchers.IO) {
+        val version = if (nightly) null else latestStable(Apk.get(STABLE_INDEX)) ?: error("no stable version on the buildbot")
         val apk = File(staging, "RetroArch_aarch64.apk")
-        Apk.download("https://buildbot.libretro.com/stable/$version/android/RetroArch_aarch64.apk", apk, onProgress)
+        Apk.download(version?.let { "https://buildbot.libretro.com/stable/$it/android/RetroArch_aarch64.apk" } ?: NIGHTLY_APK, apk, onProgress)
         onProgress(null)
         // pm reads the file as system_server: /data/local/tmp is the place it can always open.
         // Play Protect may show "Unsafe app blocked" here (targetSdk 30): pm waits for the user.
@@ -69,7 +72,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         )
         apk.delete()
         // pm can outlive our timeout while Play Protect waits for the user: trust the package, not pm's output.
-        check(r.output.contains("Success") || state().version?.startsWith(version) == true) {
+        check(r.output.contains("Success") || (version != null && state().version?.startsWith(version) == true)) {
             if (r.timedOut) "the install was not confirmed in time" else r.output.ifBlank { "pm install failed" }.takeLast(300)
         }
     }
@@ -299,6 +302,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         const val BACKUP = "$CFG.before-retrosetup"
         private const val SNAPSHOT = "$CFG.before-import"
         private const val TMP = "/data/local/tmp"
+        private const val NIGHTLY_APK = "https://buildbot.libretro.com/nightly/android/RetroArch_aarch64.apk"
         private const val STABLE_INDEX = "https://buildbot.libretro.com/stable/"
         private const val AUTOCONFIG_ZIP = "https://buildbot.libretro.com/assets/frontend/autoconfig.zip"
         const val AUTOCONFIG_DIR = "/storage/emulated/0/RetroArch/autoconfig"

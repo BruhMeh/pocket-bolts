@@ -106,8 +106,13 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun applyShaders() = run("Installing shaders") {
-        if (!installer.packsInstalled()) installer.installPacks { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
-        _ui.update { it.copy(busy = "Writing presets", progress = null) }
+        applyShadersNow { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
+    }
+
+    /** The filters on screen, without the busy wrapper: the Recommended setup calls it too. */
+    suspend fun applyShadersNow(onProgress: (String, Float?) -> Unit) {
+        if (!installer.packsInstalled()) installer.installPacks(onProgress)
+        onProgress("Writing presets", null)
         val u = _ui.value
         installer.apply(u.choice, tier)
         prefs.edit().putString(KEY_STYLE, u.style.name).putBoolean(KEY_SHADERS, true).apply {
@@ -125,7 +130,9 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     fun nextMenuTheme() = _ui.update { it.copy(menuTheme = it.menu.nextTheme(it.menuTheme), looksApplied = false) }
 
     /** Aspect and menu go to retroarch.cfg; the palette to the Game Boy folder's core options. */
-    fun applyLooks() = run("Applying") {
+    fun applyLooks() = run("Applying") { applyLooksNow() }
+
+    suspend fun applyLooksNow() {
         val u = _ui.value
         retroArch.grantOwnStorage()
         val core = Catalog.systems.first { it.id == "gb" }.coreFor(tier)
