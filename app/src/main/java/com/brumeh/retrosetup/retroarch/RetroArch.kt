@@ -1,6 +1,9 @@
 package com.brumeh.retrosetup.retroarch
 
 import android.content.Context
+import com.brumeh.retrosetup.controls.PadMapping
+import com.brumeh.retrosetup.controls.sameDevice
+import com.brumeh.retrosetup.folders.Folders
 import com.brumeh.retrosetup.shell.Apk
 import com.brumeh.retrosetup.shell.Privilege
 import com.brumeh.retrosetup.shell.ShellManager
@@ -122,6 +125,45 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         check(r.ok) { r.output.takeLast(200) }
     }
 
+    /** Creates the game, BIOS, saves and states folders (uid shell can write SD cards, we cannot). */
+    suspend fun createFolders(folders: Folders) {
+        val r = shell.exec(Privilege.SHELL, "mkdir -p " + folders.toCreate().joinToString(" ") { sq(it) })
+        check(r.ok) { r.output.takeLast(200) }
+    }
+
+    /**
+     * Puts the official Android controller profiles plus ours for [mapping] in a folder on shared
+     * storage and returns the cfg keys that point RetroArch at it. The default folder is inside
+     * RetroArch's private data, which uid shell cannot write. Official profiles of the same pad are
+     * left out so ours always wins.
+     */
+    suspend fun installAutoconfig(mapping: PadMapping): Map<String, String> {
+        val dir = File(staging, "autoconfig/android")
+        withContext(Dispatchers.IO) {
+            dir.parentFile!!.deleteRecursively()
+            dir.mkdirs()
+            val zip = File(staging, "autoconfig.zip")
+            Apk.download(AUTOCONFIG_ZIP, zip) {}
+            ZipInputStream(zip.inputStream()).use { z ->
+                generateSequence { z.nextEntry }
+                    .filter { it.name.startsWith("android/") && it.name.endsWith(".cfg") }
+                    .forEach { e ->
+                        val text = z.readBytes().decodeToString()
+                        if (!sameDevice(text, mapping)) File(dir, e.name.substringAfter('/')).writeText(text)
+                    }
+            }
+            zip.delete()
+            File(dir, mapping.fileName()).writeText(mapping.autoconfig())
+        }
+        val r = shell.exec(
+            Privilege.SHELL,
+            "rm -rf $AUTOCONFIG_DIR/android && mkdir -p $AUTOCONFIG_DIR && cp -r ${sq(dir.path)} $AUTOCONFIG_DIR/",
+        )
+        dir.parentFile!!.deleteRecursively()
+        check(r.ok) { r.output.takeLast(200) }
+        return mapOf("joypad_autoconfig_dir" to AUTOCONFIG_DIR) + mapping.hotkeys()
+    }
+
     /** Puts back the retroarch.cfg the user had before our first change. */
     suspend fun restoreConfig() {
         stop()
@@ -191,6 +233,8 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         const val BACKUP = "$CFG.before-retrosetup"
         private const val TMP = "/data/local/tmp"
         private const val STABLE_INDEX = "https://buildbot.libretro.com/stable/"
+        private const val AUTOCONFIG_ZIP = "https://buildbot.libretro.com/assets/frontend/autoconfig.zip"
+        const val AUTOCONFIG_DIR = "/storage/emulated/0/RetroArch/autoconfig"
         private const val INSTALL_TIMEOUT_MS = 600_000L
 
         /** Highest `x.y.z` linked from the buildbot's stable index page. */

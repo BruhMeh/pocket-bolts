@@ -1,0 +1,187 @@
+package com.brumeh.retrosetup.controls
+
+import android.app.Application
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.brumeh.retrosetup.RetroSetupApp
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class Pad(val id: Int, val name: String, val vendorId: Int, val productId: Int, val leftStick: Boolean, val rightStick: Boolean)
+
+data class ControlsUi(
+    val pad: Pad? = null,
+    /** The button being asked for; null when not capturing. */
+    val asking: Role? = null,
+    val step: Int = 0,
+    val steps: Int = 0,
+    /** Asking for the hotkey button itself. */
+    val askingHotkey: Boolean = false,
+    val binds: Map<Role, Bind> = emptyMap(),
+    val hotkey: Bind? = null,
+    val bottomConfirms: Boolean = true,
+    /** Roles pressed right now, for the live test. */
+    val pressed: Set<Role> = emptySet(),
+    val message: String? = null,
+    val busy: Boolean = false,
+    val saved: Boolean = false,
+)
+
+/**
+ * The controls step: finds the built-in pad, asks for each button by position, shows presses
+ * live and writes a RetroArch profile plus hotkeys.
+ */
+class ControlsViewModel(app: Application) : AndroidViewModel(app) {
+    private val retroArch = (app as RetroSetupApp).retroArch
+    private val prefs = app.getSharedPreferences("setup", 0)
+
+    private val _ui = MutableStateFlow(ControlsUi(saved = prefs.getBoolean(KEY_SAVED, false)))
+    val ui: StateFlow<ControlsUi> = _ui.asStateFlow()
+
+    private var capture: Capture? = null
+    private var hat = 0f to 0f
+
+    val capturing get() = capture != null || _ui.value.askingHotkey
+
+    fun detect() {
+        _ui.update { it.copy(pad = findPad()) }
+    }
+
+    fun start() {
+        val pad = _ui.value.pad ?: findPad() ?: return
+        capture = Capture(Capture.rolesFor(pad.leftStick, pad.rightStick))
+        publish(message = null)
+    }
+
+    fun skip() {
+        capture?.skip()
+        publish()
+    }
+
+    fun back() {
+        capture?.back()
+        publish()
+    }
+
+    fun cancel() {
+        capture = null
+        _ui.update { it.copy(asking = null, askingHotkey = false, message = null) }
+    }
+
+    /** Hotkey is Select unless the user picks another button (AYANEO / Home key, for example). */
+    fun askHotkey() = _ui.update { it.copy(askingHotkey = true, message = null) }
+
+    fun useSelectAsHotkey() = _ui.update { it.copy(hotkey = null) }
+
+    fun setBottomConfirms(on: Boolean) = _ui.update { it.copy(bottomConfirms = on) }
+
+    /** Key events from the activity. Returns true when consumed (while capturing). */
+    fun onKey(e: KeyEvent): Boolean {
+        if (!fromPad(e.deviceId)) return false
+        val bind = Bind.key(e.keyCode)
+        val role = _ui.value.binds.entries.firstOrNull { it.value == bind }?.key
+        if (role != null) _ui.update { u -> u.copy(pressed = if (e.action == KeyEvent.ACTION_DOWN) u.pressed + role else u.pressed - role) }
+        if (!capturing) return false
+        if (e.action != KeyEvent.ACTION_DOWN || e.repeatCount > 0) return true
+        if (_ui.value.askingHotkey) {
+            _ui.update { it.copy(hotkey = bind, askingHotkey = false) }
+            return true
+        }
+        val c = capture ?: return true
+        feed(c.onKey(e.keyCode))
+        return true
+    }
+
+    fun onMotion(e: MotionEvent): Boolean {
+        if (!fromPad(e.deviceId)) return false
+        val x = e.getAxisValue(MotionEvent.AXIS_HAT_X)
+        val y = e.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        livePresses(e, x, y)
+        val c = capture ?: return capturing
+        if ((x to y) != hat) {
+            hat = x to y
+            feed(c.onHat(x, y))
+        }
+        for (axis in Capture.TRIGGER_AXES) feed(c.onAxis(axis, e.getAxisValue(axis)))
+        return true
+    }
+
+    fun save() {
+        val u = _ui.value
+        val pad = u.pad ?: return
+        val mapping = PadMapping(pad.name, pad.vendorId, pad.productId, u.binds, pad.leftStick, pad.rightStick, u.hotkey, u.bottomConfirms)
+        _ui.update { it.copy(busy = true, message = null) }
+        viewModelScope.launch {
+            val error = runCatching { retroArch.applyConfig(retroArch.installAutoconfig(mapping)) }.exceptionOrNull()
+            if (error == null) prefs.edit().putBoolean(KEY_SAVED, true).apply()
+            _ui.update { it.copy(busy = false, saved = error == null || it.saved, message = error?.let { e -> "Could not save: ${e.message}" } ?: "Saved. RetroArch uses these buttons from now on.") }
+        }
+    }
+
+    private fun feed(result: CaptureResult) {
+        when (result) {
+            CaptureResult.RECORDED -> publish(message = null)
+            CaptureResult.DUPLICATE -> publish(message = "That button is already used. Press another one, or Skip.")
+            CaptureResult.IGNORED -> Unit
+        }
+    }
+
+    private fun publish(message: String? = _ui.value.message) {
+        val c = capture
+        if (c != null && c.done) capture = null
+        _ui.update {
+            it.copy(
+                asking = c?.current,
+                step = (c?.index ?: 0) + 1,
+                steps = c?.roles?.size ?: 0,
+                binds = c?.binds?.toMap() ?: it.binds,
+                message = message,
+            )
+        }
+    }
+
+    private fun livePresses(e: MotionEvent, x: Float, y: Float) {
+        val binds = _ui.value.binds
+        val on = buildSet {
+            for ((role, bind) in binds) {
+                val v = bind.value
+                val active = when {
+                    v == "h0up" -> y < -0.5f
+                    v == "h0down" -> y > 0.5f
+                    v == "h0left" -> x < -0.5f
+                    v == "h0right" -> x > 0.5f
+                    bind.isAxis -> AXIS_OF[v.drop(1).toInt()]?.let { e.getAxisValue(it) > 0.5f } ?: false
+                    else -> role in _ui.value.pressed
+                }
+                if (active) add(role)
+            }
+        }
+        _ui.update { it.copy(pressed = on) }
+    }
+
+    private fun fromPad(deviceId: Int) = deviceId == _ui.value.pad?.id
+
+    /** The built-in controller: the first gamepad that is not a virtual device. */
+    private fun findPad(): Pad? = InputDevice.getDeviceIds().asSequence()
+        .mapNotNull { InputDevice.getDevice(it) }
+        .filter { !it.isVirtual && it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD }
+        .sortedByDescending { it.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK }
+        .firstOrNull()
+        ?.let { d ->
+            fun has(axis: Int) = d.getMotionRange(axis, InputDevice.SOURCE_JOYSTICK) != null
+            Pad(d.id, d.name, d.vendorId, d.productId, has(MotionEvent.AXIS_X) && has(MotionEvent.AXIS_Y), has(MotionEvent.AXIS_Z) && has(MotionEvent.AXIS_RZ))
+        }
+
+    private companion object {
+        const val KEY_SAVED = "controls_saved"
+
+        /** RetroArch axis index → Android axis, for the live test. */
+        val AXIS_OF = mapOf(0 to 0, 1 to 1, 2 to 11, 3 to 14, 6 to 17, 7 to 18, 8 to 23, 9 to 22)
+    }
+}

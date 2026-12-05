@@ -38,8 +38,15 @@
     <string name="cores_reinstall">Install again</string>
 
     <string name="step_profile">Recommended settings</string>
-    <string name="profile_todo">Vulkan, integer scale, run-ahead, rewind, auto save states and hotkeys. Your current config is kept as a backup.</string>
+    <string name="profile_todo">Vulkan, integer scale, run-ahead, rewind and auto save states. Your current config is kept as a backup.</string>
     <string name="profile_applied">Applied. Your previous config is kept as a backup.</string>
     <string name="profile_apply">Apply</string>
     <string name="profile_restore">Restore my config</string>
+
+    <string name="open">Open</string>
+    <string name="step_folders">Folders</string>
+    <string name="folders_detail">ROMs, BIOS, Saves and States in %1$s</string>
+    <string name="step_controls">Controls</string>
+    <string name="controls_todo">Map your buttons once for every core, and set the hotkeys.</string>
+    <string name="controls_done">Mapped. Hotkeys set.</string>
 </resources>

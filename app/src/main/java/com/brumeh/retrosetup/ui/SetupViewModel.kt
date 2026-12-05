@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.brumeh.retrosetup.R
 import com.brumeh.retrosetup.RetroSetupApp
 import com.brumeh.retrosetup.device.DeviceTier
+import com.brumeh.retrosetup.folders.Folders
+import com.brumeh.retrosetup.folders.Volume
 import com.brumeh.retrosetup.retroarch.BaseProfile
 import com.brumeh.retrosetup.retroarch.Catalog
 import com.brumeh.retrosetup.retroarch.RetroArchState
@@ -24,6 +26,11 @@ data class SetupUi(
     val progress: Float? = null,
     val error: String? = null,
     val coresDone: Boolean = false,
+    val volumes: List<Volume> = emptyList(),
+    val folders: Folders? = null,
+    val foldersApplied: Boolean = false,
+    val controlsSaved: Boolean = false,
+    val profileApplied: Boolean = false,
 )
 
 /**
@@ -57,6 +64,11 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                     // shortcut: without root we cannot list RetroArch's private cores folder, so we
                     // remember our own installs; switch to QUERY_INSTALLED_CORES when stable has it.
                     coresDone = prefs.getBoolean(KEY_CORES, false),
+                    volumes = Folders.volumes(getApplication()),
+                    folders = it.folders ?: savedFolders() ?: Folders.volumes(getApplication()).lastOrNull()?.let { v -> Folders.under(v.path) },
+                    foldersApplied = prefs.getBoolean(KEY_FOLDERS, false),
+                    controlsSaved = prefs.getBoolean("controls_saved", false),
+                    profileApplied = prefs.getBoolean(KEY_PROFILE, false),
                 )
             }
         }
@@ -78,9 +90,34 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean(KEY_CORES, true).apply()
     }
 
-    fun applyProfile() = run("Applying the profile") { retroArch.applyConfig(BaseProfile.settings + BaseProfile.hotkeys) }
+    fun applyProfile() = run("Applying the profile") {
+        retroArch.applyConfig(BaseProfile.settings)
+        prefs.edit().putBoolean(KEY_PROFILE, true).apply()
+    }
 
-    fun restoreConfig() = run("Restoring your config") { retroArch.restoreConfig() }
+    /** SD card by default when there is one: that is where most people keep games. */
+    fun chooseVolume(v: Volume) = _ui.update { it.copy(folders = Folders.under(v.path), foldersApplied = false) }
+
+    fun changeFolder(f: Folders) = _ui.update { it.copy(folders = f, foldersApplied = false) }
+
+    fun applyFolders() = run("Creating your folders") {
+        val f = _ui.value.folders ?: return@run
+        retroArch.createFolders(f)
+        retroArch.applyConfig(f.retroArchKeys())
+        prefs.edit().putString("roms", f.roms).putString("bios", f.bios).putString("saves", f.saves)
+            .putString("states", f.states).putBoolean(KEY_FOLDERS, true).apply()
+    }
+
+    private fun savedFolders(): Folders? {
+        val roms = prefs.getString("roms", null) ?: return null
+        return Folders(roms, prefs.getString("bios", "")!!, prefs.getString("saves", "")!!, prefs.getString("states", "")!!)
+    }
+
+    fun restoreConfig() = run("Restoring your config") {
+        retroArch.restoreConfig()
+        // The folders and controls lived in that config: their steps are open again.
+        prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).apply()
+    }
 
     fun installShizuku() = viewModelScope.launch { (getApplication<RetroSetupApp>()).shizukuInstaller.installLatest() }
 
@@ -100,5 +137,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val KEY_CORES = "cores_installed"
+        const val KEY_FOLDERS = "folders_applied"
+        const val KEY_PROFILE = "profile_applied"
     }
 }

@@ -29,12 +29,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.retrosetup.R
+import com.brumeh.retrosetup.Screen
 import com.brumeh.retrosetup.shell.ShizukuState
 import com.brumeh.retrosetup.ui.theme.OkColor
 import com.brumeh.retrosetup.ui.theme.WarnColor
 
 @Composable
-fun SetupScreen(vm: SetupViewModel) {
+fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val ra = ui.retroArch
     val access = ui.access.hasShell
@@ -70,7 +71,7 @@ fun SetupScreen(vm: SetupViewModel) {
                     },
                     done = access,
                 ) {
-                    when (ui.access.shizuku) {
+                    if (!access) when (ui.access.shizuku) {
                         ShizukuState.NOT_INSTALLED -> Action(R.string.shizuku_install, idle, vm::installShizuku)
                         ShizukuState.NOT_RUNNING -> Action(R.string.shizuku_open, idle, vm::openShizuku)
                         ShizukuState.NO_PERMISSION -> Action(R.string.shizuku_grant, idle, vm::requestShizukuPermission)
@@ -117,9 +118,27 @@ fun SetupScreen(vm: SetupViewModel) {
             }
             item {
                 Step(
+                    stringResource(R.string.step_folders),
+                    ui.folders?.let { stringResource(R.string.folders_detail, it.roms.substringBeforeLast('/')) } ?: "",
+                    done = ui.foldersApplied,
+                ) {
+                    Action(R.string.open, idle && access, { onOpen(Screen.FOLDERS) })
+                }
+            }
+            item {
+                Step(
+                    stringResource(R.string.step_controls),
+                    stringResource(if (ui.controlsSaved) R.string.controls_done else R.string.controls_todo),
+                    done = ui.controlsSaved,
+                ) {
+                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.CONTROLS) })
+                }
+            }
+            item {
+                Step(
                     stringResource(R.string.step_profile),
-                    stringResource(if (ra.hasBackup) R.string.profile_applied else R.string.profile_todo),
-                    done = ra.hasBackup,
+                    stringResource(if (ui.profileApplied) R.string.profile_applied else R.string.profile_todo),
+                    done = ui.profileApplied,
                 ) {
                     Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
                     if (ra.hasBackup) {
