@@ -121,6 +121,12 @@ fun GamepadDrawing(asking: Role?, pressed: Set<Role>, leftStick: Boolean, rightS
             in pressed -> OkColor
             else -> idle
         }
+        // A stick lights up for its click and for any of its directions.
+        fun stickColor(side: Char, click: Role) = when {
+            asking?.side == side -> accent
+            pressed.any { it.side == side } -> OkColor
+            else -> color(click)
+        }
         val w = size.width
         val h = size.height
         drawRoundRect(outline, Offset(0f, h * 0.12f), Size(w, h * 0.88f), CornerRadius(h * 0.25f), style = Stroke(3f))
@@ -148,8 +154,8 @@ fun GamepadDrawing(asking: Role?, pressed: Set<Role>, leftStick: Boolean, rightS
         bar(color(Role.SELECT), w * 0.4f, h * 0.3f, w * 0.07f, h * 0.05f)
         bar(color(Role.START), w * 0.53f, h * 0.3f, w * 0.07f, h * 0.05f)
         // Sticks (their click is the stick).
-        if (leftStick) drawCircle(color(Role.L3), h * 0.1f, Offset(w * 0.36f, h * 0.72f))
-        if (rightStick) drawCircle(color(Role.R3), h * 0.1f, Offset(w * 0.64f, h * 0.72f))
+        if (leftStick) drawCircle(stickColor('l', Role.L3), h * 0.1f, Offset(w * 0.36f, h * 0.72f))
+        if (rightStick) drawCircle(stickColor('r', Role.R3), h * 0.1f, Offset(w * 0.64f, h * 0.72f))
     }
 }
 

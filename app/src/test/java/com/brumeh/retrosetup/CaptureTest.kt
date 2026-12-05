@@ -10,13 +10,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CaptureTest {
+    private fun Capture.tap(key: Int) = onKeyDown(key).also { onKeyUp(key) }
+
     @Test fun hatKeysAndTriggerAxesAreRecordedInOrder() {
         val c = Capture(listOf(Role.UP, Role.SOUTH, Role.L2, Role.R2))
         assertEquals(CaptureResult.RECORDED, c.onHat(0f, -1f))
-        assertEquals(CaptureResult.RECORDED, c.onKey(96))
+        c.onHat(0f, 0f)
+        assertEquals(CaptureResult.RECORDED, c.tap(96))
         assertEquals(CaptureResult.RECORDED, c.onAxis(23, 1f))   // BRAKE
-        // Still held: no new press until it comes back.
-        assertEquals(CaptureResult.IGNORED, c.onAxis(23, 0.9f))
+        assertEquals(CaptureResult.IGNORED, c.onAxis(23, 0.9f))  // still held
+        c.onAxis(23, 0f)
         assertEquals(CaptureResult.RECORDED, c.onAxis(22, 1f))   // GAS
         assertTrue(c.done)
         assertEquals(Bind("h0up"), c.binds[Role.UP])
@@ -24,25 +27,52 @@ class CaptureTest {
         assertEquals(Bind("+9"), c.binds[Role.R2])
     }
 
-    @Test fun sticksAndTriggersOutsideTriggerStepsAreIgnored() {
+    // AYANEO L2 sends BRAKE, the LTRIGGER copy Android adds and BUTTON_L2 in one press.
+    @Test fun oneTriggerPressFillsOneStep() {
+        val c = Capture(listOf(Role.L2, Role.R2, Role.L3))
+        assertEquals(CaptureResult.RECORDED, c.onAxis(17, 1f))   // LTRIGGER first in our loop
+        assertEquals(CaptureResult.IGNORED, c.onAxis(23, 1f))    // BRAKE, same press
+        assertEquals(CaptureResult.IGNORED, c.onKeyDown(104))    // BUTTON_L2, same press
+        assertEquals(Role.R2, c.current)
+        c.onKeyUp(104); c.onAxis(17, 0f); c.onAxis(23, 0f)
+        assertEquals(CaptureResult.RECORDED, c.onAxis(22, 1f))   // R2 after release
+        assertEquals(Role.L3, c.current)
+    }
+
+    @Test fun stickDirectionsUseTheirSign() {
+        val c = Capture(listOf(Role.LS_UP, Role.LS_RIGHT, Role.RS_DOWN))
+        assertEquals(CaptureResult.RECORDED, c.onAxis(1, -1f))   // Y up
+        c.onAxis(1, 0f)
+        assertEquals(CaptureResult.RECORDED, c.onAxis(0, 1f))    // X right
+        c.onAxis(0, 0f)
+        assertEquals(CaptureResult.RECORDED, c.onAxis(14, 1f))   // RZ down
+        assertEquals(Bind("-1"), c.binds[Role.LS_UP])
+        assertEquals(Bind("+0"), c.binds[Role.LS_RIGHT])
+        assertEquals(Bind("+3"), c.binds[Role.RS_DOWN])
+    }
+
+    @Test fun sticksAndTriggersOutsideTheirStepsAreIgnored() {
         val c = Capture(listOf(Role.SOUTH, Role.L2))
-        assertEquals(CaptureResult.IGNORED, c.onAxis(0, 1f))     // stick X
+        assertEquals(CaptureResult.IGNORED, c.onAxis(0, 1f))     // stick on a face step
+        c.onAxis(0, 0f)
         assertEquals(CaptureResult.IGNORED, c.onAxis(23, 1f))    // trigger on a face step
         assertEquals(Role.SOUTH, c.current)
     }
 
     @Test fun duplicatePressIsRejectedAndBackUndoes() {
         val c = Capture(listOf(Role.SOUTH, Role.EAST))
-        c.onKey(96)
-        assertEquals(CaptureResult.DUPLICATE, c.onKey(96))
+        c.tap(96)
+        assertEquals(CaptureResult.DUPLICATE, c.tap(96))
         assertEquals(Role.EAST, c.current)
         c.back()
         assertEquals(Role.SOUTH, c.current)
         assertFalse(Role.SOUTH in c.binds)
     }
 
-    @Test fun stickClicksOnlyWithSticks() {
-        assertFalse(Role.L3 in Capture.rolesFor(leftStick = false, rightStick = false))
-        assertTrue(Role.R3 in Capture.rolesFor(leftStick = true, rightStick = true))
+    @Test fun stickStepsOnlyWithSticks() {
+        val none = Capture.rolesFor(leftStick = false, rightStick = false)
+        assertFalse(Role.L3 in none || Role.LS_UP in none || Role.RS_LEFT in none)
+        val both = Capture.rolesFor(leftStick = true, rightStick = true)
+        assertTrue(Role.R3 in both && Role.LS_DOWN in both)
     }
 }

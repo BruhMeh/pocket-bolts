@@ -88,13 +88,13 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
         val role = _ui.value.binds.entries.firstOrNull { it.value == bind }?.key
         if (role != null) _ui.update { u -> u.copy(pressed = if (e.action == KeyEvent.ACTION_DOWN) u.pressed + role else u.pressed - role) }
         if (!capturing) return false
-        if (e.action != KeyEvent.ACTION_DOWN || e.repeatCount > 0) return true
+        if (e.repeatCount > 0) return true
         if (_ui.value.askingHotkey) {
-            _ui.update { it.copy(hotkey = bind, askingHotkey = false) }
+            if (e.action == KeyEvent.ACTION_DOWN) _ui.update { it.copy(hotkey = bind, askingHotkey = false) }
             return true
         }
         val c = capture ?: return true
-        feed(c.onKey(e.keyCode))
+        if (e.action == KeyEvent.ACTION_DOWN) feed(c.onKeyDown(e.keyCode)) else c.onKeyUp(e.keyCode)
         return true
     }
 
@@ -108,7 +108,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
             hat = x to y
             feed(c.onHat(x, y))
         }
-        for (axis in Capture.TRIGGER_AXES) feed(c.onAxis(axis, e.getAxisValue(axis)))
+        for (axis in AXIS_OF.values) feed(c.onAxis(axis, e.getAxisValue(axis)))
         return true
     }
 
@@ -156,7 +156,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
                     v == "h0down" -> y > 0.5f
                     v == "h0left" -> x < -0.5f
                     v == "h0right" -> x > 0.5f
-                    bind.isAxis -> AXIS_OF[v.drop(1).toInt()]?.let { e.getAxisValue(it) > 0.5f } ?: false
+                    bind.isAxis -> AXIS_OF[v.drop(1).toInt()]?.let { e.getAxisValue(it) * (if (v[0] == '-') -1 else 1) > 0.5f } ?: false
                     else -> role in _ui.value.pressed
                 }
                 if (active) add(role)

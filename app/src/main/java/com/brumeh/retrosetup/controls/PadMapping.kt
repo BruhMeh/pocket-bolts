@@ -4,7 +4,13 @@ package com.brumeh.retrosetup.controls
  * RetroPad buttons, asked by position so labels (Xbox vs Nintendo) never matter: RetroPad uses
  * SNES positions (B bottom, A right, Y left, X top).
  */
-enum class Role(val label: String, val key: String) {
+enum class Role(
+    val label: String,
+    val key: String,
+    val side: Char? = null,
+    /** Usual axis of a stick direction (X/Y left, Z/RZ right), used when the user skips it. */
+    val defaultAxis: String? = null,
+) {
     UP("D-pad up", "up"),
     DOWN("D-pad down", "down"),
     LEFT("D-pad left", "left"),
@@ -17,10 +23,22 @@ enum class Role(val label: String, val key: String) {
     R1("R1 (right shoulder)", "r"),
     L2("L2 (left trigger)", "l2"),
     R2("R2 (right trigger)", "r2"),
-    L3("Left stick click", "l3"),
-    R3("Right stick click", "r3"),
+    LS_UP("Left stick up", "l_y_minus", 'l', "-1"),
+    LS_DOWN("Left stick down", "l_y_plus", 'l', "+1"),
+    LS_LEFT("Left stick left", "l_x_minus", 'l', "-0"),
+    LS_RIGHT("Left stick right", "l_x_plus", 'l', "+0"),
+    L3("Left stick click", "l3", 'l'),
+    RS_UP("Right stick up", "r_y_minus", 'r', "-3"),
+    RS_DOWN("Right stick down", "r_y_plus", 'r', "+3"),
+    RS_LEFT("Right stick left", "r_x_minus", 'r', "-2"),
+    RS_RIGHT("Right stick right", "r_x_plus", 'r', "+2"),
+    R3("Right stick click", "r3", 'r'),
     SELECT("Select / View", "select"),
-    START("Start / Menu", "start"),
+    START("Start / Menu", "start");
+
+    val trigger get() = this == L2 || this == R2
+    /** A stick direction (not its click). */
+    val stick get() = side != null && this != L3 && this != R3
 }
 
 /**
@@ -66,15 +84,11 @@ data class PadMapping(
         for ((role, bind) in binds) {
             appendLine("input_${role.key}_${if (bind.isAxis) "axis" else "btn"} = \"${bind.value}\"")
         }
-        if (leftStick) stick("l", 0, 1)
-        if (rightStick) stick("r", 2, 3)
-    }
-
-    private fun StringBuilder.stick(side: String, x: Int, y: Int) {
-        appendLine("input_${side}_x_plus_axis = \"+$x\"")
-        appendLine("input_${side}_x_minus_axis = \"-$x\"")
-        appendLine("input_${side}_y_plus_axis = \"+$y\"")
-        appendLine("input_${side}_y_minus_axis = \"-$y\"")
+        // Stick directions the user skipped get the usual axes.
+        for (role in Role.entries) {
+            val has = (role.side == 'l' && leftStick) || (role.side == 'r' && rightStick)
+            if (role.defaultAxis != null && has && role !in binds) appendLine("input_${role.key}_axis = \"${role.defaultAxis}\"")
+        }
     }
 
     /**

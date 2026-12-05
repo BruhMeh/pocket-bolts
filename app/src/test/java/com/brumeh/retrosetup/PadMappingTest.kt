@@ -32,6 +32,16 @@ class PadMappingTest {
         assertEquals("-3", v["input_r_y_minus_axis"])
     }
 
+    @Test fun mappedStickDirectionsReplaceTheDefaults() {
+        val m = aya.copy(binds = aya.binds + mapOf(Role.LS_UP to Bind.axis(1, positive = false), Role.LS_DOWN to Bind.axis(1)))
+        val text = m.autoconfig()
+        val v = RetroArchCfg.parse(text)
+        assertEquals("-1", v["input_l_y_minus_axis"])
+        assertEquals("+1", v["input_l_y_plus_axis"])
+        assertEquals(1, Regex("input_l_y_minus_axis").findAll(text).count())
+        assertEquals("+2", v["input_r_x_plus_axis"])   // right stick not mapped: defaults
+    }
+
     @Test fun hotkeysUseAxisKeysForAnalogTriggers() {
         val h = aya.hotkeys()
         assertEquals("109", h["input_enable_hotkey_btn"])
