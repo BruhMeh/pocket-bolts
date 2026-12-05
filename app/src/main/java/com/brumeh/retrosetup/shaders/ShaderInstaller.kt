@@ -49,7 +49,7 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
         retroArch.grantOwnStorage()
         val configDir = File(retroArch.configDir())
         withContext(Dispatchers.IO) {
-            File(root, ShaderPlan.GB_PRESET).apply { parentFile!!.mkdirs() }.writeText(ShaderPlan.gbPreset())
+            writeOwnPresets()
             for ((path, preset) in ShaderPlan.files(choice, tier)) {
                 val file = File(configDir, path)
                 val ours = file.exists() && ShaderPlan.MARK in file.readText()
@@ -76,6 +76,9 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
             ),
         )
     }
+
+    /** The presets our per-system presets point at (the Game Boy look). */
+    fun writeOwnPresets() = File(root, ShaderPlan.GB_PRESET).apply { parentFile!!.mkdirs() }.writeText(ShaderPlan.gbPreset())
 
     /** Extracts [zip] into [dest]; [rename] maps or drops (null) each entry name. */
     private fun unzip(zip: File, dest: File, rename: (String) -> String?) {

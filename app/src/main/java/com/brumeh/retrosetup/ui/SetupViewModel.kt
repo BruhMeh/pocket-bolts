@@ -106,7 +106,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyFolders() = run("Creating your folders") {
         val f = _ui.value.folders ?: return@run
-        retroArch.createFolders(f)
+        retroArch.createFolders(f.toCreate())
         retroArch.applyConfig(f.retroArchKeys())
         prefs.edit().putString("roms", f.roms).putString("bios", f.bios).putString("saves", f.saves)
             .putString("states", f.states).putBoolean(KEY_FOLDERS, true).apply()

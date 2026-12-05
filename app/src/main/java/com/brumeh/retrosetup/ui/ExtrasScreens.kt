@@ -130,7 +130,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
 }
 
 @Composable
-private fun Busy(busy: String?, progress: Float?, error: String?) {
+fun Busy(busy: String?, progress: Float?, error: String?) {
     busy?.let {
         Spacer(Modifier.size(4.dp))
         Text(it)

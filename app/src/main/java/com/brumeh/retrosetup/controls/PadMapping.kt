@@ -119,8 +119,12 @@ data class PadMapping(
 }
 
 /** Matches an official autoconfig file to [mapping]'s pad, so ours is the only one that fits it. */
-fun sameDevice(cfgText: String, mapping: PadMapping): Boolean {
+fun sameDevice(cfgText: String, mapping: PadMapping): Boolean = sameDevice(cfgText, mapping.autoconfig())
+
+/** Whether two autoconfig files describe the same pad (same ids or same name). */
+fun sameDevice(cfgText: String, ours: String): Boolean {
     val v = com.brumeh.retrosetup.retroarch.RetroArchCfg.parse(cfgText)
-    val sameIds = v["input_vendor_id"] == "${mapping.vendorId}" && v["input_product_id"] == "${mapping.productId}"
-    return sameIds || v["input_device"] == mapping.deviceName
+    val o = com.brumeh.retrosetup.retroarch.RetroArchCfg.parse(ours)
+    val sameIds = o["input_vendor_id"] != null && v["input_vendor_id"] == o["input_vendor_id"] && v["input_product_id"] == o["input_product_id"]
+    return sameIds || (o["input_device"] != null && v["input_device"] == o["input_device"])
 }

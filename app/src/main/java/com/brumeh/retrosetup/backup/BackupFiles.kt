@@ -1,0 +1,236 @@
+package com.brumeh.retrosetup.backup
+
+import android.content.Context
+import android.os.Build
+import com.brumeh.retrosetup.BuildConfig
+import com.brumeh.retrosetup.folders.Folders
+import com.brumeh.retrosetup.retroarch.Catalog
+import com.brumeh.retrosetup.retroarch.RetroArch
+import com.brumeh.retrosetup.retroarch.RetroArchCfg
+import com.brumeh.retrosetup.shaders.ShaderInstaller
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import java.io.File
+import java.io.OutputStream
+import java.time.LocalDateTime
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+/** What an import changed, so it can be undone. */
+@Serializable
+private data class ImportLog(val files: List<Written> = emptyList(), val prefs: Map<String, JsonPrimitive> = emptyMap())
+
+/** A file an import wrote; [kept] = the file that was there is now `<path>.before-retrosetup`. */
+@Serializable
+private data class Written(val path: String, val kept: Boolean, val wasThere: Boolean)
+
+/** A settings file opened for import: what it holds, per section, in words. */
+data class BackupPreview(val file: File, val manifest: Manifest, val sections: Map<Section, String>)
+
+/** Writes and reads settings files (zip). Needs all-files access, which RetroArch.grantOwnStorage gives. */
+class BackupFiles(private val context: Context, private val retroArch: RetroArch, private val shaders: ShaderInstaller) {
+    private val prefs = context.getSharedPreferences("setup", 0)
+    private val logFile = File(context.filesDir, "last-import.json")
+
+    fun canUndo() = logFile.exists()
+
+    suspend fun export(out: OutputStream, full: Boolean, signIns: Boolean) {
+        retroArch.grantOwnStorage()
+        val cfg = retroArch.readConfig()
+        val values = RetroArchCfg.parse(cfg)
+        val configDir = File(retroArch.configDir())
+        val autoconfig = retroArch.ownAutoconfig()
+        withContext(Dispatchers.IO) {
+            ZipOutputStream(out.buffered()).use { z ->
+                fun put(name: String, bytes: ByteArray) {
+                    z.putNextEntry(ZipEntry(name)); z.write(bytes); z.closeEntry()
+                }
+                fun putTree(prefix: String, dir: File, keep: (File) -> Boolean) =
+                    dir.walkTopDown().filter { it.isFile && keep(it) && !it.name.endsWith(KEEP) }.forEach {
+                        put(prefix + it.relativeTo(dir).invariantSeparatorsPath, it.readBytes())
+                    }
+                val manifest = Manifest(
+                    app = BuildConfig.VERSION_NAME,
+                    device = "${Build.MANUFACTURER} ${Build.MODEL}",
+                    created = LocalDateTime.now().withNano(0).toString(),
+                    prefs = Backup.exportPrefs(prefs.all),
+                )
+                put(Backup.MANIFEST, json.encodeToString(Manifest.serializer(), manifest).toByteArray())
+                put(Backup.CFG, Backup.exportCfg(cfg, signIns).toByteArray())
+                putTree(Backup.CONFIG, configDir) { Backup.isConfigFile(it.name) }
+                autoconfig.forEach { (name, text) -> put(Backup.AUTOCONFIG + name, text.toByteArray()) }
+                if (full) {
+                    // "default" (unset) saves live next to the games: nothing of ours to take.
+                    values["savefile_directory"]?.takeIf { it.startsWith("/") }?.let { putTree(Backup.SAVES, File(it)) { true } }
+                    values["savestate_directory"]?.takeIf { it.startsWith("/") }?.let { putTree(Backup.STATES, File(it)) { true } }
+                }
+            }
+        }
+    }
+
+    suspend fun open(file: File): BackupPreview = withContext(Dispatchers.IO) {
+        ZipFile(file).use { zip ->
+            val manifest = zip.getEntry(Backup.MANIFEST)?.let { json.decodeFromString(Manifest.serializer(), zip.text(it)) }
+                ?: error("this is not a RetroSetup settings file")
+            val cfg = zip.getEntry(Backup.CFG)?.let { zip.text(it) }.orEmpty()
+            val keys = RetroArchCfg.parse(cfg)
+            val names = zip.entries().toList().filter { !it.isDirectory }.map { it.name }
+            fun count(prefix: String) = names.count { it.startsWith(prefix) }
+            val sd = sdCard()
+            val sections = buildMap {
+                keys.keys.count { Backup.sectionOf(it) == Section.SETTINGS }.takeIf { it > 0 }?.let { put(Section.SETTINGS, "$it settings") }
+                val pads = names.filter { it.startsWith(Backup.AUTOCONFIG) }
+                    .map { RetroArchCfg.parse(zip.text(zip.getEntry(it)))["input_device"] ?: it.substringAfter('/') }
+                if (pads.isNotEmpty() || keys.keys.any { Backup.sectionOf(it) == Section.CONTROLS }) {
+                    put(Section.CONTROLS, pads.joinToString().ifEmpty { "Hotkeys only" })
+                }
+                Backup.FOLDER_KEYS.mapNotNull { k -> keys[k]?.let { "${label(k)}: ${Backup.remap(it, sd)}" } }
+                    .takeIf { it.isNotEmpty() }?.let { put(Section.FOLDERS, it.joinToString("\n")) }
+                count(Backup.CONFIG).takeIf { it > 0 }?.let { put(Section.FILES, "$it files") }
+                if (count(Backup.SAVES) + count(Backup.STATES) > 0) put(Section.SAVES, "${count(Backup.SAVES)} saves, ${count(Backup.STATES)} states")
+                if (keys.keys.any { Backup.sectionOf(it) == Section.SIGN_INS }) put(Section.SIGN_INS, "RetroAchievements, netplay or cloud sync logins")
+            }
+            BackupPreview(file, manifest, sections)
+        }
+    }
+
+    /**
+     * Imports [sections] of [preview]. Files already here are kept as `<name>.before-retrosetup`
+     * and retroarch.cfg keeps its first backup, so the checklist's Restore still works.
+     * Returns notes for the user (what was skipped).
+     */
+    suspend fun import(preview: BackupPreview, sections: Set<Section>, onProgress: (String, Float?) -> Unit): List<String> {
+        val notes = mutableListOf<String>()
+        retroArch.grantOwnStorage()
+        retroArch.snapshotConfig()
+        val written = mutableListOf<Written?>()
+        val prefsBefore = Backup.exportPrefs(prefs.all)
+        val sd = sdCard()
+        // Logged even when the import stops half way, so what it did can still be undone.
+        try { ZipFile(preview.file).use { zip ->
+            val entries = zip.entries().toList().filter { !it.isDirectory }
+            val values = Backup.importValues(zip.getEntry(Backup.CFG)?.let { zip.text(it) }.orEmpty(), sections, sd).toMutableMap()
+
+            if (Section.FOLDERS in sections) {
+                val roms = values["rgui_browser_directory"]
+                val dirs = listOfNotNull(values["system_directory"], values["savefile_directory"], values["savestate_directory"]) +
+                    (roms?.let { r -> Catalog.systems.map { "$r/${it.id}" }.distinct() } ?: emptyList())
+                if (dirs.isNotEmpty()) retroArch.createFolders(dirs)
+            }
+            if (Section.CONTROLS in sections) {
+                val pads = entries.filter { it.name.startsWith(Backup.AUTOCONFIG) }
+                    .associate { it.name.substringAfter('/') to zip.text(it) }
+                if (pads.isNotEmpty()) {
+                    onProgress("Installing controller profiles", null)
+                    values += retroArch.installAutoconfig(pads)
+                }
+            }
+            if (values.isNotEmpty()) retroArch.applyConfig(values)
+
+            if (Section.FILES in sections) {
+                val configDir = File(retroArch.configDir())
+                val files = entries.filter { it.name.startsWith(Backup.CONFIG) }
+                withContext(Dispatchers.IO) {
+                    files.forEach { written += writeKeeping(configDir, it.name.removePrefix(Backup.CONFIG), zip.bytes(it)) }
+                }
+                val needsPacks = files.any { it.name.endsWith(".slangp") && "shaders_slang" in zip.text(it) }
+                if (needsPacks && !shaders.packsInstalled()) shaders.installPacks(onProgress)
+                withContext(Dispatchers.IO) { shaders.writeOwnPresets() }
+            }
+            if (Section.SAVES in sections) {
+                for ((prefix, key) in listOf(Backup.SAVES to "savefile_directory", Backup.STATES to "savestate_directory")) {
+                    val part = entries.filter { it.name.startsWith(prefix) }
+                    if (part.isEmpty()) continue
+                    val dir = retroArch.cfgPath(key)
+                    if (dir == null) {
+                        notes += "${label(key)} skipped: set up the folders first."
+                        continue
+                    }
+                    onProgress("Copying ${label(key).lowercase()}", null)
+                    withContext(Dispatchers.IO) { part.forEach { written += writeKeeping(File(dir), it.name.removePrefix(prefix), zip.bytes(it)) } }
+                }
+            }
+            putPrefs(Backup.importPrefs(preview.manifest.prefs, sections, sd))
+        } } finally {
+            withContext(Dispatchers.IO) {
+                logFile.writeText(json.encodeToString(ImportLog.serializer(), ImportLog(written.filterNotNull(), prefsBefore)))
+            }
+        }
+        return notes
+    }
+
+    /**
+     * Puts back what the last import changed: retroarch.cfg, the files it wrote (the user's own
+     * come back from `.before-retrosetup`, new ones go) and this app's choices. Controller
+     * profiles stay in their folder: the restored cfg no longer points at it unless it did before.
+     */
+    suspend fun undoLastImport() {
+        retroArch.grantOwnStorage()
+        val log = json.decodeFromString(ImportLog.serializer(), logFile.readText())
+        withContext(Dispatchers.IO) {
+            for (w in log.files) {
+                val f = File(w.path)
+                when {
+                    w.kept -> { f.delete(); File(w.path + KEEP).renameTo(f) }
+                    !w.wasThere -> f.delete()
+                    // Overwritten while an older copy already held the .before-retrosetup name: left as is.
+                }
+            }
+        }
+        retroArch.restoreSnapshot()
+        prefs.edit().apply { prefs.all.keys.filter { Backup.prefSection(it) != null }.forEach { remove(it) } }.apply()
+        putPrefs(log.prefs)
+        logFile.delete()
+    }
+
+    private fun putPrefs(values: Map<String, JsonPrimitive>) = prefs.edit().apply {
+        values.forEach { (k, v) ->
+            when {
+                v.isString -> putString(k, v.content)
+                v.content == "true" || v.content == "false" -> putBoolean(k, v.content.toBoolean())
+                else -> v.content.toIntOrNull()?.let { putInt(k, it) }
+            }
+        }
+    }.apply()
+
+    /**
+     * Writes [bytes] to [dir]/[path], keeping a different file already there as
+     * `<name>.before-retrosetup`. Null when nothing was written.
+     */
+    private fun writeKeeping(dir: File, path: String, bytes: ByteArray): Written? {
+        val out = File(dir, path)
+        // Zip slip: never write outside dir.
+        if (!out.canonicalPath.startsWith(dir.canonicalPath + File.separator)) return null
+        val wasThere = out.exists()
+        var kept = false
+        if (wasThere) {
+            if (out.readBytes().contentEquals(bytes)) return null
+            val keep = File(out.path + KEEP)
+            if (!keep.exists()) kept = out.renameTo(keep)
+        }
+        out.parentFile!!.mkdirs()
+        out.writeBytes(bytes)
+        return Written(out.path, kept, wasThere)
+    }
+
+    private fun sdCard() = Folders.volumes(context).firstOrNull { it.removable }?.path
+
+    private fun label(key: String) = when (key) {
+        "system_directory" -> "BIOS"
+        "savefile_directory" -> "Saves"
+        "savestate_directory" -> "States"
+        else -> "Games"
+    }
+
+    private fun ZipFile.bytes(e: ZipEntry) = getInputStream(e).use { it.readBytes() }
+    private fun ZipFile.text(e: ZipEntry) = bytes(e).decodeToString()
+
+    private companion object {
+        const val KEEP = ".before-retrosetup"
+        val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+    }
+}

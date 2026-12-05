@@ -53,6 +53,8 @@
     <string name="shaders_detail">LCD looks for handhelds, CRT looks for consoles, picked for this screen.</string>
     <string name="step_bios">BIOS</string>
     <string name="bios_detail">Check which BIOS files you have and put them where the cores look.</string>
+    <string name="step_backup">Share or back up</string>
+    <string name="backup_detail">Save your setup to a file, or load one from a friend or another device.</string>
     <string name="step_looks">Looks</string>
     <string name="looks_detail">Screen shape, Game Boy colours and the RetroArch menu theme.</string>
 </resources>

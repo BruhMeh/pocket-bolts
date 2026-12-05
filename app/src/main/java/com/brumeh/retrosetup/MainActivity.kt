@@ -22,12 +22,13 @@ import com.brumeh.retrosetup.ui.SetupScreen
 import com.brumeh.retrosetup.ui.SetupViewModel
 import com.brumeh.retrosetup.ui.theme.RetroSetupTheme
 
-enum class Screen { SETUP, FOLDERS, CONTROLS, SHADERS, BIOS, LOOKS }
+enum class Screen { SETUP, FOLDERS, CONTROLS, SHADERS, BIOS, LOOKS, BACKUP }
 
 class MainActivity : ComponentActivity() {
     private val setup: SetupViewModel by viewModels()
     private val controls: ControlsViewModel by viewModels()
     private val extras: com.brumeh.retrosetup.ui.ExtrasViewModel by viewModels()
+    private val backup: com.brumeh.retrosetup.backup.BackupViewModel by viewModels()
     private var screen by mutableStateOf(Screen.SETUP)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
                     BackHandler(screen != Screen.SETUP) {
                         controls.cancel()
+                        if (screen == Screen.BACKUP) extras.reload()
                         screen = Screen.SETUP
                         setup.refresh()
                     }
@@ -48,6 +50,7 @@ class MainActivity : ComponentActivity() {
                         Screen.SHADERS -> com.brumeh.retrosetup.ui.ShadersScreen(extras)
                         Screen.BIOS -> com.brumeh.retrosetup.ui.BiosScreen(extras)
                         Screen.LOOKS -> com.brumeh.retrosetup.ui.LooksScreen(extras)
+                        Screen.BACKUP -> com.brumeh.retrosetup.backup.BackupScreen(backup)
                     }
                 }
             }

@@ -1,0 +1,125 @@
+package com.brumeh.retrosetup.backup
+
+import com.brumeh.retrosetup.controls.Bind
+import com.brumeh.retrosetup.controls.PadMapping
+import com.brumeh.retrosetup.controls.Role
+import com.brumeh.retrosetup.folders.Folders
+import com.brumeh.retrosetup.looks.Aspect
+import com.brumeh.retrosetup.looks.MenuDriver
+import com.brumeh.retrosetup.retroarch.BaseProfile
+import com.brumeh.retrosetup.retroarch.RetroArchCfg
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
+
+/** Parts of a settings file; the user picks which ones to import. */
+enum class Section(val label: String) {
+    SETTINGS("RetroArch settings"),
+    CONTROLS("Controller profiles and hotkeys"),
+    FOLDERS("Folders"),
+    FILES("Core options, remaps and screen filters"),
+    SAVES("Saves and states"),
+    SIGN_INS("Sign-ins"),
+}
+
+@Serializable
+data class Manifest(
+    val format: Int = 1,
+    val app: String,
+    val device: String,
+    val created: String,
+    /** This app's own choices (filter style, palette…), so its screens show what was imported. */
+    val prefs: Map<String, JsonPrimitive> = emptyMap(),
+)
+
+/**
+ * What a settings file holds and how it lands on another device. Only the retroarch.cfg keys this
+ * app manages travel (plus sign-ins when asked): the rest of a cfg is tied to its device. Never
+ * games or BIOS.
+ */
+object Backup {
+    const val MANIFEST = "manifest.json"
+    const val CFG = "retroarch.cfg"
+    const val CONFIG = "config/"
+    const val AUTOCONFIG = "autoconfig/"
+    const val SAVES = "saves/"
+    const val STATES = "states/"
+    private const val INTERNAL = "/storage/emulated/0"
+
+    /** Logins: anyone holding them can sign in as the user. */
+    val SIGN_IN_KEYS = setOf(
+        "cheevos_username", "cheevos_password", "cheevos_token",
+        "netplay_nickname", "netplay_password", "netplay_spectate_password",
+        "webdav_url", "webdav_username", "webdav_password",
+    )
+
+    val FOLDER_KEYS = Folders("", "", "", "").retroArchKeys().keys
+
+    /** Hotkeys hold the source pad's button codes, so they travel with its profile. */
+    val CONTROL_KEYS = PadMapping("", 0, 0, Role.entries.associateWith { Bind.key(0) }, true, true).hotkeys().keys +
+        "joypad_autoconfig_dir"
+
+    val SETTING_KEYS = BaseProfile.settings.keys + Aspect.entries.flatMap { it.cfg().keys } +
+        MenuDriver.entries.flatMap { listOf("menu_driver", it.themeKey) } +
+        listOf("video_shader_dir", "video_shader_enable", "auto_shaders_enable") - CONTROL_KEYS
+
+    fun sectionOf(key: String): Section? = when (key) {
+        in CONTROL_KEYS -> Section.CONTROLS
+        in FOLDER_KEYS -> Section.FOLDERS
+        in SIGN_IN_KEYS -> Section.SIGN_INS
+        in SETTING_KEYS -> Section.SETTINGS
+        else -> null
+    }
+
+    /** The part of [cfg] that travels; empty values are left out so they never wipe a login. */
+    fun exportCfg(cfg: String, signIns: Boolean): String =
+        RetroArchCfg.merge(
+            "",
+            RetroArchCfg.parse(cfg).filter { (k, v) ->
+                val s = sectionOf(k)
+                v.isNotEmpty() && s != null && (s != Section.SIGN_INS || signIns)
+            },
+        )
+
+    /** Keys of an exported cfg for the chosen [sections], with folders moved to this device. */
+    fun importValues(cfgText: String, sections: Set<Section>, sd: String?): Map<String, String> =
+        RetroArchCfg.parse(cfgText)
+            .filterKeys { sectionOf(it) in sections }
+            .mapValues { (k, v) -> if (k in FOLDER_KEYS) remap(v, sd) else v }
+
+    /** Which section each app pref belongs to; null = not exported (device facts like cores_installed). */
+    fun prefSection(key: String): Section? = when {
+        key in setOf("aspect", "gb_palette", "menu_driver", "menu_theme", "profile_applied", "looks_applied") -> Section.SETTINGS
+        key == "shaders_applied" || key.startsWith("shader_") -> Section.FILES
+        key == "controls_saved" -> Section.CONTROLS
+        key in setOf("roms", "bios", "saves", "states", "folders_applied") -> Section.FOLDERS
+        else -> null
+    }
+
+    fun exportPrefs(all: Map<String, *>): Map<String, JsonPrimitive> =
+        all.filterKeys { prefSection(it) != null }.mapNotNull { (k, v) ->
+            when (v) {
+                is String -> k to JsonPrimitive(v)
+                is Boolean -> k to JsonPrimitive(v)
+                is Int -> k to JsonPrimitive(v)
+                else -> null
+            }
+        }.toMap()
+
+    fun importPrefs(prefs: Map<String, JsonPrimitive>, sections: Set<Section>, sd: String?): Map<String, JsonPrimitive> =
+        prefs.filterKeys { prefSection(it) in sections }.mapValues { (k, v) ->
+            if (prefSection(k) == Section.FOLDERS && v.isString) JsonPrimitive(remap(v.content, sd)) else v
+        }
+
+    /**
+     * A folder of the source device on this one: SD card paths go to this device's SD card (or
+     * internal storage when it has none); internal storage paths stay as they are.
+     */
+    fun remap(path: String, sd: String?): String {
+        val m = Regex("^/storage/[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}(/.*)?$").find(path) ?: return path
+        return (sd ?: INTERNAL) + m.groupValues[1]
+    }
+
+    /** Files of RetroArch's config folder worth sharing: core options, overrides, remaps, presets. */
+    fun isConfigFile(name: String) =
+        name.substringAfterLast('.') in setOf("opt", "cfg", "rmp", "slangp", "glslp")
+}

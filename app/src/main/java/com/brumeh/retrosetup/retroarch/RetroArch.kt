@@ -3,7 +3,6 @@ package com.brumeh.retrosetup.retroarch
 import android.content.Context
 import com.brumeh.retrosetup.controls.PadMapping
 import com.brumeh.retrosetup.controls.sameDevice
-import com.brumeh.retrosetup.folders.Folders
 import com.brumeh.retrosetup.shell.Apk
 import com.brumeh.retrosetup.shell.Privilege
 import com.brumeh.retrosetup.shell.ShellManager
@@ -115,9 +114,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** Merges [values] into retroarch.cfg; the first change keeps the original as [BACKUP]. */
     suspend fun applyConfig(values: Map<String, String>) {
         stop()
-        val current = shell.exec(Privilege.SHELL, "cat ${sq(CFG)}")
-        check(current.ok) { "cannot read retroarch.cfg: ${current.output.takeLast(200)}" }
-        val merged = RetroArchCfg.merge(current.output, values)
+        val merged = RetroArchCfg.merge(readConfig(), values)
         val tmp = File(staging, "retroarch.cfg")
         withContext(Dispatchers.IO) { tmp.writeText(merged) }
         val r = shell.exec(Privilege.SHELL, "[ -f ${sq(BACKUP)} ] || cp ${sq(CFG)} ${sq(BACKUP)}; cp ${sq(tmp.path)} ${sq(CFG)}")
@@ -144,23 +141,38 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
 
     /** An absolute folder from retroarch.cfg, null when unset ("default") or unreadable. */
     suspend fun cfgPath(key: String): String? =
-        RetroArchCfg.parse(shell.exec(Privilege.SHELL, "cat ${sq(CFG)}").output)[key]?.takeIf { it.startsWith("/") }
+        RetroArchCfg.parse(runCatching { readConfig() }.getOrDefault(""))[key]?.takeIf { it.startsWith("/") }
+
+    /** retroarch.cfg as text, through the shell. */
+    suspend fun readConfig(): String {
+        val r = shell.exec(Privilege.SHELL, "cat ${sq(CFG)}")
+        check(r.ok) { "cannot read retroarch.cfg: ${r.output.takeLast(200)}" }
+        return r.output
+    }
 
     /** Creates the game, BIOS, saves and states folders (uid shell can write SD cards, we cannot). */
-    suspend fun createFolders(folders: Folders) {
-        val r = shell.exec(Privilege.SHELL, "mkdir -p " + folders.toCreate().joinToString(" ") { sq(it) })
+    suspend fun createFolders(paths: List<String>) {
+        val r = shell.exec(Privilege.SHELL, "mkdir -p " + paths.joinToString(" ") { sq(it) })
         check(r.ok) { r.output.takeLast(200) }
     }
 
     /**
      * Puts the official Android controller profiles plus ours for [mapping] in a folder on shared
-     * storage and returns the cfg keys that point RetroArch at it. The default folder is inside
-     * RetroArch's private data, which uid shell cannot write. Official profiles of the same pad are
-     * left out so ours always wins.
+     * storage and returns the cfg keys that point RetroArch at it (and the hotkeys).
      */
-    suspend fun installAutoconfig(mapping: PadMapping): Map<String, String> {
+    suspend fun installAutoconfig(mapping: PadMapping): Map<String, String> =
+        installAutoconfig(mapOf(mapping.fileName() to mapping.autoconfig())) + mapping.hotkeys()
+
+    /**
+     * Same, for any set of our own profiles (file name to text). The default folder is inside
+     * RetroArch's private data, which uid shell cannot write. Our profiles already there are kept
+     * unless [ours] replaces them, and official profiles of the same pads are left out so ours win.
+     */
+    suspend fun installAutoconfig(ours: Map<String, String>): Map<String, String> {
         val dir = File(staging, "autoconfig/android")
+        grantOwnStorage()
         withContext(Dispatchers.IO) {
+            val all = ownAutoconfig() + ours
             dir.parentFile!!.deleteRecursively()
             dir.mkdirs()
             val zip = File(staging, "autoconfig.zip")
@@ -170,11 +182,11 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
                     .filter { it.name.startsWith("android/") && it.name.endsWith(".cfg") }
                     .forEach { e ->
                         val text = z.readBytes().decodeToString()
-                        if (!sameDevice(text, mapping)) File(dir, e.name.substringAfter('/')).writeText(text)
+                        if (all.values.none { sameDevice(text, it) }) File(dir, e.name.substringAfter('/')).writeText(text)
                     }
             }
             zip.delete()
-            File(dir, mapping.fileName()).writeText(mapping.autoconfig())
+            all.forEach { (name, text) -> File(dir, name).writeText(text) }
         }
         val r = shell.exec(
             Privilege.SHELL,
@@ -182,14 +194,34 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         )
         dir.parentFile!!.deleteRecursively()
         check(r.ok) { r.output.takeLast(200) }
-        return mapOf("joypad_autoconfig_dir" to AUTOCONFIG_DIR) + mapping.hotkeys()
+        return mapOf("joypad_autoconfig_dir" to AUTOCONFIG_DIR)
     }
+
+    /** Our controller profiles in the shared autoconfig folder (file name to text). Needs all-files access. */
+    fun ownAutoconfig(): Map<String, String> =
+        File(AUTOCONFIG_DIR, "android").listFiles().orEmpty()
+            .filter { it.name.endsWith(".cfg") && it.useLines { l -> l.firstOrNull() == OWN_MARK } }
+            .associate { it.name to it.readText() }
 
     /** Puts back the retroarch.cfg the user had before our first change. */
     suspend fun restoreConfig() {
         stop()
         val r = shell.exec(Privilege.SHELL, "[ -f ${sq(BACKUP)} ] && cp ${sq(BACKUP)} ${sq(CFG)} && rm ${sq(BACKUP)}")
         check(r.ok) { "no backup to restore" }
+    }
+
+    /** Copies retroarch.cfg aside before an import, so the import alone can be undone. */
+    suspend fun snapshotConfig() {
+        stop()
+        val r = shell.exec(Privilege.SHELL, "cp ${sq(CFG)} ${sq(SNAPSHOT)}")
+        check(r.ok) { r.output.takeLast(200) }
+    }
+
+    /** Puts back the copy [snapshotConfig] made. */
+    suspend fun restoreSnapshot() {
+        stop()
+        val r = shell.exec(Privilege.SHELL, "[ -f ${sq(SNAPSHOT)} ] && cp ${sq(SNAPSHOT)} ${sq(CFG)} && rm ${sq(SNAPSHOT)}")
+        check(r.ok) { "no copy of retroarch.cfg from before the import" }
     }
 
     /** RetroArch rewrites retroarch.cfg on exit, so it must not run while we edit it. */
@@ -252,10 +284,13 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         private const val FUTURE_ACTIVITY = "RetroActivityFuture"
         const val CFG = "/storage/emulated/0/Android/data/$PKG/files/retroarch.cfg"
         const val BACKUP = "$CFG.before-retrosetup"
+        private const val SNAPSHOT = "$CFG.before-import"
         private const val TMP = "/data/local/tmp"
         private const val STABLE_INDEX = "https://buildbot.libretro.com/stable/"
         private const val AUTOCONFIG_ZIP = "https://buildbot.libretro.com/assets/frontend/autoconfig.zip"
         const val AUTOCONFIG_DIR = "/storage/emulated/0/RetroArch/autoconfig"
+        /** First line of the controller profiles we write (PadMapping.autoconfig). */
+        const val OWN_MARK = "# Made by RetroSetup"
         private const val INSTALL_TIMEOUT_MS = 600_000L
 
         /** Highest `x.y.z` linked from the buildbot's stable index page. */

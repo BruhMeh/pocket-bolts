@@ -176,6 +176,11 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit) {
                     }
                 }
             }
+            item {
+                Step(stringResource(R.string.step_backup), stringResource(R.string.backup_detail), done = false) {
+                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.BACKUP) })
+                }
+            }
         }
         Text(
             stringResource(R.string.hint_bar),

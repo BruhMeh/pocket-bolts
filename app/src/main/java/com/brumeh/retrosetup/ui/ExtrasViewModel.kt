@@ -61,6 +61,11 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<ExtrasUi> = _ui.asStateFlow()
 
     init {
+        reload()
+    }
+
+    /** Reads the saved choices again (after an import). */
+    fun reload() {
         val style = runCatching { ShaderStyle.valueOf(prefs.getString(KEY_STYLE, null)!!) }.getOrDefault(ShaderStyle.BEST)
         val saved = Catalog.systems.associate { s ->
             s.id to (ShaderPlan.options(s, screenHeight).firstOrNull { it.id == prefs.getString("shader_${s.id}", null) }

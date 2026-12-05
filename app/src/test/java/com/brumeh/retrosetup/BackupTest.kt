@@ -1,0 +1,68 @@
+package com.brumeh.retrosetup
+
+import com.brumeh.retrosetup.backup.Backup
+import com.brumeh.retrosetup.backup.Section
+import com.brumeh.retrosetup.controls.sameDevice
+import com.brumeh.retrosetup.retroarch.RetroArchCfg
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BackupTest {
+    private val cfg = """
+        video_driver = "vulkan"
+        video_refresh_rate = "60.000000"
+        input_enable_hotkey_btn = "110"
+        savefile_directory = "/storage/3361-3662/Saves"
+        system_directory = "/storage/emulated/0/BIOS"
+        cheevos_username = "someone"
+        cheevos_password = ""
+        xmb_menu_color_theme = "1"
+    """.trimIndent()
+
+    @Test fun onlyManagedKeysTravel() {
+        val out = RetroArchCfg.parse(Backup.exportCfg(cfg, signIns = false))
+        assertEquals("vulkan", out["video_driver"])
+        assertEquals("110", out["input_enable_hotkey_btn"])
+        assertEquals("1", out["xmb_menu_color_theme"])
+        assertNull("device-specific", out["video_refresh_rate"])
+        assertNull(out["cheevos_username"])
+    }
+
+    @Test fun signInsOnlyWhenAskedAndNeverEmpty() {
+        val out = RetroArchCfg.parse(Backup.exportCfg(cfg, signIns = true))
+        assertEquals("someone", out["cheevos_username"])
+        assertFalse("an empty value would wipe a login", "cheevos_password" in out)
+    }
+
+    @Test fun importPicksSectionsAndMovesSdFolders() {
+        val v = Backup.importValues(Backup.exportCfg(cfg, true), setOf(Section.FOLDERS), sd = "/storage/ABCD-1234")
+        assertEquals(mapOf("savefile_directory" to "/storage/ABCD-1234/Saves", "system_directory" to "/storage/emulated/0/BIOS"), v)
+        assertEquals("/storage/emulated/0/Saves", Backup.remap("/storage/3361-3662/Saves", sd = null))
+        assertEquals("/storage/ABCD-1234", Backup.remap("/storage/3361-3662", "/storage/ABCD-1234"))
+    }
+
+    @Test fun hotkeysGoWithControls() {
+        assertEquals(Section.CONTROLS, Backup.sectionOf("input_enable_hotkey_axis"))
+        assertEquals(Section.CONTROLS, Backup.sectionOf("menu_swap_ok_cancel_buttons"))
+        assertEquals(Section.SETTINGS, Backup.sectionOf("menu_driver"))
+    }
+
+    @Test fun prefsFollowSections() {
+        val all = mapOf("shader_gb" to "gb-lcd", "cores_installed" to true, "roms" to "/storage/3361-3662/ROMs", "menu_theme" to 3)
+        val exported = Backup.exportPrefs(all)
+        assertFalse("cores are per device", "cores_installed" in exported)
+        val imported = Backup.importPrefs(exported, setOf(Section.FOLDERS, Section.SETTINGS), null)
+        assertEquals(mapOf("roms" to JsonPrimitive("/storage/emulated/0/ROMs"), "menu_theme" to JsonPrimitive(3)), imported)
+    }
+
+    @Test fun samePadByIdsOrName() {
+        val ours = "# Made by RetroSetup\ninput_device = \"AYANEO Controller\"\ninput_vendor_id = \"16385\"\ninput_product_id = \"1064\"\n"
+        assertTrue(sameDevice("input_vendor_id = \"16385\"\ninput_product_id = \"1064\"\n", ours))
+        assertFalse(sameDevice("input_device = \"Xbox\"\n", ours))
+        assertFalse("no ids on either side is not a match", sameDevice("input_device = \"Xbox\"\n", "input_driver = \"android\"\n"))
+    }
+}
