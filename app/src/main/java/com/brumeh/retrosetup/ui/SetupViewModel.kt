@@ -102,9 +102,22 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     fun installCores() = run("Installing cores") { installCoresNow() }
 
     private suspend fun installCoresNow() {
-        cores.forEachIndexed { i, core ->
-            _ui.update { it.copy(busy = "Installing ${core.name} (${i + 1}/${cores.size})", progress = i.toFloat() / cores.size) }
-            retroArch.installCore(core)
+        val app = getApplication<RetroSetupApp>()
+        // The sideload brings RetroArch up once per core: a cover hides it. Its overlay permission
+        // comes through the shell; without it the cover stays hidden and nothing else changes.
+        if (!android.provider.Settings.canDrawOverlays(app)) {
+            shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL, "appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
+        }
+        val cover = InstallCover(app).apply { show() }
+        try {
+            cores.forEachIndexed { i, core ->
+                val label = "Installing ${core.name} (${i + 1}/${cores.size})"
+                _ui.update { it.copy(busy = label, progress = i.toFloat() / cores.size) }
+                cover.update(i, label)
+                retroArch.installCore(core)
+            }
+        } finally {
+            cover.hide()
         }
         prefs.edit().putBoolean(KEY_CORES, true).apply()
     }
