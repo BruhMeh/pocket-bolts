@@ -51,18 +51,7 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
         withContext(Dispatchers.IO) {
             writeOwnPresets()
             for ((path, preset) in ShaderPlan.files(choice, tier)) {
-                val file = File(configDir, path)
-                val ours = file.exists() && ShaderPlan.MARK in file.readText()
-                if (file.exists() && !ours) {
-                    val keep = File(file.path + ".before-retrosetup")
-                    if (!keep.exists()) file.renameTo(keep)
-                }
-                if (preset == null) {
-                    if (ours) file.delete()
-                } else {
-                    file.parentFile!!.mkdirs()
-                    file.writeText(ShaderPlan.referencePreset(preset))
-                }
+                com.brumeh.retrosetup.retroarch.writeOwnFile(File(configDir, path), preset?.let(ShaderPlan::referencePreset), ShaderPlan.MARK)
             }
         }
         // Slang presets need Vulkan (or glcore): the plain "gl" driver only loads GLSL and silently

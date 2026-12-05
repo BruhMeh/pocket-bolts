@@ -203,6 +203,19 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
             .filter { it.name.endsWith(".cfg") && it.useLines { l -> l.firstOrNull() == OWN_MARK } }
             .associate { it.name to it.readText() }
 
+    /**
+     * Writes remap files (path relative to the remap folder → text, or null to remove ours) and
+     * returns the cfg keys that make RetroArch load them.
+     */
+    suspend fun writeRemaps(files: Map<String, String?>): Map<String, String> {
+        grantOwnStorage()
+        val dir = cfgPath("input_remapping_directory") ?: "${configDir()}/remaps"
+        withContext(Dispatchers.IO) {
+            files.forEach { (path, text) -> writeOwnFile(File(dir, path), text, com.brumeh.retrosetup.controls.Remaps.MARK) }
+        }
+        return mapOf("auto_remaps_enable" to "true")
+    }
+
     /** Puts back the retroarch.cfg the user had before our first change. */
     suspend fun restoreConfig() {
         stop()

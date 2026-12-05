@@ -142,7 +142,10 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
         val mapping = PadMapping(pad.name, pad.vendorId, pad.productId, u.binds, pad.leftStick, pad.rightStick, u.hotkey, u.bottomConfirms)
         _ui.update { it.copy(busy = true, message = null) }
         viewModelScope.launch {
-            val error = runCatching { retroArch.applyConfig(retroArch.installAutoconfig(mapping)) }.exceptionOrNull()
+            val error = runCatching {
+                val remaps = retroArch.writeRemaps(Remaps.files(pad.leftStick, com.brumeh.retrosetup.device.DeviceTier.current()))
+                retroArch.applyConfig(retroArch.installAutoconfig(mapping) + remaps)
+            }.exceptionOrNull()
             if (error == null) prefs.edit().putBoolean(KEY_SAVED, true).apply()
             _ui.update { it.copy(busy = false, saved = error == null || it.saved, message = error?.let { e -> "Could not save: ${e.message}" } ?: "Saved. RetroArch uses these buttons from now on.") }
         }

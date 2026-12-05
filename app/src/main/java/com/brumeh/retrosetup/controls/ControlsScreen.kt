@@ -80,6 +80,16 @@ fun ControlsScreen(vm: ControlsViewModel) {
                             androidx.compose.material3.FilterChip(pad.sticks == n, { vm.setSticks(n) }, { Text(label) }, Modifier.focusRing(8))
                         }
                     }
+                    if (pad.sticks < 2) {
+                        Text(
+                            listOfNotNull(
+                                "Without a left stick, the D-pad works as the analog stick in N64 and PSP games.".takeIf { pad.sticks == 0 },
+                                "N64 C-buttons: hold R2 and press a face button.",
+                            ).joinToString(" "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Bottom button confirms")
