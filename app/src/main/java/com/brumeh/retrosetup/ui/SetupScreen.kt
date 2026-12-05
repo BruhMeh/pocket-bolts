@@ -201,25 +201,6 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                 }
             }
             item {
-                val context = androidx.compose.ui.platform.LocalContext.current
-                val known = androidx.compose.runtime.remember { runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(context) }.getOrNull() != null }
-                Step(
-                    stringResource(R.string.step_report),
-                    stringResource(if (known) R.string.report_detail_known else R.string.report_detail_unknown),
-                    done = false,
-                    warn = !known,
-                ) {
-                    Action(R.string.report_share, true) {
-                        val d = com.brumeh.retrosetup.device.DeviceReport
-                        val report = d.build(context)
-                        runCatching { d.saveToDownloads(context, report) }.onSuccess {
-                            android.widget.Toast.makeText(context, context.getString(R.string.report_saved, it), android.widget.Toast.LENGTH_LONG).show()
-                        }
-                        runCatching { context.startActivity(d.shareIntent(report)) }
-                    }
-                }
-            }
-            item {
                 Step(stringResource(R.string.step_backup), stringResource(R.string.backup_detail), done = false) {
                     Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.BACKUP) })
                 }

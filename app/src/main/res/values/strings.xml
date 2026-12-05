@@ -5,7 +5,7 @@
     <string name="setup_title">Set up RetroArch</string>
     <string name="setup_tier">Device power: %1$s</string>
     <string name="setup_error">Something went wrong: %1$s</string>
-    <string name="hint_bar">Ⓐ Select    Ⓑ Back</string>
+    <string name="hint_bar">Ⓐ Select    Ⓑ Back    L1/R1 Sections</string>
 
     <string name="step_access">System access</string>
     <string name="access_root">Root access ready</string>

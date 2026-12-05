@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,7 +23,7 @@ import com.brumeh.retrosetup.ui.SetupScreen
 import com.brumeh.retrosetup.ui.SetupViewModel
 import com.brumeh.retrosetup.ui.theme.RetroSetupTheme
 
-enum class Screen { SETUP, FOLDERS, CONTROLS, SHADERS, BIOS, LOOKS, BACKUP }
+enum class Screen { SETUP, FOLDERS, CONTROLS, SHADERS, BIOS, LOOKS, BACKUP, ABOUT }
 
 class MainActivity : ComponentActivity() {
     private val setup: SetupViewModel by viewModels()
@@ -37,31 +38,68 @@ class MainActivity : ComponentActivity() {
         setContent {
             RetroSetupTheme {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    BackHandler(screen != Screen.SETUP) {
-                        controls.cancel()
-                        if (screen == Screen.BACKUP) extras.reload()
-                        screen = Screen.SETUP
-                        setup.refresh()
-                    }
-                    when (screen) {
-                        Screen.SETUP -> SetupScreen(setup, onOpen = { screen = it }, onRecommended = {
-                            setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() }
-                        })
-                        Screen.FOLDERS -> FoldersScreen(setup)
-                        Screen.CONTROLS -> ControlsScreen(controls)
-                        Screen.SHADERS -> com.brumeh.retrosetup.ui.ShadersScreen(extras)
-                        Screen.BIOS -> com.brumeh.retrosetup.ui.BiosScreen(extras)
-                        Screen.LOOKS -> com.brumeh.retrosetup.ui.LooksScreen(extras)
-                        Screen.BACKUP -> com.brumeh.retrosetup.backup.BackupScreen(backup)
+                    BackHandler(screen != Screen.SETUP) { go(Screen.SETUP) }
+                    // Side list on wide screens (16:9, 3:2), tabs on top on 4:3 and vertical ones.
+                    androidx.compose.foundation.layout.BoxWithConstraints {
+                        val wide = maxWidth > maxHeight * 1.4f
+                        val content: @Composable () -> Unit = { Section() }
+                        if (wide) {
+                            androidx.compose.foundation.layout.Row {
+                                com.brumeh.retrosetup.ui.SectionBar(screen, vertical = true, onSelect = ::go)
+                                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { content() }
+                            }
+                        } else {
+                            androidx.compose.foundation.layout.Column {
+                                com.brumeh.retrosetup.ui.SectionBar(screen, vertical = false, onSelect = ::go)
+                                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { content() }
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
+    @Composable
+    private fun Section() {
+        when (screen) {
+            Screen.SETUP -> SetupScreen(setup, onOpen = ::go, onRecommended = {
+                setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() }
+            })
+            Screen.FOLDERS -> FoldersScreen(setup)
+            Screen.CONTROLS -> ControlsScreen(controls)
+            Screen.SHADERS -> com.brumeh.retrosetup.ui.ShadersScreen(extras)
+            Screen.BIOS -> com.brumeh.retrosetup.ui.BiosScreen(extras)
+            Screen.LOOKS -> com.brumeh.retrosetup.ui.LooksScreen(extras)
+            Screen.BACKUP -> com.brumeh.retrosetup.backup.BackupScreen(backup)
+            Screen.ABOUT -> com.brumeh.retrosetup.ui.AboutScreen()
+        }
+    }
+
+    /** Leaving a section: a capture stops, an import's choices are read again, the checklist re-reads the device. */
+    private fun go(to: Screen) {
+        if (to == screen) return
+        controls.cancel()
+        if (screen == Screen.BACKUP) extras.reload()
+        screen = to
+        setup.refresh()
+    }
+
     // The controls screen reads the pad itself: while it asks for a button, every press is its.
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        (screen == Screen.CONTROLS && controls.onKey(event)) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (screen == Screen.CONTROLS) return controls.onKey(event) || super.dispatchKeyEvent(event)
+        // L1/R1 walk the sections (not on Controls, where every button belongs to the test).
+        val step = when (event.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_L1 -> -1
+            KeyEvent.KEYCODE_BUTTON_R1 -> 1
+            else -> return super.dispatchKeyEvent(event)
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            val i = com.brumeh.retrosetup.ui.SECTIONS.indexOfFirst { it.first == screen }.coerceAtLeast(0)
+            go(com.brumeh.retrosetup.ui.SECTIONS[(i + step).mod(com.brumeh.retrosetup.ui.SECTIONS.size)].first)
+        }
+        return true
+    }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
         (screen == Screen.CONTROLS && controls.onMotion(event)) || super.dispatchGenericMotionEvent(event)
