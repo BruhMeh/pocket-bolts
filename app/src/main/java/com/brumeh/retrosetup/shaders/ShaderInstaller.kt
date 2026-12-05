@@ -1,5 +1,6 @@
 package com.brumeh.retrosetup.shaders
 
+import com.brumeh.retrosetup.R
 import android.content.Context
 import com.brumeh.retrosetup.retroarch.RetroArch
 import com.brumeh.retrosetup.shell.Apk
@@ -27,15 +28,15 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
         retroArch.grantOwnStorage()
         val cache = File(context.externalCacheDir, "shaders").apply { mkdirs() }
         val slangZip = File(cache, "shaders_slang.zip")
-        Apk.download(ShaderPlan.SLANG_ZIP, slangZip) { onProgress("Downloading shaders", it) }
-        onProgress("Unpacking shaders", null)
+        Apk.download(ShaderPlan.SLANG_ZIP, slangZip) { onProgress(context.getString(R.string.progress_dl_shaders), it) }
+        onProgress(context.getString(R.string.progress_unpack_shaders), null)
         unzip(slangZip, slang) { it }
         slangZip.delete()
 
         val rcUrl = json.decodeFromString(Release.serializer(), Apk.get(ShaderPlan.RC_RELEASE_API)).assets
             .first { it.name.endsWith(".zip") }.browser_download_url
         val rcZip = File(cache, "retro-crisis.zip")
-        Apk.download(rcUrl, rcZip) { onProgress("Downloading Retro Crisis", it) }
+        Apk.download(rcUrl, rcZip) { onProgress(context.getString(R.string.progress_dl_rc), it) }
         // The zip holds "retro crisis/<resolution>/…" plus macOS leftovers.
         unzip(rcZip, slang) { name -> name.takeUnless { "__MACOSX" in it || it.endsWith(".DS_Store") } }
         rcZip.delete()

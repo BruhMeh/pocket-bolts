@@ -1,5 +1,6 @@
 package com.brumeh.retrosetup.backup
 
+import com.brumeh.retrosetup.R
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -44,14 +45,14 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSignIns(on: Boolean) = _ui.update { it.copy(signIns = on && it.full, done = null) }
 
-    fun export(uri: Uri) = run("Saving your settings") {
+    fun export(uri: Uri) = run(getApplication<Application>().getString(R.string.busy_saving_settings)) {
         val u = _ui.value
         val out = withContext(Dispatchers.IO) { resolver.openOutputStream(uri, "wt") } ?: error("cannot write that file")
         files.export(out, u.full, u.signIns)
-        _ui.update { it.copy(done = "Saved. Share the file or keep it to set up another device.") }
+        _ui.update { it.copy(done = getApplication<Application>().getString(R.string.backup_saved_done)) }
     }
 
-    fun open(uri: Uri) = run("Reading the file") {
+    fun open(uri: Uri) = run(getApplication<Application>().getString(R.string.busy_reading_file)) {
         withContext(Dispatchers.IO) {
             val input = resolver.openInputStream(uri) ?: error("cannot read that file")
             input.use { i -> incoming.outputStream().use { i.copyTo(it) } }
@@ -71,12 +72,12 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         val u = _ui.value
         val preview = u.preview ?: return@run
         val notes = files.import(preview, u.chosen) { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
-        _ui.update { it.copy(preview = null, done = (listOf("Imported. Your own files were kept as .before-retrosetup.") + notes).joinToString("\n")) }
+        _ui.update { it.copy(preview = null, done = (listOf(getApplication<Application>().getString(R.string.backup_imported)) + notes).joinToString("\n")) }
     }
 
-    fun undo() = run("Undoing the import") {
+    fun undo() = run(getApplication<Application>().getString(R.string.busy_undoing)) {
         files.undoLastImport()
-        _ui.update { it.copy(done = "The import was undone.") }
+        _ui.update { it.copy(done = getApplication<Application>().getString(R.string.backup_undone)) }
     }
 
     fun closePreview() = _ui.update { it.copy(preview = null) }

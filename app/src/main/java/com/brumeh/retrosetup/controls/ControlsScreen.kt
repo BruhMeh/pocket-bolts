@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.controls
 
+import androidx.compose.ui.res.stringResource
+import com.brumeh.retrosetup.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,52 +48,52 @@ fun ControlsScreen(vm: ControlsViewModel) {
             GamepadDrawing(ui.asking, ui.pressed, pad?.leftStick ?: true, pad?.rightStick ?: true, Modifier.fillMaxWidth())
         }
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Controls", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.step_controls), style = MaterialTheme.typography.headlineSmall)
             if (pad == null) {
-                Text("No controller found. Turn on the gamepad mode of your device, then try again.")
-                Button(onClick = vm::detect, modifier = Modifier.focusRing()) { Text("Look again") }
+                Text(stringResource(R.string.controls_no_pad))
+                Button(onClick = vm::detect, modifier = Modifier.focusRing()) { Text(stringResource(R.string.look_again)) }
                 return@Column
             }
             Text(pad.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 ui.askingHotkey -> {
-                    Text("Press the button to hold for hotkeys", style = MaterialTheme.typography.titleLarge)
-                    OutlinedButton(onClick = vm::cancel, modifier = Modifier.focusRing()) { Text("Cancel") }
+                    Text(stringResource(R.string.controls_press_hotkey), style = MaterialTheme.typography.titleLarge)
+                    OutlinedButton(onClick = vm::cancel, modifier = Modifier.focusRing()) { Text(stringResource(R.string.cancel)) }
                 }
                 ui.asking != null -> {
-                    Text("Step ${ui.step} of ${ui.steps}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Press: ${ui.asking!!.label}", style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.controls_step, ui.step, ui.steps), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.controls_press, stringResource(ui.asking!!.label)), style = MaterialTheme.typography.titleLarge)
                     // While capturing every pad button is taken, so these work by touch.
                     androidx.compose.foundation.layout.FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        OutlinedButton(onClick = vm::skip) { Text("Skip") }
-                        OutlinedButton(onClick = vm::back) { Text("Previous") }
-                        OutlinedButton(onClick = vm::cancel) { Text("Cancel") }
+                        OutlinedButton(onClick = vm::skip) { Text(stringResource(R.string.controls_skip)) }
+                        OutlinedButton(onClick = vm::back) { Text(stringResource(R.string.controls_previous)) }
+                        OutlinedButton(onClick = vm::cancel) { Text(stringResource(R.string.cancel)) }
                         ui.asking?.side?.let { side ->
-                            OutlinedButton(onClick = vm::noStick) { Text("My device has no ${if (side == 'l') "left" else "right"} stick") }
+                            OutlinedButton(onClick = vm::noStick) { Text(stringResource(if (side == 'l') R.string.controls_no_left else R.string.controls_no_right)) }
                         }
                     }
                 }
                 else -> {
                     Text(
-                        if (ui.binds.isEmpty()) "Press Start to map your buttons. You press each button once, by its position."
-                        else "Press any button to test it: it lights up on the drawing.",
+                        if (ui.binds.isEmpty()) stringResource(R.string.controls_intro)
+                        else stringResource(R.string.controls_test),
                     )
-                    Button(onClick = vm::start, modifier = Modifier.focusRing()) { Text(if (ui.binds.isEmpty()) "Start" else "Map again") }
+                    Button(onClick = vm::start, modifier = Modifier.focusRing()) { Text(if (ui.binds.isEmpty()) stringResource(R.string.controls_start) else stringResource(R.string.controls_map_again)) }
                     // Android cannot tell: some pad drivers declare sticks the body does not have.
-                    Text("Analog sticks")
+                    Text(stringResource(R.string.controls_sticks))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("None", "Left", "Both").forEachIndexed { n, label ->
-                            androidx.compose.material3.FilterChip(pad.sticks == n, { vm.setSticks(n) }, { Text(label) }, Modifier.focusRing(8))
+                        listOf(R.string.sticks_none, R.string.sticks_left, R.string.sticks_both).forEachIndexed { n, label ->
+                            androidx.compose.material3.FilterChip(pad.sticks == n, { vm.setSticks(n) }, { Text(stringResource(label)) }, Modifier.focusRing(8))
                         }
                     }
                     if (pad.sticks < 2) {
                         Text(
                             listOfNotNull(
-                                "Without a left stick, the D-pad works as the analog stick in N64 and PSP games.".takeIf { pad.sticks == 0 },
-                                "N64 C-buttons: hold R2 and press a face button.",
+                                stringResource(R.string.controls_no_stick_hint).takeIf { pad.sticks == 0 },
+                                stringResource(R.string.controls_cbuttons_hint),
                             ).joinToString(" "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -99,30 +101,30 @@ fun ControlsScreen(vm: ControlsViewModel) {
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Bottom button confirms")
-                            Text("Xbox-style labels (A at the bottom)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.controls_bottom_confirms))
+                            Text(stringResource(R.string.controls_bottom_confirms_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(ui.bottomConfirms, vm::setBottomConfirms, Modifier.focusRing())
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Hotkey: " + if (ui.hotkey == null) "Select" else "button ${ui.hotkey!!.value}", Modifier.weight(1f))
-                        OutlinedButton(onClick = vm::askHotkey, modifier = Modifier.focusRing()) { Text("Change") }
+                        Text(stringResource(R.string.controls_hotkey, if (ui.hotkey == null) stringResource(R.string.hotkey_select) else stringResource(R.string.hotkey_button, ui.hotkey!!.value)), Modifier.weight(1f))
+                        OutlinedButton(onClick = vm::askHotkey, modifier = Modifier.focusRing()) { Text(stringResource(R.string.change)) }
                         if (ui.hotkey != null) {
                             Spacer(Modifier.size(8.dp))
-                            OutlinedButton(onClick = vm::useSelectAsHotkey, modifier = Modifier.focusRing()) { Text("Select") }
+                            OutlinedButton(onClick = vm::useSelectAsHotkey, modifier = Modifier.focusRing()) { Text(stringResource(R.string.hotkey_select)) }
                         }
                     }
                     Text(
-                        "Hotkey + Start quits · + Top button menu · + D-pad up FPS · + R1/L1 save/load state · + R2 fast-forward · + L2 rewind",
+                        stringResource(R.string.controls_hotkeys_list),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (ui.binds.isNotEmpty()) {
-                        Button(onClick = vm::save, enabled = !ui.busy, modifier = Modifier.focusRing()) { Text(if (ui.busy) "Saving…" else "Save to RetroArch") }
+                        Button(onClick = vm::save, enabled = !ui.busy, modifier = Modifier.focusRing()) { Text(if (ui.busy) stringResource(R.string.controls_saving) else stringResource(R.string.controls_save)) }
                     }
                 }
             }
-            ui.message?.let { Text(it, color = if (it.startsWith("Saved")) OkColor else MaterialTheme.colorScheme.error) }
+            ui.message?.let { Text(it, color = if (it == stringResource(R.string.controls_saved_msg)) OkColor else MaterialTheme.colorScheme.error) }
         }
     }
 }

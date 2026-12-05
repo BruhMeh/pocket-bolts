@@ -1,40 +1,42 @@
 package com.brumeh.retrosetup.controls
 
+import androidx.annotation.StringRes
+import com.brumeh.retrosetup.R
 /**
  * RetroPad buttons, asked by position so labels (Xbox vs Nintendo) never matter: RetroPad uses
  * SNES positions (B bottom, A right, Y left, X top).
  */
 enum class Role(
-    val label: String,
+    @StringRes val label: Int,
     val key: String,
     val side: Char? = null,
     /** Usual axis of a stick direction (X/Y left, Z/RZ right), used when the user skips it. */
     val defaultAxis: String? = null,
 ) {
-    UP("D-pad up", "up"),
-    DOWN("D-pad down", "down"),
-    LEFT("D-pad left", "left"),
-    RIGHT("D-pad right", "right"),
-    SOUTH("Bottom face button", "b"),
-    EAST("Right face button", "a"),
-    WEST("Left face button", "y"),
-    NORTH("Top face button", "x"),
-    L1("L1 (left shoulder)", "l"),
-    R1("R1 (right shoulder)", "r"),
-    L2("L2 (left trigger)", "l2"),
-    R2("R2 (right trigger)", "r2"),
-    LS_UP("Left stick up", "l_y_minus", 'l', "-1"),
-    LS_DOWN("Left stick down", "l_y_plus", 'l', "+1"),
-    LS_LEFT("Left stick left", "l_x_minus", 'l', "-0"),
-    LS_RIGHT("Left stick right", "l_x_plus", 'l', "+0"),
-    L3("Left stick click", "l3", 'l'),
-    RS_UP("Right stick up", "r_y_minus", 'r', "-3"),
-    RS_DOWN("Right stick down", "r_y_plus", 'r', "+3"),
-    RS_LEFT("Right stick left", "r_x_minus", 'r', "-2"),
-    RS_RIGHT("Right stick right", "r_x_plus", 'r', "+2"),
-    R3("Right stick click", "r3", 'r'),
-    SELECT("Select / View", "select"),
-    START("Start / Menu", "start");
+    UP(R.string.role_up, "up"),
+    DOWN(R.string.role_down, "down"),
+    LEFT(R.string.role_left, "left"),
+    RIGHT(R.string.role_right, "right"),
+    SOUTH(R.string.role_south, "b"),
+    EAST(R.string.role_east, "a"),
+    WEST(R.string.role_west, "y"),
+    NORTH(R.string.role_north, "x"),
+    L1(R.string.role_l1, "l"),
+    R1(R.string.role_r1, "r"),
+    L2(R.string.role_l2, "l2"),
+    R2(R.string.role_r2, "r2"),
+    LS_UP(R.string.role_ls_up, "l_y_minus", 'l', "-1"),
+    LS_DOWN(R.string.role_ls_down, "l_y_plus", 'l', "+1"),
+    LS_LEFT(R.string.role_ls_left, "l_x_minus", 'l', "-0"),
+    LS_RIGHT(R.string.role_ls_right, "l_x_plus", 'l', "+0"),
+    L3(R.string.role_l3, "l3", 'l'),
+    RS_UP(R.string.role_rs_up, "r_y_minus", 'r', "-3"),
+    RS_DOWN(R.string.role_rs_down, "r_y_plus", 'r', "+3"),
+    RS_LEFT(R.string.role_rs_left, "r_x_minus", 'r', "-2"),
+    RS_RIGHT(R.string.role_rs_right, "r_x_plus", 'r', "+2"),
+    R3(R.string.role_r3, "r3", 'r'),
+    SELECT(R.string.role_select, "select"),
+    START(R.string.role_start, "start");
 
     val trigger get() = this == L2 || this == R2
     /** A stick direction (not its click). */

@@ -91,15 +91,15 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun installRetroArch(nightly: Boolean = false) = run("Downloading RetroArch") {
+    fun installRetroArch(nightly: Boolean = false) = run(getApplication<Application>().getString(R.string.busy_dl_retroarch)) {
         retroArch.installStable(nightly) { p ->
-            _ui.update { it.copy(progress = p, busy = if (p == null) getApplication<RetroSetupApp>().getString(R.string.retroarch_installing) else "Downloading RetroArch") }
+            _ui.update { it.copy(progress = p, busy = if (p == null) getApplication<RetroSetupApp>().getString(R.string.retroarch_installing) else str(R.string.busy_dl_retroarch)) }
         }
     }
 
-    fun firstRun() = run("Opening RetroArch once") { retroArch.firstRun() }
+    fun firstRun() = run(str(R.string.busy_first_run)) { retroArch.firstRun() }
 
-    fun installCores() = run("Installing cores") { installCoresNow() }
+    fun installCores() = run(str(R.string.busy_installing_cores)) { installCoresNow() }
 
     private suspend fun installCoresNow() {
         val app = getApplication<RetroSetupApp>()
@@ -111,7 +111,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         val cover = InstallCover(app).apply { show() }
         try {
             cores.forEachIndexed { i, core ->
-                val label = "Installing ${core.name} (${i + 1}/${cores.size})"
+                val label = str(R.string.busy_installing_core, core.name, i + 1, cores.size)
                 _ui.update { it.copy(busy = label, progress = i.toFloat() / cores.size) }
                 cover.update(i, label)
                 retroArch.installCore(core)
@@ -122,7 +122,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean(KEY_CORES, true).apply()
     }
 
-    fun applyProfile() = run("Applying the profile") { applyProfileNow() }
+    fun applyProfile() = run(str(R.string.busy_applying_profile)) { applyProfileNow() }
 
     private suspend fun applyProfileNow() {
         retroArch.applyConfig(BaseProfile.settings)
@@ -134,7 +134,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun changeFolder(f: Folders) = _ui.update { it.copy(folders = f, foldersApplied = false) }
 
-    fun applyFolders() = run("Creating your folders") { applyFoldersNow() }
+    fun applyFolders() = run(str(R.string.busy_creating_folders)) { applyFoldersNow() }
 
     private suspend fun applyFoldersNow() {
         val f = _ui.value.folders ?: return
@@ -160,34 +160,45 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * so the "We picked" card sends them there after. [shaders] and [looks] come from the extras
      * screen, which owns those choices.
      */
-    fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run("Setting up") {
-        check(_ui.value.access.hasShell) { "system access is needed first (see the first row)" }
+    fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
+        check(_ui.value.access.hasShell) { str(R.string.recommended_needs_access) }
         fun step(label: String, p: Float? = null) = _ui.update { it.copy(busy = label, progress = p) }
         var ra = retroArch.probe()
         if (ra.version == null) {
-            retroArch.installStable { p -> step(if (p == null) getApplication<RetroSetupApp>().getString(R.string.retroarch_installing) else "Downloading RetroArch", p) }
+            retroArch.installStable { p -> step(if (p == null) getApplication<RetroSetupApp>().getString(R.string.retroarch_installing) else str(R.string.busy_dl_retroarch), p) }
             ra = retroArch.probe()
         }
-        if (!ra.firstRunDone) { step("Opening RetroArch once"); retroArch.firstRun() }
+        if (!ra.firstRunDone) { step(str(R.string.busy_first_run)); retroArch.firstRun() }
         if (!prefs.getBoolean(KEY_CORES, false)) installCoresNow()
-        if (!prefs.getBoolean(KEY_FOLDERS, false)) { step("Creating your folders"); applyFoldersNow() }
-        if (!prefs.getBoolean(KEY_PROFILE, false)) { step("Applying the recommended settings"); applyProfileNow() }
+        if (!prefs.getBoolean(KEY_FOLDERS, false)) { step(str(R.string.busy_creating_folders)); applyFoldersNow() }
+        if (!prefs.getBoolean(KEY_PROFILE, false)) { step(str(R.string.busy_recommended_settings)); applyProfileNow() }
         if (!prefs.getBoolean("shaders_applied", false)) shaders { label, p -> step(label, p) }
-        if (!prefs.getBoolean("looks_applied", false)) { step("Applying the looks"); looks() }
+        if (!prefs.getBoolean("looks_applied", false)) { step(str(R.string.busy_applying_looks)); looks() }
     }
 
     private fun picks(): List<String> =
         listOfNotNull(
-            "${cores.size} cores picked for a ${tier.name.lowercase()}-power chip",
-            prefs.getString("roms", null)?.let { "Games in $it" },
+            str(R.string.picks_cores, cores.size, str(tierLabel(tier))),
+            prefs.getString("roms", null)?.let { str(R.string.picks_games, it) },
             prefs.getString("shader_style", null)?.let { st ->
                 // Best falls back to Light on weak chips (ShaderPlan.pick).
-                if (st == "BEST" && tier == com.brumeh.retrosetup.retroarch.Tier.LOW) "Screen filters: light (best for this chip)" else "Screen filters: ${st.lowercase()}"
+                val style = runCatching { com.brumeh.retrosetup.shaders.ShaderStyle.valueOf(st) }.getOrNull()
+                when {
+                    style == null -> null
+                    style == com.brumeh.retrosetup.shaders.ShaderStyle.BEST && tier == com.brumeh.retrosetup.retroarch.Tier.LOW -> str(R.string.picks_filters_light)
+                    else -> str(R.string.picks_filters, str(style.label).lowercase())
+                }
             },
-            prefs.getString("menu_driver", null)?.let { "Menu: ${it.lowercase().replaceFirstChar(Char::uppercase)}, ${prefs.getString("aspect", "ORIGINAL")!!.lowercase()} screen shape" },
+            prefs.getString("menu_driver", null)?.let { m ->
+                val menu = runCatching { com.brumeh.retrosetup.looks.MenuDriver.valueOf(m).label }.getOrDefault(m)
+                val aspect = runCatching { com.brumeh.retrosetup.looks.Aspect.valueOf(prefs.getString("aspect", "ORIGINAL")!!).label }.getOrDefault(R.string.aspect_original)
+                str(R.string.picks_menu, menu, str(aspect).lowercase())
+            },
         )
 
-    fun restoreConfig() = run("Restoring your config") {
+    private fun str(id: Int, vararg args: Any): String = getApplication<RetroSetupApp>().getString(id, *args)
+
+    fun restoreConfig() = run(str(R.string.busy_restoring)) {
         retroArch.restoreConfig()
         // The folders and controls lived in that config: their steps are open again.
         prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
@@ -210,9 +221,17 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
+
         const val KEY_CORES = "cores_installed"
         const val KEY_FOLDERS = "folders_applied"
         const val KEY_PROFILE = "profile_applied"
         const val KEY_MANUAL = "setup_manual"
     }
+}
+
+/** Chip power in words. */
+fun tierLabel(t: com.brumeh.retrosetup.retroarch.Tier) = when (t) {
+    com.brumeh.retrosetup.retroarch.Tier.LOW -> R.string.tier_low
+    com.brumeh.retrosetup.retroarch.Tier.MID -> R.string.tier_mid
+    com.brumeh.retrosetup.retroarch.Tier.HIGH -> R.string.tier_high
 }

@@ -1,18 +1,20 @@
 package com.brumeh.retrosetup.shaders
 
+import androidx.annotation.StringRes
+import com.brumeh.retrosetup.R
 import com.brumeh.retrosetup.retroarch.Catalog
 import com.brumeh.retrosetup.retroarch.GameSystem
 import com.brumeh.retrosetup.retroarch.Tier
 
-enum class ShaderStyle(val label: String, val detail: String) {
-    OFF("Off", "Sharp pixels, no filter"),
-    LIGHT("Light", "Light LCD grid on handhelds, simple CRT on consoles. Runs on any device."),
-    BEST("Best", "LCD grid with ghosting on handhelds, Retro Crisis CRT on consoles. Needs a strong chip."),
-    CUSTOM("Custom", "Pick a filter for each system"),
+enum class ShaderStyle(@StringRes val label: Int, @StringRes val detail: Int) {
+    OFF(R.string.style_off, R.string.style_off_detail),
+    LIGHT(R.string.style_light, R.string.style_light_detail),
+    BEST(R.string.style_best, R.string.style_best_detail),
+    CUSTOM(R.string.style_custom, R.string.style_custom_detail),
 }
 
 /** A filter: a preset under the shaders folder (relative path), or none. */
-data class ShaderOption(val id: String, val label: String, val preset: String?)
+data class ShaderOption(val id: String, @StringRes val label: Int, val preset: String?)
 
 /**
  * Which filter each system gets. Paths are relative to [ROOT] (video_shader_dir): the official
@@ -37,14 +39,14 @@ object ShaderPlan {
         "arcade" to "Arcade - Clean", "atari2600" to "2600", "virtualboy" to "VB",
     )
 
-    val OFF = ShaderOption("off", "Off", null)
-    private val lcd3x = ShaderOption("lcd3x", "LCD", "shaders_slang/handheld/lcd3x.slangp")
-    private val lcdGrid = ShaderOption("lcd-grid", "LCD grid", "shaders_slang/handheld/lcd-grid-v2.slangp")
-    private val gbLcd = ShaderOption("gb-lcd", "LCD grid + ghosting", GB_PRESET)
-    private val gbcColor = ShaderOption("gbc-color", "LCD grid + GBC colors", "shaders_slang/presets/handheld-plus-color-mod/lcd-grid-v2-gbc-color.slangp")
-    private val gbaColor = ShaderOption("gba-color", "LCD grid + GBA SP colors", "shaders_slang/presets/handheld-plus-color-mod/lcd-grid-v2-sp101-color.slangp")
-    private val zfast = ShaderOption("zfast-crt", "Simple CRT", "shaders_slang/crt/zfast-crt.slangp")
-    private val geom = ShaderOption("crt-geom", "CRT Geom", "shaders_slang/crt/crt-geom.slangp")
+    val OFF = ShaderOption("off", R.string.style_off, null)
+    private val lcd3x = ShaderOption("lcd3x", R.string.filter_lcd, "shaders_slang/handheld/lcd3x.slangp")
+    private val lcdGrid = ShaderOption("lcd-grid", R.string.filter_lcd_grid, "shaders_slang/handheld/lcd-grid-v2.slangp")
+    private val gbLcd = ShaderOption("gb-lcd", R.string.filter_gb_lcd, GB_PRESET)
+    private val gbcColor = ShaderOption("gbc-color", R.string.filter_gbc, "shaders_slang/presets/handheld-plus-color-mod/lcd-grid-v2-gbc-color.slangp")
+    private val gbaColor = ShaderOption("gba-color", R.string.filter_gba, "shaders_slang/presets/handheld-plus-color-mod/lcd-grid-v2-sp101-color.slangp")
+    private val zfast = ShaderOption("zfast-crt", R.string.filter_zfast, "shaders_slang/crt/zfast-crt.slangp")
+    private val geom = ShaderOption("crt-geom", R.string.filter_geom, "shaders_slang/crt/crt-geom.slangp")
 
     /** Retro Crisis folder for the screen: its masks are tuned per resolution. */
     fun rcFolder(screenHeight: Int, curved: Boolean = false): String {
@@ -80,7 +82,7 @@ object ShaderPlan {
 
     private fun rc(name: String, screenHeight: Int, curved: Boolean) = ShaderOption(
         if (curved) "rc-curved" else "rc",
-        if (curved) "Retro Crisis (curved)" else "Retro Crisis",
+        if (curved) R.string.filter_rc_curved else R.string.filter_rc,
         "shaders_slang/retro crisis/${rcFolder(screenHeight, curved)}/RC GDV-NTSC - $name.slangp",
     )
 

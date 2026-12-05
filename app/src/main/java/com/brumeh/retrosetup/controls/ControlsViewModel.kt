@@ -1,5 +1,6 @@
 package com.brumeh.retrosetup.controls
 
+import com.brumeh.retrosetup.R
 import android.app.Application
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -156,14 +157,14 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
                 retroArch.applyConfig(retroArch.installAutoconfig(mapping) + remaps)
             }.exceptionOrNull()
             if (error == null) prefs.edit().putBoolean(KEY_SAVED, true).apply()
-            _ui.update { it.copy(busy = false, saved = error == null || it.saved, message = error?.let { e -> "Could not save: ${e.message}" } ?: "Saved. RetroArch uses these buttons from now on.") }
+            _ui.update { it.copy(busy = false, saved = error == null || it.saved, message = error?.let { e -> getApplication<Application>().getString(R.string.controls_save_failed, e.message) } ?: getApplication<Application>().getString(R.string.controls_saved_msg)) }
         }
     }
 
     private fun feed(result: CaptureResult) {
         when (result) {
             CaptureResult.RECORDED -> publish(message = null)
-            CaptureResult.DUPLICATE -> publish(message = "That button is already used. Press another one, or Skip.")
+            CaptureResult.DUPLICATE -> publish(message = getApplication<Application>().getString(R.string.controls_duplicate))
             CaptureResult.IGNORED -> Unit
         }
     }

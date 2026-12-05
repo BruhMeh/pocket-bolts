@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.ui
 
+import androidx.compose.ui.res.stringResource
+import com.brumeh.retrosetup.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,42 +42,42 @@ fun ShadersScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Text("Screen filters", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.step_shaders), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Shaders make pixels look like the original screen. Best is picked for strong chips, Light for the rest.",
+                stringResource(R.string.shaders_intro),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShaderStyle.entries.forEach { s ->
-                    FilterChip(ui.style == s, { vm.setStyle(s) }, { Text(s.label) }, Modifier.focusRing(8))
+                    FilterChip(ui.style == s, { vm.setStyle(s) }, { Text(stringResource(s.label)) }, Modifier.focusRing(8))
                 }
             }
-            Text(ui.style.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(ui.style.detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
             // Forty on the Game Boy Color line: grid filters draw lines between the pixels.
             val gbc = ui.choice["gbc"]
             GamePreview("forty", grid = gbc != null && gbc.preset != null)
-            Text("Game Boy Color: ${gbc?.label ?: "Off"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.shaders_gbc_preview, stringResource(gbc?.label ?: R.string.style_off)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(Catalog.systems) { s ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(s.name, Modifier.weight(1f))
                 // A press moves to the next filter: no menus to open with a D-pad.
                 OutlinedButton(onClick = { vm.cycle(s.id) }, modifier = Modifier.focusRing()) {
-                    Text(ui.choice[s.id]?.label ?: "Off")
+                    Text(stringResource(ui.choice[s.id]?.label ?: R.string.style_off))
                 }
             }
         }
         item {
             Busy(ui.busy, ui.progress, ui.error)
             Button(onClick = vm::applyShaders, enabled = ui.busy == null, modifier = Modifier.focusRing()) {
-                Text(if (ui.packsInstalled) "Use these filters" else "Download shaders and use them")
+                Text(if (ui.packsInstalled) stringResource(R.string.shaders_apply) else stringResource(R.string.shaders_download))
             }
-            if (!ui.packsInstalled) Text("About 55 MB from libretro and Retro Crisis, once.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (ui.shadersApplied && ui.busy == null) Text("Done. RetroArch loads these filters for each system.", color = OkColor)
+            if (!ui.packsInstalled) Text(stringResource(R.string.shaders_size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (ui.shadersApplied && ui.busy == null) Text(stringResource(R.string.shaders_done), color = OkColor)
         }
     }
 }
@@ -86,9 +88,9 @@ fun BiosScreen(vm: ExtrasViewModel) {
     LaunchedEffect(Unit) { if (ui.bios.isEmpty()) vm.scanBios() }
     LazyColumn(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Text("BIOS", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.step_bios), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Some systems need the console's own BIOS. Files are recognised by their content, wherever they are and whatever they are called. BIOS folder: ${ui.biosDir}",
+                stringResource(R.string.bios_intro, ui.biosDir),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Busy(ui.busy, ui.progress, ui.error)
@@ -97,9 +99,9 @@ fun BiosScreen(vm: ExtrasViewModel) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ui.bios.any { it.state == BiosState.FOUND_ELSEWHERE }) {
-                    Button(onClick = vm::copyBiosIn, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text("Copy them to the BIOS folder") }
+                    Button(onClick = vm::copyBiosIn, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.bios_copy_in)) }
                 }
-                OutlinedButton(onClick = vm::scanBios, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text("Look again") }
+                OutlinedButton(onClick = vm::scanBios, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.look_again)) }
             }
         }
         items(ui.bios) { st ->
@@ -119,12 +121,15 @@ fun BiosScreen(vm: ExtrasViewModel) {
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(st.need.label)
+                    Text(stringResource(st.need.label))
                     Text(
                         when (st.state) {
-                            BiosState.OK -> "Found: ${st.file}"
-                            BiosState.FOUND_ELSEWHERE -> "Found in ${st.source}, not in the BIOS folder"
-                            BiosState.MISSING -> (if (st.need.optional) "Optional. " else "Needed. ") + "Expected: " + st.need.names.joinToString(" or ")
+                            BiosState.OK -> stringResource(R.string.bios_found, st.file ?: "")
+                            BiosState.FOUND_ELSEWHERE -> stringResource(R.string.bios_found_elsewhere, st.source ?: "")
+                            BiosState.MISSING -> stringResource(
+                                if (st.need.optional) R.string.bios_optional else R.string.bios_needed,
+                                st.need.names.joinToString(" " + stringResource(R.string.or) + " "),
+                            )
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -143,7 +148,7 @@ fun Busy(busy: String?, progress: Float?, error: String?) {
         if (progress != null) LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth())
         else LinearProgressIndicator(Modifier.fillMaxWidth())
     }
-    error?.let { Text("Something went wrong: $it", color = MaterialTheme.colorScheme.error) }
+    error?.let { Text(stringResource(R.string.setup_error, it), color = MaterialTheme.colorScheme.error) }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -152,27 +157,27 @@ fun LooksScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Text("Looks", style = MaterialTheme.typography.headlineSmall)
-            Text("Screen shape, Game Boy colours and the RetroArch menu.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.step_looks), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.looks_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            Text("Screen shape", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.looks_shape), style = MaterialTheme.typography.titleMedium)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.brumeh.retrosetup.looks.Aspect.entries.forEach { a ->
-                    FilterChip(ui.aspect == a, { vm.setAspect(a) }, { Text(a.label) }, Modifier.focusRing(8))
+                    FilterChip(ui.aspect == a, { vm.setAspect(a) }, { Text(stringResource(a.label)) }, Modifier.focusRing(8))
                 }
             }
-            Text(ui.aspect.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(ui.aspect.detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            Text("Game Boy colours", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.looks_gb), style = MaterialTheme.typography.titleMedium)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.brumeh.retrosetup.looks.GbPalette.entries.forEach { p ->
-                    FilterChip(ui.palette == p, { vm.setPalette(p) }, { Text(p.label) }, Modifier.focusRing(8))
+                    FilterChip(ui.palette == p, { vm.setPalette(p) }, { Text(stringResource(p.label)) }, Modifier.focusRing(8))
                 }
             }
             Text(
-                "For original Game Boy games in the gb folder." + if (ui.palette.perGame) " The colours change with each game; this is the default set." else "",
+                stringResource(R.string.looks_gb_detail) + if (ui.palette.perGame) " " + stringResource(R.string.looks_gb_per_game) else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -180,21 +185,21 @@ fun LooksScreen(vm: ExtrasViewModel) {
             GamePreview("ramrush", palette = ui.palette)
         }
         item {
-            Text("RetroArch menu", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.looks_menu), style = MaterialTheme.typography.titleMedium)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.brumeh.retrosetup.looks.MenuDriver.entries.forEach { m ->
                     FilterChip(ui.menu == m, { vm.setMenu(m) }, { Text(m.label) }, Modifier.focusRing(8))
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Colours: ", Modifier.padding(end = 8.dp))
+                Text(stringResource(R.string.looks_menu_colours), Modifier.padding(end = 8.dp))
                 OutlinedButton(onClick = vm::nextMenuTheme, modifier = Modifier.focusRing()) { Text(ui.menu.themes[ui.menuTheme.coerceIn(0, ui.menu.themes.lastIndex)]) }
             }
         }
         item {
             Busy(ui.busy, ui.progress, ui.error)
-            Button(onClick = vm::applyLooks, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text("Use these looks") }
-            if (ui.looksApplied && ui.busy == null) Text("Done.", color = OkColor)
+            Button(onClick = vm::applyLooks, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.looks_apply)) }
+            if (ui.looksApplied && ui.busy == null) Text(stringResource(R.string.done_short), color = OkColor)
         }
     }
 }

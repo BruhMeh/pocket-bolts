@@ -1,5 +1,6 @@
 package com.brumeh.retrosetup.ui
 
+import com.brumeh.retrosetup.R
 import android.app.Application
 import android.os.Environment
 import android.view.WindowManager
@@ -105,14 +106,14 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         u.copy(style = ShaderStyle.CUSTOM, choice = u.choice + (systemId to next), shadersApplied = false)
     }
 
-    fun applyShaders() = run("Installing shaders") {
+    fun applyShaders() = run(getApplication<Application>().getString(R.string.busy_installing_shaders)) {
         applyShadersNow { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
     }
 
     /** The filters on screen, without the busy wrapper: the Recommended setup calls it too. */
     suspend fun applyShadersNow(onProgress: (String, Float?) -> Unit) {
         if (!installer.packsInstalled()) installer.installPacks(onProgress)
-        onProgress("Writing presets", null)
+        onProgress(getApplication<Application>().getString(R.string.progress_writing_presets), null)
         val u = _ui.value
         installer.apply(u.choice, tier)
         prefs.edit().putString(KEY_STYLE, u.style.name).putBoolean(KEY_SHADERS, true).apply {
@@ -130,7 +131,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     fun nextMenuTheme() = _ui.update { it.copy(menuTheme = it.menu.nextTheme(it.menuTheme), looksApplied = false) }
 
     /** Aspect and menu go to retroarch.cfg; the palette to the Game Boy folder's core options. */
-    fun applyLooks() = run("Applying") { applyLooksNow() }
+    fun applyLooks() = run(getApplication<Application>().getString(R.string.busy_applying)) { applyLooksNow() }
 
     suspend fun applyLooksNow() {
         val u = _ui.value
@@ -149,7 +150,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Looks for BIOS by content in the BIOS folder, Download and everything near the games. */
-    fun scanBios() = run("Looking for BIOS files") { scan() }
+    fun scanBios() = run(getApplication<Application>().getString(R.string.busy_looking_bios)) { scan() }
 
     private suspend fun scan() {
         retroArch.grantOwnStorage()
@@ -162,7 +163,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Copies every BIOS found outside the BIOS folder into it, under the name cores expect. */
-    fun copyBiosIn() = run("Copying BIOS files") {
+    fun copyBiosIn() = run(getApplication<Application>().getString(R.string.busy_copying_bios)) {
         val u = _ui.value
         u.bios.filter { it.state == BiosState.FOUND_ELSEWHERE }.forEach { scanner.copyIn(it.source!!, u.biosDir, it.file!!) }
         scan()

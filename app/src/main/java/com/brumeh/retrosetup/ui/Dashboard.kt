@@ -31,14 +31,14 @@ import com.brumeh.retrosetup.device.DeviceReport
 
 /** The dashboard's sections, in order (L1/R1 walk them). */
 val SECTIONS = listOf(
-    Screen.SETUP to "Setup",
-    Screen.CONTROLS to "Controls",
-    Screen.SHADERS to "Filters",
-    Screen.LOOKS to "Looks",
-    Screen.FOLDERS to "Folders",
-    Screen.BIOS to "BIOS",
-    Screen.BACKUP to "Backup",
-    Screen.ABOUT to "About",
+    Screen.SETUP to R.string.nav_setup,
+    Screen.CONTROLS to R.string.step_controls,
+    Screen.SHADERS to R.string.nav_filters,
+    Screen.LOOKS to R.string.step_looks,
+    Screen.FOLDERS to R.string.step_folders,
+    Screen.BIOS to R.string.step_bios,
+    Screen.BACKUP to R.string.nav_backup,
+    Screen.ABOUT to R.string.nav_about,
 )
 
 /** Section list: a column at the side on wide screens, a row of tabs on top otherwise. */
@@ -48,7 +48,7 @@ fun SectionBar(selected: Screen, vertical: Boolean, onSelect: (Screen) -> Unit) 
         SECTIONS.forEach { (screen, label) ->
             val on = screen == selected
             Text(
-                label,
+                stringResource(label),
                 style = MaterialTheme.typography.titleSmall,
                 color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -79,11 +79,11 @@ fun AboutScreen() {
     val known = androidx.compose.runtime.remember { runCatching { DeviceCatalog.thisDevice(context) }.getOrNull() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("RetroSetup ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.headlineSmall)
-        Text("Sets up RetroArch on Android handhelds. Everything is downloaded from its official source; nothing is bundled.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.about_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Text(stringResource(R.string.step_report), style = MaterialTheme.typography.titleMedium)
         Text(
-            (known?.let { "This device: ${it.name}. " } ?: "") +
+            (known?.let { stringResource(R.string.about_this_device, it.name) + " " } ?: "") +
                 stringResource(if (known != null) R.string.report_detail_known else R.string.report_detail_unknown),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -95,13 +95,13 @@ fun AboutScreen() {
             runCatching { context.startActivity(DeviceReport.shareIntent(report)) }
         }, modifier = Modifier.focusRing()) { Text(stringResource(R.string.report_share)) }
 
-        Text("Made with", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.about_made_with), style = MaterialTheme.typography.titleMedium)
         listOf(
-            "RetroArch, its cores, slang shaders and controller profiles: the libretro team",
-            "Retro Crisis GDV-NTSC shaders: Retro Crisis",
-            "Game Boy palettes from SameBoy",
-            "Shizuku: RikkaApps",
-            "Preview frames: Forty and RAM Rush, homebrew Game Boy games",
+            stringResource(R.string.credit_libretro),
+            stringResource(R.string.credit_rc),
+            stringResource(R.string.credit_sameboy),
+            stringResource(R.string.credit_shizuku),
+            stringResource(R.string.credit_previews),
         ).forEach { Text("· $it", style = MaterialTheme.typography.bodyMedium) }
     }
 }

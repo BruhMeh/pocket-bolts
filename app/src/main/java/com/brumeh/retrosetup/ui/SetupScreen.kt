@@ -53,7 +53,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
     Column(Modifier.fillMaxSize().padding(24.dp)) {
         Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineSmall)
         Text(
-            stringResource(R.string.setup_tier, vm.tier.name.lowercase()),
+            stringResource(R.string.setup_tier, stringResource(tierLabel(vm.tier))),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

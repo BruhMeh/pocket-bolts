@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.backup
 
+import androidx.annotation.StringRes
+import com.brumeh.retrosetup.R
 import com.brumeh.retrosetup.controls.Bind
 import com.brumeh.retrosetup.controls.Pad
 import com.brumeh.retrosetup.controls.PadMapping
@@ -14,13 +16,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 
 /** Parts of a settings file; the user picks which ones to import. */
-enum class Section(val label: String) {
-    SETTINGS("RetroArch settings"),
-    CONTROLS("Controller profiles and hotkeys"),
-    FOLDERS("Folders"),
-    FILES("Core options, remaps and screen filters"),
-    SAVES("Saves and states"),
-    SIGN_INS("Sign-ins"),
+enum class Section(@StringRes val label: Int) {
+    SETTINGS(R.string.section_settings),
+    CONTROLS(R.string.section_controls),
+    FOLDERS(R.string.step_folders),
+    FILES(R.string.section_files),
+    SAVES(R.string.section_saves),
+    SIGN_INS(R.string.section_sign_ins),
 }
 
 @Serializable

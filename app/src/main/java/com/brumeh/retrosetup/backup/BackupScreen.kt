@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.backup
 
+import androidx.compose.ui.res.stringResource
+import com.brumeh.retrosetup.R
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,9 +38,9 @@ fun BackupScreen(vm: BackupViewModel) {
 
     LazyColumn(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("Share or back up", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.step_backup), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "One file with your RetroArch setup, to share with friends or set up another device. Games and BIOS files never go in it.",
+                stringResource(R.string.backup_intro),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Busy(ui.busy, ui.progress, ui.error)
@@ -46,20 +48,20 @@ fun BackupScreen(vm: BackupViewModel) {
         }
         if (preview == null) {
             item {
-                Text("Save", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.backup_save), style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!ui.full, { vm.setFull(false) }, { Text("Settings only") }, Modifier.focusRing(8))
-                    FilterChip(ui.full, { vm.setFull(true) }, { Text("Full backup") }, Modifier.focusRing(8))
-                    if (ui.full) FilterChip(ui.signIns, { vm.setSignIns(!ui.signIns) }, { Text("Include sign-ins") }, Modifier.focusRing(8))
+                    FilterChip(!ui.full, { vm.setFull(false) }, { Text(stringResource(R.string.backup_settings_only)) }, Modifier.focusRing(8))
+                    FilterChip(ui.full, { vm.setFull(true) }, { Text(stringResource(R.string.backup_full)) }, Modifier.focusRing(8))
+                    if (ui.full) FilterChip(ui.signIns, { vm.setSignIns(!ui.signIns) }, { Text(stringResource(R.string.backup_include_signins)) }, Modifier.focusRing(8))
                 }
                 Text(
-                    if (ui.full) "Adds your saves and states. For your own devices." else "Settings, controller profiles, core options and screen filters.",
+                    if (ui.full) stringResource(R.string.backup_full_detail) else stringResource(R.string.backup_settings_detail),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (ui.signIns) {
                     Text(
-                        "This file will hold your RetroAchievements, netplay and cloud sync logins. Anyone with it can sign in as you: do not share it.",
+                        stringResource(R.string.backup_signins_warning),
                         color = WarnColor,
                     )
                 }
@@ -70,28 +72,27 @@ fun BackupScreen(vm: BackupViewModel) {
                         onClick = { save.launch("RetroSetup-${Build.MODEL.replace(' ', '-')}-${LocalDate.now()}.zip") },
                         enabled = idle,
                         modifier = Modifier.focusRing(),
-                    ) { Text("Save settings file") }
+                    ) { Text(stringResource(R.string.backup_save_file)) }
                     OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle, modifier = Modifier.focusRing()) {
-                        Text("Load a settings file")
+                        Text(stringResource(R.string.backup_load_file))
                     }
-                    if (ui.canUndo) OutlinedButton(onClick = vm::undo, enabled = idle, modifier = Modifier.focusRing()) { Text("Undo the last import") }
+                    if (ui.canUndo) OutlinedButton(onClick = vm::undo, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.backup_undo)) }
                 }
             }
         } else {
             item {
-                Text("From ${preview.manifest.device}, ${preview.manifest.created.replace('T', ' ')}", style = MaterialTheme.typography.titleMedium)
-                Text("Pick what to bring in. SD card folders go to this device's SD card.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.backup_from, preview.manifest.device, preview.manifest.created.replace('T', ' ')), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.backup_pick), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(preview.sections.entries.toList()) { (section, detail) ->
                 Row {
-                    FilterChip(section in ui.chosen, { vm.toggle(section) }, { Text(section.label) }, Modifier.focusRing(8))
+                    FilterChip(section in ui.chosen, { vm.toggle(section) }, { Text(stringResource(section.label)) }, Modifier.focusRing(8))
                     Column(Modifier.padding(start = 12.dp)) {
                         Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (section == Section.SIGN_INS) Text("Replaces this device's logins.", style = MaterialTheme.typography.bodySmall, color = WarnColor)
+                        if (section == Section.SIGN_INS) Text(stringResource(R.string.backup_replaces_logins), style = MaterialTheme.typography.bodySmall, color = WarnColor)
                         if (section == Section.CONTROLS && preview.otherPad != null) {
                             Text(
-                                "Made for another controller: this device has ${preview.otherPad}, so the hotkeys would point at the wrong buttons. " +
-                                    "On AYANEO and Konkr devices the controller mode in AyaSettings (Xbox or AYANEO) changes this: switch it and load the file again, or map the controls here.",
+                                stringResource(R.string.backup_other_pad, preview.otherPad),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = WarnColor,
                             )
@@ -101,11 +102,11 @@ fun BackupScreen(vm: BackupViewModel) {
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = vm::import, enabled = idle && ui.chosen.isNotEmpty(), modifier = Modifier.focusRing()) { Text("Import these") }
-                    OutlinedButton(onClick = vm::closePreview, enabled = idle, modifier = Modifier.focusRing()) { Text("Cancel") }
+                    Button(onClick = vm::import, enabled = idle && ui.chosen.isNotEmpty(), modifier = Modifier.focusRing()) { Text(stringResource(R.string.backup_import)) }
+                    OutlinedButton(onClick = vm::closePreview, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.cancel)) }
                 }
                 Text(
-                    "Files already here are kept as .before-retrosetup. RetroArch settings can be restored from the checklist.",
+                    stringResource(R.string.backup_kept_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

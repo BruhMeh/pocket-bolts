@@ -1,5 +1,6 @@
 package com.brumeh.retrosetup.backup
 
+import com.brumeh.retrosetup.R
 import android.content.Context
 import android.os.Build
 import com.brumeh.retrosetup.BuildConfig
@@ -91,16 +92,16 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             val profiles = names.filter { it.startsWith(Backup.AUTOCONFIG) }.map { zip.text(zip.getEntry(it)) }
             val here = connectedPads()
             val sections = buildMap {
-                keys.keys.count { Backup.sectionOf(it) == Section.SETTINGS }.takeIf { it > 0 }?.let { put(Section.SETTINGS, "$it settings") }
+                keys.keys.count { Backup.sectionOf(it) == Section.SETTINGS }.takeIf { it > 0 }?.let { put(Section.SETTINGS, context.getString(R.string.backup_n_settings, it)) }
                 val pads = profiles.map { RetroArchCfg.parse(it)["input_device"] ?: "a controller" }
                 if (pads.isNotEmpty() || keys.keys.any { Backup.sectionOf(it) == Section.CONTROLS }) {
-                    put(Section.CONTROLS, pads.joinToString().ifEmpty { "Hotkeys only" })
+                    put(Section.CONTROLS, pads.joinToString().ifEmpty { context.getString(R.string.backup_hotkeys_only) })
                 }
                 Backup.FOLDER_KEYS.mapNotNull { k -> keys[k]?.let { "${label(k)}: ${Backup.remap(it, sd)}" } }
                     .takeIf { it.isNotEmpty() }?.let { put(Section.FOLDERS, it.joinToString("\n")) }
-                count(Backup.CONFIG).takeIf { it > 0 }?.let { put(Section.FILES, "$it files") }
-                if (count(Backup.SAVES) + count(Backup.STATES) > 0) put(Section.SAVES, "${count(Backup.SAVES)} saves, ${count(Backup.STATES)} states")
-                if (keys.keys.any { Backup.sectionOf(it) == Section.SIGN_INS }) put(Section.SIGN_INS, "RetroAchievements, netplay or cloud sync logins")
+                count(Backup.CONFIG).takeIf { it > 0 }?.let { put(Section.FILES, context.getString(R.string.backup_n_files, it)) }
+                if (count(Backup.SAVES) + count(Backup.STATES) > 0) put(Section.SAVES, context.getString(R.string.backup_saves_states, count(Backup.SAVES), count(Backup.STATES)))
+                if (keys.keys.any { Backup.sectionOf(it) == Section.SIGN_INS }) put(Section.SIGN_INS, context.getString(R.string.backup_signins_detail))
             }
             BackupPreview(file, manifest, sections, here.firstOrNull()?.name?.takeIf { Backup.padsDiffer(profiles, here) })
         }
@@ -133,7 +134,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                 val pads = entries.filter { it.name.startsWith(Backup.AUTOCONFIG) }
                     .associate { it.name.substringAfter('/') to zip.text(it) }
                 if (pads.isNotEmpty()) {
-                    onProgress("Installing controller profiles", null)
+                    onProgress(context.getString(R.string.progress_pad_profiles), null)
                     values += retroArch.installAutoconfig(pads)
                 }
             }
@@ -155,10 +156,10 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                     if (part.isEmpty()) continue
                     val dir = retroArch.cfgPath(key)
                     if (dir == null) {
-                        notes += "${label(key)} skipped: set up the folders first."
+                        notes += context.getString(R.string.backup_skipped, label(key))
                         continue
                     }
-                    onProgress("Copying ${label(key).lowercase()}", null)
+                    onProgress(context.getString(R.string.progress_copying, label(key)), null)
                     withContext(Dispatchers.IO) { part.forEach { written += writeKeeping(File(dir), it.name.removePrefix(prefix), zip.bytes(it)) } }
                 }
             }
@@ -227,12 +228,14 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
 
     private fun sdCard() = Folders.volumes(context).firstOrNull { it.removable }?.path
 
-    private fun label(key: String) = when (key) {
-        "system_directory" -> "BIOS"
-        "savefile_directory" -> "Saves"
-        "savestate_directory" -> "States"
-        else -> "Games"
-    }
+    private fun label(key: String) = context.getString(
+        when (key) {
+            "system_directory" -> R.string.step_bios
+            "savefile_directory" -> R.string.label_saves
+            "savestate_directory" -> R.string.label_states
+            else -> R.string.label_games
+        },
+    )
 
     private fun ZipFile.bytes(e: ZipEntry) = getInputStream(e).use { it.readBytes() }
     private fun ZipFile.text(e: ZipEntry) = bytes(e).decodeToString()

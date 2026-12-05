@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.bios
 
+import androidx.annotation.StringRes
+import com.brumeh.retrosetup.R
 /** A known BIOS dump from libretro's System.dat: its path under the BIOS folder and its MD5. */
 data class KnownBios(val name: String, val size: Long, val md5: String)
 
@@ -7,7 +9,7 @@ data class KnownBios(val name: String, val size: Long, val md5: String)
  * What a system needs in the BIOS folder: any one of [names] (regions or revisions of the same
  * BIOS). [optional]: the core runs without it (built-in or HLE BIOS), it only helps.
  */
-data class BiosNeed(val system: String, val label: String, val names: List<String>, val optional: Boolean = false)
+data class BiosNeed(val system: String, @StringRes val label: Int, val names: List<String>, val optional: Boolean = false)
 
 enum class BiosState { OK, FOUND_ELSEWHERE, MISSING }
 
@@ -24,18 +26,18 @@ object Bios {
 
     /** Our systems and the BIOS their recommended cores read. */
     val needs = listOf(
-        BiosNeed("psx", "PlayStation BIOS", listOf("scph5501.bin", "scph5500.bin", "scph5502.bin", "scph1001.bin", "scph7001.bin"), optional = true),
-        BiosNeed("segacd", "Sega CD BIOS", listOf("bios_CD_U.bin", "bios_CD_E.bin", "bios_CD_J.bin")),
-        BiosNeed("pcengine", "PC Engine CD System Card (CD games only)", listOf("syscard3.pce"), optional = true),
-        BiosNeed("dreamcast", "Dreamcast boot ROM", listOf("dc/dc_boot.bin"), optional = true),
-        BiosNeed("atarilynx", "Lynx boot ROM", listOf("lynxboot.img")),
-        BiosNeed("arcade", "Neo Geo BIOS (Neo Geo games only)", listOf("neogeo.zip"), optional = true),
-        BiosNeed("gba", "Game Boy Advance BIOS", listOf("gba_bios.bin"), optional = true),
-        BiosNeed("nds", "Nintendo DS ARM7 BIOS", listOf("bios7.bin"), optional = true),
-        BiosNeed("nds", "Nintendo DS ARM9 BIOS", listOf("bios9.bin"), optional = true),
-        BiosNeed("nds", "Nintendo DS firmware", listOf("firmware.bin"), optional = true),
-        BiosNeed("gb", "Game Boy boot ROM", listOf("gb_bios.bin"), optional = true),
-        BiosNeed("gbc", "Game Boy Color boot ROM", listOf("gbc_bios.bin"), optional = true),
+        BiosNeed("psx", R.string.bios_psx, listOf("scph5501.bin", "scph5500.bin", "scph5502.bin", "scph1001.bin", "scph7001.bin"), optional = true),
+        BiosNeed("segacd", R.string.bios_segacd, listOf("bios_CD_U.bin", "bios_CD_E.bin", "bios_CD_J.bin")),
+        BiosNeed("pcengine", R.string.bios_pce, listOf("syscard3.pce"), optional = true),
+        BiosNeed("dreamcast", R.string.bios_dreamcast, listOf("dc/dc_boot.bin"), optional = true),
+        BiosNeed("atarilynx", R.string.bios_atarilynx, listOf("lynxboot.img")),
+        BiosNeed("arcade", R.string.bios_neogeo, listOf("neogeo.zip"), optional = true),
+        BiosNeed("gba", R.string.bios_gba, listOf("gba_bios.bin"), optional = true),
+        BiosNeed("nds", R.string.bios_nds7, listOf("bios7.bin"), optional = true),
+        BiosNeed("nds", R.string.bios_nds9, listOf("bios9.bin"), optional = true),
+        BiosNeed("nds", R.string.bios_ndsfw, listOf("firmware.bin"), optional = true),
+        BiosNeed("gb", R.string.bios_gb, listOf("gb_bios.bin"), optional = true),
+        BiosNeed("gbc", R.string.bios_gbc, listOf("gbc_bios.bin"), optional = true),
     )
 
     /**

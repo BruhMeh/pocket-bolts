@@ -1,11 +1,13 @@
 package com.brumeh.retrosetup.looks
 
+import androidx.annotation.StringRes
+import com.brumeh.retrosetup.R
 import com.brumeh.retrosetup.retroarch.RetroArchCfg
 
 /** Whole screen or the original shape (black bars), for every system. */
-enum class Aspect(val label: String, val detail: String) {
-    ORIGINAL("Original", "The shape the console had, with black bars"),
-    STRETCHED("Stretched", "Fills the whole screen"),
+enum class Aspect(@StringRes val label: Int, @StringRes val detail: Int) {
+    ORIGINAL(R.string.aspect_original, R.string.aspect_original_detail),
+    STRETCHED(R.string.aspect_stretched, R.string.aspect_stretched_detail),
     ;
 
     /** aspect_ratio_index: 22 = core provided, 24 = full (RetroArch 1.22 enum aspect_ratio). */
@@ -21,7 +23,7 @@ enum class Aspect(val label: String, val detail: String) {
  * (weak chips). Values come from each core's option list.
  */
 enum class GbPalette(
-    val label: String,
+    @StringRes val label: Int,
     private val sameboy: Map<String, String>,
     private val gambatte: Map<String, String>,
     /**
@@ -32,17 +34,17 @@ enum class GbPalette(
     /** The colours on screen depend on the game. */
     val perGame: Boolean = false,
 ) {
-    GREY("Greyscale", mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "greyscale"), mapOf("gambatte_gb_colorization" to "disabled"),
+    GREY(R.string.palette_grey, mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "greyscale"), mapOf("gambatte_gb_colorization" to "disabled"),
         rgb(0x000000, 0x555555, 0xAAAAAA, 0xFFFFFF)),
-    DMG("Game Boy green", mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "lime"), mapOf("gambatte_gb_colorization" to "internal", "gambatte_gb_internal_palette" to "GB - DMG"),
+    DMG(R.string.palette_dmg, mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "lime"), mapOf("gambatte_gb_colorization" to "internal", "gambatte_gb_internal_palette" to "GB - DMG"),
         rgb(0x081810, 0x396139, 0x84A563, 0xC6DE8C)),
-    POCKET("Game Boy Pocket", mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "olive"), mapOf("gambatte_gb_colorization" to "internal", "gambatte_gb_internal_palette" to "GB - Pocket"),
+    POCKET(R.string.palette_pocket, mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "olive"), mapOf("gambatte_gb_colorization" to "internal", "gambatte_gb_internal_palette" to "GB - Pocket"),
         rgb(0x07100E, 0x3A4C3A, 0x818D66, 0xC2CE93)),
-    LIGHT("Game Boy Light", mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "teal"), mapOf("gambatte_gb_colorization" to "internal", "gambatte_gb_internal_palette" to "GB - Light"),
+    LIGHT(R.string.palette_light, mapOf("sameboy_model" to "Auto", "sameboy_mono_palette" to "teal"), mapOf("gambatte_gb_colorization" to "internal", "gambatte_gb_internal_palette" to "GB - Light"),
         rgb(0x0A1C15, 0x357862, 0x56B495, 0x7FE2C3)),
-    GBC("Game Boy Color colours", mapOf("sameboy_model" to "Game Boy Color"), mapOf("gambatte_gb_colorization" to "GBC"),
+    GBC(R.string.palette_gbc, mapOf("sameboy_model" to "Game Boy Color"), mapOf("gambatte_gb_colorization" to "GBC"),
         rgb(0x000000, 0x0063C5, 0x7BFF31, 0xFFFFFF), perGame = true),
-    SGB("Super Game Boy", mapOf("sameboy_model" to "Auto (SGB)", "sameboy_auto_sgb_model" to "Super Game Boy"), mapOf("gambatte_gb_colorization" to "SGB"),
+    SGB(R.string.palette_sgb, mapOf("sameboy_model" to "Auto (SGB)", "sameboy_auto_sgb_model" to "Super Game Boy"), mapOf("gambatte_gb_colorization" to "SGB"),
         rgb(0x301850, 0xA82820, 0xD89048, 0xF8E8C8), perGame = true),
     ;
 

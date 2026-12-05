@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.folders
 
+import androidx.compose.ui.res.stringResource
+import com.brumeh.retrosetup.R
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,14 +49,14 @@ fun FoldersScreen(vm: SetupViewModel) {
         Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Folders", style = MaterialTheme.typography.headlineSmall)
-        Text("Where your games, BIOS, saves and states live. One folder per system is created inside ROMs.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.step_folders), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.folders_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (v in ui.volumes) {
                 FilterChip(
                     selected = folders?.roms == Folders.under(v.path).roms,
                     onClick = { vm.chooseVolume(v) },
-                    label = { Text(if (v.removable) "SD card · ${v.label}" else "Internal storage") },
+                    label = { Text(if (v.removable) stringResource(R.string.folders_sd, v.label) else stringResource(R.string.folders_internal)) },
                     modifier = Modifier.focusRing(8),
                 )
             }
@@ -62,14 +64,14 @@ fun FoldersScreen(vm: SetupViewModel) {
         if (folders != null) {
             FolderRow("ROMs", folders.roms) { editing = { p -> folders.copy(roms = p) }; picker.launch(null) }
             FolderRow("BIOS", folders.bios) { editing = { p -> folders.copy(bios = p) }; picker.launch(null) }
-            FolderRow("Saves", folders.saves) { editing = { p -> folders.copy(saves = p) }; picker.launch(null) }
-            FolderRow("States", folders.states) { editing = { p -> folders.copy(states = p) }; picker.launch(null) }
-            if (pickError) Text("Pick a folder on internal storage or an SD card.", color = MaterialTheme.colorScheme.error)
+            FolderRow(stringResource(R.string.label_saves), folders.saves) { editing = { p -> folders.copy(saves = p) }; picker.launch(null) }
+            FolderRow(stringResource(R.string.label_states), folders.states) { editing = { p -> folders.copy(states = p) }; picker.launch(null) }
+            if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
             Button(onClick = vm::applyFolders, enabled = ui.busy == null && ui.retroArch.firstRunDone, modifier = Modifier.focusRing()) {
-                Text("Create folders and use them in RetroArch")
+                Text(stringResource(R.string.folders_apply))
             }
-            if (!ui.retroArch.firstRunDone) Text("Install RetroArch and open it once first.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (ui.foldersApplied) Text("Done. RetroArch uses these folders.", color = OkColor)
+            if (!ui.retroArch.firstRunDone) Text(stringResource(R.string.folders_needs_ra), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (ui.foldersApplied) Text(stringResource(R.string.folders_done), color = OkColor)
             ui.busy?.let { Text(it) }
             ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
@@ -83,6 +85,6 @@ private fun FolderRow(name: String, path: String, onChange: () -> Unit) {
             Text(name, style = MaterialTheme.typography.titleMedium)
             Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        OutlinedButton(onClick = onChange, modifier = Modifier.focusRing()) { Text("Change") }
+        OutlinedButton(onClick = onChange, modifier = Modifier.focusRing()) { Text(stringResource(R.string.change)) }
     }
 }
