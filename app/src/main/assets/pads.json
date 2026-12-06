@@ -1,0 +1,1471 @@
+{
+ "colors": {
+  "body": "#25262B",
+  "edge": "#4A4B52",
+  "button": "#4A4B52",
+  "well": "#141518",
+  "glass": "#0C0D0F",
+  "hinge": "#1E1F23",
+  "screenCentre": "#2B2347",
+  "screenEdge": "#111214",
+  "asking": "#A88BFF",
+  "pressed": "#5FD38D"
+ },
+ "forms": {
+  "wide": {
+   "viewport": [
+    400,
+    196
+   ],
+   "parts": [
+    {
+     "id": "l2",
+     "role": "l2",
+     "rect": [
+      40,
+      2,
+      64,
+      22
+     ],
+     "radius": 5,
+     "stroke": "body",
+     "strokeWidth": 1.2
+    },
+    {
+     "id": "r2",
+     "role": "r2",
+     "rect": [
+      296,
+      2,
+      64,
+      22
+     ],
+     "radius": 5,
+     "stroke": "body",
+     "strokeWidth": 1.2
+    },
+    {
+     "id": "l1",
+     "role": "l1",
+     "rect": [
+      30,
+      12,
+      84,
+      22
+     ],
+     "radius": 5,
+     "stroke": "body",
+     "strokeWidth": 1.2
+    },
+    {
+     "id": "r1",
+     "role": "r1",
+     "rect": [
+      286,
+      12,
+      84,
+      22
+     ],
+     "radius": 5,
+     "stroke": "body",
+     "strokeWidth": 1.2
+    },
+    {
+     "id": "body",
+     "fill": "body",
+     "stroke": "edge",
+     "strokeWidth": 1.5,
+     "rect": [
+      4,
+      24,
+      392,
+      168
+     ],
+     "radius": 60
+    },
+    {
+     "id": "glass",
+     "fill": "glass",
+     "rect": [
+      71,
+      33,
+      258,
+      150
+     ],
+     "radius": 9
+    },
+    {
+     "id": "screen",
+     "fill": "screen",
+     "rect": [
+      76,
+      38,
+      248,
+      140
+     ],
+     "radius": 6
+    },
+    {
+     "id": "logo",
+     "box": [
+      159.84,
+      67.84,
+      80.33,
+      80.33
+     ],
+     "alpha": 0.55
+    },
+    {
+     "id": "dpad-recess",
+     "fill": "well",
+     "rects": [
+      [
+       34.5,
+       57.9,
+       15,
+       40.2
+      ],
+      [
+       21.9,
+       70.5,
+       40.2,
+       15
+      ]
+     ]
+    },
+    {
+     "id": "up",
+     "role": "up",
+     "rect": [
+      36.0,
+      59.4,
+      12,
+      13.6
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "down",
+     "role": "down",
+     "rect": [
+      36.0,
+      83.0,
+      12,
+      13.6
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "left",
+     "role": "left",
+     "rect": [
+      23.4,
+      72.0,
+      13.6,
+      12
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "right",
+     "role": "right",
+     "rect": [
+      47.0,
+      72.0,
+      13.6,
+      12
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "dpad-centre",
+     "fill": "button",
+     "rect": [
+      36.0,
+      72.0,
+      12,
+      12
+     ],
+     "radius": 0
+    },
+    {
+     "id": "north",
+     "role": "north",
+     "circle": [
+      358.0,
+      64.56,
+      7.44
+     ]
+    },
+    {
+     "id": "east",
+     "role": "east",
+     "circle": [
+      371.44,
+      78.0,
+      7.44
+     ]
+    },
+    {
+     "id": "south",
+     "role": "south",
+     "circle": [
+      358.0,
+      91.44,
+      7.44
+     ]
+    },
+    {
+     "id": "west",
+     "role": "west",
+     "circle": [
+      344.56,
+      78.0,
+      7.44
+     ]
+    },
+    {
+     "id": "select",
+     "role": "select",
+     "rect": [
+      35,
+      167.4,
+      14,
+      5.2
+     ],
+     "radius": 2.6
+    },
+    {
+     "id": "start",
+     "role": "start",
+     "rect": [
+      351,
+      167.4,
+      14,
+      5.2
+     ],
+     "radius": 2.6
+    },
+    {
+     "id": "lstick-well",
+     "stick": "l",
+     "fill": "well",
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "circle": [
+      42,
+      138,
+      18
+     ]
+    },
+    {
+     "id": "lstick-cap",
+     "stick": "l",
+     "role": "l3",
+     "circle": [
+      42,
+      138,
+      12.6
+     ],
+     "travel": 5.4
+    },
+    {
+     "id": "rstick-well",
+     "stick": "r",
+     "fill": "well",
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "circle": [
+      358,
+      138,
+      18
+     ]
+    },
+    {
+     "id": "rstick-cap",
+     "stick": "r",
+     "role": "r3",
+     "circle": [
+      358,
+      138,
+      12.6
+     ],
+     "travel": 5.4
+    }
+   ]
+  },
+  "square": {
+   "viewport": [
+    320,
+    176
+   ],
+   "parts": [
+    {
+     "id": "l2",
+     "role": "l2",
+     "rect": [
+      30,
+      2,
+      54,
+      22
+     ],
+     "radius": 5,
+     "stroke": "body",
+     "strokeWidth": 1.2
+    },
+    {
+     "id": "r2",
+     "role": "r2",
+     "rect": [
+      236,
+      2,
+      54,
+      22
+     ],
+     "radius": 5,
+     "stroke": "body",
+     "strokeWidth": 1.2
+    },
+    {
+     "id": "l1",
+     "role": "l1",
+     "rect": [
+      20,
+      12,
+      74,
+      22
+     ],
+     "radius": 5,
+     "stroke": "body",
+     "strokeWidth": 1.2
+    },
+    {
+     "id": "r1",
+     "role": "r1",
+     "rect": [
+      226,
+      12,
+      74,
+      22
+     ],
+     "radius": 5,
+     "stroke": "body",
+     "strokeWidth": 1.2
+    },
+    {
+     "id": "body",
+     "fill": "body",
+     "stroke": "edge",
+     "strokeWidth": 1.5,
+     "rect": [
+      4,
+      24,
+      312,
+      148
+     ],
+     "radius": 36
+    },
+    {
+     "id": "glass",
+     "fill": "glass",
+     "rect": [
+      71,
+      29,
+      178,
+      138
+     ],
+     "radius": 9
+    },
+    {
+     "id": "screen",
+     "fill": "screen",
+     "rect": [
+      76,
+      34,
+      168,
+      128
+     ],
+     "radius": 6
+    },
+    {
+     "id": "logo",
+     "box": [
+      123.28,
+      61.28,
+      73.44,
+      73.44
+     ],
+     "alpha": 0.55
+    },
+    {
+     "id": "dpad-recess",
+     "fill": "well",
+     "rects": [
+      [
+       32.5,
+       49.9,
+       15,
+       40.2
+      ],
+      [
+       19.9,
+       62.5,
+       40.2,
+       15
+      ]
+     ]
+    },
+    {
+     "id": "up",
+     "role": "up",
+     "rect": [
+      34.0,
+      51.4,
+      12,
+      13.6
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "down",
+     "role": "down",
+     "rect": [
+      34.0,
+      75.0,
+      12,
+      13.6
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "left",
+     "role": "left",
+     "rect": [
+      21.4,
+      64.0,
+      13.6,
+      12
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "right",
+     "role": "right",
+     "rect": [
+      45.0,
+      64.0,
+      13.6,
+      12
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "dpad-centre",
+     "fill": "button",
+     "rect": [
+      34.0,
+      64.0,
+      12,
+      12
+     ],
+     "radius": 0
+    },
+    {
+     "id": "north",
+     "role": "north",
+     "circle": [
+      280.0,
+      56.56,
+      7.44
+     ]
+    },
+    {
+     "id": "east",
+     "role": "east",
+     "circle": [
+      293.44,
+      70.0,
+      7.44
+     ]
+    },
+    {
+     "id": "south",
+     "role": "south",
+     "circle": [
+      280.0,
+      83.44,
+      7.44
+     ]
+    },
+    {
+     "id": "west",
+     "role": "west",
+     "circle": [
+      266.56,
+      70.0,
+      7.44
+     ]
+    },
+    {
+     "id": "select",
+     "role": "select",
+     "rect": [
+      33,
+      157.4,
+      14,
+      5.2
+     ],
+     "radius": 2.6
+    },
+    {
+     "id": "start",
+     "role": "start",
+     "rect": [
+      273,
+      157.4,
+      14,
+      5.2
+     ],
+     "radius": 2.6
+    },
+    {
+     "id": "lstick-well",
+     "stick": "l",
+     "fill": "well",
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "circle": [
+      40,
+      130,
+      17
+     ]
+    },
+    {
+     "id": "lstick-cap",
+     "stick": "l",
+     "role": "l3",
+     "circle": [
+      40,
+      130,
+      11.9
+     ],
+     "travel": 5.1
+    },
+    {
+     "id": "rstick-well",
+     "stick": "r",
+     "fill": "well",
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "circle": [
+      280,
+      130,
+      17
+     ]
+    },
+    {
+     "id": "rstick-cap",
+     "stick": "r",
+     "role": "r3",
+     "circle": [
+      280,
+      130,
+      11.9
+     ],
+     "travel": 5.1
+    }
+   ]
+  },
+  "vertical": {
+   "viewport": [
+    220,
+    240
+   ],
+   "parts": [
+    {
+     "id": "body",
+     "fill": "body",
+     "stroke": "edge",
+     "strokeWidth": 1.5,
+     "rect": [
+      44,
+      4,
+      132,
+      232
+     ],
+     "radius": 16
+    },
+    {
+     "id": "glass",
+     "fill": "glass",
+     "rect": [
+      49,
+      9,
+      122,
+      108
+     ],
+     "radius": 9
+    },
+    {
+     "id": "screen",
+     "fill": "screen",
+     "rect": [
+      54,
+      14,
+      112,
+      98
+     ],
+     "radius": 6
+    },
+    {
+     "id": "logo",
+     "box": [
+      81.89,
+      34.89,
+      56.23,
+      56.23
+     ],
+     "alpha": 0.55
+    },
+    {
+     "id": "dpad-recess",
+     "fill": "well",
+     "rects": [
+      [
+       71.0,
+       133.45,
+       14,
+       37.1
+      ],
+      [
+       59.45,
+       145.0,
+       37.1,
+       14
+      ]
+     ]
+    },
+    {
+     "id": "up",
+     "role": "up",
+     "rect": [
+      72.5,
+      134.95,
+      11,
+      12.55
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "down",
+     "role": "down",
+     "rect": [
+      72.5,
+      156.5,
+      11,
+      12.55
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "left",
+     "role": "left",
+     "rect": [
+      60.95,
+      146.5,
+      12.55,
+      11
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "right",
+     "role": "right",
+     "rect": [
+      82.5,
+      146.5,
+      12.55,
+      11
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "dpad-centre",
+     "fill": "button",
+     "rect": [
+      72.5,
+      146.5,
+      11,
+      11
+     ],
+     "radius": 0
+    },
+    {
+     "id": "north",
+     "role": "north",
+     "circle": [
+      144.0,
+      137.68,
+      6.82
+     ]
+    },
+    {
+     "id": "east",
+     "role": "east",
+     "circle": [
+      156.32,
+      150.0,
+      6.82
+     ]
+    },
+    {
+     "id": "south",
+     "role": "south",
+     "circle": [
+      144.0,
+      162.32,
+      6.82
+     ]
+    },
+    {
+     "id": "west",
+     "role": "west",
+     "circle": [
+      131.68,
+      150.0,
+      6.82
+     ]
+    },
+    {
+     "id": "select",
+     "role": "select",
+     "rect": [
+      95,
+      191.4,
+      14,
+      5.2
+     ],
+     "radius": 2.6,
+     "rotate": -25,
+     "pivot": [
+      102,
+      194
+     ]
+    },
+    {
+     "id": "start",
+     "role": "start",
+     "rect": [
+      113,
+      191.4,
+      14,
+      5.2
+     ],
+     "radius": 2.6,
+     "rotate": -25,
+     "pivot": [
+      120,
+      194
+     ]
+    },
+    {
+     "id": "lstick-well",
+     "stick": "l",
+     "fill": "well",
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "circle": [
+      74,
+      206,
+      14
+     ]
+    },
+    {
+     "id": "lstick-cap",
+     "stick": "l",
+     "role": "l3",
+     "circle": [
+      74,
+      206,
+      9.8
+     ],
+     "travel": 4.2
+    },
+    {
+     "id": "rstick-well",
+     "stick": "r",
+     "fill": "well",
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "circle": [
+      146,
+      206,
+      14
+     ]
+    },
+    {
+     "id": "rstick-cap",
+     "stick": "r",
+     "role": "r3",
+     "circle": [
+      146,
+      206,
+      9.8
+     ],
+     "travel": 4.2
+    },
+    {
+     "id": "l2",
+     "role": "l2",
+     "rect": [
+      6,
+      6,
+      26,
+      40
+     ],
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "radii": {
+      "top": 10,
+      "bottom": 4
+     }
+    },
+    {
+     "id": "l1",
+     "role": "l1",
+     "rect": [
+      6,
+      52,
+      26,
+      14
+     ],
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "radius": 7.0
+    },
+    {
+     "id": "r2",
+     "role": "r2",
+     "rect": [
+      188,
+      6,
+      26,
+      40
+     ],
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "radii": {
+      "top": 10,
+      "bottom": 4
+     }
+    },
+    {
+     "id": "r1",
+     "role": "r1",
+     "rect": [
+      188,
+      52,
+      26,
+      14
+     ],
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "radius": 7.0
+    }
+   ]
+  },
+  "dual": {
+   "viewport": [
+    380,
+    292
+   ],
+   "parts": [
+    {
+     "id": "lid",
+     "fill": "body",
+     "stroke": "edge",
+     "strokeWidth": 1.5,
+     "rect": [
+      72,
+      6,
+      236,
+      136
+     ],
+     "radius": 18
+    },
+    {
+     "id": "hinge",
+     "fill": "hinge",
+     "stroke": "edge",
+     "strokeWidth": 1.5,
+     "rect": [
+      112,
+      140,
+      32,
+      12
+     ],
+     "radius": 4
+    },
+    {
+     "id": "hinge2",
+     "fill": "hinge",
+     "stroke": "edge",
+     "strokeWidth": 1.5,
+     "rect": [
+      236,
+      140,
+      32,
+      12
+     ],
+     "radius": 4
+    },
+    {
+     "id": "body",
+     "fill": "body",
+     "stroke": "edge",
+     "strokeWidth": 1.5,
+     "rect": [
+      72,
+      150,
+      236,
+      136
+     ],
+     "radius": 18
+    },
+    {
+     "id": "glass",
+     "fill": "glass",
+     "rect": [
+      79,
+      11,
+      222,
+      126
+     ],
+     "radius": 9
+    },
+    {
+     "id": "screen",
+     "fill": "screen",
+     "rect": [
+      84,
+      16,
+      212,
+      116
+     ],
+     "radius": 6
+    },
+    {
+     "id": "glass2",
+     "fill": "glass",
+     "rect": [
+      117,
+      153,
+      146,
+      130
+     ],
+     "radius": 9
+    },
+    {
+     "id": "screen2",
+     "fill": "screen",
+     "rect": [
+      122,
+      158,
+      136,
+      120
+     ],
+     "radius": 6
+    },
+    {
+     "id": "logo",
+     "box": [
+      156.72,
+      40.72,
+      66.56,
+      66.56
+     ],
+     "alpha": 0.55
+    },
+    {
+     "id": "dpad-recess",
+     "fill": "well",
+     "rects": [
+      [
+       93.5,
+       223.0,
+       13,
+       34.0
+      ],
+      [
+       83.0,
+       233.5,
+       34.0,
+       13
+      ]
+     ]
+    },
+    {
+     "id": "up",
+     "role": "up",
+     "rect": [
+      95.0,
+      224.5,
+      10,
+      11.5
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "down",
+     "role": "down",
+     "rect": [
+      95.0,
+      244.0,
+      10,
+      11.5
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "left",
+     "role": "left",
+     "rect": [
+      84.5,
+      235.0,
+      11.5,
+      10
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "right",
+     "role": "right",
+     "rect": [
+      104.0,
+      235.0,
+      11.5,
+      10
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "dpad-centre",
+     "fill": "button",
+     "rect": [
+      95.0,
+      235.0,
+      10,
+      10
+     ],
+     "radius": 0
+    },
+    {
+     "id": "north",
+     "role": "north",
+     "circle": [
+      280.0,
+      176.8,
+      6.2
+     ]
+    },
+    {
+     "id": "east",
+     "role": "east",
+     "circle": [
+      291.2,
+      188.0,
+      6.2
+     ]
+    },
+    {
+     "id": "south",
+     "role": "south",
+     "circle": [
+      280.0,
+      199.2,
+      6.2
+     ]
+    },
+    {
+     "id": "west",
+     "role": "west",
+     "circle": [
+      268.8,
+      188.0,
+      6.2
+     ]
+    },
+    {
+     "id": "select",
+     "role": "select",
+     "rect": [
+      93,
+      269.4,
+      14,
+      5.2
+     ],
+     "radius": 2.6
+    },
+    {
+     "id": "start",
+     "role": "start",
+     "rect": [
+      273,
+      269.4,
+      14,
+      5.2
+     ],
+     "radius": 2.6
+    },
+    {
+     "id": "lstick-well",
+     "stick": "l",
+     "fill": "well",
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "circle": [
+      100,
+      188,
+      16
+     ]
+    },
+    {
+     "id": "lstick-cap",
+     "stick": "l",
+     "role": "l3",
+     "circle": [
+      100,
+      188,
+      11.2
+     ],
+     "travel": 4.8
+    },
+    {
+     "id": "rstick-well",
+     "stick": "r",
+     "fill": "well",
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "circle": [
+      280,
+      240,
+      16
+     ]
+    },
+    {
+     "id": "rstick-cap",
+     "stick": "r",
+     "role": "r3",
+     "circle": [
+      280,
+      240,
+      11.2
+     ],
+     "travel": 4.8
+    },
+    {
+     "id": "l2",
+     "role": "l2",
+     "rect": [
+      6,
+      152,
+      26,
+      40
+     ],
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "radii": {
+      "top": 10,
+      "bottom": 4
+     }
+    },
+    {
+     "id": "l1",
+     "role": "l1",
+     "rect": [
+      6,
+      198,
+      26,
+      14
+     ],
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "radius": 7.0
+    },
+    {
+     "id": "r2",
+     "role": "r2",
+     "rect": [
+      348,
+      152,
+      26,
+      40
+     ],
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "radii": {
+      "top": 10,
+      "bottom": 4
+     }
+    },
+    {
+     "id": "r1",
+     "role": "r1",
+     "rect": [
+      348,
+      198,
+      26,
+      14
+     ],
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "radius": 7.0
+    }
+   ]
+  },
+  "generic": {
+   "viewport": [
+    280,
+    226
+   ],
+   "parts": [
+    {
+     "id": "l2",
+     "role": "l2",
+     "rect": [
+      56,
+      0,
+      48,
+      20
+     ],
+     "radius": 5,
+     "stroke": "body",
+     "strokeWidth": 1.2
+    },
+    {
+     "id": "r2",
+     "role": "r2",
+     "rect": [
+      176,
+      0,
+      48,
+      20
+     ],
+     "radius": 5,
+     "stroke": "body",
+     "strokeWidth": 1.2
+    },
+    {
+     "id": "l1",
+     "role": "l1",
+     "rect": [
+      48,
+      10,
+      64,
+      20
+     ],
+     "radius": 5,
+     "stroke": "body",
+     "strokeWidth": 1.2
+    },
+    {
+     "id": "r1",
+     "role": "r1",
+     "rect": [
+      168,
+      10,
+      64,
+      20
+     ],
+     "radius": 5,
+     "stroke": "body",
+     "strokeWidth": 1.2
+    },
+    {
+     "id": "body",
+     "fill": "body",
+     "stroke": "edge",
+     "strokeWidth": 1.5,
+     "path": "M140,22C175,22 200,20 220,22C242,24 256,42 262,80C268,118 280,150 280,180C278,210 262,224 244,222C228,220 218,205 208,192C196,178 175,172 140,172C105,172 84,178 72,192C62,205 52,220 36,222C18,224 2,210 0,180C-2,150 12,118 18,80C24,42 38,24 60,22C80,20 105,22 140,22Z"
+    },
+    {
+     "id": "dpad-recess",
+     "fill": "well",
+     "rects": [
+      [
+       98.5,
+       109.9,
+       15,
+       40.2
+      ],
+      [
+       85.9,
+       122.5,
+       40.2,
+       15
+      ]
+     ]
+    },
+    {
+     "id": "up",
+     "role": "up",
+     "rect": [
+      100.0,
+      111.4,
+      12,
+      13.6
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "down",
+     "role": "down",
+     "rect": [
+      100.0,
+      135.0,
+      12,
+      13.6
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "left",
+     "role": "left",
+     "rect": [
+      87.4,
+      124.0,
+      13.6,
+      12
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "right",
+     "role": "right",
+     "rect": [
+      111.0,
+      124.0,
+      13.6,
+      12
+     ],
+     "radius": 2.2
+    },
+    {
+     "id": "dpad-centre",
+     "fill": "button",
+     "rect": [
+      100.0,
+      124.0,
+      12,
+      12
+     ],
+     "radius": 0
+    },
+    {
+     "id": "north",
+     "role": "north",
+     "circle": [
+      206.0,
+      66.56,
+      7.44
+     ]
+    },
+    {
+     "id": "east",
+     "role": "east",
+     "circle": [
+      219.44,
+      80.0,
+      7.44
+     ]
+    },
+    {
+     "id": "south",
+     "role": "south",
+     "circle": [
+      206.0,
+      93.44,
+      7.44
+     ]
+    },
+    {
+     "id": "west",
+     "role": "west",
+     "circle": [
+      192.56,
+      80.0,
+      7.44
+     ]
+    },
+    {
+     "id": "select",
+     "role": "select",
+     "rect": [
+      117,
+      77.4,
+      14,
+      5.2
+     ],
+     "radius": 2.6
+    },
+    {
+     "id": "start",
+     "role": "start",
+     "rect": [
+      149,
+      77.4,
+      14,
+      5.2
+     ],
+     "radius": 2.6
+    },
+    {
+     "id": "lstick-well",
+     "stick": "l",
+     "fill": "well",
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "circle": [
+      74,
+      80,
+      18
+     ]
+    },
+    {
+     "id": "lstick-cap",
+     "stick": "l",
+     "role": "l3",
+     "circle": [
+      74,
+      80,
+      12.6
+     ],
+     "travel": 5.4
+    },
+    {
+     "id": "rstick-well",
+     "stick": "r",
+     "fill": "well",
+     "stroke": "edge",
+     "strokeWidth": 1,
+     "circle": [
+      174,
+      130,
+      18
+     ]
+    },
+    {
+     "id": "rstick-cap",
+     "stick": "r",
+     "role": "r3",
+     "circle": [
+      174,
+      130,
+      12.6
+     ],
+     "travel": 5.4
+    }
+   ]
+  }
+ }
+}
