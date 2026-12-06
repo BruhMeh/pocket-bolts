@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -52,6 +54,14 @@ val SECTIONS = listOf(
 @Composable
 fun SectionBar(selected: Screen, vertical: Boolean, onSelect: (Screen) -> Unit) {
     // The open section is a light pill (it is not a choice like the violet chips); focus adds the ring.
+    // When the section changes (L1/R1, or a card's Open), focus follows it, so the ring never stays
+    // on the section left behind. Not on the first frame: nothing has moved yet.
+    val requesters = androidx.compose.runtime.remember { SECTIONS.associate { it.first to androidx.compose.ui.focus.FocusRequester() } }
+    val moved = androidx.compose.runtime.remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(selected) {
+        if (moved.value) runCatching { requesters.getValue(selected).requestFocus() }
+        moved.value = true
+    }
     val items: @Composable (Modifier) -> Unit = { width ->
         SECTIONS.forEach { (screen, label) ->
             val on = screen == selected
@@ -60,6 +70,7 @@ fun SectionBar(selected: Screen, vertical: Boolean, onSelect: (Screen) -> Unit) 
                 style = MaterialTheme.typography.labelLarge,
                 color = if (on) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = width
+                    .focusRequester(requesters.getValue(screen))
                     .focusRing(12)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent)
