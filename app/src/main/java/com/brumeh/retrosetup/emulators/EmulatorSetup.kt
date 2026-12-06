@@ -80,6 +80,9 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                     rewriteShared(e, "${Dolphin.CONFIG}/GCPadNew.ini") { Ini.merge(it, mapOf("GCPad1" to Dolphin.gcPad(profile))) }
                 }
             }
+            Standalone.FLYCAST -> for ((file, values) in Flycast.recommended(tier)) {
+                rewriteShared(e, "${Flycast.CONFIG}/$file") { Ini.merge(it, values) }
+            }
             else -> error("${e.label} does not take settings from a file yet")
         }
     }
@@ -123,6 +126,6 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val ROOT_CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2)
 
         /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
-        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN)
+        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.FLYCAST)
     }
 }

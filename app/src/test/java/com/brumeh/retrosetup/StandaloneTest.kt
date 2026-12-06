@@ -10,8 +10,8 @@ import org.junit.Test
 class StandaloneTest {
     @Test fun armsx1IsThePs1MainPick() {
         assertEquals(listOf(Standalone.ARMSX1, Standalone.DUCKSTATION), Standalone.forSystem("psx"))
-        assertEquals(listOf("psx", "ps2", "gc", "wii"), Standalone.systems)
-        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii")), Standalone.groups)
+        assertEquals(listOf("psx", "ps2", "gc", "wii", "dreamcast"), Standalone.systems)
+        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("dreamcast")), Standalone.groups)
     }
 
     @Test fun settingsChangeOnlyTheirLines() {

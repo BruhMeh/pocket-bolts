@@ -61,6 +61,12 @@ class DolphinTest {
         assertEquals("<map>\n    <int name=\"touch.visibilityMode\" value=\"0\" />\n</map>", added)
     }
 
+    @Test fun flycastHidesTheTouchGamepad() {
+        val cfg = "[config]\npvr.rend = 0\nrend.Resolution = 480\n\n[input]\nVirtualGamepadTransparency = 37\n"
+        val values = com.brumeh.retrosetup.emulators.Flycast.recommended(com.brumeh.retrosetup.retroarch.Tier.HIGH).getValue("emu.cfg")
+        assertEquals("[config]\npvr.rend = 4\nrend.Resolution = 1440\n[input]\nVirtualGamepadTransparency = 100\n", Ini.merge(cfg, values))
+    }
+
     @Test fun iniKeysSetInPlaceAndAppended() {
         val ini = "[Core]\nGFXBackend = OGL\n[Settings]\nShowFPS = True\n"
         val out = Ini.merge(ini, mapOf("Core" to mapOf("GFXBackend" to "Vulkan"), "Settings" to mapOf("InternalResolution" to "2"), "New" to mapOf("A" to "1")))

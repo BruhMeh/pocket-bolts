@@ -94,6 +94,32 @@ object Dolphin {
     )
 }
 
+/**
+ * Flycast (official GitHub releases). Its `emu.cfg` sits in `Android/data/com.flycast.emulator/files`
+ * (mode 660, group ext_data_rw): uid shell edits it without root, like Dolphin's INI. Game folders
+ * are SAF (`Dreamcast.ContentPath = content://…`), added with its own Add Game Folder. It boots games
+ * with its HLE BIOS when there is none, and maps Android gamepads by itself (A = bottom button).
+ */
+object Flycast {
+    const val CONFIG = "/storage/emulated/0/Android/data/com.flycast.emulator/files"
+
+    /**
+     * Vulkan (pvr.rend 4); internal resolution in lines: 1440 = 3x on strong chips (Crazy Taxi at
+     * 60 fps on the Pocket S), 960 = 2x, 480 = native. The touch gamepad has no off switch: its
+     * opacity is (100 - VirtualGamepadTransparency) %, so 100 hides it (core/ui/vgamepad.cpp).
+     * shortcut: MID and LOW are not measured yet.
+     */
+    fun recommended(tier: Tier): Map<String, Map<String, Map<String, String>>> = mapOf(
+        "emu.cfg" to mapOf(
+            "config" to mapOf(
+                "pvr.rend" to "4",
+                "rend.Resolution" to when (tier) { Tier.HIGH -> "1440"; Tier.MID -> "960"; Tier.LOW -> "480" },
+            ),
+            "input" to mapOf("VirtualGamepadTransparency" to "100"),
+        ),
+    )
+}
+
 /** Dolphin-style INI: `[Section]` and `Key = Value`. Keys are set in place, missing ones appended to their section. */
 object Ini {
     fun merge(text: String, values: Map<String, Map<String, String>>): String {
