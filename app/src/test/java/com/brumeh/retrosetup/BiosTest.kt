@@ -22,6 +22,13 @@ class BiosTest {
         assertEquals(2097152L, k[1].size)
     }
 
+    @Test fun anyPs2DumpInItsFolderCounts() {
+        val known = Bios.parse("""rom ( name "pcsx2/bios/ps2-0230a-20080220.bin" size 4194304 crc 286897C2 md5 21038400dc633070a78ad53090c53017 sha1 0 )""")
+        val found = mapOf("21038400dc633070a78ad53090c53017" to listOf("/sdcard/BIOS/pcsx2/bios/ps2-0230a-20080220.bin"))
+        val ps2 = Bios.check(known, found, "/sdcard/BIOS").first { it.need.system == "ps2" }
+        assertEquals(BiosState.OK, ps2.state)
+    }
+
     @Test fun statusByMd5WhereverTheFileIs() {
         val known = Bios.parse(dat)
         val found = mapOf(

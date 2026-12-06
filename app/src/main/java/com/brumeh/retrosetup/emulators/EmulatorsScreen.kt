@@ -49,10 +49,12 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
         items(Standalone.systems) { system ->
             val emulators = Standalone.forSystem(system)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(Catalog.systems.firstOrNull { it.id == system }?.name ?: system, style = MaterialTheme.typography.titleLarge)
+                Text(Catalog.systems.firstOrNull { it.id == system }?.name ?: Standalone.SYSTEM_NAMES[system] ?: system, style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.emu_used_for), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (emulators.map { it.name to it.label } + (RETROARCH to "RetroArch")).forEach { (id, label) ->
+                    // RetroArch only for systems it runs.
+                val retroArch = if (Catalog.systems.any { it.id == system }) listOf(RETROARCH to "RetroArch") else emptyList()
+                (emulators.map { it.name to it.label } + retroArch).forEach { (id, label) ->
                         FilterChip(ui.preferred[system] == id, { vm.setPreferred(system, id) }, { Text(label) }, Modifier.focusRing(8))
                     }
                 }
@@ -97,16 +99,20 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
             val steps = when (e) {
                 Standalone.ARMSX1 -> stringResource(R.string.emu_armsx1_steps, bios, games)
                 Standalone.DUCKSTATION -> stringResource(R.string.emu_duck_steps, bios, games)
+                Standalone.ARMSX2 -> stringResource(R.string.emu_armsx2_steps, ui.biosDir?.let { "$it/${com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR.trimEnd('/')}" } ?: bios, games)
             }
             Text(steps, style = MaterialTheme.typography.bodyMedium)
-            if (e == Standalone.ARMSX1) {
-                val rec = stringResource(
-                    when (vm.tier) {
-                        Tier.HIGH -> R.string.emu_armsx1_rec_high
-                        Tier.MID -> R.string.emu_armsx1_rec_mid
-                        Tier.LOW -> R.string.emu_armsx1_rec_low
-                    },
-                )
+            val recRes = when (e) {
+                Standalone.ARMSX1 -> when (vm.tier) {
+                    Tier.HIGH -> R.string.emu_armsx1_rec_high
+                    Tier.MID -> R.string.emu_armsx1_rec_mid
+                    Tier.LOW -> R.string.emu_armsx1_rec_low
+                }
+                Standalone.ARMSX2 -> if (vm.tier == Tier.HIGH) R.string.emu_armsx2_rec_high else R.string.emu_armsx2_rec_default
+                Standalone.DUCKSTATION -> null
+            }
+            if (recRes != null) {
+                val rec = stringResource(recRes)
                 Text(
                     stringResource(if (e in ui.configurable) R.string.emu_rec_auto else R.string.emu_rec_manual, rec),
                     style = MaterialTheme.typography.bodySmall,

@@ -19,6 +19,7 @@
         <package android:name="com.retroarch" />
         <package android:name="com.nanodata.armsx" />
         <package android:name="com.github.stenzek.duckstation" />
+        <package android:name="com.armsx2" />
     </queries>
 
     <application

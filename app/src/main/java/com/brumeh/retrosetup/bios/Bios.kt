@@ -9,7 +9,14 @@ data class KnownBios(val name: String, val size: Long, val md5: String)
  * What a system needs in the BIOS folder: any one of [names] (regions or revisions of the same
  * BIOS). [optional]: the core runs without it (built-in or HLE BIOS), it only helps.
  */
-data class BiosNeed(val system: String, @StringRes val label: Int, val names: List<String>, val optional: Boolean = false)
+data class BiosNeed(
+    val system: String,
+    @StringRes val label: Int,
+    val names: List<String>,
+    val optional: Boolean = false,
+    /** Any known dump under this folder counts (PS2: dozens of regions and revisions). */
+    val prefix: String? = null,
+)
 
 enum class BiosState { OK, FOUND_ELSEWHERE, MISSING }
 
@@ -38,7 +45,11 @@ object Bios {
         BiosNeed("nds", R.string.bios_ndsfw, listOf("firmware.bin"), optional = true),
         BiosNeed("gb", R.string.bios_gb, listOf("gb_bios.bin"), optional = true),
         BiosNeed("gbc", R.string.bios_gbc, listOf("gbc_bios.bin"), optional = true),
+        // ARMSX2 (standalone) is pointed at this folder in its own setup.
+        BiosNeed("ps2", R.string.bios_ps2, emptyList(), prefix = PS2_BIOS_DIR),
     )
+
+    const val PS2_BIOS_DIR = "pcsx2/bios/"
 
     /**
      * Matches the files found ([md5 → paths], absolute) against [needs]. A file counts only when its
@@ -46,7 +57,7 @@ object Bios {
      */
     fun check(known: List<KnownBios>, found: Map<String, List<String>>, biosDir: String): List<BiosStatus> =
         needs.map { need ->
-            val wanted = known.filter { it.name in need.names }
+            val wanted = known.filter { it.name in need.names || (need.prefix != null && it.name.startsWith(need.prefix)) }
             val hits = wanted.flatMap { k -> found[k.md5].orEmpty().map { path -> k.name to path } }
             val inPlace = hits.firstOrNull { (name, path) -> path == "$biosDir/$name" }
             when {

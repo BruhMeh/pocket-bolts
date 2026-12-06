@@ -25,7 +25,8 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val src = e.source as? Source.GitHub ?: error("${e.label} installs from its store page")
         withContext(Dispatchers.IO) {
             val release = Github.latest(src.repo)
-            val asset = release.assets.firstOrNull { src.asset.matches(it.name) } ?: error("no APK in ${src.repo} ${release.tag_name}")
+            val name = src.pick(release.assets.map { it.name }) ?: error("no APK for this device in ${src.repo} ${release.tag_name}")
+            val asset = release.assets.first { it.name == name }
             val apk = retroArch.stagingFile("${e.name.lowercase()}.apk")
             Apk.download(asset.browser_download_url, apk, onProgress)
             onProgress(null)
@@ -50,26 +51,38 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
     /** Whether the emulator can take recommended settings from us: they live in its private data. */
-    fun canConfigure(e: Standalone) = e == Standalone.ARMSX1 && shell.status.value.hasRoot
+    fun canConfigure(e: Standalone) = e in CONFIGURABLE && shell.status.value.hasRoot
 
     /**
      * Writes ARMSX1's recommended video settings. They live in its private data, so this needs real
      * root, and the files exist only after ARMSX1's own first setup.
      */
     suspend fun applyRecommended(e: Standalone, tier: Tier) {
-        check(e == Standalone.ARMSX1) { "only ARMSX1 takes settings from a file yet" }
-        val dir = "/data/data/${e.pkg}/files"
+        // A running emulator writes its settings back on exit.
         shell.exec(Privilege.SHELL, "am force-stop ${e.pkg}")
-        for (name in Armsx1.SETTINGS_FILES) {
-            val path = "$dir/$name"
-            val read = shell.exec(Privilege.ROOT, "cat ${sq(path)}")
-            check(read.ok && read.output.isNotBlank()) { "open ${e.label} once and finish its setup first" }
-            val tmp = retroArch.stagingFile(name)
-            withContext(Dispatchers.IO) { tmp.writeText(Armsx1.apply(read.output, Armsx1.recommended(tier))) }
-            // cat into the file keeps its owner, mode and SELinux label.
-            val w = shell.exec(Privilege.ROOT, "cat ${sq(tmp.path)} > ${sq(path)}")
-            tmp.delete()
-            check(w.ok) { w.output.takeLast(200) }
+        val data = "/data/data/${e.pkg}"
+        when (e) {
+            Standalone.ARMSX1 -> Armsx1.SETTINGS_FILES.forEach { name ->
+                rewriteAsRoot(e, "$data/files/$name") { Armsx1.apply(it, Armsx1.recommended(tier)) }
+            }
+            Standalone.ARMSX2 -> rewriteAsRoot(e, "$data/${Armsx2.PREFS}") { Armsx2.applyToPrefs(it, Armsx2.recommended(tier)) }
+            else -> error("${e.label} does not take settings from a file yet")
         }
+    }
+
+    /** Reads [path] as root, changes it and writes it back; `cat >` keeps owner, mode and SELinux label. */
+    private suspend fun rewriteAsRoot(e: Standalone, path: String, change: (String) -> String) {
+        val read = shell.exec(Privilege.ROOT, "cat ${sq(path)}")
+        check(read.ok && read.output.isNotBlank()) { "open ${e.label} once and finish its setup first" }
+        val tmp = retroArch.stagingFile(path.substringAfterLast('/'))
+        withContext(Dispatchers.IO) { tmp.writeText(change(read.output)) }
+        val w = shell.exec(Privilege.ROOT, "cat ${sq(tmp.path)} > ${sq(path)}")
+        tmp.delete()
+        check(w.ok) { w.output.takeLast(200) }
+    }
+
+    private companion object {
+        /** Emulators whose settings we can write (in their private data, so with root). */
+        val CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2)
     }
 }

@@ -128,7 +128,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
                             BiosState.FOUND_ELSEWHERE -> stringResource(R.string.bios_found_elsewhere, st.source ?: "")
                             BiosState.MISSING -> stringResource(
                                 if (st.need.optional) R.string.bios_optional else R.string.bios_needed,
-                                st.need.names.joinToString(" " + stringResource(R.string.or) + " "),
+                                st.need.names.ifEmpty { listOf(st.need.prefix.orEmpty()) }.joinToString(" " + stringResource(R.string.or) + " "),
                             )
                         },
                         style = MaterialTheme.typography.bodySmall,

@@ -1,11 +1,15 @@
 package com.brumeh.retrosetup.emulators
 
 import com.brumeh.retrosetup.retroarch.Tier
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 /** Where an emulator comes from. */
 sealed interface Source {
-    /** Open source: the newest release's APK (asset name matching [asset]) from the project's GitHub. */
-    data class GitHub(val repo: String, val asset: Regex) : Source
+    /** Open source: the newest release's APK from the project's GitHub; [pick] chooses among its assets. */
+    data class GitHub(val repo: String, val pick: (List<String>) -> String?) : Source
 
     /**
      * Only on Google Play, or its author asks not to redistribute the APK: the app opens the store
@@ -19,14 +23,18 @@ sealed interface Source {
  * Names are the emulators' own.
  */
 enum class Standalone(val label: String, val systems: List<String>, val pkg: String, val source: Source) {
-    ARMSX1("ARMSX1", listOf("psx"), "com.nanodata.armsx", Source.GitHub("ARMSX2/ARMSX1", Regex(""".*\.apk""", RegexOption.IGNORE_CASE))),
+    ARMSX1("ARMSX1", listOf("psx"), "com.nanodata.armsx", Source.GitHub("ARMSX2/ARMSX1") { names -> names.firstOrNull { it.endsWith(".apk", true) } }),
     DUCKSTATION(
         "DuckStation", listOf("psx"), "com.github.stenzek.duckstation",
         Source.Store(betaPage = "https://downloads.duckstation.org/android-testing/"),
     ),
+    ARMSX2("ARMSX2", listOf("ps2"), "com.armsx2", Source.GitHub("ARMSX2/ARMSX2") { names -> Armsx2.pickAsset(names, Device.sdk, Device.armv82) }),
     ;
 
     companion object {
+        /** Names of systems only standalones run (the rest come from the RetroArch catalog). */
+        val SYSTEM_NAMES = mapOf("ps2" to "PlayStation 2")
+
         /** Systems that have standalone emulators, in the catalog's order. */
         val systems: List<String> get() = entries.flatMap { it.systems }.distinct()
 
@@ -60,4 +68,54 @@ object Armsx1 {
             val key = m.groupValues[2]
             values[key]?.let { "${m.groupValues[1]}$key${m.groupValues[3]}= $it" } ?: line
         }
+}
+
+/**
+ * ARMSX2 ships one APK per Android level for ARMv8.2 CPUs (a11 sdk30, a13 sdk33, a15 sdk35) and a
+ * legacy ARMv8.0 build. Its settings live in shared_prefs `ARMSX2.xml` as the JSON string
+ * `config.global`; ARMSX2 rewrites `PCSX2-Android.ini` from it whenever a game starts.
+ */
+object Armsx2 {
+    const val PREFS = "shared_prefs/ARMSX2.xml"
+
+    fun pickAsset(names: List<String>, sdk: Int, armv82: Boolean): String? {
+        val apks = names.filter { it.endsWith(".apk", true) }
+        if (!armv82) return apks.firstOrNull { "legacy" in it }
+        val level = listOf(35, 33, 30).firstOrNull { sdk >= it } ?: return apks.firstOrNull { "legacy" in it }
+        return apks.firstOrNull { "sdk$level" in it } ?: apks.firstOrNull { "legacy" in it }
+    }
+
+    /**
+     * Measured on the Pocket S (SG8275, Turnip): Vulkan at 2x runs Disgaea at full speed
+     * (1280x448). shortcut: MID and LOW keep ARMSX2's own defaults until measured.
+     */
+    fun recommended(tier: Tier): Map<String, JsonPrimitive> = when (tier) {
+        Tier.HIGH -> mapOf("renderer" to JsonPrimitive("vulkan"), "upscaleFloat" to JsonPrimitive(2))
+        Tier.MID, Tier.LOW -> mapOf("renderer" to JsonPrimitive("auto"), "upscaleFloat" to JsonPrimitive(1))
+    }
+
+    /** Sets [values] inside the `config.global` JSON of ARMSX2's shared_prefs XML; the rest stays. */
+    fun applyToPrefs(xml: String, values: Map<String, JsonPrimitive>): String {
+        val m = Regex("""(<string name="config\.global">)(.*?)(</string>)""", RegexOption.DOT_MATCHES_ALL).find(xml)
+            ?: error("ARMSX2 has no settings yet: open it once and finish its setup")
+        val json = Json.parseToJsonElement(unescape(m.groupValues[2])).jsonObject
+        val merged = JsonObject(json + values)
+        return xml.replaceRange(m.range, m.groupValues[1] + escape(merged.toString()) + m.groupValues[3])
+    }
+
+    private fun unescape(s: String) = s.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+
+    private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+}
+
+/** Facts about this device that pick an emulator build. */
+object Device {
+    val sdk: Int get() = android.os.Build.VERSION.SDK_INT
+
+    /** ARMv8.2: half-precision float and DC CVAP in the CPU features. */
+    val armv82: Boolean by lazy {
+        runCatching { java.io.File("/proc/cpuinfo").readText() }.getOrDefault("")
+            .lineSequence().firstOrNull { it.startsWith("Features") }.orEmpty()
+            .let { "fphp" in it && "dcpop" in it }
+    }
 }

@@ -22,7 +22,8 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
 
     /** Every folder to create, with one ROMs/<system> folder per system (ES-DE names). */
     fun toCreate(): List<String> =
-        listOf(bios, saves, states) + Catalog.systems.map { "$roms/${it.id}" }.distinct()
+        listOf(bios, "$bios/${com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR.trimEnd('/')}", saves, states) +
+            (Catalog.systems.map { it.id } + com.brumeh.retrosetup.emulators.Standalone.systems).distinct().map { "$roms/$it" }
 
     companion object {
         fun under(root: String) = Folders("$root/ROMs", "$root/BIOS", "$root/Saves", "$root/States")
