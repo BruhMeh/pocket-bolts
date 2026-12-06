@@ -99,7 +99,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })[com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE]
         } ?: error(str(R.string.emu_guided_need_pup))
         when (e) {
-            Standalone.ARMSX2 -> setup.prepareArmsx2()
+            Standalone.ARMSX1, Standalone.ARMSX2 -> setup.prepareArmsx(e)
             Standalone.ARMSX3 -> shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
             else -> {}
         }
@@ -124,8 +124,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 }))
             }.run(
                 e.pkg, games,
-                // ARMSX2's data in a shared folder lets Apply work without root; the others keep Internal.
-                data = Armsx2.DATA.takeIf { e == Standalone.ARMSX2 },
+                // Saves in a shared folder survive reinstalls (and ARMSX2's settings can be applied without root).
+                data = when (e) { Standalone.ARMSX1 -> Armsx1.DATA; Standalone.ARMSX2 -> Armsx2.DATA; else -> null },
                 bios = when (e) {
                     Standalone.ARMSX2 -> "$biosDir/" + com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR.trimEnd('/')
                     Standalone.ARMSX1 -> biosDir

@@ -90,6 +90,13 @@ enum class Standalone(
  * gpu_backend software|opengl|vulkan, renderer software|hardware, internal_scale 1..8, pgxp.
  */
 object Armsx1 {
+    /**
+     * ARMSX1's "Custom folder" (the guided setup picks it): memory cards (psxlab/cards), covers and
+     * controller profiles (inputprofiles, NAME.pad.json files it reads back when dropped there) outside
+     * Android/data. Its settings and the BIOS it boots stay in its own folders whatever is chosen.
+     */
+    const val DATA = "/storage/emulated/0/ARMSX1"
+
     val SETTINGS_FILES = listOf("settings.toml", "settings.global.toml")
 
     /**

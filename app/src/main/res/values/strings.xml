@@ -287,7 +287,7 @@
     <string name="emu_store_note">Its author asks not to share the APK, so it installs from its own page.</string>
     <string name="emu_your_bios">your BIOS folder</string>
     <string name="emu_your_games">your games folder</string>
-    <string name="emu_armsx1_steps">In ARMSX1’s first setup: keep Internal for app data, pick the BIOS folder (%1$s) and the games folder (%2$s), then Let’s Go.</string>
+    <string name="emu_armsx1_steps">In ARMSX1’s first setup: for App Data Folder choose Custom folder and pick the ARMSX1 folder in internal storage (your memory cards stay there across reinstalls), then pick the BIOS folder (%1$s) and the games folder (%2$s), then Let’s Go.</string>
     <string name="emu_duck_steps">In DuckStation’s settings, add the games folder (%2$s) and the BIOS folder (%1$s).</string>
     <string name="emu_apply_recommended">Apply recommended settings</string>
     <string name="emu_applied">Done. %1$s uses the recommended settings.</string>
