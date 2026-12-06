@@ -269,6 +269,53 @@ object ArmsxTouch {
     fun hide(xml: String) = SharedPrefsXml.putInt(xml, "touch.visibilityMode", 0)
 }
 
+/**
+ * The controller saved in Controls (a RetroArch autoconfig, buttons asked by position) as ARMSX1/2/3
+ * pad settings: `pad.map.<button>` = physical keycode, and RetroArch's hotkeys as two-button combos
+ * (`pad.<action>.keycode` + `.mod` = the hotkey button). Only keycode binds carry over; a hat or an
+ * axis leaves ARMSX's default for that button.
+ */
+object ArmsxPad {
+    private val BUTTONS = mapOf(
+        "up" to "dpad_up", "down" to "dpad_down", "left" to "dpad_left", "right" to "dpad_right",
+        "b" to "cross", "a" to "circle", "y" to "square", "x" to "triangle",
+        "l" to "l1", "r" to "r1", "l2" to "l2", "r2" to "r2", "l3" to "l3", "r3" to "r3",
+        "select" to "select", "start" to "start",
+    )
+
+    /** Hotkey + this RetroArch button → ARMSX action, as in Controls' hotkey list. */
+    private val HOTKEYS = mapOf(
+        "x" to "menu", "start" to "quitapp", "r" to "savestate", "l" to "loadstate",
+        "r2" to "fastforwardtoggle", "l2" to "rewind", "up" to "toggleosd",
+    )
+
+    private fun keys(autoconfig: String): Map<String, Int> {
+        val v = com.brumeh.retrosetup.retroarch.RetroArchCfg.parse(autoconfig)
+        return BUTTONS.keys.mapNotNull { k -> v["input_${k}_btn"]?.toIntOrNull()?.let { k to it } }.toMap()
+    }
+
+    /** The button mapping, as ARMSX stores it and as its profiles carry it. */
+    fun buttons(autoconfig: String): Map<String, Int> = keys(autoconfig).map { (k, code) -> "pad.map.${BUTTONS.getValue(k)}" to code }.toMap()
+
+    /** Hotkeys held with [hotkey] (a keycode; Select when null). */
+    fun hotkeys(autoconfig: String, hotkey: Int?): Map<String, Int> {
+        val keys = keys(autoconfig)
+        val mod = hotkey ?: keys["select"] ?: return emptyMap()
+        return HOTKEYS.mapNotNull { (k, action) -> keys[k]?.takeIf { it != mod }?.let { action to it } }
+            .flatMap { (action, code) -> listOf("pad.$action.keycode" to code, "pad.$action.keycode.mod" to mod) }.toMap()
+    }
+
+    /** [prefs] (ARMSX2.xml) with the mapping and hotkeys set. */
+    fun apply(prefs: String, autoconfig: String, hotkey: Int?): String =
+        (buttons(autoconfig) + hotkeys(autoconfig, hotkey)).entries.fold(prefs) { x, (k, v) -> SharedPrefsXml.putInt(x, k, v) }
+
+    /** A profile file ARMSX lists when dropped in its `inputprofiles` folder (as NAME.pad.json). */
+    fun profile(name: String, autoconfig: String): String =
+        JsonObject(mapOf("name" to JsonPrimitive(name), "values" to JsonObject(buttons(autoconfig).mapValues { JsonPrimitive(it.value) }))).toString()
+
+    const val PROFILE = "Bolts"
+}
+
 /** Facts about this device that pick an emulator build. */
 object Device {
     val sdk: Int get() = android.os.Build.VERSION.SDK_INT

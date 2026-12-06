@@ -75,15 +75,19 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         // A running emulator writes its settings back on exit.
         shell.exec(Privilege.SHELL, "am force-stop ${e.pkg}")
         val data = "/data/data/${e.pkg}"
+        // ARMSX1/2/3: the Controls pad and its hotkeys, and the touch controls hidden.
+        val pad = if (e in ARMSX) armsxPad() else null
+        fun armsxPrefs(x: String) = ArmsxTouch.hide(pad?.let { (profile, hotkey) -> ArmsxPad.apply(x, profile, hotkey) } ?: x)
+        if (e in ARMSX) dropPadProfile(e, pad?.first)
         when (e) {
             Standalone.ARMSX1 -> {
                 Armsx1.SETTINGS_FILES.forEach { name -> rewriteAsRoot(e, "$data/files/$name") { Armsx1.apply(it, Armsx1.recommended(tier)) } }
-                rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = ArmsxTouch::hide)
+                rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = ::armsxPrefs)
             }
-            // Video stays at ARMSX3's defaults until measured; only the touch controls go.
-            Standalone.ARMSX3 -> rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = ArmsxTouch::hide)
+            // Video stays at ARMSX3's defaults until measured.
+            Standalone.ARMSX3 -> rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = ::armsxPrefs)
             Standalone.ARMSX2 ->
-                if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Armsx2.PREFS}") { ArmsxTouch.hide(Armsx2.applyToPrefs(it, Armsx2.recommended(tier))) }
+                if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Armsx2.PREFS}") { armsxPrefs(Armsx2.applyToPrefs(it, Armsx2.recommended(tier))) }
                 else prepareArmsx(e)
             Standalone.DOLPHIN -> {
                 for ((file, values) in Dolphin.recommended(tier)) rewriteShared(e, "${Dolphin.CONFIG}/$file") { Ini.merge(it, values) }
@@ -183,6 +187,26 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         } ?: profiles.singleOrNull()
     }
 
+    /** The Controls profile and the hotkey button set there (retroarch.cfg; null = Select). */
+    private suspend fun armsxPad(): Pair<String, Int?>? {
+        val profile = ownProfile() ?: return null
+        val hotkey = runCatching { com.brumeh.retrosetup.retroarch.RetroArchCfg.parse(retroArch.readConfig())["input_enable_hotkey_btn"]?.toIntOrNull() }.getOrNull()
+        return profile to hotkey
+    }
+
+    /**
+     * Drops the Controls pad as a "Bolts" profile in [e]'s inputprofiles folder (its Custom folder
+     * when it uses one): ARMSX lists it under its Pad tab's profiles. Without root this is the
+     * only way in, as the live mapping is in its private prefs.
+     */
+    suspend fun dropPadProfile(e: Standalone, profile: String? = null) {
+        val autoconfig = profile ?: ownProfile() ?: return
+        val custom = when (e) { Standalone.ARMSX1 -> Armsx1.DATA; Standalone.ARMSX2 -> Armsx2.DATA; else -> null }
+        val root = custom?.takeIf { shell.exec(Privilege.SHELL, "[ -d ${sq(it)} ]").ok } ?: com.brumeh.retrosetup.bios.EmulatorFiles.dataDir(e)
+        shell.exec(Privilege.SHELL, "mkdir -p ${sq("$root/inputprofiles")}")
+        rewriteShared(e, "$root/inputprofiles/${ArmsxPad.PROFILE}.pad.json") { ArmsxPad.profile(ArmsxPad.PROFILE, autoconfig) }
+    }
+
     /** Same as [rewriteAsRoot] for a file uid shell may write (an emulator's Android/data, mode 660). */
     private suspend fun rewriteShared(e: Standalone, path: String, change: (String) -> String) {
         check(shell.exec(Privilege.SHELL, "[ -d ${sq(path.substringBeforeLast('/'))} ]").ok) { "open ${e.label} once first" }
@@ -217,6 +241,8 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     private companion object {
         /** Emulators whose settings we can write (in their private data, so with root). */
         val ROOT_CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3, Standalone.WATERMELONDS)
+
+        val ARMSX = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3)
 
         val ALL_FILES = setOf(Standalone.AZAHAR, Standalone.ARMSX3, Standalone.XENDROID)
 

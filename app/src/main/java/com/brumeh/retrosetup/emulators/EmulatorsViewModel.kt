@@ -133,6 +133,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 },
                 firmware = firmware,
             )
+            // Then everything Bolts can set: with root the settings, pad and hotkeys; else the pad profile.
+            cover.update(step++, str(R.string.emu_guided_step_finish))
+            if (setup.canConfigure(e)) setup.applyRecommended(e, tier) else runCatching { setup.dropPadProfile(e) }
             _ui.update { it.copy(done = if (e == Standalone.ARMSX3) str(R.string.emu_guided_done_ps3) else str(R.string.emu_guided_done, e.label)) }
         } catch (stop: com.brumeh.retrosetup.automation.GuidedSetupStopped) {
             error(str(R.string.emu_guided_stopped, stop.message ?: ""))
