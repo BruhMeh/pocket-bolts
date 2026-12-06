@@ -426,10 +426,13 @@
     <string name="emu_guided_no_service">Could not start the helper that fills in the setup.</string>
     <string name="emu_guided_step_start">Opening %1$s…</string>
     <string name="emu_guided_step_data">Choosing its data folder…</string>
-    <string name="emu_guided_step_bios">Choosing the PS2 BIOS…</string>
+    <string name="emu_guided_step_bios">Choosing the BIOS…</string>
+    <string name="emu_guided_step_firmware">Installing the PS3 firmware (takes a few minutes)…</string>
+    <string name="emu_guided_need_pup">Put PS3UPDAT.PUP from Sony’s site on the device first (BIOS screen).</string>
     <string name="emu_guided_step_games">Choosing the games folder…</string>
     <string name="emu_guided_step_driver">Installing its GPU driver…</string>
     <string name="emu_guided_step_finish">Finishing…</string>
     <string name="emu_guided_done">%1$s is set up.</string>
+    <string name="emu_guided_done_ps3">ARMSX3 is set up. Open it once and let it compile the firmware (a few minutes, only the first time).</string>
     <string name="emu_guided_stopped">The guided setup stopped (%1$s). Finish it with the steps below.</string>
 </resources>

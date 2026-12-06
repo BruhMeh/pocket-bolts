@@ -6,11 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.brumeh.retrosetup.R
 import com.brumeh.retrosetup.RetroSetupApp
 import com.brumeh.retrosetup.device.DeviceTier
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class EmulatorsUi(
     /** versionName per emulator, null when not installed. */
@@ -82,17 +84,25 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * ARMSX2's first setup done for the user behind the install cover: our accessibility service
-     * (on only for this run) reads its pages and the folder picker and presses the buttons. Any
-     * surprise stops it, and the written steps are still on the card.
+     * An ARMSX app's first setup ([GUIDED]) done for the user behind the install cover: our
+     * accessibility service (on only for this run) reads its pages and the folder picker and presses
+     * the buttons. Any surprise stops it, and the written steps are still on the card.
      */
     fun guidedSetup(e: Standalone) = run(str(R.string.emu_guided_running, e.label)) {
         val app = getApplication<Application>()
         val shell = retroSetup.shell
         val u = _ui.value
-        val bios = (u.biosDir ?: error(str(R.string.emu_guided_need_folders))) + "/" + com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR.trimEnd('/')
-        val games = (u.romsDir ?: error(str(R.string.emu_guided_need_folders))) + "/ps2"
-        setup.prepareArmsx2()
+        val biosDir = u.biosDir ?: error(str(R.string.emu_guided_need_folders))
+        val games = (u.romsDir ?: error(str(R.string.emu_guided_need_folders))) + "/" + e.systems.first()
+        // ARMSX3 reads PS3UPDAT.PUP through its own file browser, from wherever it is on the device.
+        val firmware = if (e != Standalone.ARMSX3) null else withContext(Dispatchers.IO) {
+            com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })[com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE]
+        } ?: error(str(R.string.emu_guided_need_pup))
+        when (e) {
+            Standalone.ARMSX2 -> setup.prepareArmsx2()
+            Standalone.ARMSX3 -> shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
+            else -> {}
+        }
         if (!android.provider.Settings.canDrawOverlays(app)) {
             shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL, "appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
         }
@@ -103,16 +113,27 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             val service = com.brumeh.retrosetup.automation.SetupAutomation.instance ?: error(str(R.string.emu_guided_no_service))
             cover.show()
             cover.update(step++, str(R.string.emu_guided_step_start, e.label))
-            com.brumeh.retrosetup.automation.Armsx2Guide(app, com.brumeh.retrosetup.automation.Screen(service)) { s ->
+            com.brumeh.retrosetup.automation.ArmsxGuide(app, com.brumeh.retrosetup.automation.Screen(service)) { s ->
                 cover.update(step++, str(when (s) {
                     "data" -> R.string.emu_guided_step_data
                     "bios" -> R.string.emu_guided_step_bios
+                    "firmware" -> R.string.emu_guided_step_firmware
                     "games" -> R.string.emu_guided_step_games
                     "driver" -> R.string.emu_guided_step_driver
                     else -> R.string.emu_guided_step_finish
                 }))
-            }.run(com.brumeh.retrosetup.emulators.Armsx2.DATA, bios, games)
-            _ui.update { it.copy(done = str(R.string.emu_guided_done, e.label)) }
+            }.run(
+                e.pkg, games,
+                // ARMSX2's data in a shared folder lets Apply work without root; the others keep Internal.
+                data = Armsx2.DATA.takeIf { e == Standalone.ARMSX2 },
+                bios = when (e) {
+                    Standalone.ARMSX2 -> "$biosDir/" + com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR.trimEnd('/')
+                    Standalone.ARMSX1 -> biosDir
+                    else -> null
+                },
+                firmware = firmware,
+            )
+            _ui.update { it.copy(done = if (e == Standalone.ARMSX3) str(R.string.emu_guided_done_ps3) else str(R.string.emu_guided_done, e.label)) }
         } catch (stop: com.brumeh.retrosetup.automation.GuidedSetupStopped) {
             error(str(R.string.emu_guided_stopped, stop.message ?: ""))
         } finally {
@@ -134,5 +155,10 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(busy = null, progress = null, error = error?.let { e -> e.message ?: e.toString() }) }
             refresh()
         }
+    }
+
+    companion object {
+        /** Emulators whose first setup [guidedSetup] can do: the ARMSX apps share one setup frontend. */
+        val GUIDED = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3)
     }
 }

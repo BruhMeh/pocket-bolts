@@ -64,11 +64,13 @@ class Screen(private val service: SetupAutomation) {
     private fun label(n: AccessibilityNodeInfo) = (n.text ?: n.contentDescription)?.toString()?.trim()
 
     /** A node whose text or description is [text] (case ignored), or starts with it when [prefix]. */
-    fun find(text: String, prefix: Boolean = false): AccessibilityNodeInfo? = all().firstOrNull { n ->
-        val l = label(n) ?: return@firstOrNull false
+    fun find(text: String, prefix: Boolean = false): AccessibilityNodeInfo? = all().firstOrNull { matches(it, text, prefix) }
+
+    private fun matches(n: AccessibilityNodeInfo, text: String, prefix: Boolean): Boolean {
+        val l = label(n) ?: return false
         // A clickable card may merge its title and description into one label.
         val parts = l.split('\n', ',').map { it.trim() }
-        if (prefix) parts.any { it.startsWith(text, ignoreCase = true) } else parts.any { it.equals(text, ignoreCase = true) } || l.equals(text, ignoreCase = true)
+        return if (prefix) parts.any { it.startsWith(text, ignoreCase = true) } else parts.any { it.equals(text, ignoreCase = true) } || l.equals(text, ignoreCase = true)
     }
 
     fun has(text: String, prefix: Boolean = false) = find(text, prefix) != null
@@ -105,13 +107,17 @@ class Screen(private val service: SetupAutomation) {
     fun findWhere(test: (String) -> Boolean): AccessibilityNodeInfo? = all().firstOrNull { n -> label(n)?.let(test) ?: false }
 
     /** Clicks [n] or the nearest clickable parent. */
-    fun click(n: AccessibilityNodeInfo): Boolean {
+    fun click(n: AccessibilityNodeInfo): Boolean = (clickable(n) ?: n).performAction(AccessibilityNodeInfo.ACTION_CLICK)
+
+    private fun clickable(n: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         var node: AccessibilityNodeInfo? = n
         while (node != null && !node.isClickable) node = node.parent
-        return (node ?: n).performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        return node
     }
 
-    fun click(text: String, prefix: Boolean = false): Boolean = find(text, prefix)?.let(::click) ?: false
+    /** Clicks the first node labelled [text] that can be pressed (a page title may say the same). */
+    fun click(text: String, prefix: Boolean = false): Boolean =
+        all().filter { matches(it, text, prefix) }.firstNotNullOfOrNull(::clickable)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
 
     /** Scrolls the first scrollable list on screen forward; false at its end. */
     fun scroll(): Boolean = all().firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false

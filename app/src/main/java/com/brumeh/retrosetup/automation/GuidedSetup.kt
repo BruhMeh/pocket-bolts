@@ -60,52 +60,72 @@ class FolderPicker(private val context: Context, private val screen: Screen) {
 }
 
 /**
- * ARMSX2's first setup, done for the user: data in [data] (its "Custom folder"), BIOS from [bios],
- * games from [games], the GPU driver it offers. Texts are ARMSX2's English ones (its I18n.kt);
- * any page that does not look as expected stops the run with [GuidedSetupStopped].
+ * The first setup of ARMSX1, ARMSX2 or ARMSX3 (one shared frontend), done for the user: data in
+ * [data] (its "Custom folder"; null keeps Internal), the BIOS from the folder [bios], ARMSX3's
+ * firmware from the file [firmware], games from [games], the GPU driver it offers. Texts are the
+ * apps' English ones (their I18n.kt); a page that does not look as expected stops the run with
+ * [GuidedSetupStopped].
  */
-class Armsx2Guide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+class ArmsxGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
 
-    suspend fun run(data: String, bios: String, games: String) {
-        val launch = context.packageManager.getLaunchIntentForPackage("com.armsx2") ?: throw GuidedSetupStopped("ARMSX2 is not installed")
+    suspend fun run(pkg: String, games: String, data: String? = null, bios: String? = null, firmware: String? = null) {
+        val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: throw GuidedSetupStopped("$pkg is not installed")
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        screen.wait(20_000) { screen.find("Next") ?: screen.find("Let's Go") } ?: throw GuidedSetupStopped("ARMSX2's setup did not show (already set up?)")
+        screen.wait(20_000) { screen.find("Next") ?: screen.find("Let's Go") } ?: throw GuidedSetupStopped("the setup did not show (already set up?)")
         var dataDone = false
         var biosDone = false
         var gamesDone = false
         var driverDone = false
         repeat(40) {
             delay(900)
-            // An error dialog from ARMSX2 (a folder it could not use): stop, the user takes over.
-            screen.find("No PlayStation 2 BIOS files", prefix = true)?.let { screen.click("OK"); throw GuidedSetupStopped("no PS2 BIOS in $bios") }
-            screen.find("No valid PS2 BIOS", prefix = true)?.let { screen.click("OK"); throw GuidedSetupStopped("no PS2 BIOS in $bios") }
+            // An error dialog (a folder or file it could not use): stop, the user takes over.
+            screen.findWhere { l -> BIOS_ERRORS.any { l.startsWith(it) } }?.let { screen.click("OK"); throw GuidedSetupStopped("no usable BIOS in $bios") }
+            screen.findWhere { l -> "could not be installed" in l || l.startsWith("The emulator core did not load") }?.let { screen.click("OK"); throw GuidedSetupStopped("the firmware did not install") }
             when {
                 screen.has("Restart now") -> screen.click("Restart now")
                 // The welcome page lists the steps by name ("App Data Folder"...): just go on.
-                screen.has("Welcome to ARMSX2 setup!") -> screen.click("Next")
+                screen.has("Welcome to", prefix = true) -> screen.click("Next")
                 screen.has("Let's Go") -> {
-                    onStep("Let's Go")
+                    onStep("finish")
                     screen.click("Let's Go")
                     screen.wait(20_000) { if (screen.has("Let's Go") || screen.has("Next")) null else Unit }
                     return
                 }
                 screen.has("App Data Folder") && !dataDone -> {
-                    onStep("data")
-                    val custom = screen.findScrolling("Custom folder") ?: throw GuidedSetupStopped("no 'Custom folder'")
-                    screen.click(custom)
-                    picker.pick(data)
+                    if (data != null) {
+                        onStep("data")
+                        val custom = screen.findScrolling("Custom folder") ?: throw GuidedSetupStopped("no 'Custom folder'")
+                        screen.click(custom)
+                        picker.pick(data)
+                    }
                     dataDone = true
                     screen.click("Next")
                 }
-                screen.has("Select your BIOS") && !biosDone -> {
+                screen.has("Select your BIOS") && bios != null && !biosDone -> {
                     onStep("bios")
-                    (screen.find("Select BIOS") ?: screen.find("Pick BIOS Folder"))?.let(screen::click) ?: throw GuidedSetupStopped("no BIOS button")
-                    picker.pick(bios)
-                    screen.wait(15_000) { screen.find("Use Selected BIOS") ?: screen.find("BIOS selected") ?: screen.find("BIOS files ready", prefix = true) }
-                    screen.click("Use Selected BIOS")
+                    if (!screen.has("BIOS selected")) {
+                        (screen.find("Select BIOS") ?: screen.find("Pick BIOS Folder"))?.let(screen::click) ?: throw GuidedSetupStopped("no BIOS button")
+                        picker.pick(bios)
+                        screen.wait(15_000) { screen.find("Use Selected BIOS") ?: screen.find("BIOS selected") ?: screen.find("BIOS files ready", prefix = true) }
+                        // ARMSX2 asks to confirm the one it suggests; ARMSX1 just takes it.
+                        screen.click("Use Selected BIOS")
+                    }
                     biosDone = true
                     delay(600)
+                    screen.click("Next")
+                }
+                screen.has("Install PS3 firmware") && firmware != null && !biosDone -> {
+                    onStep("firmware")
+                    if (!screen.has("Firmware installed")) {
+                        // The page title says the same: press the card that can be pressed.
+                        if (!screen.click("Install PS3 firmware")) throw GuidedSetupStopped("no firmware button")
+                        browseTo(firmware)
+                        // Unpacking the PUP and compiling the system modules takes minutes.
+                        screen.wait(15 * 60_000L) { screen.find("Firmware installed") ?: screen.findWhere { "could not be installed" in it } }
+                        if (!screen.has("Firmware installed")) throw GuidedSetupStopped("the firmware did not install")
+                    }
+                    biosDone = true
                     screen.click("Next")
                 }
                 screen.has("Select ROMs folder") && !gamesDone -> {
@@ -130,5 +150,34 @@ class Armsx2Guide(private val context: Context, private val screen: Screen, priv
             }
         }
         throw GuidedSetupStopped("setup did not finish")
+    }
+
+    /**
+     * ARMSX3's own file browser (it opens in Downloads): up with "..", or a volume button where ".."
+     * stops, then down folder by folder to [path], which it installs when pressed.
+     */
+    private suspend fun browseTo(path: String) {
+        val volume = if (path.startsWith(INTERNAL)) INTERNAL else path.split('/').take(3).joinToString("/")
+        val target = path.substringBeforeLast('/')
+        repeat(20) {
+            val here = screen.wait(8_000) { screen.findWhere { it.startsWith("/storage/") } }?.text?.toString()
+                ?: throw GuidedSetupStopped("ARMSX3's file browser did not open")
+            val next = when {
+                here == target -> path.substringAfterLast('/')
+                target.startsWith("$here/") -> target.removePrefix("$here/").substringBefore('/')
+                screen.has("..") -> ".."
+                else -> if (volume == INTERNAL) "Internal" else volume.substringAfterLast('/')
+            }
+            val node = screen.findScrolling(next, tries = 30) ?: throw GuidedSetupStopped("no '$next' in ARMSX3's file browser")
+            screen.click(node)
+            if (next == path.substringAfterLast('/')) return
+            screen.wait(5_000) { screen.findWhere { it.startsWith("/storage/") && it != here } }
+        }
+        throw GuidedSetupStopped("could not reach $path")
+    }
+
+    private companion object {
+        const val INTERNAL = "/storage/emulated/0"
+        val BIOS_ERRORS = listOf("No PlayStation 2 BIOS files", "No valid PS2 BIOS", "No recognized PS1 BIOS", "The selected file is not a valid PlayStation")
     }
 }

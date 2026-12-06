@@ -424,10 +424,13 @@
     <string name="emu_guided_no_service">Não foi possível iniciar o assistente que preenche a configuração.</string>
     <string name="emu_guided_step_start">Abrindo o %1$s…</string>
     <string name="emu_guided_step_data">Escolhendo a pasta de dados…</string>
-    <string name="emu_guided_step_bios">Escolhendo a BIOS de PS2…</string>
+    <string name="emu_guided_step_bios">Escolhendo a BIOS…</string>
+    <string name="emu_guided_step_firmware">Instalando o firmware do PS3 (leva alguns minutos)…</string>
+    <string name="emu_guided_need_pup">Coloque antes o PS3UPDAT.PUP do site da Sony no aparelho (tela de BIOS).</string>
     <string name="emu_guided_step_games">Escolhendo a pasta de jogos…</string>
     <string name="emu_guided_step_driver">Instalando o driver de GPU…</string>
     <string name="emu_guided_step_finish">Finalizando…</string>
     <string name="emu_guided_done">O %1$s está configurado.</string>
+    <string name="emu_guided_done_ps3">O ARMSX3 está configurado. Abra uma vez e deixe ele compilar o firmware (alguns minutos, só na primeira vez).</string>
     <string name="emu_guided_stopped">A configuração guiada parou (%1$s). Termine com o passo a passo abaixo.</string>
 </resources>
