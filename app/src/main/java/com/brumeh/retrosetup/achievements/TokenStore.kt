@@ -21,12 +21,12 @@ class TokenStore(context: Context) {
         val user = prefs.getString(USER, null) ?: return null
         val sealed = prefs.getString(TOKEN, null) ?: return null
         val token = runCatching { open(sealed) }.getOrNull() ?: return null
-        return RaLogin(user, token, prefs.getInt(SCORE, 0))
+        return RaLogin(user, token, prefs.getInt(SCORE, 0), prefs.getInt(SOFTCORE, 0))
     }
 
-    fun save(login: RaLogin) = prefs.edit().putString(USER, login.user).putString(TOKEN, seal(login.token)).putInt(SCORE, login.score).apply()
+    fun save(login: RaLogin) = prefs.edit().putString(USER, login.user).putString(TOKEN, seal(login.token)).putInt(SCORE, login.score).putInt(SOFTCORE, login.softcore).apply()
 
-    fun clear() = prefs.edit().remove(USER).remove(TOKEN).remove(SCORE).apply()
+    fun clear() = prefs.edit().remove(USER).remove(TOKEN).remove(SCORE).remove(SOFTCORE).apply()
 
     var hardcore: Boolean
         get() = prefs.getBoolean(HARDCORE, false)
@@ -57,6 +57,7 @@ class TokenStore(context: Context) {
         const val USER = "user"
         const val TOKEN = "token"
         const val SCORE = "score"
+        const val SOFTCORE = "softcore"
         const val HARDCORE = "hardcore"
     }
 }

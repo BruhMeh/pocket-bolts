@@ -14,7 +14,7 @@ import java.net.URLEncoder
 class RaRejected(message: String) : Exception(message)
 
 /** A RetroAchievements account as the server returned it ([user] is the case-corrected name). */
-data class RaLogin(val user: String, val token: String, val score: Int = 0)
+data class RaLogin(val user: String, val token: String, val score: Int = 0, val softcore: Int = 0)
 
 /**
  * RetroAchievements' Connect API, the one emulators use: `login2` trades the password (once) or the
@@ -46,7 +46,7 @@ object RaApi {
         val o = Json.parseToJsonElement(json).jsonObject
         fun s(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
         if (o["Success"]?.jsonPrimitive?.booleanOrNull != true) throw RaRejected(s("Error") ?: "sign-in failed")
-        RaLogin(s("User") ?: error("no user"), s("Token") ?: error("no token"), o["Score"]?.jsonPrimitive?.intOrNull ?: 0)
+        RaLogin(s("User") ?: error("no user"), s("Token") ?: error("no token"), o["Score"]?.jsonPrimitive?.intOrNull ?: 0, o["SoftcoreScore"]?.jsonPrimitive?.intOrNull ?: 0)
     }
 }
 

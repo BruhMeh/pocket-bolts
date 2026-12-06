@@ -382,7 +382,7 @@
     <string name="ach_user">Usuário</string>
     <string name="ach_password">Senha</string>
     <string name="ach_sign_in">Entrar</string>
-    <string name="ach_signed_in">Conectado como %1$s · %2$d pontos</string>
+    <string name="ach_signed_in">Conectado como %1$s · %2$d pontos · %3$d softcore</string>
     <string name="ach_apply_again">Aplicar de novo</string>
     <string name="ach_sign_out">Sair</string>
     <string name="ach_expired">Seu login venceu (um ano sem uso ou mudou em outro lugar). Entre de novo.</string>

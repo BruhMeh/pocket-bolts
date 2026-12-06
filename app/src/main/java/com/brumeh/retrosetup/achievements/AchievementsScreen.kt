@@ -56,7 +56,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     if (ui.expired) Text(stringResource(R.string.ach_expired), color = WarnColor)
                     SignInForm(login?.user.orEmpty(), enabled = ui.busy == null, onSignIn = vm::signIn)
                 } else {
-                    Text(stringResource(R.string.ach_signed_in, login.user, login.score), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.ach_signed_in, login.user, login.score, login.softcore), style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedButton(onClick = vm::applyAgain, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_apply_again)) }
                         OutlinedButton(onClick = vm::signOut, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_sign_out)) }

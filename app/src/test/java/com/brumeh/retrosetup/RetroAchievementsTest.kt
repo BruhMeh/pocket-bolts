@@ -12,7 +12,7 @@ import org.junit.Test
 class RetroAchievementsTest {
     @Test fun loginReplyGivesTheCaseCorrectedUserAndToken() {
         val ok = RaApi.parse("""{"Success":true,"User":"Bolt","Token":"abcDEF1234567890","Score":1234,"SoftcoreScore":5}""").getOrThrow()
-        assertEquals(RaLogin("Bolt", "abcDEF1234567890", 1234), ok)
+        assertEquals(RaLogin("Bolt", "abcDEF1234567890", 1234, 5), ok)
         val bad = RaApi.parse("""{"Success":false,"Error":"Invalid username/password.","Code":"invalid_credentials","Status":401}""")
         assertTrue(bad.exceptionOrNull() is RaRejected)
         assertEquals("Invalid username/password.", bad.exceptionOrNull()!!.message)

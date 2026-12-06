@@ -84,7 +84,7 @@ fun SectionBar(selected: Screen, vertical: Boolean, onSelect: (Screen) -> Unit) 
     }
     if (vertical) {
         Column(
-            Modifier.fillMaxHeight().width(152.dp).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 10.dp, top = 16.dp, bottom = 16.dp),
+            Modifier.fillMaxHeight().width(168.dp).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 10.dp, top = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) { items(Modifier.fillMaxWidth()) }
     } else {

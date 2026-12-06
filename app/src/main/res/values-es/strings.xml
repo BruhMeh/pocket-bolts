@@ -382,7 +382,7 @@
     <string name="ach_user">Usuario</string>
     <string name="ach_password">Contraseña</string>
     <string name="ach_sign_in">Iniciar sesión</string>
-    <string name="ach_signed_in">Sesión de %1$s · %2$d puntos</string>
+    <string name="ach_signed_in">Sesión de %1$s · %2$d puntos · %3$d softcore</string>
     <string name="ach_apply_again">Aplicar de nuevo</string>
     <string name="ach_sign_out">Cerrar sesión</string>
     <string name="ach_expired">Tu sesión venció (un año sin uso o cambió en otro lugar). Inicia sesión de nuevo.</string>
