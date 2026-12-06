@@ -26,7 +26,8 @@
           "AYANEO_PocketVERT"
         ]
       },
-      "form": "vertical"
+      "form": "vertical",
+      "sticks": 0
     },
     {
       "id": "pocket_ace",
@@ -39,7 +40,8 @@
           "AYANEO_PocketACE"
         ]
       },
-      "form": "wide"
+      "form": "wide",
+      "sticks": 2
     },
     {
       "id": "pocket_ds",
@@ -52,7 +54,8 @@
           "AYANEO_PocketDS"
         ]
       },
-      "form": "dual"
+      "form": "dual",
+      "sticks": 2
     },
     {
       "id": "pocket_s2_pro",
@@ -65,7 +68,8 @@
           "AYANEO_PocketS2_Pro"
         ]
       },
-      "form": "wide"
+      "form": "wide",
+      "sticks": 2
     },
     {
       "id": "pocket_micro2",
@@ -75,7 +79,8 @@
           "AYANEO Pocket MICRO 2"
         ]
       },
-      "form": "square"
+      "form": "square",
+      "sticks": 2
     },
     {
       "id": "konkr_pocket_advance",
@@ -108,7 +113,8 @@
           "MP40AY"
         ]
       },
-      "form": "square"
+      "form": "square",
+      "sticks": 2
     },
     {
       "id": "pocket_evo",
@@ -121,7 +127,8 @@
           "AYANEO_PocketEVO"
         ]
       },
-      "form": "wide"
+      "form": "wide",
+      "sticks": 2
     },
     {
       "id": "pocket_s",
@@ -148,7 +155,8 @@
           "AYANEO_PocketSmini"
         ]
       },
-      "form": "square"
+      "form": "square",
+      "sticks": 2
     },
     {
       "id": "pocket_micro_classic",
@@ -175,7 +183,8 @@
           "AYANEO_Pocket_FIT"
         ]
       },
-      "form": "wide"
+      "form": "wide",
+      "sticks": 2
     },
     {
       "id": "konkr_pocket_fit_elite",
@@ -188,7 +197,8 @@
           "AYANEO_Pocket_FIT_Elite"
         ]
       },
-      "form": "wide"
+      "form": "wide",
+      "sticks": 2
     },
     {
       "id": "konkr_pocket_block",
@@ -215,7 +225,8 @@
           "AYANEO_Pocket_AIR"
         ]
       },
-      "form": "wide"
+      "form": "wide",
+      "sticks": 2
     }
   ]
 }
