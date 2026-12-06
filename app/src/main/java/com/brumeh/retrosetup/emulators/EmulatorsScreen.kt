@@ -143,16 +143,16 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
             ) {
                 when (val src = e.source) {
                     is Source.GitHub, is Source.Feed ->
-                        AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, firstMod.weight(1f), primary = true, enabled = idle)
+                        AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, firstMod.weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
                     // The official beta is the newer build (DuckStation): it comes first, the store second.
                     is Source.Store -> {
-                        if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, firstMod.weight(1f), primary = true, enabled = idle)
-                        AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) firstMod else Modifier).weight(1f), primary = src.betaPage == null, enabled = idle)
+                        if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, firstMod.weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
+                        AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) firstMod else Modifier).weight(1f).fillMaxRowHeight(), primary = src.betaPage == null, enabled = idle)
                     }
                 }
-                if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.weight(1f), enabled = idle)
-                if (version != null) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f), enabled = idle)
-                if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.weight(1f), enabled = idle)
+                if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
+                if (version != null) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
+                if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
             }
             if (e.source is Source.Store) Text(stringResource(R.string.emu_store_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val steps = when (e) {

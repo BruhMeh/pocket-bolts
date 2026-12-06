@@ -135,9 +135,13 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
 @Composable
 fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true) {
     val m = Modifier.focusRing().then(modifier).heightIn(min = Dimens.control)
-    val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp)
-    if (primary) androidx.compose.material3.Button(onClick, m, enabled, contentPadding = pad) { Text(text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
-    else androidx.compose.material3.OutlinedButton(onClick, m, enabled, contentPadding = pad) { Text(text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+    val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+    // A long label on a narrow button wraps to a second line instead of losing its end.
+    val label: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+        Text(text, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+    if (primary) androidx.compose.material3.Button(onClick, m, enabled, contentPadding = pad, content = label)
+    else androidx.compose.material3.OutlinedButton(onClick, m, enabled, contentPadding = pad, content = label)
 }
 
 /** Every chip: 48 dp, stadium, centred label. One-choice groups give each `weight(1f)` in a Row. */
