@@ -5,6 +5,7 @@ import android.app.Application
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.retrosetup.RetroSetupApp
@@ -44,6 +45,9 @@ data class ControlsUi(
     val bottomConfirms: Boolean = true,
     /** Roles pressed right now, for the live test. */
     val pressed: Set<Role> = emptySet(),
+    /** Stick positions right now (-1..1, x right, y down), for the live test. */
+    val leftAxis: Offset = Offset.Zero,
+    val rightAxis: Offset = Offset.Zero,
     val message: String? = null,
     val busy: Boolean = false,
     val saved: Boolean = false,
@@ -65,8 +69,13 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
 
     val capturing get() = capture != null || _ui.value.askingHotkey
 
+    private val device = runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(app) }.getOrNull()
+
     /** Sticks the model is known to have; Android cannot tell (the Xbox 360 driver always declares them). */
-    private val knownSticks = runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(app)?.sticks }.getOrNull()
+    private val knownSticks = device?.sticks
+
+    /** Body shape for the drawing (wide, square, vertical, dual); null for an unknown model. */
+    val form = device?.form
 
     fun detect() {
         _ui.update { it.copy(pad = findPad()?.let { p -> knownSticks?.let { n -> p.withSticks(n) } ?: p }) }
@@ -200,7 +209,13 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
                 if (active) add(role)
             }
         }
-        _ui.update { it.copy(pressed = on) }
+        _ui.update {
+            it.copy(
+                pressed = on,
+                leftAxis = Offset(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y)),
+                rightAxis = Offset(e.getAxisValue(MotionEvent.AXIS_Z), e.getAxisValue(MotionEvent.AXIS_RZ)),
+            )
+        }
     }
 
     private fun fromPad(deviceId: Int) = deviceId == _ui.value.pad?.id
