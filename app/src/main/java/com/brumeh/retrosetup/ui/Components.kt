@@ -76,7 +76,8 @@ fun ScreenFrame(
         top?.invoke() ?: Text(title, style = MaterialTheme.typography.headlineSmall)
         intro?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         BoxWithConstraints(Modifier.weight(1f).padding(top = 4.dp)) {
-            val wide = side != null && maxWidth > maxHeight
+            // Side by side only with room for both: the Block (4:3, low density) stacks.
+            val wide = side != null && maxWidth > maxHeight && maxWidth >= 640.dp
             val list: @Composable (Modifier) -> Unit = { m ->
                 LazyColumn(m, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (side != null && !wide) item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { side() } }

@@ -314,4 +314,5 @@
     <string name="ui_backup_load">Load</string>
     <string name="ui_backup_load_detail">From a friend or another device. You see what is in it and pick what comes in; your own files are kept.</string>
     <string name="credit_fonts">Fonts Chakra Petch and Inter, SIL Open Font License: their authors</string>
+    <string name="ui_coming_next">Coming next</string>
 </resources>

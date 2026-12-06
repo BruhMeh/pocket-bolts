@@ -312,4 +312,5 @@
     <string name="ui_backup_load">Cargar</string>
     <string name="ui_backup_load_detail">De un amigo o de otro dispositivo. Ves lo que contiene y eliges qué entra; tus archivos se conservan.</string>
     <string name="credit_fonts">Fuentes Chakra Petch e Inter, licencia SIL Open Font: sus autores</string>
+    <string name="ui_coming_next">Próximamente</string>
 </resources>

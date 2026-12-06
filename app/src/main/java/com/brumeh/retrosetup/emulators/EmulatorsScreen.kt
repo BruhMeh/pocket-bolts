@@ -4,11 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -19,6 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,8 +28,13 @@ import com.brumeh.retrosetup.R
 import com.brumeh.retrosetup.retroarch.Catalog
 import com.brumeh.retrosetup.retroarch.Tier
 import com.brumeh.retrosetup.ui.Busy
+import com.brumeh.retrosetup.ui.ChoiceTile
+import com.brumeh.retrosetup.ui.ScreenFrame
 import com.brumeh.retrosetup.ui.focusRing
 import com.brumeh.retrosetup.ui.theme.OkColor
+
+/** Systems the next releases add, shown dimmed so the list's place is clear (product names, not translated). */
+private val COMING = listOf("Dreamcast", "Nintendo DS", "Nintendo 3DS", "Wii U", "Switch")
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -38,34 +43,55 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
     // Back from an install, the store or the emulator itself: read the packages again.
     LaunchedEffect(Unit) { vm.refresh() }
     val idle = ui.busy == null
+    // Systems served by the same emulators share one entry (GameCube and Wii: Dolphin).
+    val groups = Standalone.groups
+    var open by rememberSaveable { mutableIntStateOf(0) }
+    val systems = groups.getOrNull(open) ?: groups.first()
+    val system = systems.first()
+    val emulators = Standalone.forSystem(system)
+    val title = { g: List<String> -> g.joinToString(" / ") { id -> Catalog.systems.firstOrNull { it.id == id }?.name ?: Standalone.SYSTEM_NAMES[id] ?: id } }
 
-    LazyColumn(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Text(stringResource(R.string.nav_emulators), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.emu_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Busy(ui.busy, ui.progress, ui.error)
-            ui.done?.let { Text(it, color = OkColor) }
+    ScreenFrame(
+        stringResource(R.string.nav_emulators),
+        stringResource(R.string.emu_intro),
+        stringResource(R.string.hint_bar),
+        side = {
+            groups.forEachIndexed { i, g ->
+                val chosen = ui.preferred[g.first()]
+                val pick = Standalone.entries.firstOrNull { it.name == chosen }
+                ChoiceTile(i == open, { open = i }) {
+                    Text(title(g), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (pick == null) "RetroArch"
+                        else pick.label + " · " + (ui.versions[pick]?.let { stringResource(R.string.emu_installed, it) } ?: stringResource(R.string.emu_not_installed)),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+            Text(stringResource(R.string.ui_coming_next), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            COMING.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline) }
+        },
+    ) {
+        if (ui.busy != null || ui.error != null || ui.done != null) item {
+            Column {
+                Busy(ui.busy, ui.progress, ui.error)
+                ui.done?.let { Text(it, color = OkColor) }
+            }
         }
-        // Systems served by the same emulators share one section (GameCube and Wii: Dolphin).
-        items(Standalone.groups) { systems ->
-            val system = systems.first()
-            val emulators = Standalone.forSystem(system)
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    systems.joinToString(" / ") { id -> Catalog.systems.firstOrNull { it.id == id }?.name ?: Standalone.SYSTEM_NAMES[id] ?: id },
-                    style = MaterialTheme.typography.titleLarge,
-                )
+                Text(title(systems), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.emu_used_for), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // RetroArch only for systems it runs.
                     val retroArch = if (Catalog.systems.any { it.id == system }) listOf(RETROARCH to "RetroArch") else emptyList()
                     (emulators.map { it.name to it.label } + retroArch).forEach { (id, label) ->
-                        FilterChip(ui.preferred[system] == id, { systems.forEach { vm.setPreferred(it, id) } }, { Text(label) }, Modifier.focusRing(8))
+                        FilterChip(ui.preferred[system] == id, { systems.forEach { vm.setPreferred(it, id) } }, { Text(label) }, Modifier.focusRing(10))
                     }
                 }
-                emulators.forEachIndexed { i, e -> EmulatorCard(e, main = i == 0, ui = ui, idle = idle, vm = vm) }
             }
         }
+        emulators.forEachIndexed { i, e -> item(key = e.name) { EmulatorCard(e, main = i == 0, ui = ui, idle = idle, vm = vm) } }
     }
 }
 
@@ -75,8 +101,8 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
     val version = ui.versions[e]
     val bios = ui.biosDir ?: stringResource(R.string.emu_your_bios)
     val games = ui.romsDir?.let { "$it/${e.systems.first()}" } ?: stringResource(R.string.emu_your_games)
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text(stringResource(if (main) R.string.emu_main else R.string.emu_alternative), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -85,7 +111,7 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                 if (version != null) stringResource(R.string.emu_installed, version) else stringResource(R.string.emu_not_installed),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (val src = e.source) {
                     is Source.GitHub, is Source.Feed -> Button(onClick = { vm.install(e) }, enabled = idle, modifier = Modifier.focusRing()) {
                         Text(stringResource(if (version == null) R.string.emu_install else R.string.emu_update))
