@@ -159,8 +159,10 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         check(create || (read.ok && read.output.isNotBlank())) { "open ${e.label} once and finish its setup first" }
         val tmp = retroArch.stagingFile(path.substringAfterLast('/'))
         withContext(Dispatchers.IO) { tmp.writeText(change(if (read.ok) read.output else "")) }
+        // restorecon can leave out the app's MLS categories (seen on the Pocket DS): copy the folder's label.
+        val dir = sq(path.substringBeforeLast('/'))
         val owner = if (read.ok) "" else
-            "; chown $(stat -c %u:%g ${sq(path.substringBeforeLast('/'))}) ${sq(path)}; chmod 600 ${sq(path)}; restorecon ${sq(path)}"
+            "; chown $(stat -c %u:%g $dir) ${sq(path)}; chmod 600 ${sq(path)}; chcon $(ls -dZ $dir | cut -d' ' -f1) ${sq(path)}"
         val w = shell.exec(Privilege.ROOT, "cat ${sq(tmp.path)} > ${sq(path)}$owner")
         tmp.delete()
         check(w.ok) { w.output.takeLast(200) }
