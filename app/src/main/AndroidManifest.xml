@@ -66,5 +66,18 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <!-- Off unless a guided setup is running: Pocket Bolts turns it on through the shell
+             and off again when the setup ends. -->
+        <service
+            android:name=".automation.SetupAutomation"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/automation_service" />
+        </service>
     </application>
 </manifest>

@@ -417,4 +417,17 @@
     <string name="ach_proxy_installing">Instalando o RAOfflineProxy…</string>
     <string name="emu_for_games">Emulador para jogos de %1$s</string>
     <string name="emu_not_installed_short">não instalado</string>
+    <string name="automation_service_description">Permite ao Pocket Bolts preencher a configuração inicial de um emulador por você (pastas, BIOS, driver). Fica ligado só enquanto essa configuração roda.</string>
+    <string name="emu_guided">Configurar para mim</string>
+    <string name="emu_guided_running">Configurando o %1$s para você…</string>
+    <string name="emu_guided_need_folders">Configure as pastas de jogos e BIOS antes (Folders).</string>
+    <string name="emu_guided_no_service">Não foi possível iniciar o assistente que preenche a configuração.</string>
+    <string name="emu_guided_step_start">Abrindo o %1$s…</string>
+    <string name="emu_guided_step_data">Escolhendo a pasta de dados…</string>
+    <string name="emu_guided_step_bios">Escolhendo a BIOS de PS2…</string>
+    <string name="emu_guided_step_games">Escolhendo a pasta de jogos…</string>
+    <string name="emu_guided_step_driver">Instalando o driver de GPU…</string>
+    <string name="emu_guided_step_finish">Finalizando…</string>
+    <string name="emu_guided_done">O %1$s está configurado.</string>
+    <string name="emu_guided_stopped">A configuração guiada parou (%1$s). Termine com o passo a passo abaixo.</string>
 </resources>

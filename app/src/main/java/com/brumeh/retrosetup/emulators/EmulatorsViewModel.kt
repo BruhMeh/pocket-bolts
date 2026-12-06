@@ -81,6 +81,49 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(done = str(R.string.emu_applied, e.label)) }
     }
 
+    /**
+     * ARMSX2's first setup done for the user behind the install cover: our accessibility service
+     * (on only for this run) reads its pages and the folder picker and presses the buttons. Any
+     * surprise stops it, and the written steps are still on the card.
+     */
+    fun guidedSetup(e: Standalone) = run(str(R.string.emu_guided_running, e.label)) {
+        val app = getApplication<Application>()
+        val shell = retroSetup.shell
+        val u = _ui.value
+        val bios = (u.biosDir ?: error(str(R.string.emu_guided_need_folders))) + "/" + com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR.trimEnd('/')
+        val games = (u.romsDir ?: error(str(R.string.emu_guided_need_folders))) + "/ps2"
+        setup.prepareArmsx2()
+        if (!android.provider.Settings.canDrawOverlays(app)) {
+            shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL, "appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
+        }
+        val before = com.brumeh.retrosetup.automation.SetupAutomation.enable(app, shell)
+        val cover = com.brumeh.retrosetup.ui.InstallCover(app)
+        var step = 0
+        try {
+            val service = com.brumeh.retrosetup.automation.SetupAutomation.instance ?: error(str(R.string.emu_guided_no_service))
+            cover.show()
+            cover.update(step++, str(R.string.emu_guided_step_start, e.label))
+            com.brumeh.retrosetup.automation.Armsx2Guide(app, com.brumeh.retrosetup.automation.Screen(service)) { s ->
+                cover.update(step++, str(when (s) {
+                    "data" -> R.string.emu_guided_step_data
+                    "bios" -> R.string.emu_guided_step_bios
+                    "games" -> R.string.emu_guided_step_games
+                    "driver" -> R.string.emu_guided_step_driver
+                    else -> R.string.emu_guided_step_finish
+                }))
+            }.run(com.brumeh.retrosetup.emulators.Armsx2.DATA, bios, games)
+            _ui.update { it.copy(done = str(R.string.emu_guided_done, e.label)) }
+        } catch (stop: com.brumeh.retrosetup.automation.GuidedSetupStopped) {
+            error(str(R.string.emu_guided_stopped, stop.message ?: ""))
+        } finally {
+            cover.hide()
+            com.brumeh.retrosetup.automation.SetupAutomation.disable(shell, before)
+            app.packageManager.getLaunchIntentForPackage(app.packageName)?.let {
+                app.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            }
+        }
+    }
+
     private fun str(id: Int, vararg args: Any) = getApplication<Application>().getString(id, *args)
 
     private fun run(label: String, block: suspend () -> Unit) {

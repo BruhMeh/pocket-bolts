@@ -150,6 +150,8 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                         AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) firstMod else Modifier).weight(1f), primary = src.betaPage == null, enabled = idle)
                     }
                 }
+                // Prototype: only ARMSX2's setup can be done for the user so far.
+                if (version != null && e == Standalone.ARMSX2) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.weight(1f), enabled = idle)
                 if (version != null) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f), enabled = idle)
                 if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.weight(1f), enabled = idle)
             }
