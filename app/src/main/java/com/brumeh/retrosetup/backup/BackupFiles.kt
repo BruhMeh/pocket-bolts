@@ -83,7 +83,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
     suspend fun open(file: File): BackupPreview = withContext(Dispatchers.IO) {
         ZipFile(file).use { zip ->
             val manifest = zip.getEntry(Backup.MANIFEST)?.let { json.decodeFromString(Manifest.serializer(), zip.text(it)) }
-                ?: error("this is not a RetroSetup settings file")
+                ?: error("this is not a Pocket Bolts settings file")
             val cfg = zip.getEntry(Backup.CFG)?.let { zip.text(it) }.orEmpty()
             val keys = RetroArchCfg.parse(cfg)
             val names = zip.entries().toList().filter { !it.isDirectory }.map { it.name }

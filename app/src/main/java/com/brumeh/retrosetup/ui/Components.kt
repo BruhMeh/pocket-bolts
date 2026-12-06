@@ -2,6 +2,7 @@ package com.brumeh.retrosetup.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,14 +34,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.brumeh.retrosetup.R
 
 /** A ring that fills as steps get done, with "done/total" in the middle. */
 @Composable
@@ -140,21 +142,14 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     )
 }
 
-/** The app icon as drawn in the app: an accent ring three-quarters full round a play mark. */
+/** The launcher icon, drawn from the same vector on the launcher's background colour. */
 @Composable
 fun AppMark(size: Dp = 72.dp) {
-    val colors = MaterialTheme.colorScheme
-    Canvas(Modifier.size(size).clip(MaterialTheme.shapes.large).background(colors.surfaceContainer)) {
-        val w = this.size.minDimension * 0.08f
-        val r = this.size.minDimension * 0.3f
-        val c = center
-        val box = Size(r * 2, r * 2)
-        val tl = Offset(c.x - r, c.y - r)
-        drawArc(colors.surfaceContainerHigh, 0f, 360f, false, tl, box, style = Stroke(w))
-        drawArc(colors.primary, -90f, 270f, false, tl, box, style = Stroke(w, cap = StrokeCap.Round))
-        val t = r * 0.55f
-        drawPath(Path().apply { moveTo(c.x - t * 0.5f, c.y - t * 0.7f); lineTo(c.x + t * 0.75f, c.y); lineTo(c.x - t * 0.5f, c.y + t * 0.7f); close() }, colors.onSurface)
-    }
+    Image(
+        painterResource(R.drawable.ic_launcher_foreground),
+        contentDescription = null,
+        modifier = Modifier.size(size).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.background),
+    )
 }
 
 /** The buttons that work on this screen, at its foot. */

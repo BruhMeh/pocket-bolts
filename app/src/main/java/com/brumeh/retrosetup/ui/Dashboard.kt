@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -88,14 +89,14 @@ fun AboutScreen() {
     val context = LocalContext.current
     val known = androidx.compose.runtime.remember { runCatching { DeviceCatalog.thisDevice(context) }.getOrNull() }
     ScreenFrame(
-        "RetroSetup ${BuildConfig.VERSION_NAME}",
+        stringResource(R.string.app_name) + " ${BuildConfig.VERSION_NAME}",
         null,
         stringResource(R.string.hint_bar),
         top = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 AppMark()
                 Column {
-                    Text("RetroSetup ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.app_name) + " ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.headlineSmall)
                     Text(stringResource(R.string.about_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -103,7 +104,7 @@ fun AboutScreen() {
     ) {
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp), maxItemsInEachRow = 2) {
-                Panel(Modifier.weight(1f)) {
+                Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                     Text(stringResource(R.string.step_report), style = MaterialTheme.typography.titleMedium)
                     Text(
                         (known?.let { stringResource(R.string.about_this_device, it.name) + " " } ?: "") +
@@ -118,7 +119,7 @@ fun AboutScreen() {
                         runCatching { context.startActivity(DeviceReport.shareIntent(report)) }
                     }, modifier = Modifier.focusRing()) { Text(stringResource(R.string.report_share)) }
                 }
-                Panel(Modifier.weight(1f)) {
+                Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                     Text(stringResource(R.string.about_made_with), style = MaterialTheme.typography.titleMedium)
                     listOf(
                         stringResource(R.string.credit_libretro),

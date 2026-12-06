@@ -1,17 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Temporary launcher icon copied from Pocket Nuts until the app has its own. -->
+<!-- Pocket Bolts: a hex bolt head with a D-pad as its slot, the sibling of Pocket Nuts' hex nut. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFF6A2B"
+        android:fillColor="#FFA88BFF"
         android:pathData="M54,22 L81.7,38 L81.7,70 L54,86 L26.3,70 L26.3,38 Z" />
     <path
         android:fillColor="#FF111214"
-        android:pathData="M37,54 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0" />
-    <path
-        android:fillColor="#FFFF6A2B"
-        android:pathData="M57,40 L46,56 L53,56 L50,68 L62,51 L55,51 Z" />
+        android:pathData="M48,36 h12 v12 h12 v12 h-12 v12 h-12 v-12 h-12 v-12 h12 z" />
 </vector>

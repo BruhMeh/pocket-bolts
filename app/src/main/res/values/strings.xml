@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">RetroSetup</string>
+    <string name="app_name">Pocket Bolts</string>
 
     <string name="setup_title">Set up RetroArch</string>
     <string name="setup_tier">Device power: %1$s</string>

@@ -25,7 +25,7 @@ object RootStarter {
 
     /** The file the user picks in Root Script: a comment plus the single starter line. */
     fun script(starterCommand: String): String =
-        "# RetroSetup: start Shizuku as root. Pick this file in AYANEO Root Script.\n$starterCommand\n"
+        "# Pocket Bolts: start Shizuku as root. Pick this file in AYANEO Root Script.\n$starterCommand\n"
 
     /** Writes the script to Downloads so AYANEO's Root Script can pick it. Returns its path, or null. */
     fun saveToDownloads(context: Context, starterCommand: String): String? = runCatching {

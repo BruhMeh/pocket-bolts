@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,7 +57,7 @@ fun BackupScreen(vm: BackupViewModel) {
         if (preview == null) {
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp), maxItemsInEachRow = 2) {
-                    Panel(Modifier.weight(1f)) {
+                    Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                         Text(stringResource(R.string.backup_save), style = MaterialTheme.typography.titleMedium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(!ui.full, { vm.setFull(false) }, { Text(stringResource(R.string.backup_settings_only)) }, Modifier.focusRing(10))
@@ -70,12 +71,12 @@ fun BackupScreen(vm: BackupViewModel) {
                         )
                         if (ui.signIns) Text(stringResource(R.string.backup_signins_warning), color = WarnColor)
                         Button(
-                            onClick = { save.launch("RetroSetup-${Build.MODEL.replace(' ', '-')}-${LocalDate.now()}.zip") },
+                            onClick = { save.launch("PocketBolts-${Build.MODEL.replace(' ', '-')}-${LocalDate.now()}.zip") },
                             enabled = idle,
                             modifier = Modifier.focusRing(),
                         ) { Text(stringResource(R.string.backup_save_file)) }
                     }
-                    Panel(Modifier.weight(1f)) {
+                    Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                         Text(stringResource(R.string.ui_backup_load), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.ui_backup_load_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle, modifier = Modifier.focusRing()) {
@@ -89,7 +90,7 @@ fun BackupScreen(vm: BackupViewModel) {
             items(preview.sections.entries.toList().chunked(2)) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { (section, detail) ->
-                        Panel(Modifier.weight(1f)) {
+                        Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                             FilterChip(section in ui.chosen, { vm.toggle(section) }, { Text(stringResource(section.label)) }, Modifier.focusRing(10))
                             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (section == Section.SIGN_INS) Text(stringResource(R.string.backup_replaces_logins), style = MaterialTheme.typography.bodySmall, color = WarnColor)

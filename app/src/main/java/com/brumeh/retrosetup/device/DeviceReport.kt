@@ -40,7 +40,7 @@ object DeviceReport {
 
     /** Keeps a copy in Download (MediaStore: no permission needed), for devices with nothing to share to. */
     fun saveToDownloads(context: Context, report: String): String {
-        val name = "RetroSetup-report-" + Build.MODEL.replace(Regex("[^A-Za-z0-9]+"), "-") + ".txt"
+        val name = "PocketBolts-report-" + Build.MODEL.replace(Regex("[^A-Za-z0-9]+"), "-") + ".txt"
         val values = android.content.ContentValues().apply {
             put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain")
@@ -55,7 +55,7 @@ object DeviceReport {
     fun shareIntent(report: String): Intent = Intent.createChooser(
         Intent(Intent.ACTION_SEND)
             .setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "RetroSetup device report: ${Build.MANUFACTURER} ${Build.MODEL}")
+            .putExtra(Intent.EXTRA_SUBJECT, "Pocket Bolts device report: ${Build.MANUFACTURER} ${Build.MODEL}")
             .putExtra(Intent.EXTRA_TEXT, report),
         null,
     )
