@@ -336,4 +336,6 @@
     <string name="emu_ppsspp_rec_high">Vulkan, resolución 4x, controles táctiles ocultos</string>
     <string name="emu_ppsspp_rec_mid">Vulkan, resolución 3x, controles táctiles ocultos</string>
     <string name="emu_ppsspp_rec_low">Vulkan, resolución 2x, controles táctiles ocultos</string>
+    <string name="emu_armsx3_steps">En la primera configuración de ARMSX3: deja Internal para los datos. En PS3 firmware elige PS3UPDAT.PUP (del sitio de Sony; déjalo en el almacenamiento interno, el explorador de ARMSX3 solo muestra el almacenamiento interno). Elige la carpeta de juegos de PS3 (%1$s) y toca Let’s Go.</string>
+    <string name="emu_armsx3_rec">controles táctiles ocultos; el vídeo queda con los valores de ARMSX3</string>
 </resources>

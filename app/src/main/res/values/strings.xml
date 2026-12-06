@@ -338,4 +338,6 @@
     <string name="emu_ppsspp_rec_high">Vulkan, 4x resolution, touch controls hidden</string>
     <string name="emu_ppsspp_rec_mid">Vulkan, 3x resolution, touch controls hidden</string>
     <string name="emu_ppsspp_rec_low">Vulkan, 2x resolution, touch controls hidden</string>
+    <string name="emu_armsx3_steps">In ARMSX3’s first setup: keep Internal for app data. For PS3 firmware pick PS3UPDAT.PUP (from Sony’s site; keep it in internal storage, as ARMSX3’s file browser only shows internal storage). Pick the PS3 games folder (%1$s), then Let’s Go.</string>
+    <string name="emu_armsx3_rec">touch controls hidden; video keeps ARMSX3’s defaults</string>
 </resources>

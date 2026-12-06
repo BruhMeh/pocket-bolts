@@ -36,9 +36,10 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             Apk.download(url, apk, onProgress)
             onProgress(null)
             retroArch.installApk(apk) { version(e) != null }
-            // Azahar asks for all-files access in its first setup; the shell can grant it, and the
-            // folder its steps point to as user folder is made here.
-            if (e == Standalone.AZAHAR) shell.exec(Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow; mkdir -p /storage/emulated/0/Azahar")
+            // Azahar and ARMSX3 ask for all-files access in their first setup; the shell can grant
+            // it. Azahar's steps point to an Azahar user folder, made here.
+            if (e in ALL_FILES) shell.exec(Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
+            if (e == Standalone.AZAHAR) shell.exec(Privilege.SHELL, "mkdir -p /storage/emulated/0/Azahar")
         }
     }
 
@@ -75,6 +76,8 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                 Armsx1.SETTINGS_FILES.forEach { name -> rewriteAsRoot(e, "$data/files/$name") { Armsx1.apply(it, Armsx1.recommended(tier)) } }
                 rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = ArmsxTouch::hide)
             }
+            // Video stays at ARMSX3's defaults until measured; only the touch controls go.
+            Standalone.ARMSX3 -> rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = ArmsxTouch::hide)
             Standalone.ARMSX2 -> rewriteAsRoot(e, "$data/${Armsx2.PREFS}") { ArmsxTouch.hide(Armsx2.applyToPrefs(it, Armsx2.recommended(tier))) }
             Standalone.DOLPHIN -> {
                 for ((file, values) in Dolphin.recommended(tier)) rewriteShared(e, "${Dolphin.CONFIG}/$file") { Ini.merge(it, values) }
@@ -159,7 +162,9 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
 
     private companion object {
         /** Emulators whose settings we can write (in their private data, so with root). */
-        val ROOT_CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.WATERMELONDS)
+        val ROOT_CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3, Standalone.WATERMELONDS)
+
+        val ALL_FILES = setOf(Standalone.AZAHAR, Standalone.ARMSX3)
 
         /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
         val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.FLYCAST, Standalone.AZAHAR, Standalone.CEMU, Standalone.EDEN, Standalone.PPSSPP)

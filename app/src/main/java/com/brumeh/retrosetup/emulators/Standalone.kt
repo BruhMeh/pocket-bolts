@@ -55,11 +55,14 @@ enum class Standalone(
     // Not on weak chips: even the 2D Ball x Pit stayed near 44 fps (of 60) on the KPA.
     EDEN("Eden", listOf("switch"), "dev.eden.eden_emulator", Source.Feed(Eden.FEED, Eden::apkUrl), minTier = Tier.MID),
     PPSSPP("PPSSPP", listOf("psp"), "org.ppsspp.ppsspp", Source.Feed(Ppsspp.PAGE, Ppsspp::apkUrl)),
+    // RPCS3 port; same frontend and APK split as ARMSX2. shortcut: minTier not measured (no PS3
+    // game on the test devices); weak chips are well below what RPCS3 needs.
+    ARMSX3("ARMSX3", listOf("ps3"), "com.armsx3", Source.GitHub("ARMSX2/ARMSX3") { names -> Armsx2.pickAsset(names, Device.sdk, Device.armv82) }, minTier = Tier.MID),
     ;
 
     companion object {
         /** Names of systems only standalones run (the rest come from the RetroArch catalog). */
-        val SYSTEM_NAMES = mapOf("ps2" to "PlayStation 2", "gc" to "GameCube", "wii" to "Wii", "n3ds" to "Nintendo 3DS", "wiiu" to "Wii U", "switch" to "Switch")
+        val SYSTEM_NAMES = mapOf("ps2" to "PlayStation 2", "gc" to "GameCube", "wii" to "Wii", "n3ds" to "Nintendo 3DS", "wiiu" to "Wii U", "switch" to "Switch", "ps3" to "PlayStation 3")
 
         /** Systems that have standalone emulators, in the catalog's order. */
         val systems: List<String> get() = entries.flatMap { it.systems }.distinct()
