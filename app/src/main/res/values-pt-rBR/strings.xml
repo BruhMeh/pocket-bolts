@@ -311,4 +311,5 @@
     <string name="ui_hint_mapping">Todos os botões estão ouvindo: toque em Pular, Anterior ou Cancelar</string>
     <string name="ui_backup_load">Carregar</string>
     <string name="ui_backup_load_detail">De um amigo ou de outro aparelho. Você vê o que tem dentro e escolhe o que entra; seus arquivos são mantidos.</string>
+    <string name="credit_fonts">Fontes Chakra Petch e Inter, licença SIL Open Font: seus autores</string>
 </resources>

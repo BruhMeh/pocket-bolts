@@ -34,6 +34,7 @@ class InstallCover(private val context: Context) {
         }
         val text = TextView(context).apply {
             setTextColor(Color.rgb(0xE6, 0xE6, 0xE8))
+            typeface = context.resources.getFont(com.brumeh.retrosetup.R.font.chakra_petch_bold)
             textSize = 20f
             gravity = Gravity.CENTER
             setPadding(24, 24, 24, 48)
