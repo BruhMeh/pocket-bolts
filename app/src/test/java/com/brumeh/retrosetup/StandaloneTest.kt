@@ -10,8 +10,25 @@ import org.junit.Test
 class StandaloneTest {
     @Test fun armsx1IsThePs1MainPick() {
         assertEquals(listOf(Standalone.ARMSX1, Standalone.DUCKSTATION), Standalone.forSystem("psx"))
-        assertEquals(listOf("psx", "ps2", "gc", "wii", "dreamcast"), Standalone.systems)
-        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("dreamcast")), Standalone.groups)
+        assertEquals(listOf("psx", "ps2", "gc", "wii", "dreamcast", "nds"), Standalone.systems)
+        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("dreamcast"), listOf("nds")), Standalone.groups)
+    }
+
+    @Test fun weakChipsGetTheLightDsEmulatorFirst() {
+        assertEquals(listOf(Standalone.WATERMELONDS, Standalone.SEEDLESSDS), Standalone.forSystem("nds", Tier.HIGH))
+        assertEquals(listOf(Standalone.SEEDLESSDS, Standalone.WATERMELONDS), Standalone.forSystem("nds", Tier.LOW))
+    }
+
+    @Test fun watermelonPrefsSetInPlaceAndAdded() {
+        val xml = "<map>\n    <string name=\"soft_input_behaviour\">hide_system_buttons_when_controller_connected</string>\n</map>"
+        val out = com.brumeh.retrosetup.emulators.WatermelonDs.apply(xml, com.brumeh.retrosetup.emulators.WatermelonDs.recommended(Tier.HIGH, dualScreen = true))
+        assertEquals(
+            "<map>\n    <string name=\"soft_input_behaviour\">always_invisible</string>\n" +
+                "    <string name=\"video_renderer\">opengl</string>\n" +
+                "    <string name=\"video_internal_resolution\">4</string>\n" +
+                "    <string name=\"dual_screen_preset\">internal_top_external_bottom</string>\n</map>",
+            out,
+        )
     }
 
     @Test fun settingsChangeOnlyTheirLines() {

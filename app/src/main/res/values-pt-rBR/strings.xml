@@ -317,4 +317,9 @@
     <string name="emu_flycast_rec_high">Vulkan, resolução 3x, controles de toque ocultos</string>
     <string name="emu_flycast_rec_mid">Vulkan, resolução 2x, controles de toque ocultos</string>
     <string name="emu_flycast_rec_low">Vulkan, resolução nativa, controles de toque ocultos</string>
+    <string name="emu_watermelon_steps">No WatermelonDS, toque em Set ROM Directory e escolha a pasta do DS (%1$s). Não precisa de BIOS; seu controle já funciona. Em portáteis com duas telas, a tela de baixo vai para a segunda tela.</string>
+    <string name="emu_watermelon_rec_high">OpenGL, resolução 4x, controles de toque ocultos</string>
+    <string name="emu_watermelon_rec_mid">OpenGL, resolução 2x, controles de toque ocultos</string>
+    <string name="emu_watermelon_rec_low">Renderizador por software, resolução nativa, controles de toque ocultos</string>
+    <string name="emu_seedless_steps">No SeedlessDS, toque no botão de adicionar pasta e escolha a pasta do DS (%1$s). Mais leve que o WatermelonDS, para chips mais fracos. O padrão dele já serve: os controles de toque somem com o controle conectado, e ele usa as duas telas quando existem.</string>
 </resources>

@@ -317,4 +317,9 @@
     <string name="emu_flycast_rec_high">Vulkan, resolución 3x, controles táctiles ocultos</string>
     <string name="emu_flycast_rec_mid">Vulkan, resolución 2x, controles táctiles ocultos</string>
     <string name="emu_flycast_rec_low">Vulkan, resolución nativa, controles táctiles ocultos</string>
+    <string name="emu_watermelon_steps">En WatermelonDS, toca Set ROM Directory y elige la carpeta de DS (%1$s). No necesita BIOS; tu mando ya funciona. En portátiles con dos pantallas, la de abajo va a la segunda pantalla.</string>
+    <string name="emu_watermelon_rec_high">OpenGL, resolución 4x, controles táctiles ocultos</string>
+    <string name="emu_watermelon_rec_mid">OpenGL, resolución 2x, controles táctiles ocultos</string>
+    <string name="emu_watermelon_rec_low">Renderizador por software, resolución nativa, controles táctiles ocultos</string>
+    <string name="emu_seedless_steps">En SeedlessDS, toca el botón de añadir carpeta y elige la carpeta de DS (%1$s). Más ligero que WatermelonDS, para chips más débiles. Sus valores por defecto ya sirven: los controles táctiles se ocultan con el mando conectado y usa las dos pantallas cuando las hay.</string>
 </resources>

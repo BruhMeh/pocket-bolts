@@ -319,4 +319,9 @@
     <string name="emu_flycast_rec_high">Vulkan, 3x resolution, touch controls hidden</string>
     <string name="emu_flycast_rec_mid">Vulkan, 2x resolution, touch controls hidden</string>
     <string name="emu_flycast_rec_low">Vulkan, native resolution, touch controls hidden</string>
+    <string name="emu_watermelon_steps">In WatermelonDS, tap Set ROM Directory and pick the DS folder (%1$s). No BIOS needed; your controller works as is. On two-screen handhelds the bottom screen goes to the second display.</string>
+    <string name="emu_watermelon_rec_high">OpenGL, 4x resolution, touch controls hidden</string>
+    <string name="emu_watermelon_rec_mid">OpenGL, 2x resolution, touch controls hidden</string>
+    <string name="emu_watermelon_rec_low">Software renderer, native resolution, touch controls hidden</string>
+    <string name="emu_seedless_steps">In SeedlessDS, tap the add folder button and pick the DS folder (%1$s). Lighter than WatermelonDS for weaker chips. Its defaults already fit: touch controls hide while your controller is connected, and two screens are used when there are two.</string>
 </resources>

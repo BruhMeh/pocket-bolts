@@ -83,6 +83,10 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             Standalone.FLYCAST -> for ((file, values) in Flycast.recommended(tier)) {
                 rewriteShared(e, "${Flycast.CONFIG}/$file") { Ini.merge(it, values) }
             }
+            Standalone.WATERMELONDS -> {
+                val dual = runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(context)?.form == "dual" }.getOrDefault(false)
+                rewriteAsRoot(e, "$data/${WatermelonDs.PREFS}") { WatermelonDs.apply(it, WatermelonDs.recommended(tier, dual)) }
+            }
             else -> error("${e.label} does not take settings from a file yet")
         }
     }
@@ -123,7 +127,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
 
     private companion object {
         /** Emulators whose settings we can write (in their private data, so with root). */
-        val ROOT_CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2)
+        val ROOT_CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.WATERMELONDS)
 
         /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
         val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.FLYCAST)

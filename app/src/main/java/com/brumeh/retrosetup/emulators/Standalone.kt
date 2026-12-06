@@ -25,7 +25,14 @@ sealed interface Source {
  * Standalone emulators, in order of preference within each system (the first is the main pick).
  * Names are the emulators' own.
  */
-enum class Standalone(val label: String, val systems: List<String>, val pkg: String, val source: Source) {
+enum class Standalone(
+    val label: String,
+    val systems: List<String>,
+    val pkg: String,
+    val source: Source,
+    /** Lighter and less accurate: the main pick on weak chips. */
+    val light: Boolean = false,
+) {
     ARMSX1("ARMSX1", listOf("psx"), "com.nanodata.armsx", Source.GitHub("ARMSX2/ARMSX1") { names -> names.firstOrNull { it.endsWith(".apk", true) } }),
     DUCKSTATION(
         "DuckStation", listOf("psx"), "com.github.stenzek.duckstation",
@@ -35,6 +42,9 @@ enum class Standalone(val label: String, val systems: List<String>, val pkg: Str
     // The lighter forks (MMJR, MMJR2) stopped in 2024: official Dolphin only.
     DOLPHIN("Dolphin", listOf("gc", "wii"), "org.dolphinemu.dolphinemu", Source.Feed(Dolphin.FEED, Dolphin::apkUrl)),
     FLYCAST("Flycast", listOf("dreamcast"), "com.flycast.emulator", Source.GitHub("flyinghead/flycast") { names -> names.firstOrNull { it.endsWith(".apk", true) } }),
+    // melonDS fork; DraStic itself is closed and Play-only, SeedlessDS is its open GPL rebuild.
+    WATERMELONDS("WatermelonDS", listOf("nds"), "me.magnum.melondualds", Source.GitHub("SapphireRhodonite/WatermelonDS") { names -> names.firstOrNull { it.endsWith(".apk", true) } }),
+    SEEDLESSDS("SeedlessDS", listOf("nds"), "com.seedlessds.app", Source.GitHub("SapphireRhodonite/SeedlessDS") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, light = true),
     ;
 
     companion object {
@@ -44,7 +54,9 @@ enum class Standalone(val label: String, val systems: List<String>, val pkg: Str
         /** Systems that have standalone emulators, in the catalog's order. */
         val systems: List<String> get() = entries.flatMap { it.systems }.distinct()
 
-        fun forSystem(system: String) = entries.filter { system in it.systems }
+        /** The emulators for [system], main pick first: on weak chips ([Tier.LOW]) the light one leads. */
+        fun forSystem(system: String, tier: Tier? = null) =
+            entries.filter { system in it.systems }.sortedByDescending { tier == Tier.LOW && it.light }
 
         /** [systems] grouped when the same emulators serve them, in order. */
         val groups: List<List<String>> get() = systems.groupBy { forSystem(it) }.values.toList()
@@ -117,8 +129,38 @@ object Armsx2 {
     private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 }
 
+/**
+ * WatermelonDS keeps its settings in the default SharedPreferences (keys from its
+ * SharedPreferencesSettingsRepository). The file appears once a ROM folder is set.
+ */
+object WatermelonDs {
+    const val PREFS = "shared_prefs/me.magnum.melondualds_preferences.xml"
+
+    /**
+     * Measured on the Pocket S (SG8275): OpenGL at 4x runs Phantom Hourglass at 60 fps, as the
+     * Pocket DS owner set it. Touch controls never shown (the handhelds have buttons). On two-screen
+     * bodies the DS bottom screen goes to the second display.
+     * shortcut: MID and LOW are not measured yet (LOW uses SeedlessDS as the main pick).
+     */
+    fun recommended(tier: Tier, dualScreen: Boolean): Map<String, String> = buildMap {
+        put("soft_input_behaviour", "always_invisible")
+        put("video_renderer", if (tier == Tier.LOW) "software" else "opengl")
+        put("video_internal_resolution", when (tier) { Tier.HIGH -> "4"; Tier.MID -> "2"; Tier.LOW -> "1" })
+        if (dualScreen) put("dual_screen_preset", "internal_top_external_bottom")
+    }
+
+    fun apply(xml: String, values: Map<String, String>) = values.entries.fold(xml) { x, (k, v) -> SharedPrefsXml.putString(x, k, v) }
+}
+
 /** Android SharedPreferences XML, edited while its app is stopped. */
 object SharedPrefsXml {
+    /** Sets a `<string>` entry, adding it when missing. Values here are plain words (no XML escaping). */
+    fun putString(xml: String, name: String, value: String): String {
+        val entry = "<string name=\"$name\">$value</string>"
+        val existing = Regex("""<string name="${Regex.escape(name)}">[^<]*</string>""")
+        return if (existing.containsMatchIn(xml)) xml.replace(existing, Regex.escapeReplacement(entry)) else xml.replace("</map>", "    $entry\n</map>")
+    }
+
     /** Sets an `<int>` entry, adding it when missing. */
     fun putInt(xml: String, name: String, value: Int): String {
         val entry = "<int name=\"$name\" value=\"$value\" />"

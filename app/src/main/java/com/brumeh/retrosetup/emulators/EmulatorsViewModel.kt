@@ -46,7 +46,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         it.copy(
             versions = Standalone.entries.associateWith(setup::version),
             // The main pick unless the user chose otherwise (RetroArch stays set up either way).
-            preferred = Standalone.systems.associateWith { s -> prefs.getString("preferred_$s", null) ?: Standalone.forSystem(s).first().name },
+            preferred = Standalone.systems.associateWith { s -> prefs.getString("preferred_$s", null) ?: Standalone.forSystem(s, tier).first().name },
             configurable = Standalone.entries.filter(setup::canConfigure).toSet(),
             biosDir = prefs.getString("bios", null),
             romsDir = prefs.getString("roms", null),
