@@ -39,6 +39,19 @@ class CemuTest {
         assertTrue("<uuid>dc46</uuid>" in xml)
     }
 
+    @Test fun ayaneoTriggersUseTheKeys() {
+        // AYANEO pads send BRAKE/GAS, which Cemu does not read.
+        val ayaneo = """
+            input_l2_btn = "104"
+            input_l2_axis = "+8"
+            input_r2_btn = "105"
+            input_r2_axis = "+9"
+        """.trimIndent()
+        val m = pairs(Cemu.gamePadProfile("x", "AYANEO Controller", ayaneo))
+        assertEquals(104, m[7])
+        assertEquals(105, m[8])
+    }
+
     @Test fun withoutSticksTheDpadMovesTheLeftStick() {
         val m = pairs(Cemu.gamePadProfile("x", "pad", pocketDs.lines().filterNot { "_axis" in it }.joinToString("\n") + "\ninput_l2_btn = \"104\""))
         assertEquals(34, m[17])

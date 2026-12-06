@@ -35,8 +35,10 @@ object Cemu {
         fun put(button: Int, androidId: Int?) { if (androidId != null) map[button] = androidId }
         put(1, key("a")); put(2, key("b")); put(3, key("x")); put(4, key("y"))
         put(5, key("l")); put(6, key("r"))
-        put(7, if (v["input_l2_axis"] != null) AXIS_LT else key("l2"))
-        put(8, if (v["input_r2_axis"] != null) AXIS_RT else key("r2"))
+        // Cemu reads only LTRIGGER/RTRIGGER (RetroArch axes 6/7); AYANEO pads send BRAKE/GAS, so
+        // there the trigger key is the one that works.
+        put(7, if (v["input_l2_axis"] == "+6") AXIS_LT else key("l2"))
+        put(8, if (v["input_r2_axis"] == "+7") AXIS_RT else key("r2"))
         put(9, key("start")); put(10, key("select"))
         if (leftStick) {
             put(11, HAT_UP); put(12, HAT_DOWN); put(13, HAT_LEFT); put(14, HAT_RIGHT)

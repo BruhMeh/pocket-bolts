@@ -7,16 +7,16 @@ enum class CaptureResult { RECORDED, DUPLICATE, IGNORED }
  * Asks for [roles] one by one and records what each press sends: a keycode, a D-pad hat
  * direction, a trigger axis or a stick direction. Pure, fed by the activity's key and motion events.
  *
- * One physical press can send several things at once (AYANEO triggers: BRAKE, the LTRIGGER copy
- * Android adds, and BUTTON_L2), so a new press only counts when everything is released.
+ * One physical press can send several things at once (AYANEO triggers: BUTTON_L2 and BRAKE, in
+ * either order), so a new press only counts when everything is released.
  */
 class Capture(roles: List<Role>) {
     val roles = roles.toMutableList()
     val binds = linkedMapOf<Role, Bind>()
 
     /**
-     * Trigger axes that came with a trigger key in the same press (AYANEO: BUTTON_L2 first, then
-     * BRAKE): kept next to the key for emulators with analog triggers (GameCube, Wii U).
+     * Trigger axes that came with a trigger key in the same press (AYANEO: BUTTON_L2 and BRAKE):
+     * kept next to the key for emulators with analog triggers (GameCube).
      */
     val analog = linkedMapOf<Role, Bind>()
 
@@ -38,7 +38,16 @@ class Capture(roles: List<Role>) {
     fun onKeyDown(keyCode: Int): CaptureResult {
         val wasBusy = busy
         keysDown += keyCode
-        return if (wasBusy) CaptureResult.IGNORED else record(Bind.key(keyCode))
+        if (!wasBusy) return record(Bind.key(keyCode))
+        // The axis came first this press (seen on the Pocket S R2): the key becomes the bind, the
+        // axis its analog side. Emulators that cannot read BRAKE/GAS (Cemu) need the key.
+        val r = pressRole
+        val axis = r?.let { binds[it] }
+        if (r != null && r.trigger && axis != null && axis.isAxis && binds.none { (o, b) -> o != r && b == Bind.key(keyCode) }) {
+            binds[r] = Bind.key(keyCode)
+            analog[r] = axis
+        }
+        return CaptureResult.IGNORED
     }
 
     fun onKeyUp(keyCode: Int) {
