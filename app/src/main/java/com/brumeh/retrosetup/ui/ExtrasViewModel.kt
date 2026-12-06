@@ -149,13 +149,15 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun applyLooksNow() {
         val u = _ui.value
         retroArch.grantOwnStorage()
-        val core = Catalog.systems.first { it.id == "gb" }.coreFor(tier)
-        val dir = File(retroArch.configDir(), core.configDir)
-        val folderOpt = File(dir, "gb.opt")
-        // Start from this folder's own options if any, else the core's global ones.
-        val base = listOf(folderOpt, File(dir, "${core.configDir}.opt")).firstOrNull { it.exists() }?.readText()
-        dir.mkdirs()
-        folderOpt.writeText(GbPalette.folderOptions(base, u.palette, core.lib))
+        // Each Game Boy core that has palettes (SameBoy, Gambatte): a frontend may launch either.
+        for (core in Catalog.systems.first { it.id == "gb" }.cores(tier).filter { u.palette.options(it.lib).isNotEmpty() }) {
+            val dir = File(retroArch.configDir(), core.configDir)
+            val folderOpt = File(dir, "gb.opt")
+            // Start from this folder's own options if any, else the core's global ones.
+            val base = listOf(folderOpt, File(dir, "${core.configDir}.opt")).firstOrNull { it.exists() }?.readText()
+            dir.mkdirs()
+            folderOpt.writeText(GbPalette.folderOptions(base, u.palette, core.lib))
+        }
         retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
         prefs.edit().putString("aspect", u.aspect.name).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true).apply()

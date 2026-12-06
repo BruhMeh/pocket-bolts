@@ -1,0 +1,159 @@
+{
+ "arcade": {
+  "MAME - Current": "mamearcade",
+  "MAME 2010": "mame2010",
+  "MAME 2003-Plus": "mame2003_plus",
+  "MAME 2003": "mame2003",
+  "MAME 2000": "mame2000",
+  "HBMAME": "hbmame",
+  "FinalBurn Neo": "fbneo",
+  "FB Alpha 2012": "fbalpha2012",
+  "Geolith": "geolith",
+  "Flycast": "flycast",
+  "DICE": "dice",
+  "Supermodel": "supermodel"
+ },
+ "atari2600": {
+  "Stella": "stella",
+  "Stella 2014": "stella2014",
+  "Stella 2023": "stella2023",
+  "Tia": "tia"
+ },
+ "atarilynx": {
+  "Handy": "handy",
+  "Beetle Lynx": "mednafen_lynx",
+  "Gearlynx": "gearlynx",
+  "Holani": "holani"
+ },
+ "dreamcast": {
+  "Flycast": "flycast"
+ },
+ "gamegear": {
+  "Genesis Plus GX": "genesis_plus_gx",
+  "Genesis Plus GX Wide": "genesis_plus_gx_wide",
+  "Gearsystem": "gearsystem",
+  "SMS Plus GX": "smsplus",
+  "PicoDrive": "picodrive",
+  "BlastEm": "blastem",
+  "MesenCE": "mesen2"
+ },
+ "gb": {
+  "Gambatte": "gambatte",
+  "SameBoy": "sameboy",
+  "Gearboy": "gearboy",
+  "TGB Dual": "tgbdual",
+  "DoubleCherryGB": "DoubleCherryGB",
+  "IroGB": "irogb",
+  "MesenCE": "mesen2",
+  "bsnes": "bsnes",
+  "mGBA": "mgba",
+  "VBA-M": "vbam",
+  "SkyEmu": "skyemu"
+ },
+ "gba": {
+  "mGBA": "mgba",
+  "VBA-M": "vbam",
+  "VBA Next": "vba_next",
+  "gpSP": "gpsp",
+  "NooDS": "noods",
+  "SkyEmu": "skyemu",
+  "MesenCE": "mesen2"
+ },
+ "gbc": {
+  "Gambatte": "gambatte",
+  "SameBoy": "sameboy",
+  "Gearboy": "gearboy",
+  "TGB Dual": "tgbdual",
+  "DoubleCherryGB": "DoubleCherryGB",
+  "IroGB": "irogb",
+  "MesenCE": "mesen2",
+  "bsnes": "bsnes",
+  "mGBA": "mgba",
+  "VBA-M": "vbam",
+  "SkyEmu": "skyemu"
+ },
+ "mastersystem": {
+  "Genesis Plus GX": "genesis_plus_gx",
+  "Genesis Plus GX Wide": "genesis_plus_gx_wide",
+  "SMS Plus GX": "smsplus",
+  "Gearsystem": "gearsystem",
+  "PicoDrive": "picodrive",
+  "BlastEm": "blastem",
+  "MesenCE": "mesen2"
+ },
+ "megadrive": {
+  "Genesis Plus GX": "genesis_plus_gx",
+  "Genesis Plus GX Wide": "genesis_plus_gx_wide",
+  "PicoDrive": "picodrive",
+  "BlastEm": "blastem",
+  "ClownMDEmu": "clownmdemu"
+ },
+ "n64": {
+  "Mupen64Plus-Next": "mupen64plus_next_gles3",
+  "ParaLLEl N64": "parallel_n64"
+ },
+ "nds": {
+  "melonDS DS": "melondsds",
+  "melonDS": "melonds",
+  "DeSmuME": "desmume",
+  "DeSmuME 2015": "desmume2015",
+  "NooDS": "noods",
+  "SkyEmu": "skyemu"
+ },
+ "nes": {
+  "Mesen": "mesen",
+  "MesenCE": "mesen2",
+  "Nestopia UE": "nestopia",
+  "FCEUmm": "fceumm",
+  "QuickNES": "quicknes",
+  "RustyNES": "rustynes"
+ },
+ "ngp": {
+  "Beetle NeoPop": "mednafen_ngp",
+  "RACE": "race"
+ },
+ "pcengine": {
+  "Beetle PCE": "mednafen_pce",
+  "Beetle PCE FAST": "mednafen_pce_fast",
+  "Beetle SuperGrafx": "mednafen_supergrafx",
+  "Geargrafx": "geargrafx",
+  "MesenCE": "mesen2"
+ },
+ "psp": {
+  "PPSSPP": "ppsspp"
+ },
+ "psx": {
+  "Beetle PSX": "mednafen_psx",
+  "Beetle PSX HW": "mednafen_psx_hw",
+  "PCSX ReARMed": "pcsx_rearmed",
+  "SwanStation": "swanstation"
+ },
+ "sega32x": {
+  "PicoDrive": "picodrive",
+  "BlastEm": "blastem"
+ },
+ "segacd": {
+  "Genesis Plus GX": "genesis_plus_gx",
+  "Genesis Plus GX Wide": "genesis_plus_gx_wide",
+  "PicoDrive": "picodrive",
+  "BlastEm": "blastem",
+  "ClownMDEmu": "clownmdemu"
+ },
+ "snes": {
+  "Snes9x - Current": "snes9x",
+  "Snes9x 2010": "snes9x2010",
+  "Snes9x 2005 Plus": "snes9x2005_plus",
+  "bsnes": "bsnes",
+  "bsnes-hd": "bsnes_hd_beta",
+  "bsnes-mercury Accuracy": "bsnes_mercury_accuracy",
+  "Beetle Supafaust": "mednafen_supafaust",
+  "MesenCE": "mesen2"
+ },
+ "virtualboy": {
+  "Beetle VB": "mednafen_vb"
+ },
+ "wonderswan": {
+  "Beetle Cygne": "mednafen_wswan",
+  "MesenCE": "mesen2"
+ }
+}

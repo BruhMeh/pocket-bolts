@@ -111,8 +111,9 @@ object ShaderPlan {
     fun files(choice: Map<String, ShaderOption>, tier: Tier): Map<String, String?> {
         val corePresets = linkedMapOf<String, String?>()
         val dirPresets = linkedMapOf<String, String?>()
-        for (system in Catalog.systems) {
-            val dir = system.coreFor(tier).configDir
+        // Every installed core of the system gets it: a frontend may launch any of them.
+        for (system in Catalog.systems) for (core in system.cores(tier)) {
+            val dir = core.configDir
             val preset = choice[system.id]?.preset
             corePresets.putIfAbsent("$dir/$dir.slangp", preset)
             dirPresets["$dir/${system.id}.slangp"] = preset

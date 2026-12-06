@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.retrosetup.R
+import com.brumeh.retrosetup.retroarch.Core
 import com.brumeh.retrosetup.RetroSetupApp
 import com.brumeh.retrosetup.device.DeviceTier
 import com.brumeh.retrosetup.folders.Folders
@@ -56,8 +57,21 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     val tier = DeviceTier.current()
 
-    /** One core per system for this device, each downloaded once. */
-    val cores = Catalog.systems.map { it.coreFor(tier) }.distinctBy { it.lib }
+    /** The usual cores of every system (this device's pick first), each downloaded once. */
+    val cores = Catalog.systems.flatMap { it.cores(tier) }.distinctBy { it.lib }
+
+    /** [cores] plus any core ES-DE on this device was set to launch for a system. */
+    private fun coresToInstall(): List<Core> {
+        val app = getApplication<Application>()
+        val chosen = runCatching {
+            val labels = app.assets.open("esde_cores.json").bufferedReader().use { it.readText() }
+            val volumes = com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path }
+            com.brumeh.retrosetup.retroarch.FrontendCores.esdeFolders(volumes).flatMap { dir ->
+                com.brumeh.retrosetup.retroarch.FrontendCores.cores(com.brumeh.retrosetup.retroarch.FrontendCores.esdeChoices(dir), labels).values
+            }
+        }.getOrDefault(emptyList())
+        return cores + chosen.filter { lib -> cores.none { it.lib == lib } }.distinct().map { Core(it, it, "") }
+    }
 
     private val _ui = MutableStateFlow(SetupUi())
     val ui: StateFlow<SetupUi> = _ui.asStateFlow()
@@ -75,7 +89,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                     retroArch = retroArch.probe(),
                     // shortcut: without root we cannot list RetroArch's private cores folder, so we
                     // remember our own installs; switch to QUERY_INSTALLED_CORES when stable has it.
-                    coresDone = prefs.getBoolean(KEY_CORES, false),
+                    coresDone = missingCores().isEmpty(),
                     volumes = Folders.volumes(getApplication()),
                     folders = it.folders ?: savedFolders() ?: Folders.volumes(getApplication()).lastOrNull()?.let { v -> Folders.under(v.path) },
                     foldersApplied = prefs.getBoolean(KEY_FOLDERS, false),
@@ -110,17 +124,29 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         }
         val cover = InstallCover(app).apply { show() }
         try {
+            val cores = missingCores()
             cores.forEachIndexed { i, core ->
                 val label = str(R.string.busy_installing_core, core.name, i + 1, cores.size)
                 _ui.update { it.copy(busy = label, progress = i.toFloat() / cores.size) }
                 cover.update(i, label)
                 retroArch.installCore(core)
+                prefs.edit().putStringSet(KEY_CORE_SET, installedCores() + core.lib).apply()
             }
         } finally {
             cover.hide()
         }
-        prefs.edit().putBoolean(KEY_CORES, true).apply()
+        // New cores need their filters and Game Boy palettes too: those steps run again.
+        prefs.edit().putBoolean(KEY_CORES, true).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
     }
+
+    /**
+     * Cores this app installed. Before it kept the list, it installed one core per system (this
+     * device's pick), so an older install counts those.
+     */
+    private fun installedCores(): Set<String> = prefs.getStringSet(KEY_CORE_SET, null)?.toSet()
+        ?: if (prefs.getBoolean(KEY_CORES, false)) Catalog.systems.map { it.coreFor(tier).lib }.toSet() else emptySet()
+
+    private fun missingCores(): List<Core> = installedCores().let { done -> coresToInstall().filter { it.lib !in done } }
 
     fun applyProfile() = run(str(R.string.busy_applying_profile)) { applyProfileNow() }
 
@@ -169,7 +195,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             ra = retroArch.probe()
         }
         if (!ra.firstRunDone) { step(str(R.string.busy_first_run)); retroArch.firstRun() }
-        if (!prefs.getBoolean(KEY_CORES, false)) installCoresNow()
+        if (missingCores().isNotEmpty()) installCoresNow()
         if (!prefs.getBoolean(KEY_FOLDERS, false)) { step(str(R.string.busy_creating_folders)); applyFoldersNow() }
         if (!prefs.getBoolean(KEY_PROFILE, false)) { step(str(R.string.busy_recommended_settings)); applyProfileNow() }
         if (!prefs.getBoolean("shaders_applied", false)) shaders { label, p -> step(label, p) }
@@ -223,6 +249,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
 
         const val KEY_CORES = "cores_installed"
+        const val KEY_CORE_SET = "cores_installed_set"
         const val KEY_FOLDERS = "folders_applied"
         const val KEY_PROFILE = "profile_applied"
         const val KEY_MANUAL = "setup_manual"

@@ -39,8 +39,8 @@ class ShaderPlanTest {
         assertTrue(files["Genesis Plus GX/Genesis Plus GX.slangp"]!!.contains("Mega Drive"))
         assertEquals("shaders_slang/nearest.slangp", files["Genesis Plus GX/gamegear.slangp"])
         assertTrue(files["Genesis Plus GX/mastersystem.slangp"]!!.contains("Master System"))
-        assertTrue("PCSX-ReARMed/psx.slangp" !in files)       // high tier uses Beetle PSX HW
-        assertTrue("Beetle PSX HW/psx.slangp" in files)
+        // Every installed PS1 core gets the PS1 filter, whichever a frontend launches.
+        for (dir in listOf("Beetle PSX HW", "PCSX-ReARMed", "Beetle PSX", "SwanStation")) assertEquals(files["Beetle PSX HW/psx.slangp"], files["$dir/psx.slangp"])
     }
 
     @Test fun referencePresetIsMarked() {

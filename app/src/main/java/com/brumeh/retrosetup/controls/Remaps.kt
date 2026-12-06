@@ -29,7 +29,7 @@ object Remaps {
 
     /** Remap files relative to the remap folder: our text, or null to take ours away. */
     fun files(leftStick: Boolean, tier: Tier): Map<String, String?> =
-        Catalog.systems.filter { it.id in DPAD_AS_STICK }.associate { s ->
-            "${s.coreFor(tier).configDir}/${s.id}.rmp" to if (leftStick) null else dpadAsLeftStick()
-        }
+        Catalog.systems.filter { it.id in DPAD_AS_STICK }.flatMap { s ->
+            s.cores(tier).map { c -> "${c.configDir}/${s.id}.rmp" to if (leftStick) null else dpadAsLeftStick() }
+        }.toMap()
 }
