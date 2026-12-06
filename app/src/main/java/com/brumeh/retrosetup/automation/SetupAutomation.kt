@@ -116,11 +116,16 @@ class Screen(private val service: SetupAutomation) {
     }
 
     /** Clicks the first node labelled [text] that can be pressed (a page title may say the same). */
-    fun click(text: String, prefix: Boolean = false): Boolean =
-        all().filter { matches(it, text, prefix) }.firstNotNullOfOrNull(::clickable)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+    fun click(text: String, prefix: Boolean = false): Boolean {
+        val found = all().filter { matches(it, text, prefix) }.toList()
+        // Else the node itself: some icon buttons take the click without being marked clickable.
+        return (found.firstNotNullOfOrNull(::clickable) ?: found.firstOrNull())?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+    }
 
-    /** Scrolls the first scrollable list on screen forward; false at its end. */
-    fun scroll(): Boolean = all().firstOrNull { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
+    /** Scrolls the biggest scrollable list on screen forward (the page, not a tab rail beside it); false at its end. */
+    fun scroll(): Boolean = all().filter { it.isScrollable }.maxByOrNull { n ->
+        android.graphics.Rect().also(n::getBoundsInScreen).let { it.width().toLong() * it.height() }
+    }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
 
     /** Waits up to [ms] for [check]; null on timeout. */
     suspend fun <T : Any> wait(ms: Long = 15_000, check: () -> T?): T? = withTimeoutOrNull(ms) {

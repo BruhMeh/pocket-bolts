@@ -75,19 +75,14 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         // A running emulator writes its settings back on exit.
         shell.exec(Privilege.SHELL, "am force-stop ${e.pkg}")
         val data = "/data/data/${e.pkg}"
-        // ARMSX1/2/3: the Controls pad and its hotkeys, and the touch controls hidden.
-        val pad = if (e in ARMSX) armsxPad() else null
-        fun armsxPrefs(x: String) = ArmsxTouch.hide(pad?.let { (profile, hotkey) -> ArmsxPad.apply(x, profile, hotkey) } ?: x)
-        if (e in ARMSX) dropPadProfile(e, pad?.first)
         when (e) {
             Standalone.ARMSX1 -> {
                 Armsx1.SETTINGS_FILES.forEach { name -> rewriteAsRoot(e, "$data/files/$name") { Armsx1.apply(it, Armsx1.recommended(tier)) } }
-                rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = ::armsxPrefs)
+                rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = armsxPrefs(e, tier))
             }
-            // Video stays at ARMSX3's defaults until measured.
-            Standalone.ARMSX3 -> rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = ::armsxPrefs)
+            Standalone.ARMSX3 -> rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = armsxPrefs(e, tier))
             Standalone.ARMSX2 ->
-                if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Armsx2.PREFS}") { armsxPrefs(Armsx2.applyToPrefs(it, Armsx2.recommended(tier))) }
+                if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Armsx2.PREFS}", change = armsxPrefs(e, tier))
                 else prepareArmsx(e)
             Standalone.DOLPHIN -> {
                 for ((file, values) in Dolphin.recommended(tier)) rewriteShared(e, "${Dolphin.CONFIG}/$file") { Ini.merge(it, values) }
@@ -185,6 +180,20 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                 com.brumeh.retrosetup.retroarch.RetroArchCfg.merge("", mapOf("input_device" to pad.name, "input_vendor_id" to "${pad.vendorId}", "input_product_id" to "${pad.productId}")), p,
             )
         } ?: profiles.singleOrNull()
+    }
+
+    /**
+     * What Bolts sets in an ARMSX app's prefs (shared_prefs/ARMSX2.xml): the Controls pad and its
+     * hotkeys, the touch controls hidden, and ARMSX2's recommended settings (ARMSX3's video stays at
+     * its defaults until measured; ARMSX1's lives in settings.toml). Also drops the pad profile.
+     */
+    suspend fun armsxPrefs(e: Standalone, tier: Tier): (String) -> String {
+        val pad = armsxPad()
+        dropPadProfile(e, pad?.first)
+        return { x ->
+            val base = if (e == Standalone.ARMSX2) Armsx2.applyToPrefs(x, Armsx2.recommended(tier)) else x
+            ArmsxTouch.hide(pad?.let { (profile, hotkey) -> ArmsxPad.apply(base, profile, hotkey) } ?: base)
+        }
     }
 
     /** The Controls profile and the hotkey button set there (retroarch.cfg; null = Select). */

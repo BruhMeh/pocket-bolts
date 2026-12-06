@@ -32,9 +32,37 @@ class FolderPicker(private val context: Context, private val screen: Screen) {
         return names to rest
     }
 
+    /** A folder for the app that opened the picker: walks to [path], "Use this folder", "Allow". */
     suspend fun pick(path: String) {
-        val (roots, folders) = target(path)
         screen.wait { screen.find("Use this folder") ?: screen.find("Show roots") } ?: throw GuidedSetupStopped("folder picker did not open")
+        walk(path)
+        screen.wait(8_000) { screen.find("Use this folder") }?.let(screen::click) ?: throw GuidedSetupStopped("no 'Use this folder'")
+        screen.wait(8_000) { screen.find("Allow") }?.let(screen::click) ?: throw GuidedSetupStopped("no 'Allow'")
+        screen.wait(8_000) { if (screen.has("Use this folder")) null else Unit }
+        delay(800)
+    }
+
+    /** A new file (ACTION_CREATE_DOCUMENT) saved in the folder [dir] under the name the app proposed. */
+    suspend fun save(dir: String) {
+        screen.wait { screen.find("Show roots") } ?: throw GuidedSetupStopped("save picker did not open")
+        walk(dir)
+        if (!screen.click("Save")) throw GuidedSetupStopped("no 'Save'")
+        screen.wait(8_000) { if (screen.has("Show roots")) null else Unit }
+    }
+
+    /** An existing file (ACTION_OPEN_DOCUMENT) at [path]. */
+    suspend fun open(path: String) {
+        screen.wait { screen.find("Show roots") } ?: throw GuidedSetupStopped("file picker did not open")
+        walk(path.substringBeforeLast('/'))
+        val name = path.substringAfterLast('/')
+        val node = screen.findInScrolling("dir_list", name) ?: throw GuidedSetupStopped("no file '$name'")
+        screen.click(node)
+        screen.wait(8_000) { if (screen.has("Show roots")) null else Unit }
+    }
+
+    /** From the roots drawer to the volume holding [path], then folder by folder down to it. */
+    private suspend fun walk(path: String) {
+        val (roots, folders) = target(path)
         screen.click("Show roots")
         delay(600)
         // Exactly one of the names, or a shown name the device name ends with ("AYANEO Pocket AIR Mini").
@@ -53,10 +81,64 @@ class FolderPicker(private val context: Context, private val screen: Screen) {
             screen.click(node)
             delay(900)
         }
-        screen.wait(8_000) { screen.find("Use this folder") }?.let(screen::click) ?: throw GuidedSetupStopped("no 'Use this folder'")
-        screen.wait(8_000) { screen.find("Allow") }?.let(screen::click) ?: throw GuidedSetupStopped("no 'Allow'")
-        screen.wait(8_000) { if (screen.has("Use this folder")) null else Unit }
+    }
+}
+
+/**
+ * Changes an ARMSX app's private prefs (shared_prefs/ARMSX2.xml) without root, through its own
+ * Settings › App backup: "Back up app data" into [folder], [edit] the prefs inside the zip, then
+ * "Restore app data" from a zip holding just those prefs (restore replaces only the files it
+ * carries, then restarts the app). Both zips are deleted afterwards.
+ */
+class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(pkg: String, folder: String, edit: (String) -> String) {
+        val dir = java.io.File(folder)
+        val before = dir.listFiles().orEmpty().map { it.name }.toSet()
+        settings(pkg)
+        val export = screen.findScrolling("Back up app data", tries = 15) ?: throw GuidedSetupStopped("no 'Back up app data'")
+        screen.click(export)
+        picker.save(folder)
+        // The zip is written in the background: wait for its "Backup saved" status.
+        screen.wait(60_000) { screen.find("Backup saved", prefix = true) ?: screen.find("Backup failed", prefix = true) }
+        val backup = dir.listFiles().orEmpty().filter { it.name !in before && it.name.endsWith(".zip") }.maxByOrNull { it.lastModified() }
+            ?: throw GuidedSetupStopped("the backup was not saved")
+        val ours = java.io.File(dir, "Bolts-$pkg.zip")
+        try {
+            val prefs = java.util.zip.ZipFile(backup).use { z -> z.getEntry(PREFS)?.let { e -> z.getInputStream(e).reader().readText() } }
+                ?: throw GuidedSetupStopped("no prefs in the backup")
+            java.util.zip.ZipOutputStream(ours.outputStream()).use { z ->
+                z.putNextEntry(java.util.zip.ZipEntry(PREFS))
+                z.write(edit(prefs).toByteArray())
+                z.closeEntry()
+            }
+            val restore = screen.findScrolling("Restore app data", tries = 15) ?: throw GuidedSetupStopped("no 'Restore app data'")
+            screen.click(restore)
+            picker.open(ours.path)
+            // "Restored … Restarting": the app comes back with the new prefs.
+            screen.wait(30_000) { screen.find("Restored", prefix = true) ?: screen.find("Backup failed", prefix = true) }
+            if (screen.has("Backup failed", prefix = true)) throw GuidedSetupStopped("the restore failed")
+            delay(4_000)
+        } finally {
+            backup.delete()
+            ours.delete()
+        }
+    }
+
+    /** The app's Settings, App tab (where the backup rows are). */
+    private suspend fun settings(pkg: String) {
+        val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: throw GuidedSetupStopped("$pkg is not installed")
+        context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val nav = screen.wait(20_000) { screen.find("Open navigation") } ?: throw GuidedSetupStopped("no navigation menu")
+        screen.click(nav)
         delay(800)
+        if (!screen.click("Settings")) throw GuidedSetupStopped("no 'Settings'")
+        delay(1_200)
+    }
+
+    private companion object {
+        const val PREFS = "prefs/ARMSX2.xml"
     }
 }
 

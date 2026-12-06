@@ -426,6 +426,7 @@
     <string name="emu_guided_step_data">Eligiendo su carpeta de datos…</string>
     <string name="emu_guided_step_bios">Eligiendo la BIOS…</string>
     <string name="emu_guided_step_firmware">Instalando el firmware de PS3 (tarda unos minutos)…</string>
+    <string name="emu_guided_need_ps2_bios">Primero pon la BIOS de PS2 en BIOS/ps2 (pantalla de BIOS).</string>
     <string name="emu_guided_need_pup">Primero pon en el dispositivo el PS3UPDAT.PUP del sitio de Sony (pantalla de BIOS).</string>
     <string name="emu_guided_step_games">Eligiendo la carpeta de juegos…</string>
     <string name="emu_guided_step_driver">Instalando su driver de GPU…</string>

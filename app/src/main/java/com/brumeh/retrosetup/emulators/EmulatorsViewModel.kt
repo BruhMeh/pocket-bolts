@@ -94,6 +94,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val u = _ui.value
         val biosDir = u.biosDir ?: error(str(R.string.emu_guided_need_folders))
         val games = (u.romsDir ?: error(str(R.string.emu_guided_need_folders))) + "/" + e.systems.first()
+        // ARMSX2's setup scans BIOS/ps2, which the BIOS screen fills.
+        if (e == Standalone.ARMSX2 && withContext(Dispatchers.IO) { java.io.File(biosDir, com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR).listFiles().isNullOrEmpty() }) error(str(R.string.emu_guided_need_ps2_bios))
         // ARMSX3 reads PS3UPDAT.PUP through its own file browser, from wherever it is on the device.
         val firmware = if (e != Standalone.ARMSX3) null else withContext(Dispatchers.IO) {
             com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })[com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE]
@@ -135,7 +137,10 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             )
             // Then everything Bolts can set: with root the settings, pad and hotkeys; else the pad profile.
             cover.update(step++, str(R.string.emu_guided_step_finish))
-            if (setup.canConfigure(e)) setup.applyRecommended(e, tier) else runCatching { setup.dropPadProfile(e) }
+            if (setup.canConfigure(e)) setup.applyRecommended(e, tier)
+            // Without root, through the app's own backup and restore.
+            else com.brumeh.retrosetup.automation.ArmsxPrefsRoute(app, com.brumeh.retrosetup.automation.Screen(service))
+                .run(e.pkg, DOWNLOADS, setup.armsxPrefs(e, tier))
             _ui.update { it.copy(done = if (e == Standalone.ARMSX3) str(R.string.emu_guided_done_ps3) else str(R.string.emu_guided_done, e.label)) }
         } catch (stop: com.brumeh.retrosetup.automation.GuidedSetupStopped) {
             error(str(R.string.emu_guided_stopped, stop.message ?: ""))
@@ -163,5 +168,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         /** Emulators whose first setup [guidedSetup] can do: the ARMSX apps share one setup frontend. */
         val GUIDED = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3)
+
+        /** Where the no-root route leaves the app's backup for a moment (Bolts reads and deletes it). */
+        const val DOWNLOADS = "/storage/emulated/0/Download"
     }
 }
