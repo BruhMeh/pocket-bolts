@@ -302,4 +302,13 @@
     <string name="emu_dolphin_steps">En Dolphin, toca Add Games y elige la carpeta de GameCube (%1$s), y otra vez para la de Wii (%2$s). Asigna el Wii Remote en sus ajustes de mando.</string>
     <string name="emu_dolphin_rec_high">Vulkan, resolución 2x, shaders compilados en segundo plano, sin overlay táctil y tu mando asignado para GameCube</string>
     <string name="emu_dolphin_rec_default">Vulkan, resolución nativa, shaders compilados en segundo plano, sin overlay táctil y tu mando asignado para GameCube</string>
+    <string name="ui_steps_done">%1$d de %2$d pasos listos</string>
+    <string name="ui_ready">Listo</string>
+    <string name="ui_to_do">Pendiente</string>
+    <string name="ui_bios_found">%1$d de %2$d BIOS encontradas</string>
+    <string name="ui_hint_cycle">Ⓐ Seleccionar o cambiar    Ⓑ Atrás    L1/R1 Secciones</string>
+    <string name="ui_hint_controls">Cualquier botón: probarlo    Ⓑ Atrás</string>
+    <string name="ui_hint_mapping">Todos los botones están escuchando: toca Saltar, Anterior o Cancelar</string>
+    <string name="ui_backup_load">Cargar</string>
+    <string name="ui_backup_load_detail">De un amigo o de otro dispositivo. Ves lo que contiene y eliges qué entra; tus archivos se conservan.</string>
 </resources>

@@ -5,7 +5,9 @@ import com.brumeh.retrosetup.R
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,12 +27,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.brumeh.retrosetup.ui.ChoiceTile
+import com.brumeh.retrosetup.ui.ScreenFrame
 import com.brumeh.retrosetup.ui.SetupViewModel
 import com.brumeh.retrosetup.ui.focusRing
 import com.brumeh.retrosetup.ui.theme.OkColor
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun FoldersScreen(vm: SetupViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -45,45 +52,51 @@ fun FoldersScreen(vm: SetupViewModel) {
         editing = null
     }
 
-    Column(
-        Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(R.string.step_folders), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.folders_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (v in ui.volumes) {
-                FilterChip(
-                    selected = folders?.roms == Folders.under(v.path).roms,
-                    onClick = { vm.chooseVolume(v) },
-                    label = { Text(if (v.removable) stringResource(R.string.folders_sd, v.label) else stringResource(R.string.folders_internal)) },
-                    modifier = Modifier.focusRing(8),
-                )
+    ScreenFrame(stringResource(R.string.step_folders), stringResource(R.string.folders_intro), stringResource(R.string.hint_bar)) {
+        item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = 2) {
+                for (v in ui.volumes) {
+                    ChoiceTile(folders?.roms == Folders.under(v.path).roms, { vm.chooseVolume(v) }, Modifier.weight(1f)) {
+                        Text(if (v.removable) stringResource(R.string.folders_sd, v.label) else stringResource(R.string.folders_internal), style = MaterialTheme.typography.titleMedium)
+                        Text(v.path, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
         if (folders != null) {
-            FolderRow("ROMs", folders.roms) { editing = { p -> folders.copy(roms = p) }; picker.launch(null) }
-            FolderRow("BIOS", folders.bios) { editing = { p -> folders.copy(bios = p) }; picker.launch(null) }
-            FolderRow(stringResource(R.string.label_saves), folders.saves) { editing = { p -> folders.copy(saves = p) }; picker.launch(null) }
-            FolderRow(stringResource(R.string.label_states), folders.states) { editing = { p -> folders.copy(states = p) }; picker.launch(null) }
-            if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
-            Button(onClick = vm::applyFolders, enabled = ui.busy == null && ui.retroArch.firstRunDone, modifier = Modifier.focusRing()) {
-                Text(stringResource(R.string.folders_apply))
+            item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 2) {
+                    FolderRow("ROMs", folders.roms, Modifier.weight(1f)) { editing = { p -> folders.copy(roms = p) }; picker.launch(null) }
+                    FolderRow("BIOS", folders.bios, Modifier.weight(1f)) { editing = { p -> folders.copy(bios = p) }; picker.launch(null) }
+                    FolderRow(stringResource(R.string.label_saves), folders.saves, Modifier.weight(1f)) { editing = { p -> folders.copy(saves = p) }; picker.launch(null) }
+                    FolderRow(stringResource(R.string.label_states), folders.states, Modifier.weight(1f)) { editing = { p -> folders.copy(states = p) }; picker.launch(null) }
+                }
             }
-            if (!ui.retroArch.firstRunDone) Text(stringResource(R.string.folders_needs_ra), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (ui.foldersApplied) Text(stringResource(R.string.folders_done), color = OkColor)
-            ui.busy?.let { Text(it) }
-            ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
+                    Button(onClick = vm::applyFolders, enabled = ui.busy == null && ui.retroArch.firstRunDone, modifier = Modifier.focusRing()) {
+                        Text(stringResource(R.string.folders_apply))
+                    }
+                    if (!ui.retroArch.firstRunDone) Text(stringResource(R.string.folders_needs_ra), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (ui.foldersApplied) Text(stringResource(R.string.folders_done), color = OkColor)
+                    ui.busy?.let { Text(it) }
+                    ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun FolderRow(name: String, path: String, onChange: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun FolderRow(name: String, path: String, modifier: Modifier, onChange: () -> Unit) {
+    Row(
+        modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.titleMedium)
-            Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         OutlinedButton(onClick = onChange, modifier = Modifier.focusRing()) { Text(stringResource(R.string.change)) }
     }

@@ -304,4 +304,13 @@
     <string name="emu_dolphin_steps">In Dolphin, tap Add Games and pick the GameCube folder (%1$s), then once more for the Wii folder (%2$s). Map the Wii Remote in its Controller settings.</string>
     <string name="emu_dolphin_rec_high">Vulkan, 2x resolution, shaders compiled in the background, no touch overlay, and your controller mapped for GameCube</string>
     <string name="emu_dolphin_rec_default">Vulkan, native resolution, shaders compiled in the background, no touch overlay, and your controller mapped for GameCube</string>
+    <string name="ui_steps_done">%1$d of %2$d steps done</string>
+    <string name="ui_ready">Ready</string>
+    <string name="ui_to_do">To do</string>
+    <string name="ui_bios_found">%1$d of %2$d BIOS files found</string>
+    <string name="ui_hint_cycle">Ⓐ Select or change    Ⓑ Back    L1/R1 Sections</string>
+    <string name="ui_hint_controls">Any button: test it    Ⓑ Back</string>
+    <string name="ui_hint_mapping">Every button is listening: touch Skip, Previous or Cancel</string>
+    <string name="ui_backup_load">Load</string>
+    <string name="ui_backup_load_detail">From a friend or another device. You see what is in it and pick what comes in; your own files are kept.</string>
 </resources>

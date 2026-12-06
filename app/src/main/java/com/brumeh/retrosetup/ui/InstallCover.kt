@@ -33,14 +33,14 @@ class InstallCover(private val context: Context) {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         val text = TextView(context).apply {
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(0xE6, 0xE6, 0xE8))
             textSize = 20f
             gravity = Gravity.CENTER
             setPadding(24, 24, 24, 48)
         }
         val layout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Color.rgb(0x11, 0x12, 0x14))
             setPadding(0, 48, 0, 0)
             addView(img)
             addView(text)

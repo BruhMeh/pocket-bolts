@@ -2,7 +2,9 @@ package com.brumeh.retrosetup.ui
 
 import androidx.compose.ui.res.stringResource
 import com.brumeh.retrosetup.R
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +31,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.retrosetup.bios.BiosState
@@ -37,48 +41,39 @@ import com.brumeh.retrosetup.shaders.ShaderStyle
 import com.brumeh.retrosetup.ui.theme.OkColor
 import com.brumeh.retrosetup.ui.theme.WarnColor
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ShadersScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    LazyColumn(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Text(stringResource(R.string.step_shaders), style = MaterialTheme.typography.headlineSmall)
-            Text(
-                stringResource(R.string.shaders_intro),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShaderStyle.entries.forEach { s ->
-                    FilterChip(ui.style == s, { vm.setStyle(s) }, { Text(stringResource(s.label)) }, Modifier.focusRing(8))
-                }
-            }
-            Text(stringResource(ui.style.detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
+    val gbc = ui.choice["gbc"]
+    ScreenFrame(
+        stringResource(R.string.step_shaders),
+        stringResource(R.string.shaders_intro),
+        stringResource(R.string.ui_hint_cycle),
+        side = {
             // Forty on the Game Boy Color line: grid filters draw lines between the pixels.
-            val gbc = ui.choice["gbc"]
             GamePreview("forty", grid = gbc != null && gbc.preset != null)
             Text(stringResource(R.string.shaders_gbc_preview, stringResource(gbc?.label ?: R.string.style_off)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        items(Catalog.systems) { s ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(s.name, Modifier.weight(1f))
-                // A press moves to the next filter: no menus to open with a D-pad.
-                OutlinedButton(onClick = { vm.cycle(s.id) }, modifier = Modifier.focusRing()) {
-                    Text(stringResource(ui.choice[s.id]?.label ?: R.string.style_off))
-                }
-            }
-        }
-        item {
             Busy(ui.busy, ui.progress, ui.error)
             Button(onClick = vm::applyShaders, enabled = ui.busy == null, modifier = Modifier.focusRing()) {
                 Text(if (ui.packsInstalled) stringResource(R.string.shaders_apply) else stringResource(R.string.shaders_download))
             }
             if (!ui.packsInstalled) Text(stringResource(R.string.shaders_size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (ui.shadersApplied && ui.busy == null) Text(stringResource(R.string.shaders_done), color = OkColor)
+        },
+    ) {
+        item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 2) {
+                ShaderStyle.entries.forEach { s ->
+                    ChoiceTile(ui.style == s, { vm.setStyle(s) }, Modifier.weight(1f)) {
+                        Text(stringResource(s.label), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
         }
+        item { Text(stringResource(ui.style.detail), style = MaterialTheme.typography.bodyMedium) }
+        // A press moves to the next filter: no menus to open with a D-pad.
+        items(Catalog.systems) { s -> CycleRow(s.name, stringResource(ui.choice[s.id]?.label ?: R.string.style_off), { vm.cycle(s.id) }) }
     }
 }
 
@@ -86,56 +81,71 @@ fun ShadersScreen(vm: ExtrasViewModel) {
 fun BiosScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (ui.bios.isEmpty()) vm.scanBios() }
-    LazyColumn(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val found = ui.bios.count { it.state == BiosState.OK }
+    ScreenFrame(
+        stringResource(R.string.step_bios),
+        stringResource(R.string.bios_intro, ui.biosDir),
+        stringResource(R.string.hint_bar),
+        top = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                ProgressRing(found, ui.bios.size, stringResource(R.string.ui_bios_found, found, ui.bios.size), color = OkColor)
+                Text(stringResource(R.string.step_bios), style = MaterialTheme.typography.headlineSmall)
+            }
+        },
+    ) {
         item {
-            Text(stringResource(R.string.step_bios), style = MaterialTheme.typography.headlineSmall)
-            Text(
-                stringResource(R.string.bios_intro, ui.biosDir),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Busy(ui.busy, ui.progress, ui.error)
-        }
-        // Actions first: the rows below are not focusable, so a D-pad could not scroll down to them.
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Actions first: the rows below are not focusable, so a D-pad could not scroll down to them.
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (ui.bios.any { it.state == BiosState.FOUND_ELSEWHERE }) {
                     Button(onClick = vm::copyBiosIn, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.bios_copy_in)) }
                 }
                 OutlinedButton(onClick = vm::scanBios, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.look_again)) }
             }
         }
-        items(ui.bios) { st ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    when (st.state) {
-                        BiosState.OK -> Icons.Filled.CheckCircle
-                        BiosState.FOUND_ELSEWHERE -> Icons.Outlined.ErrorOutline
-                        BiosState.MISSING -> Icons.Outlined.Circle
-                    },
-                    contentDescription = null,
-                    tint = when {
-                        st.state == BiosState.OK -> OkColor
-                        st.state == BiosState.FOUND_ELSEWHERE || !st.need.optional -> WarnColor
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(st.need.label))
-                    Text(
-                        when (st.state) {
-                            BiosState.OK -> stringResource(R.string.bios_found, st.file ?: "")
-                            BiosState.FOUND_ELSEWHERE -> stringResource(R.string.bios_found_elsewhere, st.source ?: "")
-                            BiosState.MISSING -> stringResource(
-                                if (st.need.optional) R.string.bios_optional else R.string.bios_needed,
-                                st.need.names.ifEmpty { listOf(st.need.prefix.orEmpty()) }.joinToString(" " + stringResource(R.string.or) + " "),
-                            )
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+        items(ui.bios.chunked(2)) { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { st -> BiosTile(st, Modifier.weight(1f)) }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
+        }
+    }
+}
+
+@Composable
+private fun BiosTile(st: com.brumeh.retrosetup.bios.BiosStatus, modifier: Modifier) {
+    Row(
+        modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            when (st.state) {
+                BiosState.OK -> Icons.Filled.CheckCircle
+                BiosState.FOUND_ELSEWHERE -> Icons.Outlined.ErrorOutline
+                BiosState.MISSING -> Icons.Outlined.Circle
+            },
+            contentDescription = null,
+            tint = when {
+                st.state == BiosState.OK -> OkColor
+                st.state == BiosState.FOUND_ELSEWHERE || !st.need.optional -> WarnColor
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(stringResource(st.need.label), style = MaterialTheme.typography.titleSmall)
+            Text(
+                when (st.state) {
+                    BiosState.OK -> stringResource(R.string.bios_found, st.file ?: "")
+                    BiosState.FOUND_ELSEWHERE -> stringResource(R.string.bios_found_elsewhere, st.source ?: "")
+                    BiosState.MISSING -> stringResource(
+                        if (st.need.optional) R.string.bios_optional else R.string.bios_needed,
+                        st.need.names.ifEmpty { listOf(st.need.prefix.orEmpty()) }.joinToString(" " + stringResource(R.string.or) + " "),
+                    )
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (st.state == BiosState.FOUND_ELSEWHERE) WarnColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -155,51 +165,55 @@ fun Busy(busy: String?, progress: Float?, error: String?) {
 @Composable
 fun LooksScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    LazyColumn(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            Text(stringResource(R.string.step_looks), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.looks_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
-            Text(stringResource(R.string.looks_shape), style = MaterialTheme.typography.titleMedium)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.brumeh.retrosetup.looks.Aspect.entries.forEach { a ->
-                    FilterChip(ui.aspect == a, { vm.setAspect(a) }, { Text(stringResource(a.label)) }, Modifier.focusRing(8))
-                }
-            }
-            Text(stringResource(ui.aspect.detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
-            Text(stringResource(R.string.looks_gb), style = MaterialTheme.typography.titleMedium)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.brumeh.retrosetup.looks.GbPalette.entries.forEach { p ->
-                    FilterChip(ui.palette == p, { vm.setPalette(p) }, { Text(stringResource(p.label)) }, Modifier.focusRing(8))
-                }
-            }
+    ScreenFrame(
+        stringResource(R.string.step_looks),
+        stringResource(R.string.looks_intro),
+        stringResource(R.string.ui_hint_cycle),
+        side = {
+            // RAM Rush, built as a pure Game Boy game.
+            GamePreview("ramrush", palette = ui.palette)
             Text(
                 stringResource(R.string.looks_gb_detail) + if (ui.palette.perGame) " " + stringResource(R.string.looks_gb_per_game) else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // RAM Rush, built as a pure Game Boy game.
-            GamePreview("ramrush", palette = ui.palette)
-        }
-        item {
-            Text(stringResource(R.string.looks_menu), style = MaterialTheme.typography.titleMedium)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.brumeh.retrosetup.looks.MenuDriver.entries.forEach { m ->
-                    FilterChip(ui.menu == m, { vm.setMenu(m) }, { Text(m.label) }, Modifier.focusRing(8))
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.looks_menu_colours), Modifier.padding(end = 8.dp))
-                OutlinedButton(onClick = vm::nextMenuTheme, modifier = Modifier.focusRing()) { Text(ui.menu.themes[ui.menuTheme.coerceIn(0, ui.menu.themes.lastIndex)]) }
-            }
-        }
-        item {
             Busy(ui.busy, ui.progress, ui.error)
             Button(onClick = vm::applyLooks, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.looks_apply)) }
             if (ui.looksApplied && ui.busy == null) Text(stringResource(R.string.done_short), color = OkColor)
+        },
+    ) {
+        item {
+            Text(stringResource(R.string.looks_shape), style = MaterialTheme.typography.titleMedium)
+            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 2) {
+                com.brumeh.retrosetup.looks.Aspect.entries.forEach { a ->
+                    ChoiceTile(ui.aspect == a, { vm.setAspect(a) }, Modifier.weight(1f)) {
+                        Text(stringResource(a.label), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(a.detail), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        item {
+            Text(stringResource(R.string.looks_gb), style = MaterialTheme.typography.titleMedium)
+            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {
+                com.brumeh.retrosetup.looks.GbPalette.entries.forEach { p ->
+                    ChoiceTile(ui.palette == p, { vm.setPalette(p) }, Modifier.weight(1f)) {
+                        Row(Modifier.padding(vertical = 2.dp)) {
+                            p.preview.forEach { c -> Spacer(Modifier.size(12.dp, 22.dp).background(Color(c))) }
+                        }
+                        Text(stringResource(p.label), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
+        }
+        item {
+            Text(stringResource(R.string.looks_menu), style = MaterialTheme.typography.titleMedium)
+            FlowRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.brumeh.retrosetup.looks.MenuDriver.entries.forEach { m ->
+                    FilterChip(ui.menu == m, { vm.setMenu(m) }, { Text(m.label) }, Modifier.focusRing(10))
+                }
+            }
+            CycleRow(stringResource(R.string.looks_menu_colours).trimEnd(':', ' '), ui.menu.themes[ui.menuTheme.coerceIn(0, ui.menu.themes.lastIndex)], vm::nextMenuTheme)
         }
     }
 }

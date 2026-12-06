@@ -3,6 +3,8 @@ package com.brumeh.retrosetup.controls
 import androidx.compose.ui.res.stringResource
 import com.brumeh.retrosetup.R
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.brumeh.retrosetup.ui.HintBar
 import com.brumeh.retrosetup.ui.focusRing
 import com.brumeh.retrosetup.ui.theme.OkColor
 
@@ -43,18 +46,41 @@ fun ControlsScreen(vm: ControlsViewModel) {
     LaunchedEffect(Unit) { vm.detect() }
     val pad = ui.pad
 
-    Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-            GamepadDrawing(ui.asking, ui.pressed, pad?.leftStick ?: true, pad?.rightStick ?: true, Modifier.fillMaxWidth())
+    // Drawing beside the options on landscape screens, above them on near-square and vertical ones.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
+    val side = maxWidth > maxHeight
+    Column(Modifier.fillMaxSize()) {
+    val drawing: @Composable (Modifier) -> Unit = { m ->
+        Column(
+            m.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            GamepadDrawing(ui.asking, ui.pressed, pad?.leftStick ?: true, pad?.rightStick ?: true, Modifier.fillMaxWidth(if (side) 1f else 0.6f))
+            pad?.let { Text(it.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            // Android cannot tell: some pad drivers declare sticks the body does not have.
+            if (pad != null && ui.asking == null && !ui.askingHotkey) {
+                Text(stringResource(R.string.controls_sticks), style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(R.string.sticks_none, R.string.sticks_left, R.string.sticks_both).forEachIndexed { n, label ->
+                        androidx.compose.material3.FilterChip(pad.sticks == n, { vm.setSticks(n) }, { Text(stringResource(label)) }, Modifier.focusRing(10))
+                    }
+                }
+            }
         }
-        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    }
+    val layout: @Composable (@Composable (Modifier) -> Unit) -> Unit = { options ->
+        if (side) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) { drawing(Modifier.weight(1f).fillMaxHeight()); options(Modifier.weight(1f)) }
+        else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { drawing(Modifier.fillMaxWidth()); options(Modifier.weight(1f)) }
+    }
+    layout { m ->
+        Column(m.fillMaxHeight().verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.step_controls), style = MaterialTheme.typography.headlineSmall)
             if (pad == null) {
                 Text(stringResource(R.string.controls_no_pad))
                 Button(onClick = vm::detect, modifier = Modifier.focusRing()) { Text(stringResource(R.string.look_again)) }
                 return@Column
             }
-            Text(pad.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 ui.askingHotkey -> {
                     Text(stringResource(R.string.controls_press_hotkey), style = MaterialTheme.typography.titleLarge)
@@ -82,13 +108,6 @@ fun ControlsScreen(vm: ControlsViewModel) {
                         else stringResource(R.string.controls_test),
                     )
                     Button(onClick = vm::start, modifier = Modifier.focusRing()) { Text(if (ui.binds.isEmpty()) stringResource(R.string.controls_start) else stringResource(R.string.controls_map_again)) }
-                    // Android cannot tell: some pad drivers declare sticks the body does not have.
-                    Text(stringResource(R.string.controls_sticks))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(R.string.sticks_none, R.string.sticks_left, R.string.sticks_both).forEachIndexed { n, label ->
-                            androidx.compose.material3.FilterChip(pad.sticks == n, { vm.setSticks(n) }, { Text(stringResource(label)) }, Modifier.focusRing(8))
-                        }
-                    }
                     if (pad.sticks < 2) {
                         Text(
                             listOfNotNull(
@@ -114,11 +133,21 @@ fun ControlsScreen(vm: ControlsViewModel) {
                             OutlinedButton(onClick = vm::useSelectAsHotkey, modifier = Modifier.focusRing()) { Text(stringResource(R.string.hotkey_select)) }
                         }
                     }
-                    Text(
-                        stringResource(R.string.controls_hotkeys_list),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    // One tile per combo: the translated list is " · "-separated in every language.
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        maxItemsInEachRow = 2,
+                    ) {
+                        stringResource(R.string.controls_hotkeys_list).split(" · ").forEach {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f).clip(MaterialTheme.shapes.small)
+                                    .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
                     if (ui.binds.isNotEmpty()) {
                         Button(onClick = vm::save, enabled = !ui.busy, modifier = Modifier.focusRing()) { Text(if (ui.busy) stringResource(R.string.controls_saving) else stringResource(R.string.controls_save)) }
                     }
@@ -126,6 +155,9 @@ fun ControlsScreen(vm: ControlsViewModel) {
             }
             ui.message?.let { Text(it, color = if (it == stringResource(R.string.controls_saved_msg)) OkColor else MaterialTheme.colorScheme.error) }
         }
+    }
+    HintBar(stringResource(if (ui.asking != null || ui.askingHotkey) R.string.ui_hint_mapping else R.string.ui_hint_controls), Modifier.padding(top = 6.dp))
+    }
     }
 }
 

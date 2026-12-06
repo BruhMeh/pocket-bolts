@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Circle
@@ -26,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.retrosetup.R
@@ -42,21 +47,29 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
     val access = ui.access.hasShell
     val idle = ui.busy == null
     // Step by step, the list reopens on the first unfinished row (item 0 is the card).
-    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val list = rememberLazyGridState()
+    // Steps that know their own state, in grid order (BIOS and Share have none, so the ring skips them).
+    val states = listOf(access, ra.version != null, ra.firstRunDone, ui.coresDone, ui.foldersApplied, ui.controlsSaved, ui.shadersApplied, ui.looksApplied, true, ui.profileApplied)
     androidx.compose.runtime.LaunchedEffect(ui.loaded) {
         if (!ui.loaded || !ui.manual) return@LaunchedEffect
-        val open = listOf(access, ra.version != null, ra.firstRunDone, ui.coresDone, ui.foldersApplied, ui.controlsSaved, ui.shadersApplied, ui.looksApplied, true, ui.profileApplied)
-            .indexOfFirst { !it }
+        val open = states.indexOfFirst { !it }
         if (open >= 0) list.scrollToItem(open + 1)
     }
+    val done = states.count { it } - 1
+    val total = states.size - 1
 
-    Column(Modifier.fillMaxSize().padding(24.dp)) {
-        Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineSmall)
-        Text(
-            stringResource(R.string.setup_tier, stringResource(tierLabel(vm.tier))),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            ProgressRing(done, total, stringResource(R.string.ui_steps_done, done, total))
+            Column {
+                Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    stringResource(R.string.setup_tier, stringResource(tierLabel(vm.tier))),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         ui.busy?.let { label ->
             Spacer(Modifier.size(12.dp))
             Text(label)
@@ -68,9 +81,17 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
             Spacer(Modifier.size(12.dp))
             Text(stringResource(R.string.setup_error, it), color = MaterialTheme.colorScheme.error)
         }
-        Spacer(Modifier.size(12.dp))
-        LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-            item {
+        Spacer(Modifier.size(8.dp))
+        // 3 columns on 16:9 and 3:2, 2 on 4:3 and near-square screens; padding leaves room for the focus ring.
+        LazyVerticalGrid(
+            GridCells.Adaptive(200.dp),
+            state = list,
+            contentPadding = PaddingValues(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 when {
                     ui.autoDone -> Picked(ui, idle, onOpen)
                     !ui.manual -> Recommended(access, idle, onRecommended, vm::chooseManually)
@@ -110,7 +131,6 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                         Action(R.string.retroarch_install, idle && access) { vm.installRetroArch() }
                         // The nightly takes cores only through root.
                         if (ui.access.hasRoot) {
-                            Spacer(Modifier.width(8.dp))
                             OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing()) {
                                 Text(stringResource(R.string.retroarch_nightly))
                             }
@@ -193,7 +213,6 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                 ) {
                     Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
                     if (ra.hasBackup) {
-                        Spacer(Modifier.width(8.dp))
                         OutlinedButton(onClick = vm::restoreConfig, enabled = idle, modifier = Modifier.focusRing()) {
                             Text(stringResource(R.string.profile_restore))
                         }
@@ -206,23 +225,18 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                 }
             }
         }
-        Text(
-            stringResource(R.string.hint_bar),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
+        HintBar(stringResource(R.string.hint_bar), Modifier.padding(top = 4.dp))
     }
 }
 
 @Composable
 private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onManual: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.recommended_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.recommended_detail), style = MaterialTheme.typography.bodyMedium)
             if (!access) Text(stringResource(R.string.recommended_needs_access), color = WarnColor)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = onRecommended, enabled = idle && access, modifier = Modifier.focusRing()) { Text(stringResource(R.string.recommended_go)) }
                 OutlinedButton(onClick = onManual, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.recommended_manual)) }
             }
@@ -234,11 +248,13 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
-            ui.picks.forEach { Text("· $it", style = MaterialTheme.typography.bodyMedium) }
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                ui.picks.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!ui.controlsSaved) Button(onClick = { onOpen(Screen.CONTROLS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.picked_controls)) }
                 OutlinedButton(onClick = { onOpen(Screen.BIOS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_bios)) }
                 OutlinedButton(onClick = { onOpen(Screen.FOLDERS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_folders)) }
@@ -249,25 +265,29 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit) {
     }
 }
 
+/** One step as a tile: state at the top, then what it is, then its buttons. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Step(title: String, detail: String, done: Boolean, warn: Boolean = false, actions: @Composable () -> Unit) {
+    val tint = when {
+        done -> OkColor
+        warn -> WarnColor
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                if (done) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-                contentDescription = null,
-                tint = when {
-                    done -> OkColor
-                    warn -> WarnColor
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (done) Icons.Filled.CheckCircle else Icons.Outlined.Circle, contentDescription = null, tint = tint)
+                Spacer(Modifier.weight(1f))
+                Text(stringResource(if (done) R.string.ui_ready else R.string.ui_to_do), style = MaterialTheme.typography.labelMedium, color = tint)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) { actions() }
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) { actions() }
         }
     }
 }
