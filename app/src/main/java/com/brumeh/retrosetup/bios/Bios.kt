@@ -14,8 +14,10 @@ data class BiosNeed(
     @StringRes val label: Int,
     val names: List<String>,
     val optional: Boolean = false,
-    /** Any known dump under this folder counts (PS2: dozens of regions and revisions). */
+    /** Any known dump whose System.dat name starts with this counts (PS2: dozens of regions and revisions). */
     val prefix: String? = null,
+    /** Where such dumps go under the BIOS folder, under their own file names (PS2: ps2/). */
+    val folder: String? = null,
 )
 
 enum class BiosState { OK, FOUND_ELSEWHERE, MISSING }
@@ -45,11 +47,12 @@ object Bios {
         BiosNeed("nds", R.string.bios_ndsfw, listOf("firmware.bin"), optional = true),
         BiosNeed("gb", R.string.bios_gb, listOf("gb_bios.bin"), optional = true),
         BiosNeed("gbc", R.string.bios_gbc, listOf("gbc_bios.bin"), optional = true),
-        // ARMSX2 (standalone) is pointed at this folder in its own setup.
-        BiosNeed("ps2", R.string.bios_ps2, emptyList(), prefix = PS2_BIOS_DIR),
+        // ARMSX2 (standalone) is pointed at this folder in its own setup. System.dat lists the
+        // dumps under pcsx2/bios/ (RetroArch's PS2 core); they live in BIOS/ps2 (ES-DE's name).
+        BiosNeed("ps2", R.string.bios_ps2, emptyList(), prefix = "pcsx2/bios/", folder = PS2_BIOS_DIR),
     )
 
-    const val PS2_BIOS_DIR = "pcsx2/bios/"
+    const val PS2_BIOS_DIR = "ps2/"
 
     /**
      * Matches the files found ([md5 → paths], absolute) against [needs]. A file counts only when its
@@ -58,7 +61,8 @@ object Bios {
     fun check(known: List<KnownBios>, found: Map<String, List<String>>, biosDir: String): List<BiosStatus> =
         needs.map { need ->
             val wanted = known.filter { it.name in need.names || (need.prefix != null && it.name.startsWith(need.prefix)) }
-            val hits = wanted.flatMap { k -> found[k.md5].orEmpty().map { path -> k.name to path } }
+            // A dump kept in a folder of its own is named there by its file name.
+            val hits = wanted.flatMap { k -> found[k.md5].orEmpty().map { path -> (need.folder?.let { f -> f + path.substringAfterLast('/') } ?: k.name) to path } }
             val inPlace = hits.firstOrNull { (name, path) -> path == "$biosDir/$name" }
             when {
                 inPlace != null -> BiosStatus(need, BiosState.OK, inPlace.first)
