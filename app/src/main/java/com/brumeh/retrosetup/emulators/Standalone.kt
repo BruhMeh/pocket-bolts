@@ -54,6 +54,7 @@ enum class Standalone(
     CEMU("Cemu", listOf("wiiu"), "info.cemu.cemu", Source.GitHub("SapphireRhodonite/cemu") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, minTier = Tier.MID),
     // Not on weak chips: even the 2D Ball x Pit stayed near 44 fps (of 60) on the KPA.
     EDEN("Eden", listOf("switch"), "dev.eden.eden_emulator", Source.Feed(Eden.FEED, Eden::apkUrl), minTier = Tier.MID),
+    PPSSPP("PPSSPP", listOf("psp"), "org.ppsspp.ppsspp", Source.Feed(Ppsspp.PAGE, Ppsspp::apkUrl)),
     ;
 
     companion object {

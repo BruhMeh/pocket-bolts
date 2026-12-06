@@ -10,8 +10,13 @@ import org.junit.Test
 class StandaloneTest {
     @Test fun armsx1IsThePs1MainPick() {
         assertEquals(listOf(Standalone.ARMSX1, Standalone.DUCKSTATION), Standalone.forSystem("psx"))
-        assertEquals(listOf("psx", "ps2", "gc", "wii", "dreamcast", "nds", "n3ds", "wiiu", "switch"), Standalone.systems)
-        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("dreamcast"), listOf("nds"), listOf("n3ds"), listOf("wiiu"), listOf("switch")), Standalone.groups)
+        assertEquals(listOf("psx", "ps2", "gc", "wii", "dreamcast", "nds", "n3ds", "wiiu", "switch", "psp"), Standalone.systems)
+        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("dreamcast"), listOf("nds"), listOf("n3ds"), listOf("wiiu"), listOf("switch"), listOf("psp")), Standalone.groups)
+    }
+
+    @Test fun newestPpssppApkOnTheDownloadPage() {
+        val page = "<a href=\"https://www.ppsspp.org/files/1_9_4/ppsspp.apk\"> <a href=\"https://www.ppsspp.org/files/1_20_4/ppsspp.apk\"> <a href=\"https://www.ppsspp.org/files/1_20/ppsspp.apk\">"
+        assertEquals("https://www.ppsspp.org/files/1_20_4/ppsspp.apk", com.brumeh.retrosetup.emulators.Ppsspp.apkUrl(page))
     }
 
     @Test fun wiiUAndSwitchNotOfferedOnWeakChips() {

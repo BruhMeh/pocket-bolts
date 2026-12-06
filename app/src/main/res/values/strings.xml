@@ -334,4 +334,8 @@
     <string name="emu_eden_rec_high">Vulkan, docked mode, 1.5x resolution, touch controls hidden</string>
     <string name="emu_eden_rec_mid">Vulkan, handheld mode, 1x resolution, touch controls hidden</string>
     <string name="emu_eden_rec_low">Vulkan, handheld mode, 0.75x resolution, touch controls hidden</string>
+    <string name="emu_ppsspp_steps">At PPSSPP’s first start, choose Create or Choose a PSP folder and create a folder named PPSSPP in internal storage. Then Games, Browse, and pick the PSP folder (%1$s). Your controller works as is.</string>
+    <string name="emu_ppsspp_rec_high">Vulkan, 4x resolution, touch controls hidden</string>
+    <string name="emu_ppsspp_rec_mid">Vulkan, 3x resolution, touch controls hidden</string>
+    <string name="emu_ppsspp_rec_low">Vulkan, 2x resolution, touch controls hidden</string>
 </resources>

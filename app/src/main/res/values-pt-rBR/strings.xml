@@ -332,4 +332,8 @@
     <string name="emu_eden_rec_high">Vulkan, modo dock, resolução 1,5x, controles de toque ocultos</string>
     <string name="emu_eden_rec_mid">Vulkan, modo portátil, resolução 1x, controles de toque ocultos</string>
     <string name="emu_eden_rec_low">Vulkan, modo portátil, resolução 0,75x, controles de toque ocultos</string>
+    <string name="emu_ppsspp_steps">No primeiro início do PPSSPP, escolha Create or Choose a PSP folder e crie uma pasta chamada PPSSPP no armazenamento interno. Depois Games, Browse, e escolha a pasta do PSP (%1$s). Seu controle já funciona.</string>
+    <string name="emu_ppsspp_rec_high">Vulkan, resolução 4x, controles de toque ocultos</string>
+    <string name="emu_ppsspp_rec_mid">Vulkan, resolução 3x, controles de toque ocultos</string>
+    <string name="emu_ppsspp_rec_low">Vulkan, resolução 2x, controles de toque ocultos</string>
 </resources>

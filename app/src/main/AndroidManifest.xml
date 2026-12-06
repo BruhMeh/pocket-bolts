@@ -27,6 +27,7 @@
         <package android:name="org.azahar_emu.azahar" />
         <package android:name="info.cemu.cemu" />
         <package android:name="dev.eden.eden_emulator" />
+        <package android:name="org.ppsspp.ppsspp" />
     </queries>
 
     <application

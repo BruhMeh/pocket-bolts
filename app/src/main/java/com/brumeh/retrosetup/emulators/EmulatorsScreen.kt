@@ -34,7 +34,7 @@ import com.brumeh.retrosetup.ui.focusRing
 import com.brumeh.retrosetup.ui.theme.OkColor
 
 /** Systems the next releases add, shown dimmed so the list's place is clear (product names, not translated). */
-private val COMING = listOf("PSP", "PlayStation 3", "Xbox", "Xbox 360")
+private val COMING = listOf("PlayStation 3", "Xbox", "Xbox 360")
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -140,6 +140,7 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                 Standalone.AZAHAR -> stringResource(R.string.emu_azahar_steps, games)
                 Standalone.CEMU -> stringResource(R.string.emu_cemu_steps, games)
                 Standalone.EDEN -> stringResource(R.string.emu_eden_steps, games)
+                Standalone.PPSSPP -> stringResource(R.string.emu_ppsspp_steps, games)
                 Standalone.ARMSX2 -> stringResource(R.string.emu_armsx2_steps, ui.biosDir?.let { "$it/${com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR.trimEnd('/')}" } ?: bios, games)
             }
             Text(steps, style = MaterialTheme.typography.bodyMedium)
@@ -167,6 +168,11 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                     Tier.LOW -> R.string.emu_azahar_rec_low
                 }
                 Standalone.CEMU -> R.string.emu_cemu_rec
+                Standalone.PPSSPP -> when (vm.tier) {
+                    Tier.HIGH -> R.string.emu_ppsspp_rec_high
+                    Tier.MID -> R.string.emu_ppsspp_rec_mid
+                    Tier.LOW -> R.string.emu_ppsspp_rec_low
+                }
                 Standalone.EDEN -> when (vm.tier) {
                     Tier.HIGH -> R.string.emu_eden_rec_high
                     Tier.MID -> R.string.emu_eden_rec_mid

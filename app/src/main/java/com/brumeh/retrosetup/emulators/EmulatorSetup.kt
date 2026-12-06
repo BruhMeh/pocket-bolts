@@ -104,6 +104,11 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                     rewriteShared(e, Eden.CONFIG) { Ini.merge(it, mapOf("Controls" to Eden.player1(pad.vendorId, pad.productId, pad.name, profile))) }
                 }
             }
+            Standalone.PPSSPP -> {
+                val config = shell.exec(Privilege.SHELL, Ppsspp.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("ppsspp.ini") }
+                    ?: error("open ${e.label} once and choose its PSP folder first")
+                rewriteShared(e, config) { Ini.merge(it, Ppsspp.recommended(tier)) }
+            }
             Standalone.AZAHAR -> {
                 val config = shell.exec(Privilege.SHELL, Azahar.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("config.ini") }
                     ?: error("open ${e.label} once and finish its setup first")
@@ -157,6 +162,6 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val ROOT_CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.WATERMELONDS)
 
         /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
-        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.FLYCAST, Standalone.AZAHAR, Standalone.CEMU, Standalone.EDEN)
+        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.FLYCAST, Standalone.AZAHAR, Standalone.CEMU, Standalone.EDEN, Standalone.PPSSPP)
     }
 }

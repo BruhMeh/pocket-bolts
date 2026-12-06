@@ -332,4 +332,8 @@
     <string name="emu_eden_rec_high">Vulkan, modo dock, resolución 1,5x, controles táctiles ocultos</string>
     <string name="emu_eden_rec_mid">Vulkan, modo portátil, resolución 1x, controles táctiles ocultos</string>
     <string name="emu_eden_rec_low">Vulkan, modo portátil, resolución 0,75x, controles táctiles ocultos</string>
+    <string name="emu_ppsspp_steps">Al primer inicio de PPSSPP, elige Create or Choose a PSP folder y crea una carpeta llamada PPSSPP en el almacenamiento interno. Luego Games, Browse, y elige la carpeta de PSP (%1$s). Tu mando ya funciona.</string>
+    <string name="emu_ppsspp_rec_high">Vulkan, resolución 4x, controles táctiles ocultos</string>
+    <string name="emu_ppsspp_rec_mid">Vulkan, resolución 3x, controles táctiles ocultos</string>
+    <string name="emu_ppsspp_rec_low">Vulkan, resolución 2x, controles táctiles ocultos</string>
 </resources>
