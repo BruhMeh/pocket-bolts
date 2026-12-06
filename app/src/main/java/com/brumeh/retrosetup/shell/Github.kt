@@ -16,4 +16,8 @@ object Github {
     /** The latest non-prerelease of `owner/name`. Blocking: call off the main thread. */
     fun latest(repo: String): Release =
         json.decodeFromString(Release.serializer(), Apk.get("https://api.github.com/repos/$repo/releases/latest"))
+
+    /** The release tagged [tag]. Blocking: call off the main thread. */
+    fun tagged(repo: String, tag: String): Release =
+        json.decodeFromString(Release.serializer(), Apk.get("https://api.github.com/repos/$repo/releases/tags/$tag"))
 }

@@ -46,4 +46,12 @@ class CemuTest {
         assertFalse(21 in m)
         assertEquals(104, m[7])
     }
+
+    @Test fun dualScreenKeepsOtherSettings() {
+        assertEquals(
+            """{"guiSettings":{"language":"en"},"emulationSettings":{"gamePadPosition":"LEFT","isPadVisible":true,"isPadOnExternalDisplay":true}}""",
+            Cemu.dualScreen("""{"guiSettings":{"language":"en"},"emulationSettings":{"gamePadPosition":"LEFT","isPadVisible":false}}"""),
+        )
+        assertEquals("""{"emulationSettings":{"isPadVisible":true,"isPadOnExternalDisplay":true}}""", Cemu.dualScreen(""))
+    }
 }

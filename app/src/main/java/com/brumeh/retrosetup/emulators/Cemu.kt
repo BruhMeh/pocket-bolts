@@ -5,13 +5,19 @@ import com.brumeh.retrosetup.retroarch.RetroArchCfg
 /**
  * Cemu (the Android port with two-screen support). Its files are in
  * `Android/data/info.cemu.cemu/files` (mode 660, group ext_data_rw), so uid shell writes them.
- * It has no controller mapping of its own, and its touch overlay is off by default.
- * shortcut: no GamePad-on-second-display setup. Release 0.5.2 only takes a second display whose
- * name differs from the main one, and both Pocket DS panels are "Built-in Screen"; add it (its
- * DataStore `emulationSettings.isPadVisible/isPadOnExternalDisplay`, root) once that is fixed.
+ * It has no controller mapping of its own, and its touch overlay is off by default. The "show the
+ * GamePad screen on the second display" switches are in its private DataStore (root only).
  */
 object Cemu {
     const val FILES = "/storage/emulated/0/Android/data/info.cemu.cemu/files"
+    const val APP_SETTINGS = "files/datastore/appSettings.json"
+
+    /**
+     * Release installed on two-screen bodies. Later ones only take a second display whose name
+     * differs from the main one, and both Pocket DS panels are "Built-in Screen".
+     * shortcut: pinned; move to the latest once the port accepts same-named displays.
+     */
+    const val DUAL_SCREEN_RELEASE = "0.3.1"
 
     /**
      * Wii U GamePad on player 1 from our RetroArch controller profile, by position: Wii U A =
@@ -46,6 +52,16 @@ object Cemu {
             "\t<controller>\n\t\t<api>Android</api>\n\t\t<uuid>$uuid</uuid>\n\t\t<display_name>${xml(name)}</display_name>\n" +
             range("axis") + range("rotation") + range("trigger") +
             "\t\t<mappings>\n$entries\t\t</mappings>\n\t</controller>\n</emulated_controller>\n"
+    }
+
+    /** GamePad screen shown, and on the second display (two-screen bodies). */
+    fun dualScreen(json: String): String {
+        val root = kotlinx.serialization.json.Json.parseToJsonElement(json.ifBlank { "{}" }) as kotlinx.serialization.json.JsonObject
+        val emu = (root["emulationSettings"] as? kotlinx.serialization.json.JsonObject).orEmpty()
+        val on = kotlinx.serialization.json.JsonPrimitive(true)
+        return kotlinx.serialization.json.JsonObject(
+            root + ("emulationSettings" to kotlinx.serialization.json.JsonObject(emu + mapOf("isPadVisible" to on, "isPadOnExternalDisplay" to on))),
+        ).toString()
     }
 
     private fun xml(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

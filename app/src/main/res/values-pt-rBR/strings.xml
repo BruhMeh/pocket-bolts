@@ -326,7 +326,7 @@
     <string name="emu_azahar_rec_mid">Vulkan, resolução 2x</string>
     <string name="emu_azahar_rec_low">Vulkan, resolução nativa</string>
     <string name="emu_cemu_steps">No Cemu: menu, Settings, General settings, Add game path, e escolha a pasta do Wii U (%1$s). Jogos criptografados (.wux, .wud) precisam do seu keys.txt na pasta do Cemu (menu, Open Cemu folder). Mapeie seu controle em Controles antes: o Pocket Bolts configura o GamePad do Cemu a partir dele. Os controles de toque já começam desligados.</string>
-    <string name="emu_cemu_rec">GamePad mapeado a partir do perfil do seu controle</string>
+    <string name="emu_cemu_rec">GamePad mapeado a partir do perfil do seu controle; em portáteis com duas telas, a tela do GamePad vai para a segunda tela</string>
     <string name="emu_eden_steps">Na primeira configuração do Eden: Keys (suas prod.keys), Firmware (um .zip de firmware do Switch) e Games (a pasta do Switch, %1$s). Mapeie seu controle em Controles antes: o Pocket Bolts configura o jogador 1 do Eden a partir dele.</string>
     <string name="emu_eden_rec_high">Vulkan, modo dock, resolução 1,5x, controles de toque ocultos</string>
     <string name="emu_eden_rec_mid">Vulkan, modo portátil, resolução 1x, controles de toque ocultos</string>

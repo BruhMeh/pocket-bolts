@@ -25,7 +25,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         withContext(Dispatchers.IO) {
             val url = when (val src = e.source) {
                 is Source.GitHub -> {
-                    val release = Github.latest(src.repo)
+                    val release = if (e == Standalone.CEMU && dualScreen()) Github.tagged(src.repo, Cemu.DUAL_SCREEN_RELEASE) else Github.latest(src.repo)
                     val name = src.pick(release.assets.map { it.name }) ?: error("no APK for this device in ${src.repo} ${release.tag_name}")
                     release.assets.first { it.name == name }.browser_download_url
                 }
@@ -98,6 +98,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                 if (profile != null && pad != null && descriptor != null) {
                     rewriteShared(e, "${Cemu.FILES}/controllerProfiles/controller0.xml") { Cemu.gamePadProfile(descriptor, pad.name, profile) }
                 }
+                if (dualScreen() && shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Cemu.APP_SETTINGS}", create = true, change = Cemu::dualScreen)
             }
             Standalone.EDEN -> {
                 rewriteShared(e, Eden.CONFIG) { Ini.merge(it, Eden.recommended(tier)) }
@@ -149,13 +150,18 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         check(w.ok) { w.output.takeLast(200) }
     }
 
-    /** Reads [path] as root, changes it and writes it back; `cat >` keeps owner, mode and SELinux label. */
-    private suspend fun rewriteAsRoot(e: Standalone, path: String, change: (String) -> String) {
+    /**
+     * Reads [path] as root, changes it and writes it back; `cat >` keeps owner, mode and SELinux
+     * label. With [create], a missing file starts empty and gets its folder's owner and label.
+     */
+    private suspend fun rewriteAsRoot(e: Standalone, path: String, create: Boolean = false, change: (String) -> String) {
         val read = shell.exec(Privilege.ROOT, "cat ${sq(path)}")
-        check(read.ok && read.output.isNotBlank()) { "open ${e.label} once and finish its setup first" }
+        check(create || (read.ok && read.output.isNotBlank())) { "open ${e.label} once and finish its setup first" }
         val tmp = retroArch.stagingFile(path.substringAfterLast('/'))
-        withContext(Dispatchers.IO) { tmp.writeText(change(read.output)) }
-        val w = shell.exec(Privilege.ROOT, "cat ${sq(tmp.path)} > ${sq(path)}")
+        withContext(Dispatchers.IO) { tmp.writeText(change(if (read.ok) read.output else "")) }
+        val owner = if (read.ok) "" else
+            "; chown $(stat -c %u:%g ${sq(path.substringBeforeLast('/'))}) ${sq(path)}; chmod 600 ${sq(path)}; restorecon ${sq(path)}"
+        val w = shell.exec(Privilege.ROOT, "cat ${sq(tmp.path)} > ${sq(path)}$owner")
         tmp.delete()
         check(w.ok) { w.output.takeLast(200) }
     }
