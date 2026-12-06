@@ -39,8 +39,9 @@ import com.brumeh.retrosetup.ui.theme.OkColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun FoldersScreen(vm: SetupViewModel) {
+fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val org by organizer.ui.collectAsStateWithLifecycle()
     val folders = ui.folders
     var editing by remember { mutableStateOf<((String) -> Folders)?>(null) }
     var pickError by remember { mutableStateOf(false) }
@@ -84,6 +85,7 @@ fun FoldersScreen(vm: SetupViewModel) {
                     ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             }
+            organizerItems(organizer, org, folders)
         }
     }
 }

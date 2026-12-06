@@ -1,0 +1,63 @@
+package com.brumeh.retrosetup
+
+import com.brumeh.retrosetup.folders.Organizer
+import com.brumeh.retrosetup.folders.RomMover
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class RomMoverTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    @Test fun movesAsPlannedAndUndoesIt() {
+        val root = tmp.newFolder("sd")
+        fun file(rel: String, text: String = "x") = File(root, rel).apply { parentFile!!.mkdirs(); writeText(text) }
+        file("Download/Zelda.gba")
+        file("Download/Game (Disc 1).cue", "FILE \"Game (Disc 1).bin\" BINARY")
+        file("Download/Game (Disc 1).bin")
+        file("Download/Game (Disc 2).cue", "FILE \"Game (Disc 2).bin\" BINARY")
+        file("Download/Game (Disc 2).bin")
+        file("PSX/Kept.cue", "FILE \"Kept.bin\" BINARY")
+        file("PSX/Kept.bin")
+        file("ROMs/gba/Zelda.gba", "already here")
+        file("ROMs/gba/Other.gba")
+
+        val mover = RomMover(File(tmp.root, "log.json"))
+        val roms = "${root.invariantSeparatorsPath}/ROMs"
+        val scan = mover.scan(listOf(root.path), setOf(roms), includeConsoleFolders = false)
+        assertEquals(listOf("${root.invariantSeparatorsPath}/PSX"), scan.consoleFolders)
+        // Cue sets of a shared extension: the user picks PS1.
+        val found = scan.found.map { if (it.system == null) it.copy(system = "psx") else it }
+        val result = mover.run(Organizer.plan(found, roms), copy = false) { _, _, _ -> }
+
+        assertEquals(RomMover.Result(done = 4, existed = 1, failed = 0), result)
+        assertEquals("already here", File(roms, "gba/Zelda.gba").readText())
+        assertTrue(File(root, "Download/Zelda.gba").exists())
+        assertTrue(File(roms, "psx/Game.m3u/Game (Disc 2).bin").exists())
+        assertEquals("Game (Disc 1).cue\nGame (Disc 2).cue\n", File(roms, "psx/Game.m3u/Game.m3u").readText())
+        assertTrue(File(root, "PSX/Kept.bin").exists())
+
+        assertEquals(4, mover.undo { _, _, _ -> })
+        assertTrue(File(root, "Download/Game (Disc 1).bin").exists())
+        assertFalse(File(roms, "psx").exists())
+        assertFalse(mover.canUndo())
+    }
+
+    @Test fun copyLeavesTheOriginals() {
+        val root = tmp.newFolder("int")
+        File(root, "Download").mkdirs()
+        File(root, "Download/Mario.sfc").writeText("rom")
+        val mover = RomMover(File(tmp.root, "log2.json"))
+        val roms = "${root.invariantSeparatorsPath}/ROMs"
+        mover.run(Organizer.plan(mover.scan(listOf(root.path), emptySet(), false).found, roms), copy = true) { _, _, _ -> }
+        assertTrue(File(root, "Download/Mario.sfc").exists())
+        assertEquals("rom", File(roms, "snes/Mario.sfc").readText())
+        mover.undo { _, _, _ -> }
+        assertFalse(File(roms, "snes/Mario.sfc").exists())
+        assertTrue(File(root, "Download/Mario.sfc").exists())
+    }
+}

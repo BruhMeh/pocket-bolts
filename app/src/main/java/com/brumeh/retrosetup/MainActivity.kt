@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
     private val controls: ControlsViewModel by viewModels()
     private val extras: com.brumeh.retrosetup.ui.ExtrasViewModel by viewModels()
     private val backup: com.brumeh.retrosetup.backup.BackupViewModel by viewModels()
+    private val organizer: com.brumeh.retrosetup.folders.OrganizerViewModel by viewModels()
     private val emulators: com.brumeh.retrosetup.emulators.EmulatorsViewModel by viewModels()
     private var screen by mutableStateOf(Screen.SETUP)
 
@@ -68,7 +69,7 @@ class MainActivity : ComponentActivity() {
                 setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() }
             })
             Screen.EMULATORS -> com.brumeh.retrosetup.emulators.EmulatorsScreen(emulators)
-            Screen.FOLDERS -> FoldersScreen(setup)
+            Screen.FOLDERS -> FoldersScreen(setup, organizer)
             Screen.CONTROLS -> ControlsScreen(controls)
             Screen.SHADERS -> com.brumeh.retrosetup.ui.ShadersScreen(extras)
             Screen.BIOS -> com.brumeh.retrosetup.ui.BiosScreen(extras)

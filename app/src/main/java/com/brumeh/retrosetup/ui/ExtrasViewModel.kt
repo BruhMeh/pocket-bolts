@@ -25,6 +25,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.brumeh.retrosetup.bios.EmuFile
+import com.brumeh.retrosetup.bios.EmuFileKind
+import com.brumeh.retrosetup.bios.EmuFileState
+import com.brumeh.retrosetup.bios.EmulatorFiles
+import com.brumeh.retrosetup.emulators.Standalone
+import com.brumeh.retrosetup.shell.Privilege
+import com.brumeh.retrosetup.shell.sq
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 data class ExtrasUi(
@@ -34,6 +43,8 @@ data class ExtrasUi(
     val packsInstalled: Boolean = false,
     val shadersApplied: Boolean = false,
     val bios: List<BiosStatus> = emptyList(),
+    /** Files standalone emulators need (keys, firmware, PS1 BIOS), for the emulators installed or files found. */
+    val emuFiles: List<com.brumeh.retrosetup.bios.EmuFile> = emptyList(),
     val biosDir: String = "",
     val aspect: Aspect = Aspect.ORIGINAL,
     val palette: GbPalette = GbPalette.DMG,
@@ -51,6 +62,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     private val installer = ShaderInstaller(app, retroArch)
     private val scanner = BiosScanner(File(app.cacheDir, "bios"))
     private val prefs = app.getSharedPreferences("setup", 0)
+    private val shell = (app as RetroSetupApp).shell
 
     val tier = DeviceTier.current()
 
@@ -159,7 +171,78 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         val root = File(bios).parent ?: bios
         val download = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).path
         val found = scanner.scan(listOf(bios, download, root))
-        _ui.update { it.copy(biosDir = bios, bios = Bios.check(scanner.known(), found, bios)) }
+        val status = Bios.check(scanner.known(), found, bios)
+        _ui.update { it.copy(biosDir = bios, bios = status) }
+        val psx = status.firstOrNull { it.need.system == "psx" }?.let { st ->
+            when (st.state) { BiosState.OK -> "$bios/${st.file}"; BiosState.FOUND_ELSEWHERE -> st.source; else -> null }
+        }
+        _ui.update { it.copy(emuFiles = emulatorFiles(psx)) }
+    }
+
+    private suspend fun emulatorFiles(psxBios: String?): List<EmuFile> {
+        val roots = com.brumeh.retrosetup.folders.Folders.volumes(getApplication()).map { it.path }
+        val found = withContext(Dispatchers.IO) { EmulatorFiles.find(roots) }
+        val pm = getApplication<Application>().packageManager
+        fun installed(e: Standalone) = runCatching { pm.getPackageInfo(e.pkg, 0) }.isSuccess
+        // shortcut: without a shell backend files count as ready; the copy then reports the error.
+        suspend fun sh(cmd: String) = runCatching { shell.exec(Privilege.SHELL, cmd) }.getOrNull()
+        return EmuFileKind.entries.flatMap { kind ->
+            kind.emulators.mapNotNull { e ->
+                val source = if (kind == EmuFileKind.PS1_BIOS) psxBios else found[kind]
+                val target = source?.let { EmulatorFiles.target(kind, e, it.substringAfterLast('/')) }
+                val state = when {
+                    source == null -> EmuFileState.MISSING
+                    !installed(e) -> EmuFileState.NOT_INSTALLED
+                    kind == EmuFileKind.SWITCH_FIRMWARE ->
+                        if (sh("ls ${sq(EmulatorFiles.dataDir(e) + "/nand/system/Contents/registered")} | grep -q nca")?.ok == true) EmuFileState.PLACED else EmuFileState.STEPS
+                    kind == EmuFileKind.PS3_FIRMWARE -> if (source.startsWith(EmulatorFiles.INTERNAL)) EmuFileState.PLACED else EmuFileState.READY
+                    sh("[ -d ${sq(EmulatorFiles.dataDir(e))} ]")?.ok == false -> EmuFileState.OPEN_FIRST
+                    // Both emulators find the PS1 BIOS by content, under any name (DuckStation names it by hash).
+                    kind == EmuFileKind.PS1_BIOS && sh("stat -c %s ${sq(target!!.substringBeforeLast('/'))}/* | grep -qx 524288")?.ok == true -> EmuFileState.PLACED
+                    kind == EmuFileKind.WIIU_KEYS -> {
+                        val have = sh("cat ${sq(target!!)}")?.takeIf { it.ok }?.output.orEmpty()
+                        if (have.isNotEmpty() && EmulatorFiles.mergeKeys(have, withContext(Dispatchers.IO) { File(source).readText() }) == have) EmuFileState.PLACED else EmuFileState.READY
+                    }
+                    sh("cmp -s ${sq(source)} ${sq(target!!)}")?.ok == true -> EmuFileState.PLACED
+                    else -> EmuFileState.READY
+                }
+                EmuFile(kind, e, state, source, target).takeIf { state != EmuFileState.MISSING || installed(e) }
+            }
+        }
+    }
+
+    /**
+     * A root shell creates files owned by root, which the emulator may not open: give the new file
+     * (and a folder mkdir made) the owner of the emulator's files folder. uid shell cannot chown and
+     * needs not: it is in the folder's group.
+     */
+    private fun ownedByEmulator(dst: String): String {
+        val files = sq(dst.substringBefore("/files/") + "/files")
+        return " && { chown $(stat -c %u:%g $files) ${sq(dst.substringBeforeLast('/'))} ${sq(dst)} 2>/dev/null || true; }"
+    }
+
+    /** Copies each ready file where its emulator reads it: Android/data through the shell, the PUP directly. */
+    fun placeEmulatorFiles() = run(getApplication<Application>().getString(R.string.busy_copying_bios)) {
+        for (f in _ui.value.emuFiles.filter { it.state == EmuFileState.READY }) {
+            val src = f.source!!
+            val dst = f.target!!
+            when (f.kind) {
+                EmuFileKind.PS3_FIRMWARE -> withContext(Dispatchers.IO) { File(src).copyTo(File(dst)) }
+                EmuFileKind.WIIU_KEYS -> {
+                    val have = shell.exec(Privilege.SHELL, "cat ${sq(dst)}").takeIf { it.ok }?.output.orEmpty()
+                    val tmp = retroArch.stagingFile("keys.txt")
+                    withContext(Dispatchers.IO) { tmp.writeText(EmulatorFiles.mergeKeys(have, File(src).readText())) }
+                    val r = shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(dst)}${ownedByEmulator(dst)}")
+                    tmp.delete()
+                    check(r.ok) { r.output.takeLast(200) }
+                }
+                else -> {
+                    val r = shell.exec(Privilege.SHELL, "mkdir -p ${sq(dst.substringBeforeLast('/'))} && cat ${sq(src)} > ${sq(dst)}${ownedByEmulator(dst)}")
+                    check(r.ok) { r.output.takeLast(200) }
+                }
+            }
+        }
+        scan()
     }
 
     /** Copies every BIOS found outside the BIOS folder into it, under the name cores expect. */

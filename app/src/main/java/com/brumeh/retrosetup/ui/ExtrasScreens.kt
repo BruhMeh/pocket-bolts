@@ -1,5 +1,8 @@
 package com.brumeh.retrosetup.ui
 
+import com.brumeh.retrosetup.bios.EmuFile
+import com.brumeh.retrosetup.bios.EmuFileState
+
 import androidx.compose.ui.res.stringResource
 import com.brumeh.retrosetup.R
 import androidx.compose.foundation.background
@@ -108,6 +111,49 @@ fun BiosScreen(vm: ExtrasViewModel) {
                 pair.forEach { st -> BiosTile(st, Modifier.weight(1f)) }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
+        }
+        if (ui.emuFiles.isNotEmpty()) item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.size(4.dp))
+                Text(stringResource(R.string.emufile_title), style = MaterialTheme.typography.titleMedium)
+                if (ui.emuFiles.any { it.state == EmuFileState.READY }) {
+                    Button(onClick = vm::placeEmulatorFiles, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.emufile_place)) }
+                }
+            }
+        }
+        items(ui.emuFiles) { f -> EmuFileRow(f) }
+    }
+}
+
+@Composable
+private fun EmuFileRow(f: EmuFile) {
+    val ok = f.state == EmuFileState.PLACED
+    val warn = f.state == EmuFileState.READY || f.state == EmuFileState.OPEN_FIRST || f.state == EmuFileState.NOT_INSTALLED || f.state == EmuFileState.STEPS
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (ok) Icons.Filled.CheckCircle else if (warn) Icons.Outlined.ErrorOutline else Icons.Outlined.Circle,
+            contentDescription = null,
+            tint = if (ok) OkColor else if (warn) WarnColor else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text("${stringResource(f.kind.label)} · ${f.emulator.label}", style = MaterialTheme.typography.titleSmall)
+            Text(
+                when (f.state) {
+                    // The emulators find a PS1 BIOS under any name: show the folder, not our file name.
+                    EmuFileState.PLACED -> stringResource(R.string.emufile_placed, f.target?.let { if (f.kind == com.brumeh.retrosetup.bios.EmuFileKind.PS1_BIOS) it.substringBeforeLast('/') else it } ?: f.source.orEmpty())
+                    EmuFileState.READY -> stringResource(R.string.emufile_ready, f.source.orEmpty())
+                    EmuFileState.OPEN_FIRST -> stringResource(R.string.emufile_open_first, f.emulator.label)
+                    EmuFileState.NOT_INSTALLED -> stringResource(R.string.emufile_not_installed, f.emulator.label)
+                    EmuFileState.MISSING -> stringResource(R.string.emufile_missing)
+                    EmuFileState.STEPS -> stringResource(R.string.emufile_fw_steps, f.emulator.label, f.source.orEmpty())
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (warn) WarnColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
