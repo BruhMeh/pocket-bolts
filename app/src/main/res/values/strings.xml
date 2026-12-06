@@ -328,4 +328,10 @@
     <string name="emu_azahar_rec_high">Vulkan, 4x resolution</string>
     <string name="emu_azahar_rec_mid">Vulkan, 2x resolution</string>
     <string name="emu_azahar_rec_low">Vulkan, native resolution</string>
+    <string name="emu_cemu_steps">In Cemu: menu, Settings, General settings, Add game path, and pick the Wii U folder (%1$s). Encrypted games (.wux, .wud) need your keys.txt in Cemu’s folder (menu, Open Cemu folder). Map your controller in Controls first: Pocket Bolts sets Cemu’s GamePad from it. Its touch controls start off.</string>
+    <string name="emu_cemu_rec">GamePad mapped from your controller profile</string>
+    <string name="emu_eden_steps">In Eden’s first setup: Keys (your own prod.keys), Firmware (a Switch firmware .zip) and Games (the Switch folder, %1$s). Map your controller in Controls first: Pocket Bolts sets Eden’s player 1 from it.</string>
+    <string name="emu_eden_rec_high">Vulkan, docked mode, 1.5x resolution, touch controls hidden</string>
+    <string name="emu_eden_rec_mid">Vulkan, handheld mode, 1x resolution, touch controls hidden</string>
+    <string name="emu_eden_rec_low">Vulkan, handheld mode, 0.75x resolution, touch controls hidden</string>
 </resources>

@@ -73,7 +73,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         when (e) {
             Standalone.ARMSX1 -> {
                 Armsx1.SETTINGS_FILES.forEach { name -> rewriteAsRoot(e, "$data/files/$name") { Armsx1.apply(it, Armsx1.recommended(tier)) } }
-                rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", ArmsxTouch::hide)
+                rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = ArmsxTouch::hide)
             }
             Standalone.ARMSX2 -> rewriteAsRoot(e, "$data/${Armsx2.PREFS}") { ArmsxTouch.hide(Armsx2.applyToPrefs(it, Armsx2.recommended(tier))) }
             Standalone.DOLPHIN -> {
@@ -87,12 +87,29 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                 rewriteShared(e, "${Flycast.CONFIG}/$file") { Ini.merge(it, values) }
             }
             Standalone.WATERMELONDS -> rewriteAsRoot(e, "$data/${WatermelonDs.PREFS}") { WatermelonDs.apply(it, WatermelonDs.recommended(tier, dualScreen())) }
+            Standalone.CEMU -> {
+                check(shell.exec(Privilege.SHELL, "[ -d ${Cemu.FILES}/controllerProfiles ]").ok) { "open ${e.label} once first" }
+                val profile = ownProfile()
+                val pad = com.brumeh.retrosetup.controls.connectedPads().firstOrNull()
+                val descriptor = pad?.let { android.view.InputDevice.getDevice(it.id)?.descriptor }
+                if (profile != null && pad != null && descriptor != null) {
+                    rewriteShared(e, "${Cemu.FILES}/controllerProfiles/controller0.xml") { Cemu.gamePadProfile(descriptor, pad.name, profile) }
+                }
+            }
+            Standalone.EDEN -> {
+                rewriteShared(e, Eden.CONFIG) { Ini.merge(it, Eden.recommended(tier)) }
+                val profile = ownProfile()
+                val pad = com.brumeh.retrosetup.controls.connectedPads().firstOrNull()
+                if (profile != null && pad != null) {
+                    rewriteShared(e, Eden.CONFIG) { Ini.merge(it, mapOf("Controls" to Eden.player1(pad.vendorId, pad.productId, pad.name, profile))) }
+                }
+            }
             Standalone.AZAHAR -> {
                 val config = shell.exec(Privilege.SHELL, Azahar.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("config.ini") }
                     ?: error("open ${e.label} once and finish its setup first")
                 rewriteShared(e, config) { Ini.merge(it, Azahar.recommended(tier, dualScreen())) }
                 // The touch overlay and swap switches are in its private prefs: only with root.
-                if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Azahar.PREFS}", Azahar::prefs)
+                if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Azahar.PREFS}", change = Azahar::prefs)
             }
             else -> error("${e.label} does not take settings from a file yet")
         }
@@ -140,6 +157,6 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val ROOT_CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.WATERMELONDS)
 
         /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
-        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.FLYCAST, Standalone.AZAHAR)
+        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.FLYCAST, Standalone.AZAHAR, Standalone.CEMU, Standalone.EDEN)
     }
 }

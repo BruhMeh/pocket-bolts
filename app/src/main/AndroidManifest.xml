@@ -25,6 +25,8 @@
         <package android:name="me.magnum.melondualds" />
         <package android:name="com.seedlessds.app" />
         <package android:name="org.azahar_emu.azahar" />
+        <package android:name="info.cemu.cemu" />
+        <package android:name="dev.eden.eden_emulator" />
     </queries>
 
     <application

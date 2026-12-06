@@ -10,8 +10,14 @@ import org.junit.Test
 class StandaloneTest {
     @Test fun armsx1IsThePs1MainPick() {
         assertEquals(listOf(Standalone.ARMSX1, Standalone.DUCKSTATION), Standalone.forSystem("psx"))
-        assertEquals(listOf("psx", "ps2", "gc", "wii", "dreamcast", "nds", "n3ds"), Standalone.systems)
-        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("dreamcast"), listOf("nds"), listOf("n3ds")), Standalone.groups)
+        assertEquals(listOf("psx", "ps2", "gc", "wii", "dreamcast", "nds", "n3ds", "wiiu", "switch"), Standalone.systems)
+        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("dreamcast"), listOf("nds"), listOf("n3ds"), listOf("wiiu"), listOf("switch")), Standalone.groups)
+    }
+
+    @Test fun wiiUAndSwitchNotOfferedOnWeakChips() {
+        assertEquals(emptyList<Standalone>(), Standalone.forSystem("switch", Tier.LOW))
+        assertEquals(listOf(Standalone.EDEN), Standalone.forSystem("switch", Tier.MID))
+        assertEquals(false, Standalone.groupsFor(Tier.LOW).any { "wiiu" in it || "switch" in it })
     }
 
     @Test fun weakChipsGetTheLightDsEmulatorFirst() {

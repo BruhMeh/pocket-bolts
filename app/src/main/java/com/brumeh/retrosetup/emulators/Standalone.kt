@@ -32,6 +32,8 @@ enum class Standalone(
     val source: Source,
     /** Lighter and less accurate: the main pick on weak chips. */
     val light: Boolean = false,
+    /** Weakest chip tier it is offered on (measured too slow below it). */
+    val minTier: Tier = Tier.LOW,
 ) {
     ARMSX1("ARMSX1", listOf("psx"), "com.nanodata.armsx", Source.GitHub("ARMSX2/ARMSX1") { names -> names.firstOrNull { it.endsWith(".apk", true) } }),
     DUCKSTATION(
@@ -47,18 +49,26 @@ enum class Standalone(
     SEEDLESSDS("SeedlessDS", listOf("nds"), "com.seedlessds.app", Source.GitHub("SapphireRhodonite/SeedlessDS") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, light = true),
     // Only 3DS emulator worth it: Citra MMJ is blocked by Play Protect (targets Android 10), Panda3DS ran slower on the KPA.
     AZAHAR("Azahar", listOf("n3ds"), "org.azahar_emu.azahar", Source.GitHub("azahar-emu/azahar", Azahar::pickAsset)),
+    // The Android port with two-screen support (Cemu itself publishes no Android build).
+    // Not on weak chips: Wind Waker HD ran its menus at 17 fps (of 30) on the KPA.
+    CEMU("Cemu", listOf("wiiu"), "info.cemu.cemu", Source.GitHub("SapphireRhodonite/cemu") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, minTier = Tier.MID),
+    // Not on weak chips: even the 2D Ball x Pit stayed near 44 fps (of 60) on the KPA.
+    EDEN("Eden", listOf("switch"), "dev.eden.eden_emulator", Source.Feed(Eden.FEED, Eden::apkUrl), minTier = Tier.MID),
     ;
 
     companion object {
         /** Names of systems only standalones run (the rest come from the RetroArch catalog). */
-        val SYSTEM_NAMES = mapOf("ps2" to "PlayStation 2", "gc" to "GameCube", "wii" to "Wii", "n3ds" to "Nintendo 3DS")
+        val SYSTEM_NAMES = mapOf("ps2" to "PlayStation 2", "gc" to "GameCube", "wii" to "Wii", "n3ds" to "Nintendo 3DS", "wiiu" to "Wii U", "switch" to "Switch")
 
         /** Systems that have standalone emulators, in the catalog's order. */
         val systems: List<String> get() = entries.flatMap { it.systems }.distinct()
 
         /** The emulators for [system], main pick first: on weak chips ([Tier.LOW]) the light one leads. */
         fun forSystem(system: String, tier: Tier? = null) =
-            entries.filter { system in it.systems }.sortedByDescending { tier == Tier.LOW && it.light }
+            entries.filter { system in it.systems && (tier == null || tier >= it.minTier) }.sortedByDescending { tier == Tier.LOW && it.light }
+
+        /** [groups] that have an emulator for this chip tier. */
+        fun groupsFor(tier: Tier) = groups.filter { forSystem(it.first(), tier).isNotEmpty() }
 
         /** [systems] grouped when the same emulators serve them, in order. */
         val groups: List<List<String>> get() = systems.groupBy { forSystem(it) }.values.toList()
