@@ -13,6 +13,15 @@ enum class CaptureResult { RECORDED, DUPLICATE, IGNORED }
 class Capture(roles: List<Role>) {
     val roles = roles.toMutableList()
     val binds = linkedMapOf<Role, Bind>()
+
+    /**
+     * Trigger axes that came with a trigger key in the same press (AYANEO: BUTTON_L2 first, then
+     * BRAKE): kept next to the key for emulators with analog triggers (GameCube, Wii U).
+     */
+    val analog = linkedMapOf<Role, Bind>()
+
+    /** The role this press was recorded for, until everything is released. */
+    private var pressRole: Role? = null
     var index = 0
         private set
 
@@ -34,6 +43,7 @@ class Capture(roles: List<Role>) {
 
     fun onKeyUp(keyCode: Int) {
         keysDown -= keyCode
+        settle()
     }
 
     fun onHat(x: Float, y: Float): CaptureResult {
@@ -46,6 +56,7 @@ class Capture(roles: List<Role>) {
         }
         if (dir == null) {
             hatDown = false
+            settle()
             return CaptureResult.IGNORED
         }
         val wasBusy = busy
@@ -60,11 +71,15 @@ class Capture(roles: List<Role>) {
     fun onAxis(androidAxis: Int, value: Float): CaptureResult {
         val ra = Bind.raAxis(androidAxis) ?: return CaptureResult.IGNORED
         val magnitude = if (androidAxis in TRIGGER_AXES) value else kotlin.math.abs(value)
-        if (magnitude < RELEASE) held.remove(androidAxis)
+        if (magnitude < RELEASE && held.remove(androidAxis)) settle()
         if (magnitude < PRESS || androidAxis in held) return CaptureResult.IGNORED
         val wasBusy = busy
         held += androidAxis
-        if (wasBusy) return CaptureResult.IGNORED
+        if (wasBusy) {
+            val r = pressRole
+            if (androidAxis in TRIGGER_AXES && r != null && r.trigger && binds[r]?.isAxis == false) analog.putIfAbsent(r, Bind.axis(ra))
+            return CaptureResult.IGNORED
+        }
         val role = current ?: return CaptureResult.IGNORED
         val fits = if (androidAxis in TRIGGER_AXES) role.trigger else role.stick
         if (!fits) return CaptureResult.IGNORED
@@ -83,13 +98,18 @@ class Capture(roles: List<Role>) {
     }
 
     fun back() {
-        if (index > 0) binds.remove(roles[--index])
+        if (index > 0) roles[--index].let { binds.remove(it); analog.remove(it) }
+    }
+
+    private fun settle() {
+        if (!busy) pressRole = null
     }
 
     private fun record(bind: Bind): CaptureResult {
         val role = current ?: return CaptureResult.IGNORED
         if (binds.any { (r, b) -> r != role && b == bind }) return CaptureResult.DUPLICATE
         binds[role] = bind
+        pressRole = role
         index++
         return CaptureResult.RECORDED
     }

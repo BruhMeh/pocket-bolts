@@ -72,4 +72,13 @@ class PadMappingTest {
     @Test fun fileNameIsSafe() {
         assertEquals("RetroSetup_Microsoft_X_box_360_pad.cfg", aya.copy(deviceName = "Microsoft X-box 360 pad").fileName())
     }
+
+    @Test fun triggerAxisIsWrittenNextToItsKey() {
+        val m = PadMapping("Pad", 1, 2, mapOf(Role.L2 to Bind("104"), Role.R2 to Bind("+9")), false, false,
+            analog = mapOf(Role.L2 to Bind("+8"), Role.R2 to Bind("+7")))
+        val v = RetroArchCfg.parse(m.autoconfig())
+        assertEquals("104", v["input_l2_btn"])
+        assertEquals("+8", v["input_l2_axis"])
+        assertEquals("+9", v["input_r2_axis"]) // already an axis: the extra one is not written
+    }
 }

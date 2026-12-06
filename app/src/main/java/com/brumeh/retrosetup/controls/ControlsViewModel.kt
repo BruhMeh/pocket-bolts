@@ -41,6 +41,8 @@ data class ControlsUi(
     /** Asking for the hotkey button itself. */
     val askingHotkey: Boolean = false,
     val binds: Map<Role, Bind> = emptyMap(),
+    /** Trigger axes captured with the trigger keys. */
+    val analog: Map<Role, Bind> = emptyMap(),
     val hotkey: Bind? = null,
     val bottomConfirms: Boolean = true,
     /** Roles pressed right now, for the live test. */
@@ -158,7 +160,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
     fun save() {
         val u = _ui.value
         val pad = u.pad ?: return
-        val mapping = PadMapping(pad.name, pad.vendorId, pad.productId, u.binds, pad.leftStick, pad.rightStick, u.hotkey, u.bottomConfirms)
+        val mapping = PadMapping(pad.name, pad.vendorId, pad.productId, u.binds, pad.leftStick, pad.rightStick, u.hotkey, u.bottomConfirms, u.analog)
         _ui.update { it.copy(busy = true, message = null) }
         viewModelScope.launch {
             val error = runCatching {
@@ -188,6 +190,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
                 step = (c?.index ?: 0) + 1,
                 steps = c?.roles?.size ?: 0,
                 binds = c?.binds?.toMap() ?: it.binds,
+                analog = c?.analog?.toMap() ?: it.analog,
                 message = message,
             )
         }

@@ -53,7 +53,11 @@ object Dolphin {
         fun put(name: String, key: String) { bind(key)?.let { out[name] = it } }
         put("Buttons/A", "b"); put("Buttons/B", "y"); put("Buttons/X", "a"); put("Buttons/Y", "x")
         put("Buttons/Z", "r"); put("Buttons/Start", "start")
-        put("Triggers/L", "l2"); put("Triggers/R", "r2"); put("Triggers/L-Analog", "l2"); put("Triggers/R-Analog", "r2")
+        put("Triggers/L", "l2"); put("Triggers/R", "r2")
+        // The analog half takes the trigger axis when the profile has one (pressure range).
+        fun analog(key: String) = (v["input_${key}_axis"]?.takeIf { it != "nul" }?.let(::control)) ?: bind(key)
+        analog("l2")?.let { out["Triggers/L-Analog"] = it }
+        analog("r2")?.let { out["Triggers/R-Analog"] = it }
         val stick = v["input_l_y_minus_axis"] != null
         if (stick) {
             put("Main Stick/Up", "l_y_minus"); put("Main Stick/Down", "l_y_plus")

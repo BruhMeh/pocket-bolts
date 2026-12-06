@@ -75,6 +75,8 @@ data class PadMapping(
     val hotkey: Bind? = null,
     /** Xbox-style labels: the bottom button confirms in RetroArch's menu. */
     val bottomConfirms: Boolean = true,
+    /** Trigger axes captured with a trigger key ([Capture.analog]): written next to the key. */
+    val analog: Map<Role, Bind> = emptyMap(),
 ) {
     /** RetroArch autoconfig file for this pad (written to joypad_autoconfig_dir/android/). */
     fun autoconfig(): String = buildString {
@@ -85,6 +87,9 @@ data class PadMapping(
         appendLine("input_product_id = \"$productId\"")
         for ((role, bind) in binds) {
             appendLine("input_${role.key}_${if (bind.isAxis) "axis" else "btn"} = \"${bind.value}\"")
+        }
+        for ((role, bind) in analog) {
+            if (binds[role]?.isAxis == false) appendLine("input_${role.key}_axis = \"${bind.value}\"")
         }
         // Stick directions the user skipped get the usual axes.
         for (role in Role.entries) {

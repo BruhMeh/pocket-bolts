@@ -72,4 +72,11 @@ class DolphinTest {
         val out = Ini.merge(ini, mapOf("Core" to mapOf("GFXBackend" to "Vulkan"), "Settings" to mapOf("InternalResolution" to "2"), "New" to mapOf("A" to "1")))
         assertEquals("[Core]\nGFXBackend = Vulkan\n[Settings]\nShowFPS = True\nInternalResolution = 2\n[New]\nA = 1\n", out)
     }
+
+    @Test fun analogTriggersUseTheAxisWhenThereIsOne() {
+        val pad = Dolphin.gcPad(pocketS + "\ninput_l2_axis = \"+8\"\ninput_r2_axis = \"+9\"")
+        assertEquals("`Button L2`", pad["Triggers/L"])
+        assertEquals("`Axis 23+`", pad["Triggers/L-Analog"]) // BRAKE
+        assertEquals("`Axis 22+`", pad["Triggers/R-Analog"]) // GAS
+    }
 }

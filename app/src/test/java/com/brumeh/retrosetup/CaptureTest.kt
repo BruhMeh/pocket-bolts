@@ -85,4 +85,23 @@ class CaptureTest {
         assertEquals(listOf(Role.START, Role.RS_UP), c.roles)
         assertEquals(Bind.key(108), c.binds[Role.START])
     }
+
+    // AYANEO order: BUTTON_L2 arrives first, then BRAKE and its LTRIGGER copy, in one press.
+    @Test fun triggerKeyKeepsTheAxisOfTheSamePress() {
+        val c = Capture(listOf(Role.L2, Role.R2, Role.SOUTH))
+        assertEquals(CaptureResult.RECORDED, c.onKeyDown(104))
+        assertEquals(CaptureResult.IGNORED, c.onAxis(23, 1f))
+        assertEquals(CaptureResult.IGNORED, c.onAxis(17, 1f))
+        c.onKeyUp(104); c.onAxis(23, 0f); c.onAxis(17, 0f)
+        assertEquals(Bind("104"), c.binds[Role.L2])
+        assertEquals(Bind("+8"), c.analog[Role.L2])
+        // A pad whose R2 is only a key gets no axis, and a later stray axis does not attach to it.
+        assertEquals(CaptureResult.RECORDED, c.tap(105))
+        c.onAxis(23, 1f); c.onAxis(23, 0f)
+        assertEquals(null, c.analog[Role.R2])
+        c.back()
+        assertEquals(Role.R2, c.current)
+        c.back()
+        assertEquals(null, c.analog[Role.L2])
+    }
 }
