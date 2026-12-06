@@ -25,7 +25,8 @@ class BiosScanner(private val cacheDir: File) {
      */
     suspend fun scan(dirs: List<String>, maxDepth: Int = 3): Map<String, List<String>> = withContext(Dispatchers.IO) {
         dirs.distinct().map(::File).filter { it.isDirectory }
-            .flatMap { it.walkTopDown().maxDepth(maxDepth).filter { f -> f.isFile && f.extension.lowercase() in EXTENSIONS && f.length() in 1..MAX_SIZE }.toList() }
+            // Game folders hold hundreds of small zips: hashing them took minutes on the Pocket DS.
+            .flatMap { root -> root.walkTopDown().maxDepth(maxDepth).onEnter { it == root || it.name.lowercase() !in SKIP_DIRS }.filter { f -> f.isFile && f.extension.lowercase() in EXTENSIONS && f.length() in 1..MAX_SIZE }.toList() }
             .distinctBy { it.canonicalPath }
             .groupBy({ md5(it) }, { it.path })
     }
@@ -54,5 +55,6 @@ class BiosScanner(private val cacheDir: File) {
         const val MAX_SIZE = 16L * 1024 * 1024
         /** Every BIOS we check has one of these; skips photos, music and documents. */
         val EXTENSIONS = setOf("bin", "rom", "img", "pce", "zip")
+        val SKIP_DIRS = setOf("roms", "android", "saves", "states", "thumbnails")
     }
 }
