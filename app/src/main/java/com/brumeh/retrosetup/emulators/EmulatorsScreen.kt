@@ -33,8 +33,6 @@ import com.brumeh.retrosetup.ui.ScreenFrame
 import com.brumeh.retrosetup.ui.focusRing
 import com.brumeh.retrosetup.ui.theme.OkColor
 
-/** Systems the next releases add, shown dimmed so the list's place is clear (product names, not translated). */
-private val COMING = listOf("Xbox", "Xbox 360")
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -68,8 +66,6 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
                     )
                 }
             }
-            Text(stringResource(R.string.ui_coming_next), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            COMING.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline) }
         },
     ) {
         if (ui.busy != null || ui.error != null || ui.done != null) item {
@@ -142,6 +138,8 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                 Standalone.EDEN -> stringResource(R.string.emu_eden_steps, games)
                 Standalone.PPSSPP -> stringResource(R.string.emu_ppsspp_steps, games)
                 Standalone.ARMSX3 -> stringResource(R.string.emu_armsx3_steps, games)
+                Standalone.HAKUX -> stringResource(R.string.emu_hakux_steps, games)
+                Standalone.XENDROID -> stringResource(R.string.emu_xendroid_steps, games)
                 Standalone.ARMSX2 -> stringResource(R.string.emu_armsx2_steps, ui.biosDir?.let { "$it/${com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR.trimEnd('/')}" } ?: bios, games)
             }
             Text(steps, style = MaterialTheme.typography.bodyMedium)
@@ -181,7 +179,7 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                     Tier.LOW -> R.string.emu_eden_rec_low
                 }
                 // Its defaults already fit: touch controls hide while a controller is connected.
-                Standalone.DUCKSTATION, Standalone.SEEDLESSDS -> null
+                Standalone.DUCKSTATION, Standalone.SEEDLESSDS, Standalone.HAKUX, Standalone.XENDROID -> null
             }
             if (recRes != null) {
                 val rec = stringResource(recRes)

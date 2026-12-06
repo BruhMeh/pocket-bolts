@@ -36,8 +36,8 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             Apk.download(url, apk, onProgress)
             onProgress(null)
             retroArch.installApk(apk) { version(e) != null }
-            // Azahar and ARMSX3 ask for all-files access in their first setup; the shell can grant
-            // it. Azahar's steps point to an Azahar user folder, made here.
+            // Azahar, ARMSX3 and XenDroid ask for all-files access in their first setup; the
+            // shell can grant it. Azahar's steps point to an Azahar user folder, made here.
             if (e in ALL_FILES) shell.exec(Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
             if (e == Standalone.AZAHAR) shell.exec(Privilege.SHELL, "mkdir -p /storage/emulated/0/Azahar")
         }
@@ -164,7 +164,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         /** Emulators whose settings we can write (in their private data, so with root). */
         val ROOT_CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3, Standalone.WATERMELONDS)
 
-        val ALL_FILES = setOf(Standalone.AZAHAR, Standalone.ARMSX3)
+        val ALL_FILES = setOf(Standalone.AZAHAR, Standalone.ARMSX3, Standalone.XENDROID)
 
         /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
         val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.FLYCAST, Standalone.AZAHAR, Standalone.CEMU, Standalone.EDEN, Standalone.PPSSPP)

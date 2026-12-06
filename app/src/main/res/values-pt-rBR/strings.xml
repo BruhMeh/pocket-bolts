@@ -312,7 +312,6 @@
     <string name="ui_backup_load">Carregar</string>
     <string name="ui_backup_load_detail">De um amigo ou de outro aparelho. Você vê o que tem dentro e escolhe o que entra; seus arquivos são mantidos.</string>
     <string name="credit_fonts">Fontes Chakra Petch e Inter, licença SIL Open Font: seus autores</string>
-    <string name="ui_coming_next">Em breve</string>
     <string name="emu_flycast_steps">No Flycast, toque em Add Game Folder e escolha a pasta do Dreamcast (%1$s). Ele roda os jogos sem BIOS; seu controle já funciona.</string>
     <string name="emu_flycast_rec_high">Vulkan, resolução 3x, controles de toque ocultos</string>
     <string name="emu_flycast_rec_mid">Vulkan, resolução 2x, controles de toque ocultos</string>
@@ -338,4 +337,6 @@
     <string name="emu_ppsspp_rec_low">Vulkan, resolução 2x, controles de toque ocultos</string>
     <string name="emu_armsx3_steps">Na primeira configuração do ARMSX3: deixe Internal nos dados do app. Em PS3 firmware escolha o PS3UPDAT.PUP (do site da Sony; deixe no armazenamento interno, o navegador de arquivos do ARMSX3 só mostra o armazenamento interno). Escolha a pasta de jogos de PS3 (%1$s) e toque em Let’s Go.</string>
     <string name="emu_armsx3_rec">controles de toque ocultos; o vídeo fica no padrão do ARMSX3</string>
+    <string name="emu_hakux_steps">No hakuX, toque em Choose Games Folder e escolha a pasta do Xbox (%1$s). Não precisa de BIOS nem de imagem de HD; os jogos são seus dumps ISO ou XISO. Os controles de toque somem com o controle conectado.</string>
+    <string name="emu_xendroid_steps">No XenDroid, toque em Set game folder e escolha a pasta do Xbox 360 (%1$s). Ele precisa de um Snapdragon 8 Gen 2 ou mais novo. Os controles de toque já começam ocultos com um controle conectado.</string>
 </resources>

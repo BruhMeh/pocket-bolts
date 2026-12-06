@@ -314,7 +314,6 @@
     <string name="ui_backup_load">Load</string>
     <string name="ui_backup_load_detail">From a friend or another device. You see what is in it and pick what comes in; your own files are kept.</string>
     <string name="credit_fonts">Fonts Chakra Petch and Inter, SIL Open Font License: their authors</string>
-    <string name="ui_coming_next">Coming next</string>
     <string name="emu_flycast_steps">In Flycast, tap Add Game Folder and pick the Dreamcast folder (%1$s). It runs games without a BIOS; your controller works as is.</string>
     <string name="emu_flycast_rec_high">Vulkan, 3x resolution, touch controls hidden</string>
     <string name="emu_flycast_rec_mid">Vulkan, 2x resolution, touch controls hidden</string>
@@ -340,4 +339,6 @@
     <string name="emu_ppsspp_rec_low">Vulkan, 2x resolution, touch controls hidden</string>
     <string name="emu_armsx3_steps">In ARMSX3’s first setup: keep Internal for app data. For PS3 firmware pick PS3UPDAT.PUP (from Sony’s site; keep it in internal storage, as ARMSX3’s file browser only shows internal storage). Pick the PS3 games folder (%1$s), then Let’s Go.</string>
     <string name="emu_armsx3_rec">touch controls hidden; video keeps ARMSX3’s defaults</string>
+    <string name="emu_hakux_steps">In hakuX, Choose Games Folder and pick the Xbox folder (%1$s). No BIOS or hard disk image needed; games are your own ISO or XISO dumps. Its touch controls hide while your controller is connected.</string>
+    <string name="emu_xendroid_steps">In XenDroid, Set game folder and pick the Xbox 360 folder (%1$s). It needs a Snapdragon 8 Gen 2 or newer. Its touch controls start hidden when a controller is connected.</string>
 </resources>

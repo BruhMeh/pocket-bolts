@@ -312,7 +312,6 @@
     <string name="ui_backup_load">Cargar</string>
     <string name="ui_backup_load_detail">De un amigo o de otro dispositivo. Ves lo que contiene y eliges qué entra; tus archivos se conservan.</string>
     <string name="credit_fonts">Fuentes Chakra Petch e Inter, licencia SIL Open Font: sus autores</string>
-    <string name="ui_coming_next">Próximamente</string>
     <string name="emu_flycast_steps">En Flycast, toca Add Game Folder y elige la carpeta de Dreamcast (%1$s). Ejecuta los juegos sin BIOS; tu mando ya funciona.</string>
     <string name="emu_flycast_rec_high">Vulkan, resolución 3x, controles táctiles ocultos</string>
     <string name="emu_flycast_rec_mid">Vulkan, resolución 2x, controles táctiles ocultos</string>
@@ -338,4 +337,6 @@
     <string name="emu_ppsspp_rec_low">Vulkan, resolución 2x, controles táctiles ocultos</string>
     <string name="emu_armsx3_steps">En la primera configuración de ARMSX3: deja Internal para los datos. En PS3 firmware elige PS3UPDAT.PUP (del sitio de Sony; déjalo en el almacenamiento interno, el explorador de ARMSX3 solo muestra el almacenamiento interno). Elige la carpeta de juegos de PS3 (%1$s) y toca Let’s Go.</string>
     <string name="emu_armsx3_rec">controles táctiles ocultos; el vídeo queda con los valores de ARMSX3</string>
+    <string name="emu_hakux_steps">En hakuX, toca Choose Games Folder y elige la carpeta de Xbox (%1$s). No necesita BIOS ni imagen de disco duro; los juegos son tus volcados ISO o XISO. Los controles táctiles se ocultan con el mando conectado.</string>
+    <string name="emu_xendroid_steps">En XenDroid, toca Set game folder y elige la carpeta de Xbox 360 (%1$s). Necesita un Snapdragon 8 Gen 2 o más nuevo. Los controles táctiles empiezan ocultos con un mando conectado.</string>
 </resources>

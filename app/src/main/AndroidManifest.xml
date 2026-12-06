@@ -29,6 +29,8 @@
         <package android:name="dev.eden.eden_emulator" />
         <package android:name="org.ppsspp.ppsspp" />
         <package android:name="com.armsx3" />
+        <package android:name="com.rfandango.haku_x" />
+        <package android:name="xendroid.compose" />
     </queries>
 
     <application

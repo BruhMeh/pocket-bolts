@@ -58,11 +58,16 @@ enum class Standalone(
     // RPCS3 port; same frontend and APK split as ARMSX2. shortcut: minTier not measured (no PS3
     // game on the test devices); weak chips are well below what RPCS3 needs.
     ARMSX3("ARMSX3", listOf("ps3"), "com.armsx3", Source.GitHub("ARMSX2/ARMSX3") { names -> Armsx2.pickAsset(names, Device.sdk, Device.armv82) }, minTier = Tier.MID),
+    // hakuX and XenDroid need no settings: both hide their touch controls while a gamepad is
+    // connected and map it themselves. shortcut: minTier not measured (no Xbox games here);
+    // hakuX runs x86 on a JIT tuned for Adreno, XenDroid asks for Snapdragon 8 Gen 2 or newer.
+    HAKUX("hakuX", listOf("xbox"), "com.rfandango.haku_x", Source.GitHub("rfandango/hakuX") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, minTier = Tier.MID),
+    XENDROID("XenDroid", listOf("xbox360"), "xendroid.compose", Source.GitHub("rfandango/XenDroid") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, minTier = Tier.HIGH),
     ;
 
     companion object {
         /** Names of systems only standalones run (the rest come from the RetroArch catalog). */
-        val SYSTEM_NAMES = mapOf("ps2" to "PlayStation 2", "gc" to "GameCube", "wii" to "Wii", "n3ds" to "Nintendo 3DS", "wiiu" to "Wii U", "switch" to "Switch", "ps3" to "PlayStation 3")
+        val SYSTEM_NAMES = mapOf("ps2" to "PlayStation 2", "gc" to "GameCube", "wii" to "Wii", "n3ds" to "Nintendo 3DS", "wiiu" to "Wii U", "switch" to "Switch", "ps3" to "PlayStation 3", "xbox" to "Xbox", "xbox360" to "Xbox 360")
 
         /** Systems that have standalone emulators, in the catalog's order. */
         val systems: List<String> get() = entries.flatMap { it.systems }.distinct()
