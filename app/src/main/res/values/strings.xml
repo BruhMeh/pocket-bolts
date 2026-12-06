@@ -324,4 +324,8 @@
     <string name="emu_watermelon_rec_mid">OpenGL, 2x resolution, touch controls hidden</string>
     <string name="emu_watermelon_rec_low">Software renderer, native resolution, touch controls hidden</string>
     <string name="emu_seedless_steps">In SeedlessDS, tap the add folder button and pick the DS folder (%1$s). Lighter than WatermelonDS for weaker chips. Its defaults already fit: touch controls hide while your controller is connected, and two screens are used when there are two.</string>
+    <string name="emu_azahar_steps">In Azahar’s first setup, pick the Azahar folder in internal storage as User Folder and the 3DS folder (%1$s) for Applications. Then map your controller: Settings, Gamepad, Auto-Map Controller, and press A. To hide the touch controls (Pocket Bolts does this for you with root): in a game, open the menu, Overlay Options, Show Controller Overlay. Games must be decrypted dumps.</string>
+    <string name="emu_azahar_rec_high">Vulkan, 4x resolution</string>
+    <string name="emu_azahar_rec_mid">Vulkan, 2x resolution</string>
+    <string name="emu_azahar_rec_low">Vulkan, native resolution</string>
 </resources>

@@ -34,7 +34,7 @@ import com.brumeh.retrosetup.ui.focusRing
 import com.brumeh.retrosetup.ui.theme.OkColor
 
 /** Systems the next releases add, shown dimmed so the list's place is clear (product names, not translated). */
-private val COMING = listOf("Nintendo 3DS", "Wii U", "Switch", "PSP", "PlayStation 3", "Xbox", "Xbox 360")
+private val COMING = listOf("Wii U", "Switch", "PSP", "PlayStation 3", "Xbox", "Xbox 360")
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -137,6 +137,7 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                 Standalone.FLYCAST -> stringResource(R.string.emu_flycast_steps, games)
                 Standalone.WATERMELONDS -> stringResource(R.string.emu_watermelon_steps, games)
                 Standalone.SEEDLESSDS -> stringResource(R.string.emu_seedless_steps, games)
+                Standalone.AZAHAR -> stringResource(R.string.emu_azahar_steps, games)
                 Standalone.ARMSX2 -> stringResource(R.string.emu_armsx2_steps, ui.biosDir?.let { "$it/${com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR.trimEnd('/')}" } ?: bios, games)
             }
             Text(steps, style = MaterialTheme.typography.bodyMedium)
@@ -157,6 +158,11 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                     Tier.HIGH -> R.string.emu_watermelon_rec_high
                     Tier.MID -> R.string.emu_watermelon_rec_mid
                     Tier.LOW -> R.string.emu_watermelon_rec_low
+                }
+                Standalone.AZAHAR -> when (vm.tier) {
+                    Tier.HIGH -> R.string.emu_azahar_rec_high
+                    Tier.MID -> R.string.emu_azahar_rec_mid
+                    Tier.LOW -> R.string.emu_azahar_rec_low
                 }
                 // Its defaults already fit: touch controls hide while a controller is connected.
                 Standalone.DUCKSTATION, Standalone.SEEDLESSDS -> null

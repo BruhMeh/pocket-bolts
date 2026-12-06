@@ -10,13 +10,34 @@ import org.junit.Test
 class StandaloneTest {
     @Test fun armsx1IsThePs1MainPick() {
         assertEquals(listOf(Standalone.ARMSX1, Standalone.DUCKSTATION), Standalone.forSystem("psx"))
-        assertEquals(listOf("psx", "ps2", "gc", "wii", "dreamcast", "nds"), Standalone.systems)
-        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("dreamcast"), listOf("nds")), Standalone.groups)
+        assertEquals(listOf("psx", "ps2", "gc", "wii", "dreamcast", "nds", "n3ds"), Standalone.systems)
+        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("dreamcast"), listOf("nds"), listOf("n3ds")), Standalone.groups)
     }
 
     @Test fun weakChipsGetTheLightDsEmulatorFirst() {
         assertEquals(listOf(Standalone.WATERMELONDS, Standalone.SEEDLESSDS), Standalone.forSystem("nds", Tier.HIGH))
         assertEquals(listOf(Standalone.SEEDLESSDS, Standalone.WATERMELONDS), Standalone.forSystem("nds", Tier.LOW))
+    }
+
+    @Test fun azaharVanillaApkAndDualScreenLayout() {
+        val az = com.brumeh.retrosetup.emulators.Azahar
+        assertEquals(
+            "azahar-android-vanilla-2127.1.apk",
+            az.pickAsset(listOf("azahar-android-googleplay-2127.1.apk", "azahar-android-vanilla-2127.1.aab", "azahar-android-vanilla-2127.1.apk")),
+        )
+        // The [Storage] section repeats some layout keys: only [Layout] may change.
+        val ini = "[Renderer]\nresolution_factor = \n[Layout]\nlayout_option = \nswap_screen = true\n[Storage]\nswap_screen = \n"
+        assertEquals(
+            "[Renderer]\nresolution_factor = 1\ngraphics_api = 2\nasync_shader_compilation = true\ndisable_right_eye_render = true\n" +
+                "[Layout]\nlayout_option = 1\nswap_screen = false\nenable_secondary_display = true\nsecondary_display_layout = 2\n[Storage]\nswap_screen = \n",
+            com.brumeh.retrosetup.emulators.Ini.merge(ini, az.recommended(Tier.LOW, dualScreen = true)),
+        )
+        assertEquals(setOf("Renderer"), az.recommended(Tier.HIGH, dualScreen = false).keys)
+        assertEquals(
+            "<map>\n    <boolean name=\"EmulationMenuSettings_ShowOverlay\" value=\"false\" />\n" +
+                "    <boolean name=\"EmulationMenuSettings_SwapScreens\" value=\"false\" />\n</map>",
+            az.prefs("<map>\n    <boolean name=\"EmulationMenuSettings_ShowOverlay\" value=\"true\" />\n</map>"),
+        )
     }
 
     @Test fun watermelonPrefsSetInPlaceAndAdded() {

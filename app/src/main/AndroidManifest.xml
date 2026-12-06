@@ -24,6 +24,7 @@
         <package android:name="com.flycast.emulator" />
         <package android:name="me.magnum.melondualds" />
         <package android:name="com.seedlessds.app" />
+        <package android:name="org.azahar_emu.azahar" />
     </queries>
 
     <application

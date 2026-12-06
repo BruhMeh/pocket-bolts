@@ -322,4 +322,8 @@
     <string name="emu_watermelon_rec_mid">OpenGL, resolución 2x, controles táctiles ocultos</string>
     <string name="emu_watermelon_rec_low">Renderizador por software, resolución nativa, controles táctiles ocultos</string>
     <string name="emu_seedless_steps">En SeedlessDS, toca el botón de añadir carpeta y elige la carpeta de DS (%1$s). Más ligero que WatermelonDS, para chips más débiles. Sus valores por defecto ya sirven: los controles táctiles se ocultan con el mando conectado y usa las dos pantallas cuando las hay.</string>
+    <string name="emu_azahar_steps">En la primera configuración de Azahar, elige la carpeta Azahar del almacenamiento interno como User Folder y la carpeta de 3DS (%1$s) en Applications. Luego asigna tu mando: Settings, Gamepad, Auto-Map Controller, y pulsa A. Para ocultar los controles táctiles (con root, Pocket Bolts ya lo hace): en un juego, abre el menú, Overlay Options, Show Controller Overlay. Los juegos deben ser volcados descifrados.</string>
+    <string name="emu_azahar_rec_high">Vulkan, resolución 4x</string>
+    <string name="emu_azahar_rec_mid">Vulkan, resolución 2x</string>
+    <string name="emu_azahar_rec_low">Vulkan, resolución nativa</string>
 </resources>

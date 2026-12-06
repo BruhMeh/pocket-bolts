@@ -322,4 +322,8 @@
     <string name="emu_watermelon_rec_mid">OpenGL, resolução 2x, controles de toque ocultos</string>
     <string name="emu_watermelon_rec_low">Renderizador por software, resolução nativa, controles de toque ocultos</string>
     <string name="emu_seedless_steps">No SeedlessDS, toque no botão de adicionar pasta e escolha a pasta do DS (%1$s). Mais leve que o WatermelonDS, para chips mais fracos. O padrão dele já serve: os controles de toque somem com o controle conectado, e ele usa as duas telas quando existem.</string>
+    <string name="emu_azahar_steps">Na primeira configuração do Azahar, escolha a pasta Azahar do armazenamento interno como User Folder e a pasta do 3DS (%1$s) em Applications. Depois mapeie o controle: Settings, Gamepad, Auto-Map Controller, e aperte A. Para esconder os controles de toque (com root, o Pocket Bolts já faz isso): num jogo, abra o menu, Overlay Options, Show Controller Overlay. Os jogos precisam ser dumps descriptografados.</string>
+    <string name="emu_azahar_rec_high">Vulkan, resolução 4x</string>
+    <string name="emu_azahar_rec_mid">Vulkan, resolução 2x</string>
+    <string name="emu_azahar_rec_low">Vulkan, resolução nativa</string>
 </resources>

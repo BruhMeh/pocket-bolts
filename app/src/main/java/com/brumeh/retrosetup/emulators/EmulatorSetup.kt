@@ -36,6 +36,9 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             Apk.download(url, apk, onProgress)
             onProgress(null)
             retroArch.installApk(apk) { version(e) != null }
+            // Azahar asks for all-files access in its first setup; the shell can grant it, and the
+            // folder its steps point to as user folder is made here.
+            if (e == Standalone.AZAHAR) shell.exec(Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow; mkdir -p /storage/emulated/0/Azahar")
         }
     }
 
@@ -83,13 +86,20 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             Standalone.FLYCAST -> for ((file, values) in Flycast.recommended(tier)) {
                 rewriteShared(e, "${Flycast.CONFIG}/$file") { Ini.merge(it, values) }
             }
-            Standalone.WATERMELONDS -> {
-                val dual = runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(context)?.form == "dual" }.getOrDefault(false)
-                rewriteAsRoot(e, "$data/${WatermelonDs.PREFS}") { WatermelonDs.apply(it, WatermelonDs.recommended(tier, dual)) }
+            Standalone.WATERMELONDS -> rewriteAsRoot(e, "$data/${WatermelonDs.PREFS}") { WatermelonDs.apply(it, WatermelonDs.recommended(tier, dualScreen())) }
+            Standalone.AZAHAR -> {
+                val config = shell.exec(Privilege.SHELL, Azahar.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("config.ini") }
+                    ?: error("open ${e.label} once and finish its setup first")
+                rewriteShared(e, config) { Ini.merge(it, Azahar.recommended(tier, dualScreen())) }
+                // The touch overlay and swap switches are in its private prefs: only with root.
+                if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Azahar.PREFS}", Azahar::prefs)
             }
             else -> error("${e.label} does not take settings from a file yet")
         }
     }
+
+    /** Two-screen bodies (Pocket DS): the DS/3DS bottom screen goes to the second display. */
+    private fun dualScreen() = runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(context)?.form == "dual" }.getOrDefault(false)
 
     /** Our controller profile for the pad in use (or the only one we have), from the Controls step. */
     private suspend fun ownProfile(): String? {
@@ -130,6 +140,6 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val ROOT_CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.WATERMELONDS)
 
         /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
-        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.FLYCAST)
+        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.FLYCAST, Standalone.AZAHAR)
     }
 }

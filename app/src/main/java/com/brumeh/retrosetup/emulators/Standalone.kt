@@ -45,11 +45,13 @@ enum class Standalone(
     // melonDS fork; DraStic itself is closed and Play-only, SeedlessDS is its open GPL rebuild.
     WATERMELONDS("WatermelonDS", listOf("nds"), "me.magnum.melondualds", Source.GitHub("SapphireRhodonite/WatermelonDS") { names -> names.firstOrNull { it.endsWith(".apk", true) } }),
     SEEDLESSDS("SeedlessDS", listOf("nds"), "com.seedlessds.app", Source.GitHub("SapphireRhodonite/SeedlessDS") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, light = true),
+    // Only 3DS emulator worth it: Citra MMJ is blocked by Play Protect (targets Android 10), Panda3DS ran slower on the KPA.
+    AZAHAR("Azahar", listOf("n3ds"), "org.azahar_emu.azahar", Source.GitHub("azahar-emu/azahar", Azahar::pickAsset)),
     ;
 
     companion object {
         /** Names of systems only standalones run (the rest come from the RetroArch catalog). */
-        val SYSTEM_NAMES = mapOf("ps2" to "PlayStation 2", "gc" to "GameCube", "wii" to "Wii")
+        val SYSTEM_NAMES = mapOf("ps2" to "PlayStation 2", "gc" to "GameCube", "wii" to "Wii", "n3ds" to "Nintendo 3DS")
 
         /** Systems that have standalone emulators, in the catalog's order. */
         val systems: List<String> get() = entries.flatMap { it.systems }.distinct()
@@ -152,8 +154,62 @@ object WatermelonDs {
     fun apply(xml: String, values: Map<String, String>) = values.entries.fold(xml) { x, (k, v) -> SharedPrefsXml.putString(x, k, v) }
 }
 
+/**
+ * Azahar keeps its settings in `config/config.ini` inside the user folder picked in its first setup
+ * (shared storage, so uid shell edits it). Controller bindings and the touch overlay switch live in
+ * its private SharedPreferences instead.
+ */
+object Azahar {
+    const val PREFS = "shared_prefs/org.azahar_emu.azahar_preferences.xml"
+
+    /** Prints the config.ini of each Azahar user folder on internal storage and SD cards. */
+    const val FIND_CONFIG =
+        "for f in /storage/emulated/0/*/config/config.ini /storage/*-*/*/config/config.ini; do grep -l '^secondary_display_layout' \"\$f\" 2>/dev/null; done"
+
+    /** The vanilla build: its own storage access, where the Play build needs SAF for every folder. */
+    fun pickAsset(names: List<String>) = names.firstOrNull { it.startsWith("azahar-android-vanilla") && it.endsWith(".apk") }
+
+    /**
+     * Vulkan; resolution 4x on strong chips (the Pocket DS owner's choice), 2x mid, native on weak
+     * ones (Luigi's Mansion and Dream Team at full speed on the KPA). No right-eye 3D render. On
+     * two-screen bodies: top screen alone on the main display, bottom screen on the second.
+     * shortcut: MID is not measured yet.
+     */
+    fun recommended(tier: Tier, dualScreen: Boolean): Map<String, Map<String, String>> = buildMap {
+        put(
+            "Renderer",
+            mapOf(
+                "graphics_api" to "2",
+                "async_shader_compilation" to "true",
+                "resolution_factor" to when (tier) { Tier.HIGH -> "4"; Tier.MID -> "2"; Tier.LOW -> "1" },
+                "disable_right_eye_render" to "true",
+            ),
+        )
+        if (dualScreen) {
+            put(
+                "Layout",
+                mapOf("layout_option" to "1", "swap_screen" to "false", "enable_secondary_display" to "true", "secondary_display_layout" to "2"),
+            )
+        }
+    }
+
+    /**
+     * Private prefs: touch overlay off, and screens not swapped. The app's swap switch wins over the
+     * config's `swap_screen`, so a swapped layout would put the bottom screen on the main display.
+     */
+    fun prefs(xml: String) = SharedPrefsXml.putBoolean(
+        SharedPrefsXml.putBoolean(xml, "EmulationMenuSettings_ShowOverlay", false), "EmulationMenuSettings_SwapScreens", false,
+    )
+}
+
 /** Android SharedPreferences XML, edited while its app is stopped. */
 object SharedPrefsXml {
+    fun putBoolean(xml: String, name: String, value: Boolean): String {
+        val entry = "<boolean name=\"$name\" value=\"$value\" />"
+        val existing = Regex("""<boolean name="${Regex.escape(name)}" value="(true|false)" />""")
+        return if (existing.containsMatchIn(xml)) xml.replace(existing, entry) else xml.replace("</map>", "    $entry\n</map>")
+    }
+
     /** Sets a `<string>` entry, adding it when missing. Values here are plain words (no XML escaping). */
     fun putString(xml: String, name: String, value: String): String {
         val entry = "<string name=\"$name\">$value</string>"
