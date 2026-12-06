@@ -30,6 +30,14 @@ data class AchievementsUi(
     val targets: List<AchTarget> = emptyList(),
     val busy: String? = null,
     val error: String? = null,
+    val hasWebKey: Boolean = false,
+    /** Games on the device with achievements; null before the first look. */
+    val myGames: List<MyGame>? = null,
+    /** Games read so far / in all, while hashing. */
+    val scan: Pair<Int, Int>? = null,
+    val open: MyGame? = null,
+    val achievements: List<RaAchievement>? = null,
+    val proxyInstalled: Boolean = false,
 )
 
 /**
@@ -43,13 +51,17 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("achievements_applied", 0)
     private val userAgent = "PocketBolts/${BuildConfig.VERSION_NAME.substringBefore('-')} (Android ${Build.VERSION.RELEASE})"
 
-    private val _ui = MutableStateFlow(AchievementsUi(login = store.load(), hardcore = store.hardcore))
+    private val library = RaLibrary(java.io.File(app.filesDir, "ra-hashes.json"))
+    private val cacheDir = java.io.File(app.cacheDir, "ra")
+
+    private val _ui = MutableStateFlow(AchievementsUi(login = store.load(), hardcore = store.hardcore, hasWebKey = store.webKey != null))
     val ui: StateFlow<AchievementsUi> = _ui.asStateFlow()
 
     /** Lists the apps and, when signed in, checks the token is still good. */
     fun refresh() {
-        _ui.update { it.copy(targets = targets()) }
+        _ui.update { it.copy(targets = targets(), proxyInstalled = has(PROXY)) }
         val login = _ui.value.login ?: return
+        if (store.webKey != null && _ui.value.myGames == null) findGames()
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) { RaApi.login(login.user, userAgent, token = login.token) }
             r.onSuccess { fresh -> store.save(fresh); _ui.update { it.copy(login = fresh, expired = false) } }
@@ -76,11 +88,69 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
     fun signOut() = work(R.string.ach_signing_out) {
         applyAll(null)
         store.clear()
+        store.webKey = null
         prefs.edit().clear().apply()
-        _ui.update { it.copy(login = null, expired = false, targets = targets()) }
+        _ui.update { it.copy(login = null, expired = false, targets = targets(), hasWebKey = false, myGames = null, open = null) }
     }
 
     fun open(e: Standalone) = setup.open(e)
+
+    /**
+     * RAOfflineProxy (GPL, alpha): its newest GitHub release, installed like the emulators. It
+     * points the emulators at itself when started and back when stopped, so this app leaves the
+     * server address alone.
+     */
+    fun installProxy() = work(R.string.ach_proxy_installing) {
+        withContext(Dispatchers.IO) {
+            val release = com.brumeh.retrosetup.shell.Github.newest(PROXY_REPO)
+            val asset = release.assets.firstOrNull { it.name.endsWith(".apk", true) } ?: error("no APK in $PROXY_REPO ${release.tag_name}")
+            val apk = bolts.retroArch.stagingFile("raofflineproxy.apk")
+            com.brumeh.retrosetup.shell.Apk.download(asset.browser_download_url, apk) {}
+            bolts.retroArch.installApk(apk) { has(PROXY) }
+        }
+        _ui.update { it.copy(proxyInstalled = has(PROXY)) }
+    }
+
+    fun openProxy() {
+        val app = getApplication<Application>()
+        app.packageManager.getLaunchIntentForPackage(PROXY)?.let { app.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    private fun has(pkg: String) = runCatching { getApplication<Application>().packageManager.getPackageInfo(pkg, 0) }.isSuccess
+
+    fun setWebKey(key: String) {
+        store.webKey = key.trim().ifEmpty { null }
+        _ui.update { it.copy(hasWebKey = store.webKey != null) }
+        if (store.webKey != null) findGames()
+    }
+
+    /** Hashes the games under ROMs (only new or changed files) and matches them with RetroAchievements. */
+    fun findGames() = work(R.string.ach_looking_games) {
+        val login = _ui.value.login ?: return@work
+        val key = store.webKey ?: return@work
+        val roms = getApplication<Application>().getSharedPreferences("setup", 0).getString("roms", null)
+            ?: error(getApplication<Application>().getString(R.string.ach_no_roms))
+        bolts.retroArch.grantOwnStorage()
+        val api = RaWebApi(key, userAgent, cacheDir)
+        val mine = withContext(Dispatchers.IO) {
+            val hashed = library.scan(roms) { i, n, _ -> _ui.update { it.copy(scan = i to n) } }
+            if (BuildConfig.DEBUG) hashed.forEach { android.util.Log.d("RaHash", "${it.console} ${it.hash} ${it.path}") }
+            val lists = hashed.map { it.console }.distinct().associateWith { c -> runCatching { api.games(c) }.getOrDefault(emptyList()) }
+            RaMatch.myGames(hashed, lists, api.progress(login.user))
+        }
+        _ui.update { it.copy(myGames = mine, scan = null) }
+    }
+
+    fun openGame(g: MyGame?) {
+        _ui.update { it.copy(open = g, achievements = null) }
+        val login = _ui.value.login ?: return
+        val key = store.webKey ?: return
+        g ?: return
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) { runCatching { RaWebApi(key, userAgent, cacheDir).achievements(login.user, g.game.ID) }.getOrNull() }
+            _ui.update { if (it.open == g) it.copy(achievements = list.orEmpty()) else it }
+        }
+    }
 
     /** Writes [login] (or signs out) everywhere; each app's result shows on its row. */
     private suspend fun applyAll(login: RaLogin?) {
@@ -122,12 +192,14 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(busy = getApplication<Application>().getString(label), error = null) }
         viewModelScope.launch {
             val e = runCatching { block() }.exceptionOrNull()
-            _ui.update { it.copy(busy = null, error = e?.message) }
+            _ui.update { it.copy(busy = null, scan = null, error = e?.message) }
         }
     }
 
     private companion object {
         const val KEY_ON = "on"
+        const val PROXY = "com.raofflineproxy"
+        const val PROXY_REPO = "misantronic/RAOfflineProxy"
         /** They read the token from a file we can write. */
         val TOKEN_APPS = listOf(Standalone.PPSSPP, Standalone.DOLPHIN, Standalone.FLYCAST, Standalone.ARMSX2)
         /** They keep it encrypted (or in private prefs): the user signs in inside them. */

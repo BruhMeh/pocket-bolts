@@ -31,6 +31,7 @@
         <package android:name="com.armsx3" />
         <package android:name="com.rfandango.haku_x" />
         <package android:name="xendroid.compose" />
+        <package android:name="com.raofflineproxy" />
     </queries>
 
     <application

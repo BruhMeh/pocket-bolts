@@ -17,6 +17,10 @@ object Github {
     fun latest(repo: String): Release =
         json.decodeFromString(Release.serializer(), Apk.get("https://api.github.com/repos/$repo/releases/latest"))
 
+    /** The newest release of `owner/name`, prereleases included (projects that only ship alphas). */
+    fun newest(repo: String): Release =
+        json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(Release.serializer()), Apk.get("https://api.github.com/repos/$repo/releases?per_page=1")).first()
+
     /** The release tagged [tag]. Blocking: call off the main thread. */
     fun tagged(repo: String, tag: String): Release =
         json.decodeFromString(Release.serializer(), Apk.get("https://api.github.com/repos/$repo/releases/tags/$tag"))

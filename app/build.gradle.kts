@@ -24,6 +24,17 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        // Every supported handheld is 64-bit ARM.
+        ndk { abiFilters += "arm64-v8a" }
+    }
+
+    // RetroAchievements hashes (rcheevos + libchdr), see src/main/cpp.
+    ndkVersion = "27.0.12077973"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     signingConfigs {

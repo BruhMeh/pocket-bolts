@@ -1,6 +1,9 @@
 package com.brumeh.retrosetup.achievements
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -73,6 +76,93 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
             }
         }
         items(ui.targets) { t -> TargetRow(t, onOpen = { t.emulator?.let(vm::open) }) }
+        if (ui.login != null && !ui.expired) {
+            item {
+                Panel {
+                    Text(stringResource(R.string.ach_proxy_title), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.ach_proxy_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (ui.proxyInstalled) OutlinedButton(onClick = vm::openProxy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_proxy_open)) }
+                    else OutlinedButton(onClick = vm::installProxy, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_proxy_install)) }
+                }
+            }
+            myGamesItems(vm, ui)
+        }
+    }
+}
+
+/** "My games": the Web API key, then the games on the device with their progress, or one game's list. */
+private fun androidx.compose.foundation.lazy.LazyListScope.myGamesItems(vm: AchievementsViewModel, ui: AchievementsUi) {
+    item {
+        Panel {
+            Text(stringResource(R.string.ach_my_games), style = MaterialTheme.typography.titleMedium)
+            if (!ui.hasWebKey) {
+                var key by rememberSaveable { mutableStateOf("") }
+                Text(stringResource(R.string.ach_web_key_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth().focusRing(), label = { Text(stringResource(R.string.ach_web_key)) }, singleLine = true)
+                Button(onClick = { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_save_key)) }
+            } else {
+                Text(stringResource(R.string.ach_scan_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = vm::findGames, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_refresh_games)) }
+                ui.scan?.let { (i, n) -> Text(stringResource(R.string.ach_reading_games, i, n)) }
+                ui.myGames?.let { if (it.isEmpty()) Text(stringResource(R.string.ach_no_games)) }
+            }
+        }
+    }
+    val open = ui.open
+    if (open != null) {
+        item {
+            // B closes the game, not the whole section.
+            androidx.activity.compose.BackHandler { vm.openGame(null) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { vm.openGame(null) }, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_back)) }
+                Text(open.game.Title, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        val list = ui.achievements
+        if (list == null) item { Text(stringResource(R.string.ach_loading)) }
+        else items(list, key = { "a" + it.ID }) { a -> AchievementRow(a) }
+        return
+    }
+    ui.myGames.orEmpty().groupBy { it.game.ConsoleName }.forEach { (console, games) ->
+        item(key = "c$console") { Text(console, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp)) }
+        items(games, key = { "g" + it.game.ID }) { g -> GameRow(g) { vm.openGame(g) } }
+    }
+}
+
+@Composable
+private fun GameRow(g: MyGame, onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().focusRing(12).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RemoteImage(RaWebApi.icon(g.game.ImageIcon), Modifier.size(44.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(g.game.Title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            LinearProgressIndicator(progress = { g.awarded / maxOf(1, g.total).toFloat() }, Modifier.fillMaxWidth(), color = if (g.awarded == g.total && g.total > 0) OkColor else MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.ach_progress, g.awarded, g.total, g.awardedHardcore), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun AchievementRow(a: RaAchievement) {
+    val earned = a.DateEarned != null
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RemoteImage(RaWebApi.badge(a.BadgeName, earned), Modifier.size(48.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("${a.Title} · ${a.Points}", style = MaterialTheme.typography.titleSmall)
+            Text(a.Description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (earned) Text(
+                stringResource(if (a.DateEarnedHardcore != null) R.string.ach_earned_hardcore else R.string.ach_earned, (a.DateEarnedHardcore ?: a.DateEarned!!).take(10)),
+                style = MaterialTheme.typography.bodySmall, color = OkColor,
+            )
+        }
     }
 }
 

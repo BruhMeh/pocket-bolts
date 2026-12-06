@@ -12,3 +12,4 @@ keystore.properties
 
 # Internal plans, backlog and notes: kept local, never published.
 internal/
+.cxx/

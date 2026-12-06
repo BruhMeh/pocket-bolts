@@ -28,6 +28,11 @@ class TokenStore(context: Context) {
 
     fun clear() = prefs.edit().remove(USER).remove(TOKEN).remove(SCORE).remove(SOFTCORE).apply()
 
+    /** The user's Web API key (for progress); sealed like the token. */
+    var webKey: String?
+        get() = prefs.getString(WEB_KEY, null)?.let { runCatching { open(it) }.getOrNull() }
+        set(v) = prefs.edit().apply { if (v == null) remove(WEB_KEY) else putString(WEB_KEY, seal(v)) }.apply()
+
     var hardcore: Boolean
         get() = prefs.getBoolean(HARDCORE, false)
         set(v) = prefs.edit().putBoolean(HARDCORE, v).apply()
@@ -59,5 +64,6 @@ class TokenStore(context: Context) {
         const val SCORE = "score"
         const val SOFTCORE = "softcore"
         const val HARDCORE = "hardcore"
+        const val WEB_KEY = "web_key"
     }
 }
