@@ -9,6 +9,7 @@ import com.brumeh.retrosetup.shell.Apk
 import com.brumeh.retrosetup.shell.Github
 import com.brumeh.retrosetup.shell.Privilege
 import com.brumeh.retrosetup.shell.ShellManager
+import com.brumeh.retrosetup.shell.ownedLike
 import com.brumeh.retrosetup.shell.sq
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -145,7 +146,9 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val read = shell.exec(Privilege.SHELL, "cat ${sq(path)}")
         val tmp = retroArch.stagingFile(path.substringAfterLast('/'))
         withContext(Dispatchers.IO) { tmp.writeText(change(if (read.ok) read.output else "")) }
-        val w = shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(path)}")
+        // A new file (Cemu's controller profile) must stay readable by the emulator.
+        val owner = if (read.ok) "" else ownedLike(path.substringBefore("/files/") + "/files", path)
+        val w = shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(path)}$owner")
         tmp.delete()
         check(w.ok) { w.output.takeLast(200) }
     }

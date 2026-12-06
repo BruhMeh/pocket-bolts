@@ -31,6 +31,7 @@ import com.brumeh.retrosetup.bios.EmuFileState
 import com.brumeh.retrosetup.bios.EmulatorFiles
 import com.brumeh.retrosetup.emulators.Standalone
 import com.brumeh.retrosetup.shell.Privilege
+import com.brumeh.retrosetup.shell.ownedLike
 import com.brumeh.retrosetup.shell.sq
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -189,7 +190,9 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         return EmuFileKind.entries.flatMap { kind ->
             kind.emulators.mapNotNull { e ->
                 val source = if (kind == EmuFileKind.PS1_BIOS) psxBios else found[kind]
-                val target = source?.let { EmulatorFiles.target(kind, e, it.substringAfterLast('/')) }
+                // A PUP already on internal storage is where ARMSX3 looks: no copy, show that one.
+                val target = if (kind == EmuFileKind.PS3_FIRMWARE && source?.startsWith(EmulatorFiles.INTERNAL) == true) source
+                    else source?.let { EmulatorFiles.target(kind, e, it.substringAfterLast('/')) }
                 val state = when {
                     source == null -> EmuFileState.MISSING
                     !installed(e) -> EmuFileState.NOT_INSTALLED
@@ -211,16 +214,6 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * A root shell creates files owned by root, which the emulator may not open: give the new file
-     * (and a folder mkdir made) the owner of the emulator's files folder. uid shell cannot chown and
-     * needs not: it is in the folder's group.
-     */
-    private fun ownedByEmulator(dst: String): String {
-        val files = sq(dst.substringBefore("/files/") + "/files")
-        return " && { chown $(stat -c %u:%g $files) ${sq(dst.substringBeforeLast('/'))} ${sq(dst)} 2>/dev/null || true; }"
-    }
-
     /** Copies each ready file where its emulator reads it: Android/data through the shell, the PUP directly. */
     fun placeEmulatorFiles() = run(getApplication<Application>().getString(R.string.busy_copying_bios)) {
         for (f in _ui.value.emuFiles.filter { it.state == EmuFileState.READY }) {
@@ -232,12 +225,12 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
                     val have = shell.exec(Privilege.SHELL, "cat ${sq(dst)}").takeIf { it.ok }?.output.orEmpty()
                     val tmp = retroArch.stagingFile("keys.txt")
                     withContext(Dispatchers.IO) { tmp.writeText(EmulatorFiles.mergeKeys(have, File(src).readText())) }
-                    val r = shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(dst)}${ownedByEmulator(dst)}")
+                    val r = shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(dst)}${ownedLike(dst.substringBefore("/files/") + "/files", dst)}")
                     tmp.delete()
                     check(r.ok) { r.output.takeLast(200) }
                 }
                 else -> {
-                    val r = shell.exec(Privilege.SHELL, "mkdir -p ${sq(dst.substringBeforeLast('/'))} && cat ${sq(src)} > ${sq(dst)}${ownedByEmulator(dst)}")
+                    val r = shell.exec(Privilege.SHELL, "mkdir -p ${sq(dst.substringBeforeLast('/'))} && cat ${sq(src)} > ${sq(dst)}${ownedLike(dst.substringBefore("/files/") + "/files", dst)}")
                     check(r.ok) { r.output.takeLast(200) }
                 }
             }

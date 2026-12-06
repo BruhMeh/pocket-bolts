@@ -63,18 +63,27 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
             command
         }
         val marker = CommandWrapper.newMarker()
-        val call = calls.submit<String> { sendCommand(binder, CommandWrapper.wrap(toRun, marker)) }
+        // The service cuts long replies (a 117 KB retroarch.cfg came back as a few lines, marker
+        // lost): the output goes to a file we create, so it stays ours and readable.
+        dir.mkdirs()
+        var out: File? = File.createTempFile("out-", ".txt", dir)
+        val call = calls.submit<String> {
+            sendCommand(binder, "{ ${CommandWrapper.wrap(toRun, marker)}\n} > ${out!!.absolutePath}")
+            out!!.readText()
+        }
         try {
             CommandWrapper.result(call.get(timeoutMs, TimeUnit.MILLISECONDS), marker, timedOut = false)
         } catch (_: TimeoutException) {
-            // The call goes on in the service; the script is left for it.
+            // The call goes on in the service; the script and output file are left for it.
             script = null
+            out = null
             ShellResult(-1, "", timedOut = true)
         } catch (e: Exception) {
             root = null
             ShellResult(-1, "AYANEO root service: ${(e.cause ?: e).message}")
         } finally {
             script?.delete()
+            out?.delete()
         }
     }
 
@@ -147,7 +156,7 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
         private const val TRANSACTION_SEND_COMMAND = IBinder.FIRST_CALL_TRANSACTION
         private const val BIND_TIMEOUT_MS = 5_000L
 
-        /** Below the daemon's 1024-byte read, with room for [CommandWrapper]'s additions. */
-        private const val MAX_INLINE = 900
+        /** Below the daemon's 1024-byte read, with room for [CommandWrapper]'s additions and the output file. */
+        private const val MAX_INLINE = 700
     }
 }
