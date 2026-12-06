@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.controls
 
+import com.brumeh.retrosetup.ui.AppButton
+import com.brumeh.retrosetup.ui.AppChip
 import androidx.compose.ui.res.stringResource
 import com.brumeh.retrosetup.R
 import androidx.compose.foundation.Canvas
@@ -61,7 +63,7 @@ fun ControlsScreen(vm: ControlsViewModel) {
                 Text(stringResource(R.string.controls_sticks), style = MaterialTheme.typography.titleSmall)
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(R.string.sticks_none, R.string.sticks_left, R.string.sticks_both).forEachIndexed { n, label ->
-                        androidx.compose.material3.FilterChip(pad.sticks == n, { vm.setSticks(n) }, { Text(stringResource(label)) }, Modifier.focusRing(10))
+                        AppChip(pad.sticks == n, { vm.setSticks(n) }, stringResource(label))
                     }
                 }
             }
@@ -69,20 +71,20 @@ fun ControlsScreen(vm: ControlsViewModel) {
     }
     val layout: @Composable (@Composable (Modifier) -> Unit) -> Unit = { options ->
         if (side) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) { drawing(Modifier.weight(1f).fillMaxHeight()); options(Modifier.weight(1f)) }
-        else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { drawing(Modifier.fillMaxWidth()); options(Modifier.weight(1f)) }
+        else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { drawing(Modifier.fillMaxWidth()); options(Modifier.weight(1f)) }
     }
     layout { m ->
-        Column(m.fillMaxHeight().verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(m.fillMaxHeight().verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.step_controls), style = MaterialTheme.typography.headlineSmall)
             if (pad == null) {
                 Text(stringResource(R.string.controls_no_pad))
-                Button(onClick = vm::detect, modifier = Modifier.focusRing()) { Text(stringResource(R.string.look_again)) }
+                AppButton(stringResource(R.string.look_again), vm::detect, primary = true)
                 return@Column
             }
             when {
                 ui.askingHotkey -> {
                     Text(stringResource(R.string.controls_press_hotkey), style = MaterialTheme.typography.titleLarge)
-                    OutlinedButton(onClick = vm::cancel, modifier = Modifier.focusRing()) { Text(stringResource(R.string.cancel)) }
+                    AppButton(stringResource(R.string.cancel), vm::cancel)
                 }
                 ui.asking != null -> {
                     Text(stringResource(R.string.controls_step, ui.step, ui.steps), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -105,7 +107,7 @@ fun ControlsScreen(vm: ControlsViewModel) {
                         if (ui.binds.isEmpty()) stringResource(R.string.controls_intro)
                         else stringResource(R.string.controls_test),
                     )
-                    Button(onClick = vm::start, modifier = Modifier.focusRing()) { Text(if (ui.binds.isEmpty()) stringResource(R.string.controls_start) else stringResource(R.string.controls_map_again)) }
+                    AppButton(if (ui.binds.isEmpty()) stringResource(R.string.controls_start) else stringResource(R.string.controls_map_again), vm::start, primary = true)
                     if (pad.sticks < 2) {
                         Text(
                             listOfNotNull(
@@ -125,10 +127,10 @@ fun ControlsScreen(vm: ControlsViewModel) {
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.controls_hotkey, if (ui.hotkey == null) stringResource(R.string.hotkey_select) else stringResource(R.string.hotkey_button, ui.hotkey!!.value)), Modifier.weight(1f))
-                        OutlinedButton(onClick = vm::askHotkey, modifier = Modifier.focusRing()) { Text(stringResource(R.string.change)) }
+                        AppButton(stringResource(R.string.change), vm::askHotkey)
                         if (ui.hotkey != null) {
                             Spacer(Modifier.size(8.dp))
-                            OutlinedButton(onClick = vm::useSelectAsHotkey, modifier = Modifier.focusRing()) { Text(stringResource(R.string.hotkey_select)) }
+                            AppButton(stringResource(R.string.hotkey_select), vm::useSelectAsHotkey)
                         }
                     }
                     // One tile per combo: the translated list is " · "-separated in every language.
@@ -147,7 +149,7 @@ fun ControlsScreen(vm: ControlsViewModel) {
                         }
                     }
                     if (ui.binds.isNotEmpty()) {
-                        Button(onClick = vm::save, enabled = !ui.busy, modifier = Modifier.focusRing()) { Text(if (ui.busy) stringResource(R.string.controls_saving) else stringResource(R.string.controls_save)) }
+                        AppButton(if (ui.busy) stringResource(R.string.controls_saving) else stringResource(R.string.controls_save), vm::save, enabled = !ui.busy, primary = true)
                     }
                 }
             }

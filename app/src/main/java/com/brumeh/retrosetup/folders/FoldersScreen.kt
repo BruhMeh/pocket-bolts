@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.folders
 
+import com.brumeh.retrosetup.ui.AppButton
+import com.brumeh.retrosetup.ui.AppChip
 import androidx.compose.ui.res.stringResource
 import com.brumeh.retrosetup.R
 import android.net.Uri
@@ -55,7 +57,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
 
     ScreenFrame(stringResource(R.string.step_folders), stringResource(R.string.folders_intro), stringResource(R.string.hint_bar)) {
         item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = 2) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
                 for (v in ui.volumes) {
                     ChoiceTile(folders?.roms == Folders.under(v.path).roms, { vm.chooseVolume(v) }, Modifier.weight(1f)) {
                         Text(if (v.removable) stringResource(R.string.folders_sd, v.label) else stringResource(R.string.folders_internal), style = MaterialTheme.typography.titleMedium)
@@ -66,7 +68,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
         }
         if (folders != null) {
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 2) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
                     FolderRow("ROMs", folders.roms, Modifier.weight(1f)) { editing = { p -> folders.copy(roms = p) }; picker.launch(null) }
                     FolderRow("BIOS", folders.bios, Modifier.weight(1f)) { editing = { p -> folders.copy(bios = p) }; picker.launch(null) }
                     FolderRow(stringResource(R.string.label_saves), folders.saves, Modifier.weight(1f)) { editing = { p -> folders.copy(saves = p) }; picker.launch(null) }
@@ -100,6 +102,6 @@ private fun FolderRow(name: String, path: String, modifier: Modifier, onChange: 
             Text(name, style = MaterialTheme.typography.titleMedium)
             Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        OutlinedButton(onClick = onChange, modifier = Modifier.focusRing()) { Text(stringResource(R.string.change)) }
+        AppButton(stringResource(R.string.change), onChange)
     }
 }

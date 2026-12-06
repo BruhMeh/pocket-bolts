@@ -16,6 +16,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.brumeh.retrosetup.controls.ControlsScreen
 import com.brumeh.retrosetup.controls.ControlsViewModel
 import com.brumeh.retrosetup.folders.FoldersScreen
@@ -38,23 +45,40 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        hideBars()
         setContent {
             RetroSetupTheme {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
                     BackHandler(screen != Screen.SETUP) { go(Screen.SETUP) }
-                    // Side list on wide screens (16:9, 3:2), tabs on top on 4:3 and vertical ones.
+                    // Landscape: an icon rail that opens over the page on focus. Portrait and
+                    // vertical screens: tabs on top.
                     androidx.compose.foundation.layout.BoxWithConstraints {
-                        val wide = maxWidth > maxHeight * 1.4f
-                        val content: @Composable () -> Unit = { Section() }
+                        val wide = maxWidth > maxHeight
                         if (wide) {
-                            androidx.compose.foundation.layout.Row {
-                                com.brumeh.retrosetup.ui.SectionBar(screen, vertical = true, onSelect = ::go)
-                                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { content() }
+                            var railOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
+                            // At start and after L1/R1 from the page, focus goes to the page, not the rail.
+                            val page = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                            androidx.compose.runtime.LaunchedEffect(screen) {
+                                if (!railOpen) {
+                                    kotlinx.coroutines.delay(120)
+                                    runCatching { page.requestFocus() }
+                                }
+                            }
+                            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                                androidx.compose.foundation.layout.Row {
+                                    androidx.compose.foundation.layout.Spacer(Modifier.width(64.dp))
+                                    androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).focusGroup()) { Section() }
+                                }
+                                if (railOpen) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)))
+                                com.brumeh.retrosetup.ui.SectionRail(
+                                    screen, expanded = railOpen, onSelect = ::go,
+                                    modifier = Modifier.zIndex(1f).onFocusChanged { railOpen = it.hasFocus },
+                                )
                             }
                         } else {
                             androidx.compose.foundation.layout.Column {
-                                com.brumeh.retrosetup.ui.SectionBar(screen, vertical = false, onSelect = ::go)
-                                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { content() }
+                                com.brumeh.retrosetup.ui.SectionTabs(screen, onSelect = ::go)
+                                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Section() }
                             }
                         }
                     }
@@ -108,6 +132,21 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
         (screen == Screen.CONTROLS && controls.onMotion(event)) || super.dispatchGenericMotionEvent(event)
+
+    /**
+     * Full screen, always: bar visibility follows the focused window, and each core sideload
+     * passes focus between RetroArch (no bars) and this app, so the status bar used to blink.
+     * A swipe still shows the bars for a moment.
+     */
+    private fun hideBars() = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).run {
+        systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideBars()
+    }
 
     // Back from Shizuku, Settings or the installer: every step re-reads its state.
     override fun onResume() {

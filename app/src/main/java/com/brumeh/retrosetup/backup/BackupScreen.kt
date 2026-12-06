@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.backup
 
+import com.brumeh.retrosetup.ui.AppButton
+import com.brumeh.retrosetup.ui.AppChip
 import androidx.compose.ui.res.stringResource
 import com.brumeh.retrosetup.R
 import android.os.Build
@@ -56,13 +58,13 @@ fun BackupScreen(vm: BackupViewModel) {
         }
         if (preview == null) {
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp), maxItemsInEachRow = 2) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
                     Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                         Text(stringResource(R.string.backup_save), style = MaterialTheme.typography.titleMedium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(!ui.full, { vm.setFull(false) }, { Text(stringResource(R.string.backup_settings_only)) }, Modifier.focusRing(10))
-                            FilterChip(ui.full, { vm.setFull(true) }, { Text(stringResource(R.string.backup_full)) }, Modifier.focusRing(10))
-                            if (ui.full) FilterChip(ui.signIns, { vm.setSignIns(!ui.signIns) }, { Text(stringResource(R.string.backup_include_signins)) }, Modifier.focusRing(10))
+                            AppChip(!ui.full, { vm.setFull(false) }, stringResource(R.string.backup_settings_only), Modifier.weight(1f))
+                            AppChip(ui.full, { vm.setFull(true) }, stringResource(R.string.backup_full), Modifier.weight(1f))
+                            if (ui.full) AppChip(ui.signIns, { vm.setSignIns(!ui.signIns) }, stringResource(R.string.backup_include_signins))
                         }
                         Text(
                             if (ui.full) stringResource(R.string.backup_full_detail) else stringResource(R.string.backup_settings_detail),
@@ -82,16 +84,16 @@ fun BackupScreen(vm: BackupViewModel) {
                         OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle, modifier = Modifier.focusRing()) {
                             Text(stringResource(R.string.backup_load_file))
                         }
-                        if (ui.canUndo) OutlinedButton(onClick = vm::undo, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.backup_undo)) }
+                        if (ui.canUndo) AppButton(stringResource(R.string.backup_undo), vm::undo, enabled = idle)
                     }
                 }
             }
         } else {
             items(preview.sections.entries.toList().chunked(2)) { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { (section, detail) ->
                         Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
-                            FilterChip(section in ui.chosen, { vm.toggle(section) }, { Text(stringResource(section.label)) }, Modifier.focusRing(10))
+                            AppChip(section in ui.chosen, { vm.toggle(section) }, stringResource(section.label))
                             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (section == Section.SIGN_INS) Text(stringResource(R.string.backup_replaces_logins), style = MaterialTheme.typography.bodySmall, color = WarnColor)
                             if (section == Section.CONTROLS && preview.otherPad != null) {
@@ -103,9 +105,9 @@ fun BackupScreen(vm: BackupViewModel) {
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = vm::import, enabled = idle && ui.chosen.isNotEmpty(), modifier = Modifier.focusRing()) { Text(stringResource(R.string.backup_import)) }
-                    OutlinedButton(onClick = vm::closePreview, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.cancel)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppButton(stringResource(R.string.backup_import), vm::import, enabled = idle && ui.chosen.isNotEmpty(), primary = true)
+                    AppButton(stringResource(R.string.cancel), vm::closePreview, enabled = idle)
                 }
                 Text(stringResource(R.string.backup_kept_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

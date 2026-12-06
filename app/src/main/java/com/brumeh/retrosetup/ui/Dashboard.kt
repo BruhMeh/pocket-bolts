@@ -1,6 +1,12 @@
 package com.brumeh.retrosetup.ui
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,10 +57,85 @@ val SECTIONS = listOf(
     Screen.ABOUT to R.string.nav_about,
 )
 
-/** Section list: a column at the side on wide screens, a row of tabs on top otherwise. */
+/** Each section's rail icon, in [SECTIONS] order. */
+private val ICONS = mapOf(
+    Screen.SETUP to androidx.compose.material.icons.Icons.Rounded.Home,
+    Screen.EMULATORS to androidx.compose.material.icons.Icons.Rounded.Apps,
+    Screen.CONTROLS to androidx.compose.material.icons.Icons.Rounded.SportsEsports,
+    Screen.SHADERS to androidx.compose.material.icons.Icons.Rounded.Tv,
+    Screen.LOOKS to androidx.compose.material.icons.Icons.Rounded.Palette,
+    Screen.FOLDERS to androidx.compose.material.icons.Icons.Rounded.Folder,
+    Screen.BIOS to androidx.compose.material.icons.Icons.Rounded.Memory,
+    Screen.ACHIEVEMENTS to androidx.compose.material.icons.Icons.Rounded.EmojiEvents,
+    Screen.BACKUP to androidx.compose.material.icons.Icons.Rounded.Backup,
+    Screen.ABOUT to androidx.compose.material.icons.Icons.Rounded.Info,
+)
+
+/**
+ * Landscape screens: a 64 dp icon rail. While it has focus it widens over the page with the
+ * section names (the page never reflows; the caller dims it). Focus entering the rail lands on the
+ * open section; A opens a section and sends focus into its page, which closes the rail.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun SectionBar(selected: Screen, vertical: Boolean, onSelect: (Screen) -> Unit) {
-    // The open section is a light pill (it is not a choice like the violet chips); focus adds the ring.
+fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit, modifier: Modifier = Modifier) {
+    val requesters = androidx.compose.runtime.remember { SECTIONS.associate { it.first to androidx.compose.ui.focus.FocusRequester() } }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    var chosen by androidx.compose.runtime.remember { mutableStateOf(false) }
+    val width by androidx.compose.animation.core.animateDpAsState(
+        if (expanded) 204.dp else 64.dp, androidx.compose.animation.core.tween(if (expanded) 160 else 120), label = "rail",
+    )
+    androidx.compose.runtime.LaunchedEffect(selected) {
+        // Chosen here: once the new page is laid out, focus moves into it. L1/R1 while the rail
+        // has focus: the ring follows the open section.
+        if (chosen) {
+            chosen = false
+            androidx.compose.runtime.withFrameNanos { }
+            focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)
+        } else if (expanded) runCatching { requesters.getValue(selected).requestFocus() }
+    }
+    Column(
+        modifier.fillMaxHeight().width(width)
+            .background(if (expanded) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent)
+            // Only a D-pad move enters the rail (onto the open section); the window's first focus
+            // goes to the page instead, so the rail does not open by itself.
+            .focusProperties { enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Left) requesters.getValue(selected) else androidx.compose.ui.focus.FocusRequester.Cancel } }
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        SECTIONS.forEach { (screen, label) ->
+            val on = screen == selected
+            val tint = if (on) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant
+            Row(
+                Modifier
+                    .focusRing(12, inset = true)
+                    .focusRequester(requesters.getValue(screen))
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent)
+                    // The ring alone marks focus: a violet focus fill would hide violet text.
+                    .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {
+                        chosen = true
+                        if (screen == selected) focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Right) else onSelect(screen)
+                    }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.Icon(ICONS.getValue(screen), contentDescription = stringResource(label), tint = tint, modifier = Modifier.size(24.dp))
+                if (width > 120.dp) {
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
+                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Portrait and vertical screens: the sections as a row of tabs on top. */
+@Composable
+fun SectionTabs(selected: Screen, onSelect: (Screen) -> Unit) {
     // When the section changes (L1/R1, or a card's Open), focus follows it, so the ring never stays
     // on the section left behind. Not on the first frame: nothing has moved yet.
     val requesters = androidx.compose.runtime.remember { SECTIONS.associate { it.first to androidx.compose.ui.focus.FocusRequester() } }
@@ -63,35 +144,27 @@ fun SectionBar(selected: Screen, vertical: Boolean, onSelect: (Screen) -> Unit) 
         if (moved.value) runCatching { requesters.getValue(selected).requestFocus() }
         moved.value = true
     }
-    val items: @Composable (Modifier) -> Unit = { width ->
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         SECTIONS.forEach { (screen, label) ->
             val on = screen == selected
             Text(
                 stringResource(label),
                 style = MaterialTheme.typography.labelLarge,
                 color = if (on) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = width
-                    .focusRequester(requesters.getValue(screen))
+                modifier = Modifier
                     .focusRing(12)
+                    .focusRequester(requesters.getValue(screen))
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent)
-                    .clickable { onSelect(screen) }
+                    .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { onSelect(screen) }
                     .heightIn(min = 48.dp)
                     .wrapContentHeight(Alignment.CenterVertically)
                     .padding(horizontal = 14.dp),
             )
         }
-    }
-    if (vertical) {
-        Column(
-            Modifier.fillMaxHeight().width(168.dp).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 10.dp, top = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) { items(Modifier.fillMaxWidth()) }
-    } else {
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) { items(Modifier) }
     }
 }
 
@@ -102,20 +175,18 @@ fun AboutScreen() {
     val known = androidx.compose.runtime.remember { runCatching { DeviceCatalog.thisDevice(context) }.getOrNull() }
     ScreenFrame(
         stringResource(R.string.app_name) + " ${BuildConfig.VERSION_NAME}",
-        null,
+        // The intro scrolls with the page; only the title line stays.
+        stringResource(R.string.about_intro),
         stringResource(R.string.hint_bar),
         top = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                AppMark()
-                Column {
-                    Text(stringResource(R.string.app_name) + " ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.headlineSmall)
-                    Text(stringResource(R.string.about_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppMark(40.dp)
+                Text(stringResource(R.string.app_name) + " ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleLarge, maxLines = 1)
             }
         },
     ) {
         item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp), maxItemsInEachRow = 2) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
                 Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                     Text(stringResource(R.string.step_report), style = MaterialTheme.typography.titleMedium)
                     Text(

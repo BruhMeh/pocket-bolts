@@ -415,4 +415,6 @@
     <string name="ach_proxy_install">Instalar desde GitHub</string>
     <string name="ach_proxy_open">Abrir RAOfflineProxy</string>
     <string name="ach_proxy_installing">Instalando RAOfflineProxy…</string>
+    <string name="emu_for_games">Emulador para juegos de %1$s</string>
+    <string name="emu_not_installed_short">no instalado</string>
 </resources>

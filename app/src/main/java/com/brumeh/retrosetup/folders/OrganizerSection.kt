@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.folders
 
+import com.brumeh.retrosetup.ui.AppButton
+import com.brumeh.retrosetup.ui.AppChip
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,14 +46,14 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
                 uri?.let(Folders::pathOf)?.let(vm::setSource)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(ui.source == null, { vm.setSource(null) }, { Text(stringResource(R.string.organizer_everywhere)) }, Modifier.focusRing(10))
-                FilterChip(ui.source != null, { picker.launch(null) }, { Text(ui.source?.substringAfterLast('/') ?: stringResource(R.string.organizer_one_folder)) }, Modifier.focusRing(10))
+                AppChip(ui.source == null, { vm.setSource(null) }, stringResource(R.string.organizer_everywhere), Modifier.weight(1f))
+                AppChip(ui.source != null, { picker.launch(null) }, ui.source?.substringAfterLast('/') ?: stringResource(R.string.organizer_one_folder), Modifier.weight(1f))
             }
             Toggle(stringResource(R.string.organizer_console_folders), stringResource(R.string.organizer_console_folders_detail), ui.includeConsoleFolders, vm::setIncludeConsoleFolders, warn = true)
             Toggle(stringResource(R.string.organizer_copy), stringResource(R.string.organizer_copy_detail), ui.copy, vm::setCopy)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { vm.scan(folders) }, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.organizer_scan)) }
-                if (ui.canUndo) OutlinedButton(onClick = vm::undo, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.organizer_undo)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppButton(stringResource(R.string.organizer_scan), { vm.scan(folders) }, enabled = ui.busy == null, primary = true)
+                if (ui.canUndo) AppButton(stringResource(R.string.organizer_undo), vm::undo, enabled = ui.busy == null)
             }
             Busy(ui.busy, ui.progress, ui.error)
             ui.message?.let { Text(it, color = OkColor) }
@@ -86,7 +88,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 f.candidates.forEach { c ->
                     val on = ui.chosen[f.path] == c
-                    FilterChip(on, { vm.choose(f.path, if (on) null else c) }, { Text(systemName(c)) }, Modifier.focusRing(10))
+                    AppChip(on, { vm.choose(f.path, if (on) null else c) }, systemName(c))
                 }
             }
         }

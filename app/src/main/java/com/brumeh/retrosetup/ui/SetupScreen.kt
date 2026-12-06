@@ -59,7 +59,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
     val total = states.size - 1
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ProgressRing(done, total, stringResource(R.string.ui_steps_done, done, total))
             Column {
                 Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineSmall)
@@ -87,8 +87,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
             GridCells.Adaptive(200.dp),
             state = list,
             contentPadding = PaddingValues(8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.weight(1f),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -232,13 +232,13 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
 @Composable
 private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onManual: () -> Unit) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.recommended_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.recommended_detail), style = MaterialTheme.typography.bodyMedium)
             if (!access) Text(stringResource(R.string.recommended_needs_access), color = WarnColor)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onRecommended, enabled = idle && access, modifier = Modifier.focusRing()) { Text(stringResource(R.string.recommended_go)) }
-                OutlinedButton(onClick = onManual, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.recommended_manual)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppButton(stringResource(R.string.recommended_go), onRecommended, enabled = idle && access, primary = true)
+                AppButton(stringResource(R.string.recommended_manual), onManual, enabled = idle)
             }
         }
     }
@@ -249,19 +249,20 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
 @Composable
 private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(com.brumeh.retrosetup.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap)) {
             Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                ui.picks.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            }
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (!ui.controlsSaved) Button(onClick = { onOpen(Screen.CONTROLS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.picked_controls)) }
-                OutlinedButton(onClick = { onOpen(Screen.BIOS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_bios)) }
-                OutlinedButton(onClick = { onOpen(Screen.FOLDERS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_folders)) }
-                OutlinedButton(onClick = { onOpen(Screen.SHADERS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_shaders)) }
-                OutlinedButton(onClick = { onOpen(Screen.LOOKS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_looks)) }
+            Text(ui.picks.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+            // Equal widths, two a row; the optional sign-in takes the last row.
+            val gap = com.brumeh.retrosetup.ui.theme.Dimens.gap
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap), maxItemsInEachRow = 2) {
+                val w = Modifier.weight(1f)
+                if (!ui.controlsSaved) AppButton(stringResource(R.string.picked_controls), { onOpen(Screen.CONTROLS) }, w, enabled = idle, primary = true)
+                AppButton(stringResource(R.string.step_folders), { onOpen(Screen.FOLDERS) }, w, enabled = idle)
+                AppButton(stringResource(R.string.step_shaders), { onOpen(Screen.SHADERS) }, w, enabled = idle)
+                AppButton(stringResource(R.string.step_looks), { onOpen(Screen.LOOKS) }, w, enabled = idle)
+                AppButton(stringResource(R.string.step_bios), { onOpen(Screen.BIOS) }, w, enabled = idle)
                 // Optional: a sign-in cannot be part of the automatic setup.
-                OutlinedButton(onClick = { onOpen(Screen.ACHIEVEMENTS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.picked_achievements)) }
+                AppButton(stringResource(R.string.picked_achievements), { onOpen(Screen.ACHIEVEMENTS) }, w, enabled = idle)
             }
         }
     }
@@ -287,8 +288,8 @@ private fun Step(title: String, detail: String, done: Boolean, warn: Boolean = f
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
             androidx.compose.foundation.layout.FlowRow(
                 Modifier.padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) { actions() }
         }
     }
@@ -296,5 +297,5 @@ private fun Step(title: String, detail: String, done: Boolean, warn: Boolean = f
 
 @Composable
 private fun Action(label: Int, enabled: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = Modifier.focusRing()) { Text(stringResource(label)) }
+    AppButton(stringResource(label), onClick, enabled = enabled, primary = true)
 }

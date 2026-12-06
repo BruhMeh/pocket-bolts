@@ -54,7 +54,11 @@ class InstallCover(private val context: Context) {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.OPAQUE,
-        )
+        ).apply {
+            // Fill the bar and cutout areas too while the bars are hidden.
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            fitInsetsTypes = 0
+        }
         runCatching { wm.addView(layout, params) }.onSuccess {
             root = layout; image = img; label = text
         }

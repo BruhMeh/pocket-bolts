@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.achievements
 
+import com.brumeh.retrosetup.ui.AppButton
+import com.brumeh.retrosetup.ui.AppChip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
@@ -60,9 +62,9 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     SignInForm(login?.user.orEmpty(), enabled = ui.busy == null, onSignIn = vm::signIn)
                 } else {
                     Text(stringResource(R.string.ach_signed_in, login.user, login.score, login.softcore), style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(onClick = vm::applyAgain, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_apply_again)) }
-                        OutlinedButton(onClick = vm::signOut, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_sign_out)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppButton(stringResource(R.string.ach_apply_again), vm::applyAgain, enabled = ui.busy == null)
+                        AppButton(stringResource(R.string.ach_sign_out), vm::signOut, enabled = ui.busy == null)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -81,8 +83,8 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                 Panel {
                     Text(stringResource(R.string.ach_proxy_title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.ach_proxy_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (ui.proxyInstalled) OutlinedButton(onClick = vm::openProxy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_proxy_open)) }
-                    else OutlinedButton(onClick = vm::installProxy, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_proxy_install)) }
+                    if (ui.proxyInstalled) AppButton(stringResource(R.string.ach_proxy_open), vm::openProxy)
+                    else AppButton(stringResource(R.string.ach_proxy_install), vm::installProxy, enabled = ui.busy == null)
                 }
             }
             myGamesItems(vm, ui)
@@ -99,10 +101,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myGamesItems(vm: Achi
                 var key by rememberSaveable { mutableStateOf("") }
                 Text(stringResource(R.string.ach_web_key_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth().focusRing(), label = { Text(stringResource(R.string.ach_web_key)) }, singleLine = true)
-                Button(onClick = { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_save_key)) }
+                AppButton(stringResource(R.string.ach_save_key), { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, primary = true)
             } else {
                 Text(stringResource(R.string.ach_scan_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = vm::findGames, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_refresh_games)) }
+                AppButton(stringResource(R.string.ach_refresh_games), vm::findGames, enabled = ui.busy == null)
                 ui.scan?.let { (i, n) -> Text(stringResource(R.string.ach_reading_games, i, n)) }
                 ui.myGames?.let { if (it.isEmpty()) Text(stringResource(R.string.ach_no_games)) }
             }
@@ -113,8 +115,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myGamesItems(vm: Achi
         item {
             // B closes the game, not the whole section.
             androidx.activity.compose.BackHandler { vm.openGame(null) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { vm.openGame(null) }, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ach_back)) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppButton(stringResource(R.string.ach_back), { vm.openGame(null) })
                 Text(open.game.Title, style = MaterialTheme.typography.titleMedium)
             }
         }
@@ -212,6 +214,6 @@ private fun TargetRow(t: AchTarget, onOpen: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (t.state == AchState.SIGN_IN_INSIDE) OutlinedButton(onClick = onOpen, modifier = Modifier.focusRing()) { Text(stringResource(R.string.open)) }
+        if (t.state == AchState.SIGN_IN_INSIDE) AppButton(stringResource(R.string.open), onOpen)
     }
 }

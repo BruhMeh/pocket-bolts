@@ -66,7 +66,7 @@ fun ShadersScreen(vm: ExtrasViewModel) {
         },
     ) {
         item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 2) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
                 ShaderStyle.entries.forEach { s ->
                     ChoiceTile(ui.style == s, { vm.setStyle(s) }, Modifier.weight(1f)) {
                         Text(stringResource(s.label), style = MaterialTheme.typography.titleMedium)
@@ -90,7 +90,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
         stringResource(R.string.bios_intro, ui.biosDir),
         stringResource(R.string.hint_bar),
         top = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProgressRing(found, ui.bios.size, stringResource(R.string.ui_bios_found, found, ui.bios.size), color = OkColor)
                 Text(stringResource(R.string.step_bios), style = MaterialTheme.typography.headlineSmall)
             }
@@ -99,15 +99,15 @@ fun BiosScreen(vm: ExtrasViewModel) {
         item {
             Busy(ui.busy, ui.progress, ui.error)
             // Actions first: the rows below are not focusable, so a D-pad could not scroll down to them.
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ui.bios.any { it.state == BiosState.FOUND_ELSEWHERE }) {
-                    Button(onClick = vm::copyBiosIn, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.bios_copy_in)) }
+                    AppButton(stringResource(R.string.bios_copy_in), vm::copyBiosIn, enabled = ui.busy == null, primary = true)
                 }
-                OutlinedButton(onClick = vm::scanBios, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.look_again)) }
+                AppButton(stringResource(R.string.look_again), vm::scanBios, enabled = ui.busy == null)
             }
         }
         items(ui.bios.chunked(2)) { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { st -> BiosTile(st, Modifier.weight(1f)) }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -117,7 +117,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
                 Spacer(Modifier.size(4.dp))
                 Text(stringResource(R.string.emufile_title), style = MaterialTheme.typography.titleMedium)
                 if (ui.emuFiles.any { it.state == EmuFileState.READY }) {
-                    Button(onClick = vm::placeEmulatorFiles, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.emufile_place)) }
+                    AppButton(stringResource(R.string.emufile_place), vm::placeEmulatorFiles, enabled = ui.busy == null, primary = true)
                 }
             }
         }
@@ -224,13 +224,13 @@ fun LooksScreen(vm: ExtrasViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Busy(ui.busy, ui.progress, ui.error)
-            Button(onClick = vm::applyLooks, enabled = ui.busy == null, modifier = Modifier.focusRing()) { Text(stringResource(R.string.looks_apply)) }
+            AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null, primary = true)
             if (ui.looksApplied && ui.busy == null) Text(stringResource(R.string.done_short), color = OkColor)
         },
     ) {
         item {
             Text(stringResource(R.string.looks_shape), style = MaterialTheme.typography.titleMedium)
-            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 2) {
+            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
                 com.brumeh.retrosetup.looks.Aspect.entries.forEach { a ->
                     ChoiceTile(ui.aspect == a, { vm.setAspect(a) }, Modifier.weight(1f)) {
                         Text(stringResource(a.label), style = MaterialTheme.typography.titleSmall)
@@ -241,7 +241,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
         }
         item {
             Text(stringResource(R.string.looks_gb), style = MaterialTheme.typography.titleMedium)
-            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {
+            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 3) {
                 com.brumeh.retrosetup.looks.GbPalette.entries.forEach { p ->
                     ChoiceTile(ui.palette == p, { vm.setPalette(p) }, Modifier.weight(1f)) {
                         Row(Modifier.padding(vertical = 2.dp)) {
@@ -256,7 +256,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
             Text(stringResource(R.string.looks_menu), style = MaterialTheme.typography.titleMedium)
             FlowRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 com.brumeh.retrosetup.looks.MenuDriver.entries.forEach { m ->
-                    FilterChip(ui.menu == m, { vm.setMenu(m) }, { Text(m.label) }, Modifier.focusRing(10))
+                    AppChip(ui.menu == m, { vm.setMenu(m) }, m.label, Modifier.weight(1f))
                 }
             }
             CycleRow(stringResource(R.string.looks_menu_colours).trimEnd(':', ' '), ui.menu.themes[ui.menuTheme.coerceIn(0, ui.menu.themes.lastIndex)], vm::nextMenuTheme)

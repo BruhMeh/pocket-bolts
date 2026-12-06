@@ -93,11 +93,11 @@ private val AppTypography = Typography().let { base ->
     )
 }
 
-/** Tiles and cards 18-20 dp, chips 10 dp. */
 private val AppShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(20.dp),
+    // One radius for every card, tile and panel (Dimens.radius); 12 for rows and nav items.
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(16.dp),
 )
 
 /** Always dark: handheld screens, often played at night. */

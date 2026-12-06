@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import com.brumeh.retrosetup.ui.theme.Dimens
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -74,29 +76,38 @@ fun ScreenFrame(
     top: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
-        top?.invoke() ?: Text(title, style = MaterialTheme.typography.headlineSmall)
-        intro?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        BoxWithConstraints(Modifier.weight(1f).padding(top = 4.dp)) {
-            // Side by side only with room for both: the Block (4:3, low density) stacks.
-            val wide = side != null && maxWidth > maxHeight && maxWidth >= 640.dp
-            val list: @Composable (Modifier) -> Unit = { m ->
-                LazyColumn(m, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (side != null && !wide) item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { side() } }
-                    content()
+    // Only the title and the hint bar stay put; the intro scrolls away with the page, so small
+    // screens (the Pocket Air Mini, 640x480 dp) keep their height for the content.
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        val small = maxHeight < 520.dp
+        Column(Modifier.fillMaxSize()) {
+            top?.invoke() ?: Text(title, style = if (small) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, maxLines = 1)
+            BoxWithConstraints(Modifier.weight(1f).padding(top = 4.dp)) {
+                // Side by side with room for both; the side column takes about a third.
+                val wide = side != null && maxWidth > maxHeight && maxWidth >= 480.dp
+                val sideWidth = (maxWidth * 0.36f).coerceIn(188.dp, 260.dp)
+                val introItem: LazyListScope.() -> Unit = {
+                    intro?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                 }
+                val list: @Composable (Modifier) -> Unit = { m ->
+                    LazyColumn(m, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
+                        introItem()
+                        if (side != null && !wide) item { Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) { side() } }
+                        content()
+                    }
+                }
+                if (wide) {
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            Modifier.width(sideWidth).fillMaxHeight().verticalScroll(rememberScrollState()).padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+                        ) { side!!() }
+                        list(Modifier.weight(1f))
+                    }
+                } else list(Modifier.fillMaxSize())
             }
-            if (wide) {
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(
-                        Modifier.width(260.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) { side!!() }
-                    list(Modifier.weight(1f))
-                }
-            } else list(Modifier.fillMaxSize())
+            HintBar(hint, Modifier.padding(top = 4.dp))
         }
-        HintBar(hint, Modifier.padding(top = 4.dp))
     }
 }
 
@@ -107,24 +118,48 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
     Card(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.focusRing(18),
+        modifier = modifier.focusRing(16),
         shape = MaterialTheme.shapes.medium,
         border = if (selected) BorderStroke(2.dp, colors.primary) else null,
         colors = CardDefaults.cardColors(
             containerColor = if (selected) colors.secondaryContainer else colors.surfaceContainer,
             contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
         ),
-    ) { Column(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), content = content) }
+    ) { Column(Modifier.fillMaxWidth().heightIn(min = Dimens.tile).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center, content = content) }
+}
+
+/**
+ * Every button: 48 dp high, one line. [primary] is filled; a card has at most one, the rest are
+ * outlined. In a group, give each `Modifier.weight(1f)` in a FlowRow of two for equal widths.
+ */
+@Composable
+fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true) {
+    val m = Modifier.focusRing().then(modifier).heightIn(min = Dimens.control)
+    val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp)
+    if (primary) androidx.compose.material3.Button(onClick, m, enabled, contentPadding = pad) { Text(text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+    else androidx.compose.material3.OutlinedButton(onClick, m, enabled, contentPadding = pad) { Text(text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+}
+
+/** Every chip: 48 dp, stadium, centred label. One-choice groups give each `weight(1f)` in a Row. */
+@Composable
+fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    androidx.compose.material3.FilterChip(
+        selected, onClick,
+        { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+        Modifier.focusRing(24).then(modifier).height(Dimens.control),
+        enabled = enabled,
+        shape = androidx.compose.foundation.shape.CircleShape,
+    )
 }
 
 /** A row whose value changes with each press of A: no menu to open with a D-pad. */
 @Composable
 fun CycleRow(label: String, value: String, onClick: () -> Unit, enabled: Boolean = true) {
     Row(
-        Modifier.fillMaxWidth().focusRing(12).clip(MaterialTheme.shapes.small)
+        Modifier.focusRing(12).fillMaxWidth().clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(enabled = enabled, onClick = onClick)
-            .heightIn(min = 48.dp).padding(horizontal = 14.dp),
+            .heightIn(min = Dimens.control).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
@@ -136,8 +171,8 @@ fun CycleRow(label: String, value: String, onClick: () -> Unit, enabled: Boolean
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer).padding(Dimens.group),
+        verticalArrangement = Arrangement.spacedBy(Dimens.gap),
         content = content,
     )
 }

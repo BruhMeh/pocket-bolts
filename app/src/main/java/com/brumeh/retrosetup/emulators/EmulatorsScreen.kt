@@ -29,6 +29,11 @@ import com.brumeh.retrosetup.retroarch.Catalog
 import com.brumeh.retrosetup.retroarch.Tier
 import com.brumeh.retrosetup.ui.Busy
 import com.brumeh.retrosetup.ui.ChoiceTile
+import com.brumeh.retrosetup.ui.AppButton
+import com.brumeh.retrosetup.ui.AppChip
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.text.style.TextOverflow
 import com.brumeh.retrosetup.ui.ScreenFrame
 import com.brumeh.retrosetup.ui.focusRing
 import com.brumeh.retrosetup.ui.theme.OkColor
@@ -49,21 +54,40 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
     val emulators = Standalone.forSystem(system, vm.tier)
     val title = { g: List<String> -> g.joinToString(" / ") { id -> Catalog.systems.firstOrNull { it.id == id }?.name ?: Standalone.SYSTEM_NAMES[id] ?: id } }
 
+    // A on a system opens it and jumps to its main emulator's first button: pick, A, A installs.
+    val firstAction = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val tiles = androidx.compose.runtime.remember(groups.size) { List(groups.size) { androidx.compose.ui.focus.FocusRequester() } }
+    var jump by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(open, jump) {
+        if (jump) {
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { firstAction.requestFocus() }
+            jump = false
+        }
+    }
+
     ScreenFrame(
         stringResource(R.string.nav_emulators),
         stringResource(R.string.emu_intro),
         stringResource(R.string.hint_bar),
         side = {
-            groups.forEachIndexed { i, g ->
-                val chosen = ui.preferred[g.first()]
-                val pick = Standalone.entries.firstOrNull { it.name == chosen }
-                ChoiceTile(i == open, { open = i }) {
-                    Text(title(g), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        if (pick == null) "RetroArch"
-                        else pick.label + " · " + (ui.versions[pick]?.let { stringResource(R.string.emu_installed, it) } ?: stringResource(R.string.emu_not_installed)),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+            // D-pad Left from the emulators lands back on the open system.
+            @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+            Column(
+                Modifier.focusProperties { enter = { tiles.getOrNull(open) ?: androidx.compose.ui.focus.FocusRequester.Default } },
+                verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap),
+            ) {
+                groups.forEachIndexed { i, g ->
+                    val chosen = ui.preferred[g.first()]
+                    val pick = Standalone.entries.firstOrNull { it.name == chosen }
+                    ChoiceTile(i == open, { open = i; jump = true }, Modifier.focusRequester(tiles[i])) {
+                        Text(title(g), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (pick == null) "RetroArch"
+                            else pick.label + " · " + (ui.versions[pick] ?: stringResource(R.string.emu_not_installed_short)),
+                            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         },
@@ -75,30 +99,33 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
             }
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title(systems), style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(R.string.emu_used_for), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // RetroArch only for systems it runs.
-                    val retroArch = if (Catalog.systems.any { it.id == system }) listOf(RETROARCH to "RetroArch") else emptyList()
+            Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap)) {
+                Text(stringResource(R.string.emu_for_games, title(systems)), style = MaterialTheme.typography.titleSmall)
+                // RetroArch only for systems it runs. One choice: equal widths, two or three a row.
+                val retroArch = if (Catalog.systems.any { it.id == system }) listOf(RETROARCH to "RetroArch") else emptyList()
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap),
+                    verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap),
+                    maxItemsInEachRow = 3,
+                ) {
                     (emulators.map { it.name to it.label } + retroArch).forEach { (id, label) ->
-                        FilterChip(ui.preferred[system] == id, { systems.forEach { vm.setPreferred(it, id) } }, { Text(label) }, Modifier.focusRing(10))
+                        AppChip(ui.preferred[system] == id, { systems.forEach { vm.setPreferred(it, id) } }, label, Modifier.weight(1f))
                     }
                 }
             }
         }
-        emulators.forEachIndexed { i, e -> item(key = e.name) { EmulatorCard(e, main = i == 0, ui = ui, idle = idle, vm = vm) } }
+        emulators.forEachIndexed { i, e -> item(key = e.name) { EmulatorCard(e, main = i == 0, ui = ui, idle = idle, vm = vm, first = if (i == 0) firstAction else null) } }
     }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel) {
+private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester? = null) {
     val version = ui.versions[e]
     val bios = ui.biosDir ?: stringResource(R.string.emu_your_bios)
     val games = ui.romsDir?.let { "$it/${e.systems.first()}" } ?: stringResource(R.string.emu_your_games)
-    Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    com.brumeh.retrosetup.ui.Panel(Modifier.fillMaxWidth()) {
+        run {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text(stringResource(if (main) R.string.emu_main else R.string.emu_alternative), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -107,23 +134,24 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                 if (version != null) stringResource(R.string.emu_installed, version) else stringResource(R.string.emu_not_installed),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Equal widths, two a row; the primary action first, an odd last one takes the row.
+            val firstMod = first?.let { Modifier.focusRequester(it) } ?: Modifier
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap),
+                verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap),
+                maxItemsInEachRow = 2,
+            ) {
                 when (val src = e.source) {
-                    is Source.GitHub, is Source.Feed -> Button(onClick = { vm.install(e) }, enabled = idle, modifier = Modifier.focusRing()) {
-                        Text(stringResource(if (version == null) R.string.emu_install else R.string.emu_update))
-                    }
+                    is Source.GitHub, is Source.Feed ->
+                        AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, firstMod.weight(1f), primary = true, enabled = idle)
                     // The official beta is the newer build (DuckStation): it comes first, the store second.
                     is Source.Store -> {
-                        if (src.betaPage != null) Button(onClick = { vm.openBeta(e) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.emu_beta)) }
-                        val store: @Composable () -> Unit = { Text(stringResource(R.string.emu_play)) }
-                        if (src.betaPage != null) OutlinedButton(onClick = { vm.openStore(e) }, enabled = idle, modifier = Modifier.focusRing(), content = { store() })
-                        else Button(onClick = { vm.openStore(e) }, enabled = idle, modifier = Modifier.focusRing(), content = { store() })
+                        if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, firstMod.weight(1f), primary = true, enabled = idle)
+                        AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) firstMod else Modifier).weight(1f), primary = src.betaPage == null, enabled = idle)
                     }
                 }
-                if (version != null) OutlinedButton(onClick = { vm.open(e) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.open)) }
-                if (version != null && e in ui.configurable) {
-                    OutlinedButton(onClick = { vm.applyRecommended(e) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.emu_apply_recommended)) }
-                }
+                if (version != null) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f), enabled = idle)
+                if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.weight(1f), enabled = idle)
             }
             if (e.source is Source.Store) Text(stringResource(R.string.emu_store_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val steps = when (e) {
