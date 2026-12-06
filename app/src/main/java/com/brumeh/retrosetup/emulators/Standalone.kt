@@ -121,17 +121,13 @@ object Armsx2 {
     const val PREFS = "shared_prefs/ARMSX2.xml"
 
     /**
-     * The data folder we prepare and tell the user to pick as "Custom" in ARMSX2's first setup.
-     * ARMSX2 keeps its settings in private prefs but mirrors them to `armsx2-settings.json` in the
-     * data folder, and on its first start after setup, with no settings yet, it restores them from
-     * that file (ConfigStore.reconcileReusedFolder). So our settings apply without root, and the
-     * memory cards, saves and achievements.ini stay outside Android/data, across reinstalls.
+     * The data folder we prepare and tell the user to pick as "Custom folder" in ARMSX2's first
+     * setup: memory cards, saves and achievements.ini then live outside Android/data, across
+     * reinstalls and reachable for backups. ARMSX2 mirrors its settings to armsx2-settings.json
+     * there but restores from it only when it has no settings yet, and its setup always saves
+     * some before that (OnboardingViewModel.finish), so the file cannot pre-set them.
      */
     const val DATA = "/storage/emulated/0/ARMSX2"
-    const val MIRROR = "armsx2-settings.json"
-
-    /** The mirror ARMSX2 restores from: our [values] as its global settings (the rest default). */
-    fun mirror(values: Map<String, JsonPrimitive>): String = JsonObject(mapOf("global" to JsonObject(values))).toString()
 
     fun pickAsset(names: List<String>, sdk: Int, armv82: Boolean): String? {
         val apks = names.filter { it.endsWith(".apk", true) }

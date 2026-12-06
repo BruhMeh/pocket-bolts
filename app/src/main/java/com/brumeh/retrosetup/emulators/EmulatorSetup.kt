@@ -42,7 +42,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             // Azahar, ARMSX3 and XenDroid ask for all-files access in their first setup; the
             // shell can grant it. Azahar's steps point to an Azahar user folder, made here.
             if (e in ALL_FILES) shell.exec(Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
-            if (e == Standalone.ARMSX2) prepareArmsx2(com.brumeh.retrosetup.device.DeviceTier.current())
+            if (e == Standalone.ARMSX2) prepareArmsx2()
             if (e == Standalone.AZAHAR) shell.exec(Privilege.SHELL, "mkdir -p /storage/emulated/0/Azahar")
         }
     }
@@ -84,7 +84,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             Standalone.ARMSX3 -> rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = ArmsxTouch::hide)
             Standalone.ARMSX2 ->
                 if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Armsx2.PREFS}") { ArmsxTouch.hide(Armsx2.applyToPrefs(it, Armsx2.recommended(tier))) }
-                else prepareArmsx2(tier)
+                else prepareArmsx2()
             Standalone.DOLPHIN -> {
                 for ((file, values) in Dolphin.recommended(tier)) rewriteShared(e, "${Dolphin.CONFIG}/$file") { Ini.merge(it, values) }
                 // GameCube pad 1 from the controller profile saved in Controls, when there is one.
@@ -131,19 +131,11 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     }
 
     /** Two-screen bodies (Pocket DS): the DS/3DS bottom screen goes to the second display. */
-    /**
-     * Makes [Armsx2.DATA] ready to be ARMSX2's "Custom" data folder: all-files access for ARMSX2
-     * (the Custom choice asks for it) and our settings mirror, unless ARMSX2 already uses the folder.
-     */
-    suspend fun prepareArmsx2(tier: Tier) {
+    /** Makes [Armsx2.DATA] ready to be ARMSX2's "Custom folder": the folder and the all-files access that choice asks for. */
+    suspend fun prepareArmsx2() {
         shell.exec(Privilege.SHELL, "appops set ${Standalone.ARMSX2.pkg} MANAGE_EXTERNAL_STORAGE allow")
         retroArch.grantOwnStorage()
-        withContext(Dispatchers.IO) {
-            val dir = java.io.File(Armsx2.DATA).apply { mkdirs() }
-            // ARMSX2 already ran from here: its own mirror holds the user's settings.
-            if (java.io.File(dir, "PCSX2-Android.ini").exists()) return@withContext
-            java.io.File(dir, Armsx2.MIRROR).writeText(Armsx2.mirror(Armsx2.recommended(tier)))
-        }
+        withContext(Dispatchers.IO) { java.io.File(Armsx2.DATA).mkdirs() }
     }
 
     /**

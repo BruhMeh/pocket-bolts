@@ -295,7 +295,7 @@
     <string name="emu_armsx1_rec_mid">Vulkan, renderizador por hardware, resolución 2x, PGXP activado, controles táctiles nunca visibles</string>
     <string name="emu_armsx1_rec_low">renderizador por software (su opción por defecto), controles táctiles nunca visibles</string>
     <string name="emu_no_browser">Nada en este dispositivo abre páginas web. Abre esta dirección en otro dispositivo: %1$s</string>
-    <string name="emu_armsx2_steps">En la configuración inicial de ARMSX2: en App Data Folder elige Custom folder y selecciona la carpeta ARMSX2 de la memoria interna (Pocket Bolts dejó allí su configuración y tus partidas se conservan aunque reinstales), luego la carpeta de la BIOS de PS2 (%1$s) y la de juegos (%2$s). En GPU Adreno, instala su driver de GPU en esa página. Después Let’s Go.</string>
+    <string name="emu_armsx2_steps">En la configuración inicial de ARMSX2: en App Data Folder elige Custom folder y selecciona la carpeta ARMSX2 de la memoria interna (memory cards y partidas se conservan aunque reinstales), luego la carpeta de la BIOS de PS2 (%1$s) y la de juegos (%2$s). Instala el driver de GPU que ofrece. Después Let’s Go.</string>
     <string name="emu_armsx2_rec_high">Vulkan, resolución 2x, controles táctiles nunca visibles</string>
     <string name="emu_armsx2_rec_default">sus valores por defecto (renderizador automático, resolución nativa), controles táctiles nunca visibles</string>
     <string name="bios_ps2">BIOS de PlayStation 2</string>
