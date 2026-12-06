@@ -22,13 +22,18 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
 
     /** Newest GitHub release, through the shell like RetroArch (no installer prompt with root). */
     suspend fun install(e: Standalone, onProgress: (Float?) -> Unit) {
-        val src = e.source as? Source.GitHub ?: error("${e.label} installs from its store page")
         withContext(Dispatchers.IO) {
-            val release = Github.latest(src.repo)
-            val name = src.pick(release.assets.map { it.name }) ?: error("no APK for this device in ${src.repo} ${release.tag_name}")
-            val asset = release.assets.first { it.name == name }
+            val url = when (val src = e.source) {
+                is Source.GitHub -> {
+                    val release = Github.latest(src.repo)
+                    val name = src.pick(release.assets.map { it.name }) ?: error("no APK for this device in ${src.repo} ${release.tag_name}")
+                    release.assets.first { it.name == name }.browser_download_url
+                }
+                is Source.Feed -> src.pick(Apk.get(src.url)) ?: error("no Android build in ${src.url}")
+                is Source.Store -> error("${e.label} installs from its store page")
+            }
             val apk = retroArch.stagingFile("${e.name.lowercase()}.apk")
-            Apk.download(asset.browser_download_url, apk, onProgress)
+            Apk.download(url, apk, onProgress)
             onProgress(null)
             retroArch.installApk(apk) { version(e) != null }
         }
@@ -51,7 +56,8 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
     /** Whether the emulator can take recommended settings from us: they live in its private data. */
-    fun canConfigure(e: Standalone) = e in CONFIGURABLE && shell.status.value.hasRoot
+    fun canConfigure(e: Standalone) =
+        (e in ROOT_CONFIGURABLE && shell.status.value.hasRoot) || (e in SHELL_CONFIGURABLE && shell.status.value.hasShell)
 
     /**
      * Writes ARMSX1's recommended video settings. They live in its private data, so this needs real
@@ -62,12 +68,43 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         shell.exec(Privilege.SHELL, "am force-stop ${e.pkg}")
         val data = "/data/data/${e.pkg}"
         when (e) {
-            Standalone.ARMSX1 -> Armsx1.SETTINGS_FILES.forEach { name ->
-                rewriteAsRoot(e, "$data/files/$name") { Armsx1.apply(it, Armsx1.recommended(tier)) }
+            Standalone.ARMSX1 -> {
+                Armsx1.SETTINGS_FILES.forEach { name -> rewriteAsRoot(e, "$data/files/$name") { Armsx1.apply(it, Armsx1.recommended(tier)) } }
+                rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", ArmsxTouch::hide)
             }
-            Standalone.ARMSX2 -> rewriteAsRoot(e, "$data/${Armsx2.PREFS}") { Armsx2.applyToPrefs(it, Armsx2.recommended(tier)) }
+            Standalone.ARMSX2 -> rewriteAsRoot(e, "$data/${Armsx2.PREFS}") { ArmsxTouch.hide(Armsx2.applyToPrefs(it, Armsx2.recommended(tier))) }
+            Standalone.DOLPHIN -> {
+                for ((file, values) in Dolphin.recommended(tier)) rewriteShared(e, "${Dolphin.CONFIG}/$file") { Ini.merge(it, values) }
+                // GameCube pad 1 from the controller profile saved in Controls, when there is one.
+                ownProfile()?.let { profile ->
+                    rewriteShared(e, "${Dolphin.CONFIG}/GCPadNew.ini") { Ini.merge(it, mapOf("GCPad1" to Dolphin.gcPad(profile))) }
+                }
+            }
             else -> error("${e.label} does not take settings from a file yet")
         }
+    }
+
+    /** Our controller profile for the pad in use (or the only one we have), from the Controls step. */
+    private suspend fun ownProfile(): String? {
+        retroArch.grantOwnStorage()
+        val profiles = withContext(Dispatchers.IO) { retroArch.ownAutoconfig().values }
+        val pad = com.brumeh.retrosetup.controls.connectedPads().firstOrNull()
+        return profiles.firstOrNull { p ->
+            pad != null && com.brumeh.retrosetup.controls.sameDevice(
+                com.brumeh.retrosetup.retroarch.RetroArchCfg.merge("", mapOf("input_device" to pad.name, "input_vendor_id" to "${pad.vendorId}", "input_product_id" to "${pad.productId}")), p,
+            )
+        } ?: profiles.singleOrNull()
+    }
+
+    /** Same as [rewriteAsRoot] for a file uid shell may write (an emulator's Android/data, mode 660). */
+    private suspend fun rewriteShared(e: Standalone, path: String, change: (String) -> String) {
+        check(shell.exec(Privilege.SHELL, "[ -d ${sq(path.substringBeforeLast('/'))} ]").ok) { "open ${e.label} once first" }
+        val read = shell.exec(Privilege.SHELL, "cat ${sq(path)}")
+        val tmp = retroArch.stagingFile(path.substringAfterLast('/'))
+        withContext(Dispatchers.IO) { tmp.writeText(change(if (read.ok) read.output else "")) }
+        val w = shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(path)}")
+        tmp.delete()
+        check(w.ok) { w.output.takeLast(200) }
     }
 
     /** Reads [path] as root, changes it and writes it back; `cat >` keeps owner, mode and SELinux label. */
@@ -83,6 +120,9 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
 
     private companion object {
         /** Emulators whose settings we can write (in their private data, so with root). */
-        val CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2)
+        val ROOT_CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2)
+
+        /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
+        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN)
     }
 }

@@ -291,12 +291,15 @@
     <string name="emu_applied">Hecho. %1$s usa los ajustes recomendados.</string>
     <string name="emu_rec_auto">Recomendado para este chip: %1$s.</string>
     <string name="emu_rec_manual">Recomendado para este chip, en sus ajustes de vídeo: %1$s.</string>
-    <string name="emu_armsx1_rec_high">Vulkan, renderizador por hardware, resolución 4x, PGXP activado</string>
-    <string name="emu_armsx1_rec_mid">Vulkan, renderizador por hardware, resolución 2x, PGXP activado</string>
-    <string name="emu_armsx1_rec_low">renderizador por software (su opción por defecto)</string>
+    <string name="emu_armsx1_rec_high">Vulkan, renderizador por hardware, resolución 4x, PGXP activado, controles táctiles nunca visibles</string>
+    <string name="emu_armsx1_rec_mid">Vulkan, renderizador por hardware, resolución 2x, PGXP activado, controles táctiles nunca visibles</string>
+    <string name="emu_armsx1_rec_low">renderizador por software (su opción por defecto), controles táctiles nunca visibles</string>
     <string name="emu_no_browser">Nada en este dispositivo abre páginas web. Abre esta dirección en otro dispositivo: %1$s</string>
     <string name="emu_armsx2_steps">En la primera configuración de ARMSX2: deja Internal para los datos, elige la carpeta de BIOS de PS2 (%1$s) y la de juegos (%2$s). En GPUs Adreno, instala su driver de GPU en esa página. Luego toca Let’s Go.</string>
-    <string name="emu_armsx2_rec_high">Vulkan, resolución 2x</string>
-    <string name="emu_armsx2_rec_default">sus valores por defecto (renderizador automático, resolución nativa)</string>
+    <string name="emu_armsx2_rec_high">Vulkan, resolución 2x, controles táctiles nunca visibles</string>
+    <string name="emu_armsx2_rec_default">sus valores por defecto (renderizador automático, resolución nativa), controles táctiles nunca visibles</string>
     <string name="bios_ps2">BIOS de PlayStation 2</string>
+    <string name="emu_dolphin_steps">En Dolphin, toca Add Games y elige la carpeta de GameCube (%1$s), y otra vez para la de Wii (%2$s). Asigna el Wii Remote en sus ajustes de mando.</string>
+    <string name="emu_dolphin_rec_high">Vulkan, resolución 2x, shaders compilados en segundo plano, sin overlay táctil y tu mando asignado para GameCube</string>
+    <string name="emu_dolphin_rec_default">Vulkan, resolución nativa, shaders compilados en segundo plano, sin overlay táctil y tu mando asignado para GameCube</string>
 </resources>

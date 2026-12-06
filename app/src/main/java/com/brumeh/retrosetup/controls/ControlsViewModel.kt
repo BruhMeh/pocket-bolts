@@ -154,7 +154,8 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val error = runCatching {
                 val remaps = retroArch.writeRemaps(Remaps.files(pad.leftStick, com.brumeh.retrosetup.device.DeviceTier.current()))
-                retroArch.applyConfig(retroArch.installAutoconfig(mapping) + remaps)
+                // A physical pad is mapped: no touch overlay over the game.
+                retroArch.applyConfig(retroArch.installAutoconfig(mapping) + remaps + mapOf("input_overlay_enable" to "false"))
             }.exceptionOrNull()
             if (error == null) prefs.edit().putBoolean(KEY_SAVED, true).apply()
             _ui.update { it.copy(busy = false, saved = error == null || it.saved, message = error?.let { e -> getApplication<Application>().getString(R.string.controls_save_failed, e.message) } ?: getApplication<Application>().getString(R.string.controls_saved_msg)) }

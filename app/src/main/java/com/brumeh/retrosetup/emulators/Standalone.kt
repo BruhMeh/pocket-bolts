@@ -11,6 +11,9 @@ sealed interface Source {
     /** Open source: the newest release's APK from the project's GitHub; [pick] chooses among its assets. */
     data class GitHub(val repo: String, val pick: (List<String>) -> String?) : Source
 
+    /** An official update feed (JSON) that names the newest APK; [pick] reads its address from it. */
+    data class Feed(val url: String, val pick: (String) -> String?) : Source
+
     /**
      * Only on Google Play, or its author asks not to redistribute the APK: the app opens the store
      * page and, if any, the official beta page, and never downloads it.
@@ -29,16 +32,21 @@ enum class Standalone(val label: String, val systems: List<String>, val pkg: Str
         Source.Store(betaPage = "https://downloads.duckstation.org/android-testing/"),
     ),
     ARMSX2("ARMSX2", listOf("ps2"), "com.armsx2", Source.GitHub("ARMSX2/ARMSX2") { names -> Armsx2.pickAsset(names, Device.sdk, Device.armv82) }),
+    // The lighter forks (MMJR, MMJR2) stopped in 2024: official Dolphin only.
+    DOLPHIN("Dolphin", listOf("gc", "wii"), "org.dolphinemu.dolphinemu", Source.Feed(Dolphin.FEED, Dolphin::apkUrl)),
     ;
 
     companion object {
         /** Names of systems only standalones run (the rest come from the RetroArch catalog). */
-        val SYSTEM_NAMES = mapOf("ps2" to "PlayStation 2")
+        val SYSTEM_NAMES = mapOf("ps2" to "PlayStation 2", "gc" to "GameCube", "wii" to "Wii")
 
         /** Systems that have standalone emulators, in the catalog's order. */
         val systems: List<String> get() = entries.flatMap { it.systems }.distinct()
 
         fun forSystem(system: String) = entries.filter { system in it.systems }
+
+        /** [systems] grouped when the same emulators serve them, in order. */
+        val groups: List<List<String>> get() = systems.groupBy { forSystem(it) }.values.toList()
     }
 }
 
@@ -106,6 +114,25 @@ object Armsx2 {
     private fun unescape(s: String) = s.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
     private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+}
+
+/** Android SharedPreferences XML, edited while its app is stopped. */
+object SharedPrefsXml {
+    /** Sets an `<int>` entry, adding it when missing. */
+    fun putInt(xml: String, name: String, value: Int): String {
+        val entry = "<int name=\"$name\" value=\"$value\" />"
+        val existing = Regex("""<int name="${Regex.escape(name)}" value="-?\d+" />""")
+        return if (existing.containsMatchIn(xml)) xml.replace(existing, entry) else xml.replace("</map>", "    $entry\n</map>")
+    }
+}
+
+/**
+ * ARMSX1 and ARMSX2 share their frontend and its prefs file. On-screen controls:
+ * `touch.visibilityMode` 0 = never show (meant for devices with physical controls), 11 = auto.
+ */
+object ArmsxTouch {
+    const val PREFS = "shared_prefs/ARMSX2.xml"
+    fun hide(xml: String) = SharedPrefsXml.putInt(xml, "touch.visibilityMode", 0)
 }
 
 /** Facts about this device that pick an emulator build. */

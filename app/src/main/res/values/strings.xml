@@ -293,12 +293,15 @@
     <string name="emu_applied">Done. %1$s uses the recommended settings.</string>
     <string name="emu_rec_auto">Recommended for this chip: %1$s.</string>
     <string name="emu_rec_manual">Recommended for this chip, in its video settings: %1$s.</string>
-    <string name="emu_armsx1_rec_high">Vulkan, hardware renderer, 4x resolution, PGXP on</string>
-    <string name="emu_armsx1_rec_mid">Vulkan, hardware renderer, 2x resolution, PGXP on</string>
-    <string name="emu_armsx1_rec_low">software renderer (its default)</string>
+    <string name="emu_armsx1_rec_high">Vulkan, hardware renderer, 4x resolution, PGXP on, touch controls never shown</string>
+    <string name="emu_armsx1_rec_mid">Vulkan, hardware renderer, 2x resolution, PGXP on, touch controls never shown</string>
+    <string name="emu_armsx1_rec_low">software renderer (its default), touch controls never shown</string>
     <string name="emu_no_browser">Nothing on this device opens web pages. Open this address on another device: %1$s</string>
     <string name="emu_armsx2_steps">In ARMSX2’s first setup: keep Internal for app data, pick the PS2 BIOS folder (%1$s) and the games folder (%2$s). On Adreno GPUs, install its GPU driver on that page. Then Let’s Go.</string>
-    <string name="emu_armsx2_rec_high">Vulkan, 2x resolution</string>
-    <string name="emu_armsx2_rec_default">its own defaults (automatic renderer, native resolution)</string>
+    <string name="emu_armsx2_rec_high">Vulkan, 2x resolution, touch controls never shown</string>
+    <string name="emu_armsx2_rec_default">its own defaults (automatic renderer, native resolution), touch controls never shown</string>
     <string name="bios_ps2">PlayStation 2 BIOS</string>
+    <string name="emu_dolphin_steps">In Dolphin, tap Add Games and pick the GameCube folder (%1$s), then once more for the Wii folder (%2$s). Map the Wii Remote in its Controller settings.</string>
+    <string name="emu_dolphin_rec_high">Vulkan, 2x resolution, shaders compiled in the background, no touch overlay, and your controller mapped for GameCube</string>
+    <string name="emu_dolphin_rec_default">Vulkan, native resolution, shaders compiled in the background, no touch overlay, and your controller mapped for GameCube</string>
 </resources>
