@@ -24,7 +24,8 @@ class FolderPicker(private val context: Context, private val screen: Screen) {
         val names = if (!volume.isPrimary) listOf(volume.getDescription(context)) else listOfNotNull(
             volume.getDescription(context),
             Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME),
-            Settings.Secure.getString(context.contentResolver, "bluetooth_name"),
+            // Readable only up to targetSdk 31: Android 13 throws for it.
+            runCatching { Settings.Secure.getString(context.contentResolver, "bluetooth_name") }.getOrNull(),
             android.os.Build.MODEL, "Internal storage", "Internal shared storage",
         )
         val rest = path.removePrefix(volume.directory!!.path).trim('/').split('/').filter { it.isNotEmpty() }
