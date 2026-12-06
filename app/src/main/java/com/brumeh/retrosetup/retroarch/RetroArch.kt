@@ -135,6 +135,23 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     }
 
     /**
+     * RetroArch's sign-in keys. Builds after 1.22 move them to retroarch-keychain.cfg, read after
+     * retroarch.cfg (so an old value there would win): when that file exists it gets them too, in
+     * plain text, which those builds read as written.
+     */
+    suspend fun applyAccount(values: Map<String, String>) {
+        applyConfig(values)
+        val keychain = CFG.substringBeforeLast('/') + "/retroarch-keychain.cfg"
+        val read = shell.exec(Privilege.SHELL, "cat ${sq(keychain)}")
+        if (!read.ok) return
+        val tmp = File(staging, "retroarch-keychain.cfg")
+        withContext(Dispatchers.IO) { tmp.writeText(RetroArchCfg.merge(read.output, values.filterKeys { it in SENSITIVE })) }
+        val r = shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(keychain)}")
+        tmp.delete()
+        check(r.ok) { r.output.takeLast(200) }
+    }
+
+    /**
      * Lets this app read and write shared storage itself (shader packs, presets, BIOS files): uid
      * shell grants it, as it does for RetroArch. Thousands of shader files through the shell would
      * be far slower.
@@ -307,6 +324,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         const val PLAY_PKG = "com.retroarch"
         const val SIDELOAD_ACTIVITY = "com.retroarch.browser.debug.CoreSideloadActivity"
         private const val FUTURE_ACTIVITY = "RetroActivityFuture"
+        private val SENSITIVE = setOf("cheevos_username", "cheevos_password", "cheevos_token")
         const val CFG = "/storage/emulated/0/Android/data/$PKG/files/retroarch.cfg"
         const val BACKUP = "$CFG.before-retrosetup"
         private const val SNAPSHOT = "$CFG.before-import"

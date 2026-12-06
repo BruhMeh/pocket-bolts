@@ -46,6 +46,7 @@ val SECTIONS = listOf(
     Screen.LOOKS to R.string.step_looks,
     Screen.FOLDERS to R.string.step_folders,
     Screen.BIOS to R.string.step_bios,
+    Screen.ACHIEVEMENTS to R.string.nav_achievements,
     Screen.BACKUP to R.string.nav_backup,
     Screen.ABOUT to R.string.nav_about,
 )

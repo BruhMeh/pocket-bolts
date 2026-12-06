@@ -3,6 +3,8 @@ package com.brumeh.retrosetup.emulators
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.brumeh.retrosetup.achievements.RaConfig
+import com.brumeh.retrosetup.achievements.RaLogin
 import com.brumeh.retrosetup.retroarch.RetroArch
 import com.brumeh.retrosetup.retroarch.Tier
 import com.brumeh.retrosetup.shell.Apk
@@ -126,6 +128,33 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     }
 
     /** Two-screen bodies (Pocket DS): the DS/3DS bottom screen goes to the second display. */
+    /**
+     * Turns RetroAchievements on (or off, with a null [login]) in [e] with the account's token.
+     * False when [e] keeps its token encrypted and the user signs in inside it.
+     */
+    suspend fun setAchievements(e: Standalone, login: RaLogin?, hardcore: Boolean): Boolean {
+        shell.exec(Privilege.SHELL, "am force-stop ${e.pkg}")
+        val files = "/storage/emulated/0/Android/data/${e.pkg}/files"
+        when (e) {
+            Standalone.DOLPHIN -> rewriteShared(e, "${Dolphin.CONFIG}/RetroAchievements.ini") { Ini.merge(it, RaConfig.dolphin(login, hardcore)) }
+            Standalone.FLYCAST -> rewriteShared(e, "${Flycast.CONFIG}/emu.cfg") { Ini.merge(it, RaConfig.flycast(login, hardcore)) }
+            // shortcut: only ARMSX2's default data folder; a folder picked in its setup is not found.
+            Standalone.ARMSX2 -> rewriteShared(e, "$files/achievements.ini") { Ini.merge(it, RaConfig.armsx2(login)) }
+            Standalone.PPSSPP -> {
+                val config = shell.exec(Privilege.SHELL, Ppsspp.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("ppsspp.ini") }
+                    ?: error("open ${e.label} once and choose its PSP folder first")
+                rewriteShared(e, config) { Ini.merge(it, RaConfig.ppsspp(login, hardcore)) }
+                // The token file is read whole: no newline after it.
+                val path = config.substringBeforeLast('/') + "/" + RaConfig.PPSSPP_TOKEN_FILE
+                val tokenFile = sq(path)
+                val r = shell.exec(Privilege.SHELL, if (login == null) "rm -f $tokenFile" else "printf '%s' ${sq(login.token)} > $tokenFile${ownedLike(path.substringBefore("/files/") + "/files", path)}")
+                check(r.ok) { r.output.takeLast(200) }
+            }
+            else -> return false
+        }
+        return true
+    }
+
     private fun dualScreen() = runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(context)?.form == "dual" }.getOrDefault(false)
 
     /** Our controller profile for the pad in use (or the only one we have), from the Controls step. */

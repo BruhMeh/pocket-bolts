@@ -375,4 +375,24 @@
     <string name="emufile_not_installed">Encontrado. Instala %1$s antes.</string>
     <string name="emufile_missing">No encontrado. Pon el archivo en Download y busca de nuevo.</string>
     <string name="emufile_fw_steps">%1$s lo instala solo: en su configuración inicial o en ajustes, elige Instalar firmware y selecciona %2$s</string>
+    <string name="nav_achievements">Logros</string>
+    <string name="picked_achievements">RetroAchievements (opcional)</string>
+    <string name="ach_intro">Inicia sesión en RetroAchievements una vez: los logros se activan en RetroArch y en cada emulador que acepta tu sesión.</string>
+    <string name="ach_sign_in_intro">Tu contraseña va a RetroAchievements una vez y no se guarda: la app guarda solo el token de sesión que recibe.</string>
+    <string name="ach_user">Usuario</string>
+    <string name="ach_password">Contraseña</string>
+    <string name="ach_sign_in">Iniciar sesión</string>
+    <string name="ach_signed_in">Sesión de %1$s · %2$d puntos</string>
+    <string name="ach_apply_again">Aplicar de nuevo</string>
+    <string name="ach_sign_out">Cerrar sesión</string>
+    <string name="ach_expired">Tu sesión venció (un año sin uso o cambió en otro lugar). Inicia sesión de nuevo.</string>
+    <string name="ach_hardcore">Modo hardcore</string>
+    <string name="ach_hardcore_detail">Los logros valen el doble, pero los estados guardados, rebobinar y cámara lenta se bloquean (los atajos con Select dejan de funcionar). En ARMSX2 se activa dentro de ARMSX2.</string>
+    <string name="ach_on">Logros activados</string>
+    <string name="ach_not_yet">Aún no configurado: Aplicar de nuevo</string>
+    <string name="ach_inside">%1$s guarda la sesión cifrada: inicia sesión dentro de %1$s</string>
+    <string name="ach_failed">No se pudo configurar: %1$s</string>
+    <string name="ach_signing_in">Iniciando sesión…</string>
+    <string name="ach_applying">Activando los logros…</string>
+    <string name="ach_signing_out">Cerrando sesión en todos…</string>
 </resources>

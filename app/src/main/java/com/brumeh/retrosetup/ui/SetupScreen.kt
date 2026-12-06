@@ -260,6 +260,8 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit) {
                 OutlinedButton(onClick = { onOpen(Screen.FOLDERS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_folders)) }
                 OutlinedButton(onClick = { onOpen(Screen.SHADERS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_shaders)) }
                 OutlinedButton(onClick = { onOpen(Screen.LOOKS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.step_looks)) }
+                // Optional: a sign-in cannot be part of the automatic setup.
+                OutlinedButton(onClick = { onOpen(Screen.ACHIEVEMENTS) }, enabled = idle, modifier = Modifier.focusRing()) { Text(stringResource(R.string.picked_achievements)) }
             }
         }
     }

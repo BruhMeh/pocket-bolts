@@ -375,4 +375,24 @@
     <string name="emufile_not_installed">Encontrado. Instale o %1$s antes.</string>
     <string name="emufile_missing">Não encontrado. Coloque o arquivo em Download e procure de novo.</string>
     <string name="emufile_fw_steps">O %1$s instala sozinho: na configuração inicial ou nos ajustes, escolha Instalar firmware e selecione %2$s</string>
+    <string name="nav_achievements">Conquistas</string>
+    <string name="picked_achievements">RetroAchievements (opcional)</string>
+    <string name="ach_intro">Entre no RetroAchievements uma vez: as conquistas ligam no RetroArch e em todo emulador que aceita seu login.</string>
+    <string name="ach_sign_in_intro">Sua senha vai para o RetroAchievements uma vez e não fica guardada: o app guarda só o token de login que recebe de volta.</string>
+    <string name="ach_user">Usuário</string>
+    <string name="ach_password">Senha</string>
+    <string name="ach_sign_in">Entrar</string>
+    <string name="ach_signed_in">Conectado como %1$s · %2$d pontos</string>
+    <string name="ach_apply_again">Aplicar de novo</string>
+    <string name="ach_sign_out">Sair</string>
+    <string name="ach_expired">Seu login venceu (um ano sem uso ou mudou em outro lugar). Entre de novo.</string>
+    <string name="ach_hardcore">Modo hardcore</string>
+    <string name="ach_hardcore_detail">As conquistas valem o dobro, mas save state, rewind e câmera lenta ficam bloqueados (os atalhos com Select param). No ARMSX2 o modo é ligado dentro do ARMSX2.</string>
+    <string name="ach_on">Conquistas ligadas</string>
+    <string name="ach_not_yet">Ainda não configurado: Aplicar de novo</string>
+    <string name="ach_inside">O %1$s guarda o login criptografado: entre na conta dentro do %1$s</string>
+    <string name="ach_failed">Não foi possível configurar: %1$s</string>
+    <string name="ach_signing_in">Entrando…</string>
+    <string name="ach_applying">Ligando as conquistas…</string>
+    <string name="ach_signing_out">Saindo em todos os emuladores…</string>
 </resources>

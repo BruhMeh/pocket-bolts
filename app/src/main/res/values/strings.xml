@@ -377,4 +377,24 @@
     <string name="emufile_not_installed">Found. Install %1$s first.</string>
     <string name="emufile_missing">Not found. Put the file in Download and look again.</string>
     <string name="emufile_fw_steps">%1$s installs it itself: in its setup or settings, pick Install firmware and choose %2$s</string>
+    <string name="nav_achievements">Achievements</string>
+    <string name="picked_achievements">RetroAchievements (optional)</string>
+    <string name="ach_intro">Sign in to RetroAchievements once: achievements turn on in RetroArch and in every emulator that can take your sign-in.</string>
+    <string name="ach_sign_in_intro">Your password goes to RetroAchievements once and is not kept: the app keeps only the sign-in token it gets back.</string>
+    <string name="ach_user">User name</string>
+    <string name="ach_password">Password</string>
+    <string name="ach_sign_in">Sign in</string>
+    <string name="ach_signed_in">Signed in as %1$s · %2$d points</string>
+    <string name="ach_apply_again">Apply again</string>
+    <string name="ach_sign_out">Sign out</string>
+    <string name="ach_expired">Your sign-in expired (a year unused or changed elsewhere). Sign in again.</string>
+    <string name="ach_hardcore">Hardcore mode</string>
+    <string name="ach_hardcore_detail">Achievements count double, but save states, rewind and slow motion are blocked (the Select shortcuts stop working). ARMSX2 is switched inside ARMSX2.</string>
+    <string name="ach_on">Achievements on</string>
+    <string name="ach_not_yet">Not set yet: Apply again</string>
+    <string name="ach_inside">%1$s keeps your sign-in encrypted: sign in inside %1$s</string>
+    <string name="ach_failed">Could not set: %1$s</string>
+    <string name="ach_signing_in">Signing in…</string>
+    <string name="ach_applying">Turning achievements on…</string>
+    <string name="ach_signing_out">Signing out everywhere…</string>
 </resources>

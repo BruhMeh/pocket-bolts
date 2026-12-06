@@ -23,7 +23,7 @@ import com.brumeh.retrosetup.ui.SetupScreen
 import com.brumeh.retrosetup.ui.SetupViewModel
 import com.brumeh.retrosetup.ui.theme.RetroSetupTheme
 
-enum class Screen { SETUP, EMULATORS, FOLDERS, CONTROLS, SHADERS, BIOS, LOOKS, BACKUP, ABOUT }
+enum class Screen { SETUP, EMULATORS, FOLDERS, CONTROLS, SHADERS, BIOS, ACHIEVEMENTS, LOOKS, BACKUP, ABOUT }
 
 class MainActivity : ComponentActivity() {
     private val setup: SetupViewModel by viewModels()
@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
     private val extras: com.brumeh.retrosetup.ui.ExtrasViewModel by viewModels()
     private val backup: com.brumeh.retrosetup.backup.BackupViewModel by viewModels()
     private val organizer: com.brumeh.retrosetup.folders.OrganizerViewModel by viewModels()
+    private val achievements: com.brumeh.retrosetup.achievements.AchievementsViewModel by viewModels()
     private val emulators: com.brumeh.retrosetup.emulators.EmulatorsViewModel by viewModels()
     private var screen by mutableStateOf(Screen.SETUP)
 
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
             Screen.CONTROLS -> ControlsScreen(controls)
             Screen.SHADERS -> com.brumeh.retrosetup.ui.ShadersScreen(extras)
             Screen.BIOS -> com.brumeh.retrosetup.ui.BiosScreen(extras)
+            Screen.ACHIEVEMENTS -> com.brumeh.retrosetup.achievements.AchievementsScreen(achievements)
             Screen.LOOKS -> com.brumeh.retrosetup.ui.LooksScreen(extras)
             Screen.BACKUP -> com.brumeh.retrosetup.backup.BackupScreen(backup)
             Screen.ABOUT -> com.brumeh.retrosetup.ui.AboutScreen()
