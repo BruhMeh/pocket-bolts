@@ -89,15 +89,21 @@ class Screen(private val service: SetupAutomation) {
             .flatMap { walk(it) }.firstOrNull { n -> label(n)?.let(test) ?: false }
 
     /** Scrolls the view whose id ends with [container] until [text] shows in it. */
-    suspend fun findInScrolling(container: String, text: String, tries: Int = 50): AccessibilityNodeInfo? {
+    suspend fun findInScrolling(container: String, text: String, tries: Int = 80): AccessibilityNodeInfo? {
+        // Down to the end, then back up: the picker may reopen a folder where it was last scrolled.
+        var action = AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
         repeat(tries) {
             findIn(container, text)?.let { return it }
-            val list = all().firstOrNull { it.viewIdResourceName?.endsWith(container) == true } ?: return null
+            // Gone for a moment while the picker changes folder (slow devices): wait for it.
+            val list = all().firstOrNull { it.viewIdResourceName?.endsWith(container) == true } ?: run { delay(400); return@repeat }
             // The list itself, else whatever scrolls around it (the picker nests it).
             var scroller: AccessibilityNodeInfo? = list
             while (scroller != null && !scroller.isScrollable) scroller = scroller.parent
-            val moved = (scroller ?: all().firstOrNull { it.isScrollable })?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
-            if (!moved) return findIn(container, text)
+            val moved = (scroller ?: all().firstOrNull { it.isScrollable })?.performAction(action) ?: false
+            if (!moved) {
+                if (action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) return findIn(container, text)
+                action = AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+            }
             delay(400)
         }
         return findIn(container, text)

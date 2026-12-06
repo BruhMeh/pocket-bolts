@@ -160,7 +160,10 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
         var biosDone = false
         var gamesDone = false
         var driverDone = false
-        repeat(40) {
+        // Seconds in a row with no page we know: the setup is gone (a page changing, a driver
+        // installing, a slow device, all show nothing for a moment).
+        var idle = 0
+        repeat(80) {
             delay(900)
             // An error dialog (a folder or file it could not use): stop, the user takes over.
             screen.findWhere { l -> BIOS_ERRORS.any { l.startsWith(it) } }?.let { screen.click("OK"); throw GuidedSetupStopped("no usable BIOS in $bios") }
@@ -229,8 +232,9 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
                     screen.click("Next")
                 }
                 screen.has("Next") -> screen.click("Next")
-                else -> return
+                else -> if (++idle >= 6) return else return@repeat
             }
+            idle = 0
         }
         throw GuidedSetupStopped("setup did not finish")
     }
