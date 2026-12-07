@@ -301,6 +301,17 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
             val fw = ui.ps3.takeIf { e == Standalone.ARMSX3 && version != null }
             LaunchedEffect(fw != null, idle) { if (fw != null && idle) vm.checkPs3() }
             val fwBlocks = fw != null && !fw.found && (!fw.wanted || fw.noSpace)
+            // When the firmware download ends its button goes away: focus goes to the next step, "Set it up for me".
+            val guided = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+            var fetching by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            LaunchedEffect(fw?.downloading == true) {
+                if (fw?.downloading == true) fetching = true
+                else if (fetching) {
+                    fetching = false
+                    androidx.compose.runtime.withFrameNanos { }
+                    runCatching { guided.requestFocus() }
+                }
+            }
             if (fw != null) Ps3FirmwareRows(fw, ui, idle, vm)
             // Above the buttons: a disabled button takes no D-pad focus, so its reason must be in view.
             if (version != null && e in EmulatorsViewModel.GUIDED && !ui.hasShell) Text(stringResource(R.string.emu_needs_access), color = com.brumeh.retrosetup.ui.theme.WarnColor)
@@ -323,7 +334,7 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                         AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) firstMod else Modifier).weight(1f).fillMaxRowHeight(), primary = src.betaPage == null, enabled = idle)
                     }
                 }
-                if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle && ui.hasShell && !fwBlocks)
+                if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.focusRequester(guided).weight(1f).fillMaxRowHeight(), enabled = idle && ui.hasShell && !fwBlocks)
                 if (version != null) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
             }
             }
