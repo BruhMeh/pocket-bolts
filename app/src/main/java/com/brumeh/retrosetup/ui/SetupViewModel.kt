@@ -152,7 +152,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     fun applyProfile() = run(str(R.string.busy_applying_profile)) { applyProfileNow() }
 
     private suspend fun applyProfileNow() {
-        retroArch.applyConfig(BaseProfile.settings)
+        retroArch.applyConfig(BaseProfile.forTier(tier))
+        retroArch.writeOverrides(com.brumeh.retrosetup.retroarch.CoreTuning.files(cores, tier))
         prefs.edit().putBoolean(KEY_PROFILE, true).apply()
     }
 
@@ -222,7 +223,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                 str(R.string.picks_menu, menu, str(aspect).lowercase())
             },
             // Emulators a system keeps as its default because they were already installed.
-            com.brumeh.retrosetup.emulators.Standalone.kept(tier, { s -> prefs.getString("preferred_$s", null) }) { e -> emulators.version(e) != null }
+            com.brumeh.retrosetup.emulators.Standalone.kept(tier.standalone, { s -> prefs.getString("preferred_$s", null) }) { e -> emulators.version(e) != null }
                 .takeIf { it.isNotEmpty() }
                 ?.joinToString(", ") { (g, e) -> str(R.string.picks_kept_item, e.label, g.joinToString(" / ") { id -> Catalog.systems.firstOrNull { it.id == id }?.name ?: com.brumeh.retrosetup.emulators.Standalone.SYSTEM_NAMES[id] ?: id }) }
                 ?.let { str(R.string.picks_kept, it) },
@@ -233,6 +234,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun restoreConfig() = run(str(R.string.busy_restoring)) {
         retroArch.restoreConfig()
+        retroArch.removeOverrides(com.brumeh.retrosetup.retroarch.CoreTuning.files(cores, tier).keys)
         // The folders and controls lived in that config: their steps are open again.
         prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
     }
@@ -280,4 +282,5 @@ fun tierLabel(t: com.brumeh.retrosetup.retroarch.Tier) = when (t) {
     com.brumeh.retrosetup.retroarch.Tier.LOW -> R.string.tier_low
     com.brumeh.retrosetup.retroarch.Tier.MID -> R.string.tier_mid
     com.brumeh.retrosetup.retroarch.Tier.HIGH -> R.string.tier_high
+    com.brumeh.retrosetup.retroarch.Tier.MAX -> R.string.tier_max
 }

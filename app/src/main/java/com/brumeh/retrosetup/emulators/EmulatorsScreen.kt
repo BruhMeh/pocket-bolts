@@ -348,31 +348,31 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
             Text(steps, style = MaterialTheme.typography.bodyMedium)
             val recRes = when (e) {
                 Standalone.ARMSX1 -> when (vm.tier) {
-                    Tier.HIGH -> R.string.emu_armsx1_rec_high
+                    Tier.HIGH, Tier.MAX -> R.string.emu_armsx1_rec_high
                     Tier.MID -> R.string.emu_armsx1_rec_mid
                     Tier.LOW -> R.string.emu_armsx1_rec_low
                 }
-                Standalone.ARMSX2 -> if (vm.tier == Tier.HIGH) R.string.emu_armsx2_rec_high else R.string.emu_armsx2_rec_default
-                Standalone.DOLPHIN -> if (vm.tier == Tier.HIGH) R.string.emu_dolphin_rec_high else R.string.emu_dolphin_rec_default
+                Standalone.ARMSX2 -> if (vm.tier >= Tier.HIGH) R.string.emu_armsx2_rec_high else R.string.emu_armsx2_rec_default
+                Standalone.DOLPHIN -> if (vm.tier >= Tier.HIGH) R.string.emu_dolphin_rec_high else R.string.emu_dolphin_rec_default
                 Standalone.WATERMELONDS -> when (vm.tier) {
-                    Tier.HIGH -> R.string.emu_watermelon_rec_high
+                    Tier.HIGH, Tier.MAX -> R.string.emu_watermelon_rec_high
                     Tier.MID -> R.string.emu_watermelon_rec_mid
                     Tier.LOW -> R.string.emu_watermelon_rec_low
                 }
                 Standalone.AZAHAR -> when (vm.tier) {
-                    Tier.HIGH -> R.string.emu_azahar_rec_high
+                    Tier.HIGH, Tier.MAX -> R.string.emu_azahar_rec_high
                     Tier.MID -> R.string.emu_azahar_rec_mid
                     Tier.LOW -> R.string.emu_azahar_rec_low
                 }
                 Standalone.CEMU -> R.string.emu_cemu_rec
                 Standalone.ARMSX3 -> R.string.emu_armsx3_rec
                 Standalone.PPSSPP -> when (vm.tier) {
-                    Tier.HIGH -> R.string.emu_ppsspp_rec_high
+                    Tier.HIGH, Tier.MAX -> R.string.emu_ppsspp_rec_high
                     Tier.MID -> R.string.emu_ppsspp_rec_mid
                     Tier.LOW -> R.string.emu_ppsspp_rec_low
                 }
                 Standalone.EDEN -> when (vm.tier) {
-                    Tier.HIGH -> R.string.emu_eden_rec_high
+                    Tier.HIGH, Tier.MAX -> R.string.emu_eden_rec_high
                     Tier.MID -> R.string.emu_eden_rec_mid
                     Tier.LOW -> R.string.emu_eden_rec_low
                 }

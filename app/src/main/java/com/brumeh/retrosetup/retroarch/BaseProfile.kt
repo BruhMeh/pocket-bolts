@@ -2,17 +2,20 @@ package com.brumeh.retrosetup.retroarch
 
 /**
  * The common RetroArch setup (from retro_arch_common_auto_config.sh). Hotkeys come with the
- * controller mapping (PadMapping.hotkeys), since their binds depend on the pad.
+ * controller mapping (PadMapping.hotkeys), since their binds depend on the pad. Run-ahead and
+ * rewind are off here: each known core turns them on in its own override ([CoreTuning]), so a core
+ * this app does not know never pays for them.
  */
 object BaseProfile {
     val settings = linkedMapOf(
         "video_driver" to "vulkan",
         "video_scale_integer" to "true",
-        "run_ahead_enabled" to "true",
+        "run_ahead_enabled" to "false",
         "run_ahead_frames" to "1",
         "run_ahead_secondary_instance" to "false",
-        "rewind_enable" to "true",
-        "rewind_granularity" to "15",
+        "rewind_enable" to "false",
+        // Android's default; stronger chips take less delay without crackle.
+        "audio_latency" to "128",
         "audio_rewind_mute" to "true",
         "input_overlay_enable" to "false",
         "sort_savefiles_by_content_enable" to "true",
@@ -31,4 +34,6 @@ object BaseProfile {
         "enable_device_vibration" to "true",
         "menu_driver" to "ozone",
     )
+
+    fun forTier(tier: Tier): Map<String, String> = settings + ("audio_latency" to listOf("128", "96", "64", "64")[tier.ordinal])
 }
