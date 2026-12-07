@@ -4,6 +4,8 @@
 
     <!-- Downloads RetroArch, cores and Shizuku from their official sources. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Ends RetroArch in the background before retroarch.cfg is edited without a shell. -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <!-- Install cover over RetroArch while cores sideload (granted through the shell). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Installs Shizuku through the system installer when there is no root. -->

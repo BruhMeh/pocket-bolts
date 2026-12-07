@@ -302,7 +302,11 @@ fun HintBar(text: String, modifier: Modifier = Modifier) {
 }
 
 /** What an action needs at the moment it runs. FILES: all-files access, or a shell to grant it. */
-enum class Need { SHELL, FILES, RETROARCH }
+/**
+ * What an action needs at the moment it runs. FILES: all-files access, or a shell to grant it.
+ * RA_CFG: RetroArch's retroarch.cfg, through the shell or the folder grant.
+ */
+enum class Need { SHELL, FILES, RA_CFG, RETROARCH }
 
 /**
  * Why an action that needs [needs] cannot run now, or null: the first missing one in the order
@@ -316,11 +320,14 @@ fun missing(vararg needs: Need): String? {
     val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val resumed = lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     val wantsRa = Need.RETROARCH in needs
+    val granted by app.retroArch.folder.granted.collectAsStateWithLifecycle()
+    // A grant can be revoked in Android's settings while the app is away.
+    LaunchedEffect(resumed) { if (resumed) app.retroArch.folder.refresh() }
     var raOpened by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(status.hasShell, resumed) {
+    LaunchedEffect(status.hasShell, granted, resumed) {
         if (!wantsRa || !resumed) return@LaunchedEffect
-        // Only a shell can see RetroArch's config; unknown is not a reason to block.
-        raOpened = if (!status.hasShell) null else try {
+        // Only a shell or the folder grant can see RetroArch's config; unknown is not a reason to block.
+        raOpened = if (!status.hasShell && !granted) null else try {
             app.retroArch.probe().firstRunDone
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -331,8 +338,33 @@ fun missing(vararg needs: Need): String? {
     val files = remember(status, resumed) { android.os.Environment.isExternalStorageManager() }
     return when {
         Need.SHELL in needs && !status.hasShell -> stringResource(com.brumeh.retrosetup.R.string.emu_needs_access)
+        Need.RA_CFG in needs && !status.hasShell && !granted -> stringResource(com.brumeh.retrosetup.R.string.emu_needs_access)
         Need.FILES in needs && !files && !status.hasShell -> stringResource(com.brumeh.retrosetup.R.string.emu_needs_access)
         wantsRa && raOpened == false -> stringResource(com.brumeh.retrosetup.R.string.folders_needs_ra)
         else -> null
     }
+}
+
+/**
+ * The gate for an action that needs [needs]: the reason in amber, as [missing] gives it, and when
+ * the action only lacks retroarch.cfg (no shell, no folder grant) the offer to allow RetroArch's
+ * folder instead of starting Shizuku. True while the action must stay disabled.
+ */
+@Composable
+fun gated(vararg needs: Need): Boolean {
+    val reason = missing(*needs) ?: return false
+    androidx.compose.material3.Text(reason, color = com.brumeh.retrosetup.ui.theme.WarnColor)
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.retrosetup.RetroSetupApp
+    val status by app.shell.status.collectAsStateWithLifecycle()
+    val granted by app.retroArch.folder.granted.collectAsStateWithLifecycle()
+    if (Need.RA_CFG in needs && Need.SHELL !in needs && !status.hasShell && !granted) {
+        var wrong by remember { mutableStateOf(false) }
+        val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { tree ->
+            // Cancelled, or the picker would not allow the folder: the Shizuku reason stays.
+            if (tree != null) wrong = !app.retroArch.folder.take(tree)
+        }
+        AppButton(stringResource(com.brumeh.retrosetup.R.string.ra_folder_allow), { pick.launch(com.brumeh.retrosetup.retroarch.RaFolder.initialUri()) })
+        if (wrong) ErrorNote(com.brumeh.retrosetup.Failure(com.brumeh.retrosetup.R.string.ra_folder_wrong, com.brumeh.retrosetup.R.string.ra_folder_wrong_hint))
+    }
+    return true
 }

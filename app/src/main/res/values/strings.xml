@@ -475,4 +475,7 @@
     <string name="err_timeout_hint">Try again. If it happens again, restart Shizuku in Setup.</string>
     <string name="err_other">That didn\'t work.</string>
     <string name="err_other_hint">Try again. If it keeps failing, share a report from About.</string>
+    <string name="ra_folder_allow">Allow access to RetroArch\'s folder</string>
+    <string name="ra_folder_wrong">That isn\'t RetroArch\'s folder.</string>
+    <string name="ra_folder_wrong_hint">Pick Android › data › com.retroarch.aarch64 › files, or start Shizuku in Setup (first row).</string>
 </resources>

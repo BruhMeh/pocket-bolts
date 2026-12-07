@@ -67,13 +67,12 @@ fun BackupScreen(vm: BackupViewModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (ui.signIns) Text(stringResource(R.string.backup_signins_warning), color = WarnColor)
-                        val saveBlocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL, com.brumeh.retrosetup.ui.Need.RETROARCH)
-                        saveBlocked?.let { Text(it, color = WarnColor) }
+                        val saveBlocked = com.brumeh.retrosetup.ui.gated(com.brumeh.retrosetup.ui.Need.RA_CFG, com.brumeh.retrosetup.ui.Need.FILES, com.brumeh.retrosetup.ui.Need.RETROARCH)
                         if (ui.inSave) Status(ui)
                         Button(
                             onClick = { save.launch("PocketBolts-${Backup.thisDeviceName(context).replace(' ', '-')}-${LocalDate.now()}.zip") },
-                            enabled = idle && saveBlocked == null,
-                            modifier = Modifier.focusRing().keepsFocus(idle && saveBlocked == null),
+                            enabled = idle && !saveBlocked,
+                            modifier = Modifier.focusRing().keepsFocus(idle && !saveBlocked),
                         ) { Text(stringResource(R.string.backup_save_file)) }
                     }
                     Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
