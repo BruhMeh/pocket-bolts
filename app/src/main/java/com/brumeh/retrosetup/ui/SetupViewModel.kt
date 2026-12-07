@@ -92,6 +92,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() {
+        // Filters written by an older plan (Retro Crisis on Beetle PSX HW) are open again, so the next setup rewrites them.
+        if (prefs.getBoolean("shaders_applied", false) && prefs.getInt(com.brumeh.retrosetup.shaders.ShaderPlan.KEY_PLAN, 1) < com.brumeh.retrosetup.shaders.ShaderPlan.PLAN) {
+            prefs.edit().putBoolean("shaders_applied", false).apply()
+        }
         // Set up before the picks existed: that setup used today's picks.
         if (prefs.getString(KEY_PICKS, null) == null && prefs.getBoolean(KEY_PROFILE, false)) prefs.edit().putString(KEY_PICKS, signature(systemPicks())).apply()
         viewModelScope.launch {

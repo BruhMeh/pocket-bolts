@@ -133,7 +133,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         onProgress(getApplication<Application>().getString(R.string.progress_writing_presets), null)
         val u = _ui.value
         installer.apply(u.choice, tier)
-        prefs.edit().putString(KEY_STYLE, u.style.name).putBoolean(KEY_SHADERS, true).apply {
+        prefs.edit().putString(KEY_STYLE, u.style.name).putBoolean(KEY_SHADERS, true).putInt(com.brumeh.retrosetup.shaders.ShaderPlan.KEY_PLAN, com.brumeh.retrosetup.shaders.ShaderPlan.PLAN).apply {
             u.choice.forEach { (id, o) -> putString("shader_$id", o.id) }
         }.apply()
         _ui.update { it.copy(packsInstalled = true, shadersApplied = true) }

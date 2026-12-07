@@ -80,4 +80,12 @@ object CoreTuning {
     val coreKeys: Map<String, Map<String, String>> = mapOf(
         "flycast" to mapOf("video_driver" to "gl"),
     )
+
+    /**
+     * Cores that render on the GPU (by default, with upscaling): heavy multi-pass filters sized from
+     * the core's frame are not paired with them (ShaderPlan.forCore).
+     */
+    val hwRendered: Set<String> = setOf(
+        "mednafen_psx_hw", "swanstation", "mupen64plus_next_gles3", "parallel_n64", "flycast", "ppsspp", "melondsds",
+    )
 }

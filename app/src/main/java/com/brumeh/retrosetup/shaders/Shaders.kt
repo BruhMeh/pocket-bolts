@@ -114,7 +114,7 @@ object ShaderPlan {
         // Every installed core of the system gets it: a frontend may launch any of them.
         for (system in Catalog.systems) for (core in system.cores(tier)) {
             val dir = core.configDir
-            val preset = choice[system.id]?.preset
+            val preset = forCore(core.lib, choice[system.id]?.preset)
             corePresets.putIfAbsent("$dir/$dir.slangp", preset)
             dirPresets["$dir/${system.id}.slangp"] = preset
         }
@@ -127,6 +127,27 @@ object ShaderPlan {
     }
 
     private const val NEAREST = "shaders_slang/nearest.slangp"
+
+    /**
+     * The preset [lib] actually gets for [preset]. Retro Crisis GDV-NTSC runs 18 passes, most of them
+     * sized from the core's frame and several in float buffers widened 4x by the NTSC pass. A core
+     * that renders on the GPU hands it a larger frame that also changes size, and Beetle PSX HW on
+     * a 1440p screen asked the GPU for 9.4 GB in 5 s and got RetroArch killed. Those cores get the
+     * one-pass CRT, sized to the screen, instead.
+     */
+    fun forCore(lib: String, preset: String?): String? =
+        if (preset != null && preset.startsWith(RC_DIR) && lib in com.brumeh.retrosetup.retroarch.CoreTuning.hwRendered) LIGHT_CRT else preset
+
+    /**
+     * Raised when the presets this plan writes change for the same choices: filters written by an
+     * older plan are applied again (2: no Retro Crisis on GPU-rendered cores).
+     */
+    const val PLAN = 2
+    const val KEY_PLAN = "shader_plan"
+
+    /** The light CRT that stands in for Retro Crisis on GPU-rendered cores. */
+    const val LIGHT_CRT = "shaders_slang/crt/zfast-crt.slangp"
+    private const val RC_DIR = "shaders_slang/retro crisis/"
 
     /** A preset that only points at another one, marked as ours. */
     fun referencePreset(target: String) = "#reference \"$ROOT/$target\"\n$MARK\n"

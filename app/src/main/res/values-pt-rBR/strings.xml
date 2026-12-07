@@ -675,4 +675,5 @@
     <string name="ach_armsx2_shared">A conta fica na pasta compartilhada do ARMSX2, onde apps com acesso aos arquivos podem lê-la.</string>
     <string name="ach_privacy">Fica neste aparelho: seu nome de usuário, e o token de login e a chave da Web API, criptografados. O token também vai para as configurações de cada emulador, como faria o login feito nele. Vai para o RetroAchievements: o login e os pedidos de listas de jogos e do seu progresso. Os arquivos de jogo são verificados no aparelho; nada deles é enviado.</string>
     <string name="picked_standalone">Próximo: configurar o %1$s</string>
+    <string name="shaders_hw_note">Os cores de PlayStation, N64 e Dreamcast que desenham na GPU usam o CRT leve: o Retro Crisis precisa de mais memória de vídeo do que eles deixam.</string>
 </resources>

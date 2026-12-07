@@ -39,8 +39,24 @@ class ShaderPlanTest {
         assertTrue(files["Genesis Plus GX/Genesis Plus GX.slangp"]!!.contains("Mega Drive"))
         assertEquals("shaders_slang/nearest.slangp", files["Genesis Plus GX/gamegear.slangp"])
         assertTrue(files["Genesis Plus GX/mastersystem.slangp"]!!.contains("Master System"))
-        // Every installed PS1 core gets the PS1 filter, whichever a frontend launches.
-        for (dir in listOf("Beetle PSX HW", "PCSX-ReARMed", "Beetle PSX", "SwanStation")) assertEquals(files["Beetle PSX HW/psx.slangp"], files["$dir/psx.slangp"])
+        // Every installed PS1 core gets a PS1 filter, whichever a frontend launches.
+        for (dir in listOf("Beetle PSX HW", "PCSX-ReARMed", "Beetle PSX", "SwanStation")) assertTrue(files["$dir/psx.slangp"] != null)
+    }
+
+    @Test fun gpuRenderedCoresNeverGetRetroCrisis() {
+        val choice = Catalog.systems.associate { it.id to ShaderPlan.pick(ShaderStyle.BEST, it, Tier.HIGH, 1440) }
+        val files = ShaderPlan.files(choice, Tier.HIGH)
+        // Pocket S, PS1: Beetle PSX HW with the 1440p GDV preset asked for 9.4 GB; software cores keep it.
+        assertEquals(ShaderPlan.LIGHT_CRT, files["Beetle PSX HW/Beetle PSX HW.slangp"])
+        assertEquals(ShaderPlan.LIGHT_CRT, files["Beetle PSX HW/psx.slangp"])
+        assertEquals(ShaderPlan.LIGHT_CRT, files["SwanStation/psx.slangp"])
+        assertEquals("shaders_slang/retro crisis/1440p Flat/RC GDV-NTSC - PlayStation - Clean.slangp", files["PCSX-ReARMed/psx.slangp"])
+        // N64 and Dreamcast cores render on the GPU too.
+        for (dir in listOf("Mupen64Plus-Next", "ParaLLEl N64", "Flycast")) {
+            files.filterKeys { it.startsWith("$dir/") }.values.forEach { assertTrue("$dir $it", it == null || "retro crisis" !in it) }
+        }
+        // A light filter stays as chosen.
+        assertEquals("shaders_slang/crt/crt-geom.slangp", ShaderPlan.forCore("mednafen_psx_hw", "shaders_slang/crt/crt-geom.slangp"))
     }
 
     @Test fun referencePresetIsMarked() {
