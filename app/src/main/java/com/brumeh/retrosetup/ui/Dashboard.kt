@@ -94,14 +94,20 @@ fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit,
             focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)
         } else if (expanded) runCatching { requesters.getValue(selected).requestFocus() }
     }
+    // The rail fits its height: 42 dp items, shrinking to 36 dp (padding 12 → 8 dp) on short screens
+    // so the last section is never cut at rest; under that it scrolls.
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxHeight()) {
+    val gaps = 2.dp * (SECTIONS.size - 1)
+    val pad = if ((maxHeight - 24.dp - gaps) / SECTIONS.size >= 42.dp) 12.dp else 8.dp
+    val item = ((maxHeight - pad * 2 - gaps) / SECTIONS.size).coerceIn(36.dp, 42.dp)
     Column(
-        modifier.fillMaxHeight().width(width)
+        Modifier.fillMaxHeight().width(width)
             .background(if (expanded) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent)
             // Only a D-pad move enters the rail (onto the open section); the window's first focus
             // goes to the page instead, so the rail does not open by itself.
             .focusProperties { enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Left) requesters.getValue(selected) else androidx.compose.ui.focus.FocusRequester.Cancel } }
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 12.dp),
+            .padding(horizontal = 8.dp, vertical = pad),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         SECTIONS.forEach { (screen, label) ->
@@ -112,7 +118,7 @@ fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit,
                     .focusRing(12, inset = true)
                     .focusRequester(requesters.getValue(screen))
                     .fillMaxWidth()
-                    .height(42.dp)
+                    .height(item)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent)
                     // The ring alone marks focus: a violet focus fill would hide violet text.
@@ -134,6 +140,7 @@ fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit,
                 }
             }
         }
+    }
     }
 }
 
