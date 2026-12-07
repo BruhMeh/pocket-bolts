@@ -211,3 +211,85 @@ class WatermelonGuide(private val context: Context, private val screen: Screen, 
         delay(1_000)
     }
 }
+
+/** SeedlessDS: "Add folder" in its library bar, then the system picker. English-only texts. */
+class SeedlessGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(games: String) {
+        launch(context, "com.seedlessds.app")
+        val add = screen.wait(20_000) { screen.find("Add folder") } ?: throw GuidedSetupStopped("no 'Add folder' in SeedlessDS")
+        onStep("games")
+        screen.click(add)
+        picker.pick(games)
+        delay(1_000)
+    }
+}
+
+/** hakuX's welcome: Choose Games Folder (system picker), then Finish. English-only texts. */
+class HakuxGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(games: String) {
+        launch(context, "com.rfandango.haku_x")
+        val choose = screen.wait(20_000) { screen.find("Choose Games Folder") } ?: throw GuidedSetupStopped("hakuX's welcome did not show (already set up?)")
+        onStep("games")
+        screen.click(choose)
+        picker.pick(games)
+        screen.wait(8_000) { screen.find("Finish") }?.let(screen::click) ?: throw GuidedSetupStopped("no 'Finish' in hakuX")
+        delay(1_000)
+    }
+}
+
+/**
+ * XenDroid (all-files access granted by Bolts): its update notice closed, Set game folder, then
+ * its own browser, which opens where it was last: on its volume list (no "Up") the volume's row,
+ * else up or down folder by folder by the path it shows, then Use this folder. English-only texts.
+ */
+class XenDroidGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    suspend fun run(games: String) {
+        launch(context, "xendroid.compose")
+        val set = screen.wait(20_000) {
+            screen.find("No updates available")?.let { screen.click("OK"); null } ?: screen.find("Set game folder")
+        } ?: throw GuidedSetupStopped("XenDroid has a game folder already (or did not open)")
+        onStep("games")
+        screen.click(set)
+        val volume = java.io.File(games).let { f -> generateSequence(f) { it.parentFile }.firstOrNull { it.parent == "/storage" || it.path == INTERNAL } }
+            ?: throw GuidedSetupStopped("no volume for $games")
+        // Its volume list, or a folder (with Up).
+        screen.wait(10_000) { screen.find(volume.path) ?: screen.find("Up") } ?: throw GuidedSetupStopped("XenDroid's browser did not open")
+        repeat(40) {
+            // Its online update check can answer late, over the browser.
+            if (screen.find("No updates available") != null) {
+                screen.click("OK")
+                delay(800)
+                return@repeat
+            }
+            val here = if (screen.find("Up") == null) null else screen.findWhere { it.startsWith("/storage") }?.text?.toString()
+            trace("xendroid: at $here")
+            when {
+                // On the volume list only the row's Open button takes a click; neither the list nor
+                // Up on screen means it is between two folders: look again.
+                here == null -> screen.find(volume.path)?.let { row ->
+                    screen.click(screen.findInRow(row, "Open") ?: throw GuidedSetupStopped("no 'Open' in XenDroid"))
+                }
+                here == games -> {
+                    if (!screen.click("Use this folder")) throw GuidedSetupStopped("no 'Use this folder' in XenDroid")
+                    delay(1_500)
+                    return
+                }
+                games.startsWith("$here/") -> {
+                    val next = games.removePrefix("$here/").substringBefore('/')
+                    screen.click(screen.findScrolling(next, tries = 40) ?: throw GuidedSetupStopped("no folder '$next' in XenDroid"))
+                }
+                else -> screen.click(screen.find("Up")!!)
+            }
+            delay(1_200)
+        }
+        throw GuidedSetupStopped("could not reach $games in XenDroid")
+    }
+
+    private companion object {
+        const val INTERNAL = "/storage/emulated/0"
+    }
+}

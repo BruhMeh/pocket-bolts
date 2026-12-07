@@ -109,6 +109,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         when (e) {
             Standalone.ARMSX1, Standalone.ARMSX2 -> setup.prepareArmsx(e)
             Standalone.EDEN -> shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL, "pm grant ${e.pkg} android.permission.POST_NOTIFICATIONS")
+            Standalone.XENDROID -> shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
             Standalone.ARMSX3 -> shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
             // Granted up front so its wizard asks nothing; the user folder is the one its steps name.
             Standalone.AZAHAR -> shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL,
@@ -145,6 +146,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 Standalone.CEMU -> com.brumeh.retrosetup.automation.CemuGuide(app, screen, onStep).run(games)
                 Standalone.WATERMELONDS -> com.brumeh.retrosetup.automation.WatermelonGuide(app, screen, onStep).run(games)
+                Standalone.SEEDLESSDS -> com.brumeh.retrosetup.automation.SeedlessGuide(app, screen, onStep).run(games)
+                Standalone.HAKUX -> com.brumeh.retrosetup.automation.HakuxGuide(app, screen, onStep).run(games)
+                Standalone.XENDROID -> com.brumeh.retrosetup.automation.XenDroidGuide(app, screen, onStep).run(games)
                 Standalone.EDEN -> com.brumeh.retrosetup.automation.EdenGuide(app, screen, onStep)
                     .run(keys!!, switchFiles[com.brumeh.retrosetup.bios.EmuFileKind.SWITCH_FIRMWARE], games.takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } })
                 Standalone.DOLPHIN -> com.brumeh.retrosetup.automation.DolphinGuide(app, screen, onStep)
@@ -203,7 +207,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         private val ARMSX = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3)
 
         /** Emulators whose first setup [guidedSetup] can do. */
-        val GUIDED = ARMSX + Standalone.DOLPHIN + Standalone.AZAHAR + Standalone.CEMU + Standalone.EDEN + Standalone.WATERMELONDS
+        val GUIDED = ARMSX + Standalone.DOLPHIN + Standalone.AZAHAR + Standalone.CEMU + Standalone.EDEN +
+            Standalone.WATERMELONDS + Standalone.SEEDLESSDS + Standalone.HAKUX + Standalone.XENDROID
 
         /** Azahar's user folder, made when it is installed and named in its steps. */
         const val AZAHAR_USER = "/storage/emulated/0/Azahar"

@@ -78,6 +78,13 @@ class Screen(private val service: SetupAutomation) {
 
     fun has(text: String, prefix: Boolean = false) = find(text, prefix) != null
 
+    /** The node labelled [text] closest to [anchor]'s row (an "Open" button beside a folder name). */
+    fun findInRow(anchor: AccessibilityNodeInfo, text: String): AccessibilityNodeInfo? {
+        val y = android.graphics.Rect().also(anchor::getBoundsInScreen).centerY()
+        return all().filter { matches(it, text, false) }
+            .minByOrNull { n -> kotlin.math.abs(android.graphics.Rect().also(n::getBoundsInScreen).centerY() - y) }
+    }
+
     /** The first (or [last]) node of class [className]: an unlabelled icon button, say. */
     fun findClass(className: String, last: Boolean = false): AccessibilityNodeInfo? =
         all().filter { it.className?.toString() == className }.let { if (last) it.lastOrNull() else it.firstOrNull() }
