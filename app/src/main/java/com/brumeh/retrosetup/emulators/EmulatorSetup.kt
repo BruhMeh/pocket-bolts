@@ -91,9 +91,6 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                     rewriteShared(e, "${Dolphin.CONFIG}/GCPadNew.ini") { Ini.merge(it, mapOf("GCPad1" to Dolphin.gcPad(profile))) }
                 }
             }
-            Standalone.FLYCAST -> for ((file, values) in Flycast.recommended(tier)) {
-                rewriteShared(e, "${Flycast.CONFIG}/$file") { Ini.merge(it, values) }
-            }
             Standalone.WATERMELONDS -> rewriteAsRoot(e, "$data/${WatermelonDs.PREFS}") { WatermelonDs.apply(it, WatermelonDs.recommended(tier, dualScreen())) }
             Standalone.CEMU -> {
                 check(shell.exec(Privilege.SHELL, "[ -d ${Cemu.FILES}/controllerProfiles ]").ok) { "open ${e.label} once first" }
@@ -146,7 +143,6 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val files = "/storage/emulated/0/Android/data/${e.pkg}/files"
         when (e) {
             Standalone.DOLPHIN -> rewriteShared(e, "${Dolphin.CONFIG}/RetroAchievements.ini") { Ini.merge(it, RaConfig.dolphin(login, hardcore)) }
-            Standalone.FLYCAST -> rewriteShared(e, "${Flycast.CONFIG}/emu.cfg") { Ini.merge(it, RaConfig.flycast(login, hardcore)) }
             // Our prepared Custom folder when ARMSX2 uses it, else its internal one.
             // shortcut: a folder picked elsewhere is not found.
             Standalone.ARMSX2 -> {
@@ -260,6 +256,6 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val ALL_FILES = setOf(Standalone.AZAHAR, Standalone.ARMSX3, Standalone.XENDROID)
 
         /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
-        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.FLYCAST, Standalone.AZAHAR, Standalone.CEMU, Standalone.EDEN, Standalone.PPSSPP)
+        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.AZAHAR, Standalone.CEMU, Standalone.EDEN, Standalone.PPSSPP)
     }
 }

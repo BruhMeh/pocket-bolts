@@ -10,8 +10,8 @@ import org.junit.Test
 class StandaloneTest {
     @Test fun armsx1IsThePs1MainPick() {
         assertEquals(listOf(Standalone.ARMSX1, Standalone.DUCKSTATION), Standalone.forSystem("psx"))
-        assertEquals(listOf("psx", "ps2", "gc", "wii", "dreamcast", "nds", "n3ds", "wiiu", "switch", "psp", "ps3", "xbox", "xbox360"), Standalone.systems)
-        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("dreamcast"), listOf("nds"), listOf("n3ds"), listOf("wiiu"), listOf("switch"), listOf("psp"), listOf("ps3"), listOf("xbox"), listOf("xbox360")), Standalone.groups)
+        assertEquals(listOf("psx", "ps2", "gc", "wii", "nds", "n3ds", "wiiu", "switch", "psp", "ps3", "xbox", "xbox360"), Standalone.systems)
+        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("nds"), listOf("n3ds"), listOf("wiiu"), listOf("switch"), listOf("psp"), listOf("ps3"), listOf("xbox"), listOf("xbox360")), Standalone.groups)
     }
 
     @Test fun newestPpssppApkOnTheDownloadPage() {

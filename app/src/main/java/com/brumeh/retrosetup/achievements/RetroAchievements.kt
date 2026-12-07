@@ -84,16 +84,6 @@ object RaConfig {
         ),
     )
 
-    /** emu.cfg (booleans as yes/no). */
-    fun flycast(login: RaLogin?, hardcore: Boolean) = mapOf(
-        "achievements" to mapOf(
-            "Enabled" to if (login != null) "yes" else "no",
-            "UserName" to login?.user.orEmpty(),
-            "Token" to login?.token.orEmpty(),
-            "HardcoreMode" to if (hardcore) "yes" else "no",
-        ),
-    )
-
     /** ARMSX2's achievements.ini (its hardcore switch lives in private prefs: set inside ARMSX2). */
     fun armsx2(login: RaLogin?) = mapOf(
         "Achievements" to mapOf("Enabled" to (login != null).toString(), "Username" to login?.user.orEmpty(), "Token" to login?.token.orEmpty()),

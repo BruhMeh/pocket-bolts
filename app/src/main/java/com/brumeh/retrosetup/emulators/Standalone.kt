@@ -43,7 +43,6 @@ enum class Standalone(
     ARMSX2("ARMSX2", listOf("ps2"), "com.armsx2", Source.GitHub("ARMSX2/ARMSX2") { names -> Armsx2.pickAsset(names, Device.sdk, Device.armv82) }),
     // The lighter forks (MMJR, MMJR2) stopped in 2024: official Dolphin only.
     DOLPHIN("Dolphin", listOf("gc", "wii"), "org.dolphinemu.dolphinemu", Source.Feed(Dolphin.FEED, Dolphin::apkUrl)),
-    FLYCAST("Flycast", listOf("dreamcast"), "com.flycast.emulator", Source.GitHub("flyinghead/flycast") { names -> names.firstOrNull { it.endsWith(".apk", true) } }),
     // melonDS fork; DraStic itself is closed and Play-only, SeedlessDS is its open GPL rebuild.
     WATERMELONDS("WatermelonDS", listOf("nds"), "me.magnum.melondualds", Source.GitHub("SapphireRhodonite/WatermelonDS") { names -> names.firstOrNull { it.endsWith(".apk", true) } }),
     SEEDLESSDS("SeedlessDS", listOf("nds"), "com.seedlessds.app", Source.GitHub("SapphireRhodonite/SeedlessDS") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, light = true),

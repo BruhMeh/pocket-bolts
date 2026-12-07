@@ -23,7 +23,6 @@ class RetroAchievementsTest {
     @Test fun eachEmulatorGetsTokenNeverPassword() {
         assertEquals(mapOf("cheevos_enable" to "true", "cheevos_username" to "Bolt", "cheevos_token" to "tok", "cheevos_password" to "", "cheevos_hardcore_mode_enable" to "false"), RaConfig.retroArch(login, false))
         assertEquals("[Achievements]\nEnabled = True\nUsername = Bolt\nApiToken = tok\nHardcoreEnabled = False\n", Ini.merge("", RaConfig.dolphin(login, false)))
-        assertEquals("[achievements]\nEnabled = yes\nUserName = Bolt\nToken = tok\nHardcoreMode = yes\n", Ini.merge("", RaConfig.flycast(login, true)))
         assertEquals("[Achievements]\nAchievementsEnable = True\nAchievementsUserName = Bolt\nAchievementsChallengeMode = False\n", Ini.merge("", RaConfig.ppsspp(login, false)))
     }
 

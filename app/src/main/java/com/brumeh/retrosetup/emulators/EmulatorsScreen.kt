@@ -159,7 +159,6 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                 Standalone.ARMSX1 -> stringResource(R.string.emu_armsx1_steps, bios, games)
                 Standalone.DUCKSTATION -> stringResource(R.string.emu_duck_steps, bios, games)
                 Standalone.DOLPHIN -> stringResource(R.string.emu_dolphin_steps, ui.romsDir?.let { "$it/gc" } ?: games, ui.romsDir?.let { "$it/wii" } ?: games)
-                Standalone.FLYCAST -> stringResource(R.string.emu_flycast_steps, games)
                 Standalone.WATERMELONDS -> stringResource(R.string.emu_watermelon_steps, games)
                 Standalone.SEEDLESSDS -> stringResource(R.string.emu_seedless_steps, games)
                 Standalone.AZAHAR -> stringResource(R.string.emu_azahar_steps, games)
@@ -180,11 +179,6 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                 }
                 Standalone.ARMSX2 -> if (vm.tier == Tier.HIGH) R.string.emu_armsx2_rec_high else R.string.emu_armsx2_rec_default
                 Standalone.DOLPHIN -> if (vm.tier == Tier.HIGH) R.string.emu_dolphin_rec_high else R.string.emu_dolphin_rec_default
-                Standalone.FLYCAST -> when (vm.tier) {
-                    Tier.HIGH -> R.string.emu_flycast_rec_high
-                    Tier.MID -> R.string.emu_flycast_rec_mid
-                    Tier.LOW -> R.string.emu_flycast_rec_low
-                }
                 Standalone.WATERMELONDS -> when (vm.tier) {
                     Tier.HIGH -> R.string.emu_watermelon_rec_high
                     Tier.MID -> R.string.emu_watermelon_rec_mid

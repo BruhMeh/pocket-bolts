@@ -201,7 +201,7 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
         const val PROXY = "com.raofflineproxy"
         const val PROXY_REPO = "misantronic/RAOfflineProxy"
         /** They read the token from a file we can write. */
-        val TOKEN_APPS = listOf(Standalone.PPSSPP, Standalone.DOLPHIN, Standalone.FLYCAST, Standalone.ARMSX2)
+        val TOKEN_APPS = listOf(Standalone.PPSSPP, Standalone.DOLPHIN, Standalone.ARMSX2)
         /** They keep it encrypted (or in private prefs): the user signs in inside them. */
         val INSIDE_APPS = listOf(Standalone.DUCKSTATION, Standalone.ARMSX1, Standalone.SEEDLESSDS, Standalone.WATERMELONDS)
     }

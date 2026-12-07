@@ -312,10 +312,6 @@
     <string name="ui_backup_load">Cargar</string>
     <string name="ui_backup_load_detail">De un amigo o de otro dispositivo. Ves lo que contiene y eliges qué entra; tus archivos se conservan.</string>
     <string name="credit_fonts">Fuentes Chakra Petch e Inter, licencia SIL Open Font: sus autores</string>
-    <string name="emu_flycast_steps">En Flycast, toca Add Game Folder y elige la carpeta de Dreamcast (%1$s). Ejecuta los juegos sin BIOS; tu mando ya funciona.</string>
-    <string name="emu_flycast_rec_high">Vulkan, resolución 3x, controles táctiles ocultos</string>
-    <string name="emu_flycast_rec_mid">Vulkan, resolución 2x, controles táctiles ocultos</string>
-    <string name="emu_flycast_rec_low">Vulkan, resolución nativa, controles táctiles ocultos</string>
     <string name="emu_watermelon_steps">En WatermelonDS, toca Set ROM Directory y elige la carpeta de DS (%1$s). No necesita BIOS; tu mando ya funciona. En portátiles con dos pantallas, la de abajo va a la segunda pantalla.</string>
     <string name="emu_watermelon_rec_high">OpenGL, resolución 4x, controles táctiles ocultos</string>
     <string name="emu_watermelon_rec_mid">OpenGL, resolución 2x, controles táctiles ocultos</string>
