@@ -21,4 +21,10 @@ class DevicesTest {
         assertEquals(2, catalog.find(DeviceInfo("Pocket S", "PocketS", "AYANEO_PocketS", "x"))?.sticks)
         assertNull(catalog.find(DeviceInfo("Pixel", "panther", "panther", "x")))
     }
+
+    @Test fun settingsFileNamesTheKnownDeviceElseTheBuildValues() {
+        val pam = catalog.find(DeviceInfo("GT78_VN", "GT78-VN", "GT78-VN", "MP40AY2-1.0"))
+        assertEquals("AYANEO Pocket Air Mini", com.brumeh.retrosetup.backup.Backup.deviceName(pam, "ARBOR", "GT78_VN"))
+        assertEquals("ARBOR GT78_VN", com.brumeh.retrosetup.backup.Backup.deviceName(null, "ARBOR", "GT78_VN"))
+    }
 }
