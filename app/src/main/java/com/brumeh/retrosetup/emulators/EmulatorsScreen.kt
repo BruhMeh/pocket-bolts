@@ -1,6 +1,8 @@
 package com.brumeh.retrosetup.emulators
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -57,6 +59,9 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
     val system = systems.first()
     val emulators = Standalone.forSystem(system, vm.tier)
     val title = { g: List<String> -> g.joinToString(" / ") { id -> Catalog.systems.firstOrNull { it.id == id }?.name ?: Standalone.SYSTEM_NAMES[id] ?: id } }
+    val updatesTile = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    // Updating installs through the shell, as each card's Update does.
+    val updateGate = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL)
 
     // A on a system opens it and jumps to its main emulator's first button: pick, A, A installs.
     val firstAction = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
@@ -64,7 +69,10 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
     var jump by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     // Another system opened: the last emulator's "is set up" line stays with it.
     val shown = androidx.compose.runtime.remember { intArrayOf(open) }
-    LaunchedEffect(open) { if (open != shown[0]) { shown[0] = open; vm.clearDone() } }
+    LaunchedEffect(open) {
+        if (open != shown[0]) { shown[0] = open; vm.clearDone() }
+        if (open == UPDATES) vm.checkUpdates(EmulatorsViewModel.HOUR_MS)
+    }
     LaunchedEffect(open, jump) {
         if (jump) {
             androidx.compose.runtime.withFrameNanos { }
@@ -83,9 +91,26 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
             // D-pad Left from the emulators lands back on the open system.
             @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
             Column(
-                Modifier.focusProperties { enter = { tiles.getOrNull(open) ?: androidx.compose.ui.focus.FocusRequester.Default } },
+                Modifier.focusProperties { enter = { if (open == UPDATES) updatesTile else tiles.getOrNull(open) ?: androidx.compose.ui.focus.FocusRequester.Default } },
                 verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap),
             ) {
+                ChoiceTile(open == UPDATES, { open = UPDATES; jump = true }, Modifier.focusRequester(updatesTile)) {
+                    Text(stringResource(R.string.upd_tile), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (ui.newerCount > 0) {
+                            NewerDot()
+                            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                        }
+                        Text(
+                            when {
+                                ui.newerCount > 0 -> stringResource(R.string.upd_tile_count, ui.newerCount)
+                                ui.checkedAt == 0L || ui.checkError != null -> stringResource(R.string.upd_not_checked)
+                                else -> stringResource(R.string.upd_tile_none)
+                            },
+                            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 groups.forEachIndexed { i, g ->
                     val chosen = ui.preferred[g.first()]
                     val pick = Standalone.entries.firstOrNull { it.name == chosen }
@@ -121,6 +146,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
                 topDone?.let { Text(it, color = OkColor) }
             }
         }
+        if (open == UPDATES) updatesPane(ui, idle, updateGate, vm, firstAction) else {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap)) {
                 Text(stringResource(R.string.emu_for_games, title(systems)), style = MaterialTheme.typography.titleSmall)
@@ -144,6 +170,74 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
             }
         }
         emulators.forEachIndexed { i, e -> item(key = e.name) { EmulatorCard(e, main = i == 0, ui = ui, idle = idle, vm = vm, first = if (i == 0) firstAction else null) } }
+        }
+    }
+}
+
+/** The Updates tile's index in place of a system's. */
+private const val UPDATES = -1
+
+/** The small violet "something is newer" mark, as on the rail icon. */
+@Composable
+fun NewerDot(modifier: Modifier = Modifier) = androidx.compose.foundation.layout.Box(
+    modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primary),
+)
+
+/**
+ * RetroArch and every installed emulator: installed vs newest version, Update per row and Update
+ * all as a one-at-a-time queue. Not installed apps are on their system's card instead.
+ */
+private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
+    ui: EmulatorsUi, idle: Boolean, gate: String?, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester,
+) {
+    item {
+        Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap)) {
+            Text(stringResource(R.string.upd_tile), style = MaterialTheme.typography.titleSmall)
+            val context = androidx.compose.ui.platform.LocalContext.current
+            Text(
+                if (ui.checkedAt == 0L) stringResource(R.string.upd_not_checked)
+                else stringResource(R.string.upd_checked, android.text.format.DateUtils.formatDateTime(context, ui.checkedAt, android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME)),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ui.checkError?.let { com.brumeh.retrosetup.ui.ErrorNote(it) }
+            ui.updateSummary?.let { Text(it, color = OkColor) }
+            val newer = ui.updates.filter { it.newer }
+            if (newer.isNotEmpty()) {
+                // Above the button: a disabled button takes no D-pad focus, so its reason must be in view.
+                gate?.let { Text(it, color = com.brumeh.retrosetup.ui.theme.WarnColor) }
+                AppButton(stringResource(R.string.upd_all, newer.size), { vm.updateRows(newer) }, Modifier.fillMaxWidth().focusRequester(first), primary = true, enabled = idle && gate == null)
+            }
+        }
+    }
+    ui.updates.forEach { r ->
+        item(key = "upd_" + r.id) {
+            com.brumeh.retrosetup.ui.Panel(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(r.label, style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val current = !r.store && !r.newer && r.latest != null
+                            if (current) {
+                                androidx.compose.material3.Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = OkColor, modifier = Modifier.size(16.dp))
+                                androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                            }
+                            Text(
+                                when {
+                                    r.store -> stringResource(R.string.upd_row_store)
+                                    r.id in ui.updated -> stringResource(R.string.upd_row_done, r.installed)
+                                    r.newer -> stringResource(R.string.upd_row_newer, r.installed, r.latest!!)
+                                    current -> stringResource(R.string.upd_row_current, r.installed)
+                                    else -> stringResource(R.string.emu_installed, r.installed)
+                                },
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (r.newer) AppButton(stringResource(R.string.emu_update), { vm.updateRows(listOf(r)) }, enabled = idle && gate == null)
+                }
+                ui.rowErrors[r.id]?.let { com.brumeh.retrosetup.ui.ErrorNote(it) }
+            }
+        }
     }
 }
 

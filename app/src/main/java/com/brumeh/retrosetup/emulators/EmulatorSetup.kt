@@ -24,6 +24,22 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     fun version(e: Standalone): String? =
         runCatching { context.packageManager.getPackageInfo(e.pkg, 0).versionName }.getOrNull()
 
+    /** When the installed build was installed or last updated (epoch ms). */
+    fun installedAt(e: Standalone): Long =
+        runCatching { context.packageManager.getPackageInfo(e.pkg, 0).lastUpdateTime }.getOrDefault(0L)
+
+    /**
+     * What [install] would fetch now, as a version. Null for store apps and for Cemu on two-screen
+     * bodies (a pinned release: nothing newer to offer). Blocking: call off the main thread.
+     */
+    fun latest(e: Standalone): Latest? = when (val src = e.source) {
+        is Source.GitHub -> if (e == Standalone.CEMU && dualScreen()) null else Updates.fromJson(Apk.get("https://api.github.com/repos/${src.repo}/releases/latest"))
+        is Source.Feed -> Apk.get(src.url).let { body ->
+            if (e == Standalone.PPSSPP) src.pick(body)?.let(Updates::ppssppVersion)?.let { Latest(it, null) } else Updates.fromJson(body)
+        }
+        is Source.Store -> null
+    }
+
     /** Newest GitHub release, through the shell like RetroArch (no installer prompt with root). */
     suspend fun install(e: Standalone, onProgress: (Float?) -> Unit) {
         withContext(Dispatchers.IO) {

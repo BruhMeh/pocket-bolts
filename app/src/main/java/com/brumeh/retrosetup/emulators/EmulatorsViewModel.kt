@@ -32,7 +32,21 @@ data class EmulatorsUi(
     val doneFor: Standalone? = null,
     /** Shizuku or root is up: the guided setup needs it. */
     val hasShell: Boolean = false,
-)
+    /** RetroArch and the installed emulators, with the last checked versions. */
+    val updates: List<UpdateRow> = emptyList(),
+    /** When the sources were last asked (epoch ms, 0 = never). */
+    val checkedAt: Long = 0,
+    /** The last check failed (offline, rate limit): the cached versions stay, no dot. */
+    val checkError: com.brumeh.retrosetup.Failure? = null,
+    /** Rows updated, and rows that failed, in the last update run. */
+    val updated: Set<String> = emptySet(),
+    val rowErrors: Map<String, com.brumeh.retrosetup.Failure> = emptyMap(),
+    /** "2 updated, 1 failed" after Update all. */
+    val updateSummary: String? = null,
+) {
+    /** Rows with a newer version: the count on the Updates tile and the rail dot. */
+    val newerCount get() = if (checkError != null) 0 else updates.count { it.newer }
+}
 
 const val RETROARCH = "RETROARCH"
 
@@ -40,6 +54,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     private val retroSetup = app as RetroSetupApp
     private val setup = EmulatorSetup(app, retroSetup.shell, retroSetup.retroArch)
     private val prefs = app.getSharedPreferences("setup", 0)
+    /** Last versions the sources gave (v_<id>, p_<id> = published ms) and when they were asked. */
+    private val cache = app.getSharedPreferences("updates", 0)
+    private var checking = false
     val tier = DeviceTier.current()
 
     private val _ui = MutableStateFlow(EmulatorsUi())
@@ -48,6 +65,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Root shows up after the first access check: what can be configured follows it.
         viewModelScope.launch { retroSetup.shell.status.collect { refresh() } }
+        checkUpdates(DAY_MS)
     }
 
     fun refresh() = _ui.update {
@@ -63,7 +81,74 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             hasShell = retroSetup.shell.status.value.hasShell,
             biosDir = prefs.getString("bios", null),
             romsDir = prefs.getString("roms", null),
+            updates = updateRows(versions),
+            checkedAt = cache.getLong("checked", 0),
         )
+    }
+
+    private fun updateRows(versions: Map<Standalone, String?>): List<UpdateRow> {
+        fun row(app: Standalone?, label: String, installed: String, installedAt: Long): UpdateRow {
+            val id = app?.name ?: RETROARCH
+            val latest = cache.getString("v_$id", null)?.let { Latest(it, cache.getLong("p_$id", 0).takeIf { p -> p > 0 }) }
+            return UpdateRow(app, label, installed, latest?.version, latest != null && Updates.newer(installed, latest, installedAt), store = false)
+        }
+        val ra = retroSetup.retroArch.state()
+        val raRow = when {
+            ra.version != null -> row(null, "RetroArch", ra.version, 0)
+            ra.playStoreBuild -> UpdateRow(null, "RetroArch", "", null, newer = false, store = true)
+            else -> null
+        }
+        return listOfNotNull(raRow) + Standalone.entries.mapNotNull { e ->
+            val v = versions[e] ?: return@mapNotNull null
+            if (e.source is Source.Store) UpdateRow(e, e.label, v, null, newer = false, store = true) else row(e, e.label, v, setup.installedAt(e))
+        }
+    }
+
+    /**
+     * Asks each installed app's source for its newest version when the last check is older than
+     * [maxAge]. Cached: GitHub allows 60 unauthenticated requests an hour and a check costs ~10.
+     */
+    fun checkUpdates(maxAge: Long) {
+        if (checking || System.currentTimeMillis() - cache.getLong("checked", 0) < maxAge) return
+        checking = true
+        viewModelScope.launch {
+            var failure: com.brumeh.retrosetup.Failure? = null
+            val rows = updateRows(Standalone.entries.associateWith(setup::version)).filter { !it.store }
+            for (r in rows) {
+                val f = com.brumeh.retrosetup.attempt(getApplication(), "Updates") {
+                    val latest = withContext(Dispatchers.IO) {
+                        if (r.app == null) retroSetup.retroArch.latestVersion()?.let { Latest(it, null) } else setup.latest(r.app)
+                    }
+                    if (latest != null) cache.edit().putString("v_${r.id}", latest.version).putLong("p_${r.id}", latest.published ?: 0).apply()
+                }
+                failure = failure ?: f
+            }
+            cache.edit().putLong("checked", System.currentTimeMillis()).apply()
+            checking = false
+            _ui.update { it.copy(checkError = failure) }
+            refresh()
+        }
+    }
+
+    /**
+     * Updates [rows] one at a time, as each card's Update does (RetroArch as Setup installs it).
+     * A failure stays on its row and the queue goes on.
+     */
+    fun updateRows(rows: List<UpdateRow>) = run(str(R.string.upd_running, 1, rows.size, rows.first().label)) {
+        val done = mutableSetOf<String>()
+        val failed = mutableMapOf<String, com.brumeh.retrosetup.Failure>()
+        _ui.update { it.copy(updated = emptySet(), rowErrors = emptyMap(), updateSummary = null) }
+        rows.forEachIndexed { i, r ->
+            _ui.update { it.copy(busy = str(R.string.upd_running, i + 1, rows.size, r.label), progress = null) }
+            val onProgress = { p: Float? -> _ui.update { it.copy(progress = p) } }
+            val f = com.brumeh.retrosetup.attempt(getApplication(), "Updates") {
+                if (r.app == null) retroSetup.retroArch.installStable(onProgress = onProgress) else setup.install(r.app, onProgress)
+            }
+            if (f == null) done += r.id else failed[r.id] = f
+            refresh()
+            _ui.update { it.copy(updated = done.toSet(), rowErrors = failed.toMap()) }
+        }
+        if (rows.size > 1) _ui.update { it.copy(updateSummary = str(R.string.upd_summary, done.size, failed.size)) }
     }
 
     fun setPreferred(system: String, emulator: String) {
@@ -240,5 +325,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Where the no-root route leaves the app's backup for a moment (Bolts reads and deletes it). */
         const val DOWNLOADS = "/storage/emulated/0/Download"
+
+        const val HOUR_MS = 3_600_000L
+        const val DAY_MS = 24 * HOUR_MS
     }
 }

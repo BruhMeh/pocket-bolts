@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -69,6 +70,9 @@ class MainActivity : ComponentActivity() {
                     BackHandler(screen != Screen.SETUP) { go(Screen.SETUP) }
                     // Landscape: an icon rail that opens over the page on focus. Portrait and
                     // vertical screens: tabs on top.
+                    // A violet dot on Emulators when an installed app has a newer version.
+                    val emuUi by emulators.ui.collectAsStateWithLifecycle()
+                    val dots = if (emuUi.newerCount > 0) setOf(Screen.EMULATORS) else emptySet()
                     androidx.compose.foundation.layout.BoxWithConstraints {
                         val wide = maxWidth > maxHeight
                         if (wide) {
@@ -99,13 +103,13 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (railOpen) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)))
                                 com.brumeh.retrosetup.ui.SectionRail(
-                                    screen, expanded = railOpen, onSelect = ::go,
+                                    screen, expanded = railOpen, onSelect = ::go, dots = dots,
                                     modifier = Modifier.zIndex(1f).onFocusChanged { railOpen = it.hasFocus },
                                 )
                             }
                         } else {
                             androidx.compose.foundation.layout.Column {
-                                com.brumeh.retrosetup.ui.SectionTabs(screen, onSelect = ::go)
+                                com.brumeh.retrosetup.ui.SectionTabs(screen, onSelect = ::go, dots = dots)
                                 androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Section() }
                             }
                         }

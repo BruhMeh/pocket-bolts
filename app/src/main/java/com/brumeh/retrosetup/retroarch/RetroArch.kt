@@ -66,6 +66,9 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         }
     }
 
+    /** The newest stable version on the buildbot. Blocking: call off the main thread. */
+    fun latestVersion(): String? = latestStable(Apk.get(STABLE_INDEX))
+
     /**
      * Downloads the newest stable APK from the buildbot and installs it; [nightly] takes the
      * nightly build instead, which no longer accepts cores without root (no CoreSideloadActivity).
