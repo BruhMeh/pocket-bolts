@@ -163,23 +163,26 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
      * when [e] keeps its sign-in to itself. Only the token's presence is looked at.
      */
     suspend fun achievementsState(e: Standalone): RaFile? {
+        if (e != Standalone.DOLPHIN && e != Standalone.ARMSX2 && e != Standalone.PPSSPP) return null
+        // A data clear removes the emulator's own folder but not a Custom folder it was pointed at,
+        // which the cleared emulator no longer reads: missing, whatever is left there.
+        if (!shell.exec(Privilege.SHELL, "[ -d ${sq(com.brumeh.retrosetup.bios.EmulatorFiles.dataDir(e))} ]").ok) return RaFile.MISSING
         suspend fun section(path: String) = shell.exec(Privilege.SHELL, "cat ${sq(path)}").takeIf { it.ok }?.output?.let { Ini.section(it, "Achievements") }
         return when (e) {
             Standalone.DOLPHIN -> RaConfig.fileState(section(DOLPHIN_RA), "Enabled", "ApiToken")
             Standalone.ARMSX2 -> RaConfig.fileState(section(armsx2Ra()), "Enabled", "Token")
-            Standalone.PPSSPP -> {
+            else -> {
                 val config = ppssppConfig() ?: return RaFile.MISSING
                 val token = shell.exec(Privilege.SHELL, "cat ${sq(ppssppToken(config))}").takeIf { it.ok }?.output.orEmpty()
                 RaConfig.fileState(section(config)?.plus("token" to token), "AchievementsEnable", "token")
             }
-            else -> null
         }
     }
 
     /** ARMSX2's achievements.ini: in our prepared Custom folder when it uses it, else its internal one. */
     // shortcut: a folder picked elsewhere is not found.
     private fun armsx2Ra(): String =
-        (if (java.io.File(Armsx2.DATA, "PCSX2-Android.ini").exists()) Armsx2.DATA else "/storage/emulated/0/Android/data/${Standalone.ARMSX2.pkg}/files") + "/achievements.ini"
+        (if (java.io.File(Armsx2.DATA, "PCSX2-Android.ini").exists()) Armsx2.DATA else com.brumeh.retrosetup.bios.EmulatorFiles.dataDir(Standalone.ARMSX2)) + "/achievements.ini"
 
     private suspend fun ppssppConfig(): String? =
         shell.exec(Privilege.SHELL, Ppsspp.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("ppsspp.ini") }

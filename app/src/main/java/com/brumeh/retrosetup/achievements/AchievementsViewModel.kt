@@ -180,8 +180,11 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
         return installed().map { e ->
             if (e != null && e !in TOKEN_APPS) return@map AchTarget(e, AchState.SIGN_IN_INSIDE)
             val applied = key(e) in on
-            // No shell to read with: only what was applied is known.
-            val file = runCatching { if (e == null) RaConfig.fileState(bolts.retroArch.readAccount(), "cheevos_enable", "cheevos_token") else setup.achievementsState(e) }.getOrNull()
+            val file = try {
+                if (e == null) RaConfig.fileState(bolts.retroArch.readAccount(), "cheevos_enable", "cheevos_token") else setup.achievementsState(e)
+            } catch (_: com.brumeh.retrosetup.shell.NoBackendException) {
+                null // No shell to read with: only what was applied is known.
+            }
             AchTarget(e, when (file) {
                 RaFile.SIGNED_IN -> AchState.ON
                 RaFile.OFF -> if (applied) AchState.STALE else AchState.NOT_YET
