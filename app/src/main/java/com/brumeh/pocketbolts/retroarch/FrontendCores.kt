@@ -50,6 +50,38 @@ object FrontendCores {
         return xml.substring(0, decl.range.last + 1) + "\n" + block + xml.substring(decl.range.last + 1)
     }
 
+    /** [xml] without a chosen emulator: ES-DE goes back to its own default for the system. */
+    fun withoutLabel(xml: String): String =
+        Regex("""<alternativeEmulator>.*?</alternativeEmulator>\r?\n?""", RegexOption.DOT_MATCHES_ALL).replace(xml, "")
+
+    /**
+     * What to do with one system's ES-DE choice after a setup: [label] to write ("" clears the
+     * choice, null leaves the file as it is), and what to remember: the label this app [written]
+     * and the one that was there [before] its first write ("" for none).
+     */
+    data class EsdeChoice(val label: String?, val written: String?, val before: String?)
+
+    /**
+     * [current]: ES-DE's choice now. [written]/[before]: remembered from the last write. [wanted]:
+     * the label of the core picked here, null when the system plays in a standalone or is skipped.
+     * [userPick]: the user changed this system on the Systems page. A choice made in ES-DE stays
+     * unless the user picked here; when the system leaves RetroArch, or comes back to ES-DE's own
+     * default, the label that was there before this app is put back.
+     */
+    fun esdeChoice(current: String?, written: String?, before: String?, wanted: String?, wantedIsDefault: Boolean, userPick: Boolean): EsdeChoice {
+        // Still the label this app wrote; otherwise the user changed it in ES-DE and it is theirs.
+        val ours = written != null && current == written
+        val was = if (ours) before else null
+        if (wanted == null || (wantedIsDefault && ours && was == "")) {
+            return if (ours) EsdeChoice(was ?: "", null, null) else EsdeChoice(null, null, null)
+        }
+        if (current == wanted) return EsdeChoice(null, written.takeIf { ours }, was)
+        val theirs = current.takeIf { !ours }
+        if (theirs != null && !userPick) return EsdeChoice(null, null, null)
+        if (current == null && wantedIsDefault) return EsdeChoice(null, null, null)
+        return EsdeChoice(wanted, wanted, was ?: current.orEmpty())
+    }
+
     /** ES-DE data folders on these volumes: a folder holding gamelists/ and settings/. */
     fun esdeFolders(volumes: List<String>): List<File> =
         volumes.flatMap { v -> File(v).listFiles().orEmpty().toList() }

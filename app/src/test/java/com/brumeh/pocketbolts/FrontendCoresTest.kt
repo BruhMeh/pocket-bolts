@@ -58,4 +58,33 @@ class FrontendCoresTest {
             FrontendCores.esdeChoices(esde)
         })
     }
+
+    @Test fun leavingRetroArchPutsBackTheEsdeChoiceThatWasThere() {
+        val duck = "DuckStation (Standalone)"
+        val games = "<?xml version=\"1.0\"?>\n<gameList>\n\t<game><path>./a.chd</path></game>\n</gameList>\n"
+        val start = FrontendCores.withLabel(games, duck)
+        // The user picks RetroArch + PCSX ReARMed here: their pick replaces the ES-DE one, which is remembered.
+        val toCore = FrontendCores.esdeChoice(current = duck, written = null, before = null, wanted = "PCSX ReARMed", wantedIsDefault = false, userPick = true)
+        assertEquals(FrontendCores.EsdeChoice("PCSX ReARMed", "PCSX ReARMed", duck), toCore)
+        val onCore = FrontendCores.withLabel(start, toCore.label!!)
+        // Back to our picks (ARMSX1, a standalone): DuckStation is put back, nothing remembered.
+        val back = FrontendCores.esdeChoice(current = "PCSX ReARMed", written = toCore.written, before = toCore.before, wanted = null, wantedIsDefault = false, userPick = false)
+        assertEquals(FrontendCores.EsdeChoice(duck, null, null), back)
+        assertEquals(start, FrontendCores.withLabel(onCore, back.label!!))
+    }
+
+    @Test fun noEarlierChoiceMeansEsdeDefaultAgain() {
+        val games = "<?xml version=\"1.0\"?>\n<gameList>\n\t<game><path>./a.sfc</path></game>\n</gameList>\n"
+        // Our pick bsnes is written where ES-DE had no choice...
+        val first = FrontendCores.esdeChoice(null, null, null, "bsnes", wantedIsDefault = false, userPick = false)
+        assertEquals(FrontendCores.EsdeChoice("bsnes", "bsnes", ""), first)
+        // ...and our pick moves back to ES-DE's default Snes9x: the choice is cleared, the file as before.
+        val back = FrontendCores.esdeChoice("bsnes", "bsnes", "", "Snes9x - Current", wantedIsDefault = true, userPick = false)
+        assertEquals(FrontendCores.EsdeChoice("", null, null), back)
+        assertEquals(games, FrontendCores.withoutLabel(FrontendCores.withLabel(games, "bsnes")))
+        // A choice the user made in ES-DE after ours is theirs: left alone, nothing remembered.
+        assertEquals(FrontendCores.EsdeChoice(null, null, null), FrontendCores.esdeChoice("Snes9x 2010", "bsnes", "", null, false, false))
+        // A choice made in ES-DE stays when the user did not pick here.
+        assertEquals(FrontendCores.EsdeChoice(null, null, null), FrontendCores.esdeChoice("Snes9x 2010", null, null, "bsnes", false, false))
+    }
 }
