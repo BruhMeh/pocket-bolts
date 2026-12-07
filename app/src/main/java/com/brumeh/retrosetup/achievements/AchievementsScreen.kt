@@ -88,6 +88,8 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     Switch(ui.hardcore, vm::setHardcore, Modifier.focusRing().keepsFocus(ui.busy == null), enabled = ui.busy == null)
                 }
                 if (!ui.inGames) Busy(ui.busy, null, ui.error)
+                // What is kept and what goes to RetroAchievements.
+                Text(stringResource(R.string.ach_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(ui.targets) { t -> TargetRow(t, onOpen = { t.emulator?.let(vm::open) }, onApply = if (ui.login != null && !ui.expired && ui.busy == null) ({ vm.applyAgain() }) else null) }

@@ -428,7 +428,7 @@
     <string name="ach_sign_out">Sair</string>
     <string name="ach_expired">Seu login venceu (um ano sem uso ou mudou em outro lugar). Entre de novo.</string>
     <string name="ach_hardcore">Modo hardcore</string>
-    <string name="ach_hardcore_detail">As conquistas valem o dobro, mas save state, rewind e câmera lenta ficam bloqueados (os atalhos com Select param). No ARMSX2 o modo é ligado dentro do ARMSX2.</string>
+    <string name="ach_hardcore_detail">Vale a partir do próximo jogo aberto. As conquistas valem o dobro, mas save state, rewind e câmera lenta ficam bloqueados. Ligado num emulador que o RetroAchievements não aprovou, os desbloqueios contam como casual. No ARMSX2 o modo é ligado dentro do ARMSX2.</string>
     <string name="ach_on">Conquistas ligadas</string>
     <string name="ach_not_yet">Ainda não configurado: Aplicar de novo</string>
     <string name="ach_missing">Sem arquivo de configuração: abra o %1$s uma vez e depois Aplicar de novo</string>
@@ -454,7 +454,7 @@
     <string name="ach_looking_games">Procurando seus jogos…</string>
     <string name="ach_no_roms">Configure as pastas de jogos antes (Folders).</string>
     <string name="ach_proxy_title">Jogar offline (RAOfflineProxy)</string>
-    <string name="ach_proxy_detail">Um app de código aberto (ainda em alpha) que guarda os desbloqueios feitos sem internet e envia depois. Ligue e desligue no próprio app; ele aponta os emuladores para si mesmo. Desbloqueios offline contam como softcore.</string>
+    <string name="ach_proxy_detail">App separado, de outro desenvolvedor, em versão de teste. Guarda os desbloqueios feitos sem internet e envia depois; ligue e desligue no próprio app. Desbloqueios offline contam como casual (não hardcore).</string>
     <string name="ach_proxy_install">Instalar do GitHub</string>
     <string name="ach_proxy_open">Abrir o RAOfflineProxy</string>
     <string name="ach_proxy_installing">Instalando o RAOfflineProxy…</string>
@@ -673,4 +673,5 @@
     <string name="err_ra_busy_hint">Espere alguns minutos e tente de novo.</string>
     <string name="ach_core_unsupported">O RetroAchievements não aceita o %1$s: as conquistas não desbloqueiam com ele.</string>
     <string name="ach_armsx2_shared">A conta fica na pasta compartilhada do ARMSX2, onde apps com acesso aos arquivos podem lê-la.</string>
+    <string name="ach_privacy">Fica neste aparelho: seu nome de usuário, e o token de login e a chave da Web API, criptografados. O token também vai para as configurações de cada emulador, como faria o login feito nele. Vai para o RetroAchievements: o login e os pedidos de listas de jogos e do seu progresso. Os arquivos de jogo são verificados no aparelho; nada deles é enviado.</string>
 </resources>

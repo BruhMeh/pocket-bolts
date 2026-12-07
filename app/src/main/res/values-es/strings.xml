@@ -428,7 +428,7 @@
     <string name="ach_sign_out">Cerrar sesión</string>
     <string name="ach_expired">Tu sesión venció (un año sin uso o cambió en otro lugar). Inicia sesión de nuevo.</string>
     <string name="ach_hardcore">Modo hardcore</string>
-    <string name="ach_hardcore_detail">Los logros valen el doble, pero los estados guardados, rebobinar y cámara lenta se bloquean (los atajos con Select dejan de funcionar). En ARMSX2 se activa dentro de ARMSX2.</string>
+    <string name="ach_hardcore_detail">Se aplica la próxima vez que abras un juego. Los logros valen el doble, pero los estados guardados, rebobinar y cámara lenta se bloquean. Activado en un emulador que RetroAchievements no aprobó, tus logros cuentan como casual. En ARMSX2 se activa dentro de ARMSX2.</string>
     <string name="ach_on">Logros activados</string>
     <string name="ach_not_yet">Aún no configurado: Aplicar de nuevo</string>
     <string name="ach_missing">Sin archivo de ajustes: abre %1$s una vez y luego Aplicar de nuevo</string>
@@ -454,7 +454,7 @@
     <string name="ach_looking_games">Buscando tus juegos…</string>
     <string name="ach_no_roms">Configura antes las carpetas de juegos (Folders).</string>
     <string name="ach_proxy_title">Jugar sin conexión (RAOfflineProxy)</string>
-    <string name="ach_proxy_detail">Una app de código abierto (aún en alfa) que guarda los logros obtenidos sin internet y los envía después. Actívala y desactívala en su propia app; apunta los emuladores hacia sí misma. Los logros sin conexión cuentan como softcore.</string>
+    <string name="ach_proxy_detail">App aparte, de otro desarrollador, en versión de prueba. Guarda los logros obtenidos sin internet y los envía después; actívala y desactívala en su propia app. Los logros sin conexión cuentan como casual (no hardcore).</string>
     <string name="ach_proxy_install">Instalar desde GitHub</string>
     <string name="ach_proxy_open">Abrir RAOfflineProxy</string>
     <string name="ach_proxy_installing">Instalando RAOfflineProxy…</string>
@@ -673,4 +673,5 @@
     <string name="err_ra_busy_hint">Espera unos minutos y vuelve a intentarlo.</string>
     <string name="ach_core_unsupported">RetroAchievements no admite %1$s: los logros no se desbloquean con él.</string>
     <string name="ach_armsx2_shared">La sesión queda en la carpeta compartida de ARMSX2, donde las apps con acceso a archivos pueden leerla.</string>
+    <string name="ach_privacy">Se guarda en este dispositivo: tu nombre de usuario, y el token de sesión y la clave de la Web API, cifrados. El token también se escribe en los ajustes de cada emulador, como haría iniciar sesión en él. Se envía a RetroAchievements: el inicio de sesión y las peticiones de listas de juegos y de tu progreso. Los archivos de juego se comprueban en el dispositivo; no se envía nada de ellos.</string>
 </resources>
