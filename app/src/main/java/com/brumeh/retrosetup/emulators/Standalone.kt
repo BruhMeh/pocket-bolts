@@ -109,6 +109,13 @@ object Armsx1 {
         Tier.LOW -> mapOf("gpu_backend" to "\"software\"", "renderer" to "\"software\"", "internal_scale" to "1", "pgxp" to "false")
     }
 
+    /**
+     * The emulated DualShock starts in analog mode: handheld pads have no button for its ANALOG
+     * toggle, and many PS1 games only read the sticks after it. ARMSX1's settings store writes this
+     * key under [input] in every settings.toml; shortcut: a file without the line is left as is.
+     */
+    val BOOT_ANALOG = mapOf("analog_mode_default" to "true")
+
     /** Sets [values] on the lines that already hold those keys; the file keeps its own layout. */
     fun apply(toml: String, values: Map<String, String>): String =
         toml.lines().joinToString("\n") { line ->

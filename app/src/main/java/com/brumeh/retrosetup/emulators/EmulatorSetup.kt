@@ -78,7 +78,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val data = "/data/data/${e.pkg}"
         when (e) {
             Standalone.ARMSX1 -> {
-                Armsx1.SETTINGS_FILES.forEach { name -> rewriteAsRoot(e, "$data/files/$name") { Armsx1.apply(it, Armsx1.recommended(tier)) } }
+                Armsx1.SETTINGS_FILES.forEach { name -> rewriteAsRoot(e, "$data/files/$name") { Armsx1.apply(it, Armsx1.recommended(tier) + Armsx1.BOOT_ANALOG) } }
                 rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = armsxPrefs(e, tier))
             }
             Standalone.ARMSX3 -> rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = armsxPrefs(e, tier))
