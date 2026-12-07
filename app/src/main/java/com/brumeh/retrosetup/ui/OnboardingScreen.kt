@@ -96,12 +96,13 @@ fun OnboardingScreen(vm: SetupViewModel, accessOnly: Boolean, onRecommended: () 
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        if (!accessOnly) StepDots(step.ordinal)
         // Measured outside the scroll, where the height is the page's: two columns from
         // width ≥ 0.85 × height (PAM, DMG, VERT, Pocket S), stacked below that.
         BoxWithConstraints(Modifier.weight(1f)) {
             val wide = maxWidth >= maxHeight * 0.85f
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // With the content, above the title: only the hint bar stays fixed.
+                if (!accessOnly) StepDots(step.ordinal)
                 when (step) {
                     Step.WELCOME -> Welcome(wide) { step = Step.ACCESS }
                     Step.ACCESS -> Access(vm, ui.access, wide) { if (accessOnly) onDone() else step = Step.READY }
