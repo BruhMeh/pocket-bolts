@@ -42,6 +42,13 @@ data class Manifest(
  */
 object Backup {
     const val MANIFEST = "manifest.json"
+
+    /** The device as a settings file names it: its known name (as About shows it), else the raw build values. */
+    fun deviceName(known: com.brumeh.retrosetup.device.DeviceProfile?, manufacturer: String, model: String) = known?.name ?: "$manufacturer $model"
+
+    /** [deviceName] for this device. */
+    fun thisDeviceName(context: android.content.Context) =
+        deviceName(runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(context) }.getOrNull(), android.os.Build.MANUFACTURER, android.os.Build.MODEL)
     const val CFG = "retroarch.cfg"
     const val CONFIG = "config/"
     const val AUTOCONFIG = "autoconfig/"
