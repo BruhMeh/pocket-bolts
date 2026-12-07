@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.brumeh.retrosetup.ui
 
 import android.content.Context
@@ -245,7 +247,7 @@ private fun Access(vm: SetupViewModel, b: com.brumeh.retrosetup.shell.BackendsSt
             Text(stringResource(titles[current]), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(hows[current]), style = MaterialTheme.typography.bodyMedium)
             if (current == 0) InstallProgress(setup)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonGroup(listOf(stringResource(dos[current]), stringResource(R.string.ob_skip))) {
                 AppButton(
                     stringResource(dos[current]),
                     {
@@ -383,7 +385,7 @@ private fun Ready(b: com.brumeh.retrosetup.shell.BackendsStatus, onRecommended: 
         ) {
             Text(stringResource(R.string.ob_next_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.ob_next_sub), style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonGroup(listOf(stringResource(R.string.ob_everything), stringResource(R.string.ob_each_part))) {
                 AppButton(stringResource(R.string.ob_everything), onRecommended, Modifier.weight(1f).focusRequester(first), primary = true)
                 AppButton(stringResource(R.string.ob_each_part), onManual, Modifier.weight(1f))
             }
