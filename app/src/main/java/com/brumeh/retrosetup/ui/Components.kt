@@ -224,12 +224,31 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
  * [labels], set in [style], fits on one line: a label wraps at its spaces, never inside a word.
  */
 @Composable
-fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, style: androidx.compose.ui.text.TextStyle, max: Int): Int {
+fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, style: androidx.compose.ui.text.TextStyle, max: Int, gap: androidx.compose.ui.unit.Dp = 8.dp): Int {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val word = labels.flatMap { it.split(' ') }.maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width } ?: return max
     // The tile's 16 dp padding on each side, plus a little for rounding.
     val need = with(androidx.compose.ui.platform.LocalDensity.current) { word.toDp() } + 34.dp
-    return (max downTo 2).firstOrNull { n -> (maxWidth - 8.dp * (n - 1)) / n >= need } ?: 1
+    return (max downTo 2).firstOrNull { n -> (maxWidth - gap * (n - 1)) / n >= need } ?: 1
+}
+
+/**
+ * Buttons of equal width side by side, at most [max] a row and fewer when the longest word of
+ * [labels] would not fit on one line (the same measure as [tilesPerRow]: AppButton's 16 dp padding
+ * on each side), so a label wraps at its spaces, never inside a word. Give each button
+ * `Modifier.weight(1f)`.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun ButtonGroup(labels: List<String>, max: Int = 2, gap: androidx.compose.ui.unit.Dp = 8.dp, content: @Composable androidx.compose.foundation.layout.FlowRowScope.() -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints {
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(gap),
+            maxItemsInEachRow = tilesPerRow(maxWidth, labels, MaterialTheme.typography.labelLarge, max, gap),
+            content = content,
+        )
+    }
 }
 
 /**
