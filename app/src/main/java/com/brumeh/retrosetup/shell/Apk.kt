@@ -23,14 +23,34 @@ internal object Apk {
         conn.inputStream.bufferedReader().use { it.readText() }
     }
 
+    /**
+     * A connection that asks for the file's own bytes. Android asks for gzip by default, and a CDN
+     * (Sony's Akamai) then answers with the compressed length: 20 bytes for a 206 MB image.
+     */
+    fun connection(url: String, method: String = "GET"): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
+        requestMethod = method
+        setRequestProperty("Accept-Encoding", "identity")
+        instanceFollowRedirects = true
+        connectTimeout = 15_000
+        readTimeout = 30_000
+    }
+
+    /** The body's size in bytes; null when the server does not say, or sent it encoded (that length is not the file's). */
+    fun length(contentLength: Long, encoding: String?): Long? =
+        contentLength.takeIf { it > 0 && (encoding.isNullOrEmpty() || encoding.equals("identity", ignoreCase = true)) }
+
+    fun length(conn: HttpURLConnection): Long? = length(conn.contentLengthLong, conn.contentEncoding)
+
+    /** The file's size from a HEAD request, null when the server does not say. Blocking. */
+    fun size(url: String): Long? = com.brumeh.retrosetup.download {
+        val conn = connection(url, "HEAD")
+        try { length(conn) } finally { conn.disconnect() }
+    }
+
     fun download(url: String, target: File, onProgress: (Float?) -> Unit) = com.brumeh.retrosetup.download {
         target.parentFile?.mkdirs()
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = 15_000
-            readTimeout = 30_000
-        }
-        val total = conn.contentLengthLong.takeIf { it > 0 }
+        val conn = connection(url)
+        val total = length(conn)
         conn.inputStream.use { input ->
             target.outputStream().use { out ->
                 val buf = ByteArray(64 * 1024)

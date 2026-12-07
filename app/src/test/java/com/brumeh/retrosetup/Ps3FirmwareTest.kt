@@ -31,4 +31,16 @@ class Ps3FirmwareTest {
         assertEquals(true, Ps3Firmware.needs(null) > Ps3Firmware.APPROX_SIZE)
         assertEquals(true, Ps3Firmware.needs(300_000_000) > 300_000_000)
     }
+
+    @Test fun downloadsAskForTheFilesOwnBytes() {
+        val conn = com.brumeh.retrosetup.shell.Apk.connection("http://dus01.ps3.update.playstation.net/PS3UPDAT.PUP", "HEAD")
+        assertEquals("identity", conn.getRequestProperty("Accept-Encoding"))
+        assertEquals("HEAD", conn.requestMethod)
+        fun length(n: Long, enc: String?) = com.brumeh.retrosetup.shell.Apk.length(n, enc)
+        assertEquals(206_197_916L, length(206_197_916L, null))
+        assertEquals(206_197_916L, length(206_197_916L, "identity"))
+        // A gzip answer's length is the compressed body's (Akamai's HEAD said 20): unknown, not the file's.
+        assertEquals(null, length(20L, "gzip"))
+        assertEquals(null, length(-1L, null))
+    }
 }
