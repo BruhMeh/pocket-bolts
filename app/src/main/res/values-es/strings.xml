@@ -675,5 +675,5 @@
     <string name="ach_armsx2_shared">La sesión queda en la carpeta compartida de ARMSX2, donde las apps con acceso a archivos pueden leerla.</string>
     <string name="ach_privacy">Se guarda en este dispositivo: tu nombre de usuario, y el token de sesión y la clave de la Web API, cifrados. El token también se escribe en los ajustes de cada emulador, como haría iniciar sesión en él. Se envía a RetroAchievements: el inicio de sesión y las peticiones de listas de juegos y de tu progreso. Los archivos de juego se comprueban en el dispositivo; no se envía nada de ellos.</string>
     <string name="picked_standalone">Siguiente: configurar %1$s</string>
-    <string name="shaders_hw_note">Los cores de PlayStation, N64 y Dreamcast que dibujan en la GPU usan el CRT ligero: Retro Crisis necesita más memoria de vídeo de la que dejan.</string>
+    <string name="shaders_hw_note">Los cores de PlayStation, N64 y Dreamcast que dibujan en la GPU usan un CRT más ligero (crt-easymode en chips potentes, zfast en el resto): Retro Crisis necesita más memoria de vídeo de la que dejan.</string>
 </resources>

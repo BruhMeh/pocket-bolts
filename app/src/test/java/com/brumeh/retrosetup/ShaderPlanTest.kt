@@ -47,16 +47,36 @@ class ShaderPlanTest {
         val choice = Catalog.systems.associate { it.id to ShaderPlan.pick(ShaderStyle.BEST, it, Tier.HIGH, 1440) }
         val files = ShaderPlan.files(choice, Tier.HIGH)
         // Pocket S, PS1: Beetle PSX HW with the 1440p GDV preset asked for 9.4 GB; software cores keep it.
-        assertEquals(ShaderPlan.LIGHT_CRT, files["Beetle PSX HW/Beetle PSX HW.slangp"])
-        assertEquals(ShaderPlan.LIGHT_CRT, files["Beetle PSX HW/psx.slangp"])
-        assertEquals(ShaderPlan.LIGHT_CRT, files["SwanStation/psx.slangp"])
+        val easymode = "shaders_slang/crt/crt-easymode.slangp"
+        assertEquals(easymode, files["Beetle PSX HW/Beetle PSX HW.slangp"])
+        assertEquals(easymode, files["Beetle PSX HW/psx.slangp"])
+        assertEquals(easymode, files["SwanStation/psx.slangp"])
         assertEquals("shaders_slang/retro crisis/1440p Flat/RC GDV-NTSC - PlayStation - Clean.slangp", files["PCSX-ReARMed/psx.slangp"])
         // N64 and Dreamcast cores render on the GPU too.
         for (dir in listOf("Mupen64Plus-Next", "ParaLLEl N64", "Flycast")) {
             files.filterKeys { it.startsWith("$dir/") }.values.forEach { assertTrue("$dir $it", it == null || "retro crisis" !in it) }
         }
         // A light filter stays as chosen.
-        assertEquals("shaders_slang/crt/crt-geom.slangp", ShaderPlan.forCore("mednafen_psx_hw", "shaders_slang/crt/crt-geom.slangp"))
+        assertEquals("shaders_slang/crt/crt-geom.slangp", ShaderPlan.forCore("mednafen_psx_hw", "shaders_slang/crt/crt-geom.slangp", Tier.HIGH))
+    }
+
+    @Test fun gpuCoreCrtFollowsTheTier() {
+        val rc = "shaders_slang/retro crisis/1440p Flat/RC GDV-NTSC - PlayStation - Clean.slangp"
+        val expected = mapOf(
+            Tier.LOW to ShaderPlan.LIGHT_CRT, Tier.MID to ShaderPlan.LIGHT_CRT,
+            Tier.HIGH to "shaders_slang/crt/crt-easymode.slangp", Tier.MAX to "shaders_slang/crt/crt-easymode.slangp",
+        )
+        for ((tier, crt) in expected) for (lib in listOf("mednafen_psx_hw", "swanstation", "mupen64plus_next_gles3", "flycast")) {
+            assertEquals("$lib $tier", crt, ShaderPlan.forCore(lib, rc, tier))
+        }
+        // Software cores keep the pick at every tier.
+        for (tier in Tier.entries) assertEquals(rc, ShaderPlan.forCore("pcsx_rearmed", rc, tier))
+        // Never with the PS1 GPU cores (3.7-5.8 GB on the Pocket S); fine on N64.
+        for (heavy in ShaderPlan.NEVER_ON_PSX_HW) {
+            assertEquals("shaders_slang/crt/crt-easymode.slangp", ShaderPlan.forCore("mednafen_psx_hw", heavy, Tier.HIGH))
+            assertEquals(ShaderPlan.LIGHT_CRT, ShaderPlan.forCore("swanstation", heavy, Tier.MID))
+            assertEquals(heavy, ShaderPlan.forCore("mupen64plus_next_gles3", heavy, Tier.HIGH))
+        }
     }
 
     @Test fun referencePresetIsMarked() {

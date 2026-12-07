@@ -668,5 +668,5 @@
     <string name="ach_armsx2_shared">Its sign-in sits in the shared ARMSX2 folder, where apps with file access can read it.</string>
     <string name="ach_privacy">Kept on this device: your user name, and your sign-in token and Web API key, encrypted. The token is also written into each emulator\'s settings, as signing in there would do. Sent to RetroAchievements: the sign-in and requests for game lists and your progress. Game files are checked on the device; nothing from them is sent.</string>
     <string name="picked_standalone">Next: set up %1$s</string>
-    <string name="shaders_hw_note">PlayStation, N64 and Dreamcast cores that draw on the GPU get the light CRT: Retro Crisis needs more video memory than they leave.</string>
+    <string name="shaders_hw_note">PlayStation, N64 and Dreamcast cores that draw on the GPU get a lighter CRT (crt-easymode on strong chips, zfast on the rest): Retro Crisis needs more video memory than they leave.</string>
 </resources>
