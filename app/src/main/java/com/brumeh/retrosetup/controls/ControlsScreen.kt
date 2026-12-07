@@ -162,9 +162,9 @@ fun ControlsScreen(vm: ControlsViewModel) {
                         }
                     }
                     if (ui.binds.isNotEmpty()) {
-                        val blocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL, com.brumeh.retrosetup.ui.Need.RETROARCH)
-                        blocked?.let { Text(it, color = com.brumeh.retrosetup.ui.theme.WarnColor) }
-                        AppButton(if (ui.busy) stringResource(R.string.controls_saving) else stringResource(R.string.controls_save), vm::save, enabled = !ui.busy && blocked == null, primary = true)
+                        // retroarch.cfg through the shell or RetroArch's folder grant; profiles and remaps need file access.
+                        val blocked = com.brumeh.retrosetup.ui.gated(com.brumeh.retrosetup.ui.Need.RA_CFG, com.brumeh.retrosetup.ui.Need.FILES, com.brumeh.retrosetup.ui.Need.RETROARCH)
+                        AppButton(if (ui.busy) stringResource(R.string.controls_saving) else stringResource(R.string.controls_save), vm::save, enabled = !ui.busy && !blocked, primary = true)
                     }
                 }
             }

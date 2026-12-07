@@ -73,10 +73,10 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     SignInForm(login?.user.orEmpty(), enabled = ui.busy == null, failed = ui.error.takeIf { !ui.inGames }, onSignIn = vm::signIn)
                 } else {
                     Text(stringResource(R.string.ach_signed_in, login.user, login.score, login.softcore), style = MaterialTheme.typography.titleMedium)
-                    val blocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL)
-                    blocked?.let { Text(it, color = WarnColor) }
+                    // RetroArch's row needs only its cfg (shell or folder grant); a standalone's row shows its own reason.
+                    val blocked = com.brumeh.retrosetup.ui.gated(com.brumeh.retrosetup.ui.Need.RA_CFG)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppButton(stringResource(R.string.ach_apply_again), vm::applyAgain, enabled = ui.busy == null && blocked == null)
+                        AppButton(stringResource(R.string.ach_apply_again), vm::applyAgain, enabled = ui.busy == null && !blocked)
                         AppButton(stringResource(R.string.ach_sign_out), vm::signOut, enabled = ui.busy == null)
                     }
                 }
