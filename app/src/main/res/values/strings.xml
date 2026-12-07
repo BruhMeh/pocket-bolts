@@ -58,6 +58,7 @@
     <string name="recommended_detail">Installs RetroArch and the cores that suit this chip, makes your game folders (on the SD card when there is one), and turns on the settings, screen filters and looks we recommend. You can change any of it after.</string>
     <string name="recommended_detail_short">Sets up RetroArch, cores, folders and our recommended settings in one go.</string>
     <string name="recommended_needs_access">Give system access first (first row below).</string>
+    <string name="emu_needs_access">Give system access first: start Shizuku in Setup (first row).</string>
     <string name="recommended_go">Set up everything</string>
     <string name="recommended_manual">I\'ll choose each step</string>
     <string name="picked_title">We picked these for you. Change any?</string>

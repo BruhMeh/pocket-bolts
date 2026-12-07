@@ -213,7 +213,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(busy = label, progress = null, error = null, done = null, doneFor = null) }
         viewModelScope.launch {
             val error = runCatching { block() }.exceptionOrNull()
-            _ui.update { it.copy(busy = null, progress = null, error = error?.let { e -> e.message ?: e.toString() }) }
+            _ui.update { it.copy(busy = null, progress = null, error = error?.let { e ->
+                if (e is com.brumeh.retrosetup.shell.NoBackendException) str(R.string.emu_needs_access) else e.message ?: e.toString()
+            }) }
             refresh()
         }
     }

@@ -56,6 +56,7 @@
     <string name="recommended_detail">Instala o RetroArch e os cores que combinam com este chip, cria as pastas dos jogos (no cartão SD, se houver) e liga as configurações, os filtros de tela e o visual que recomendamos. Você pode mudar qualquer coisa depois.</string>
     <string name="recommended_detail_short">Configura o RetroArch, os cores, as pastas e as configurações recomendadas de uma vez.</string>
     <string name="recommended_needs_access">Dê acesso ao sistema primeiro (primeira linha abaixo).</string>
+    <string name="emu_needs_access">Dê acesso ao sistema primeiro: inicie o Shizuku em Configurar (primeira linha).</string>
     <string name="recommended_go">Configurar tudo</string>
     <string name="recommended_manual">Vou escolher cada passo</string>
     <string name="picked_title">Escolhemos isto para você. Quer mudar algo?</string>

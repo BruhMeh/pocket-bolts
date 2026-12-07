@@ -56,6 +56,7 @@
     <string name="recommended_detail">Instala RetroArch y los cores adecuados para este chip, crea las carpetas de juegos (en la tarjeta SD si hay una) y activa los ajustes, filtros de pantalla y aspecto que recomendamos. Puedes cambiar cualquier cosa después.</string>
     <string name="recommended_detail_short">Configura RetroArch, los cores, las carpetas y los ajustes recomendados de una vez.</string>
     <string name="recommended_needs_access">Primero da acceso al sistema (primera fila abajo).</string>
+    <string name="emu_needs_access">Primero da acceso al sistema: inicia Shizuku en Configurar (primera fila).</string>
     <string name="recommended_go">Configurar todo</string>
     <string name="recommended_manual">Elegiré cada paso</string>
     <string name="picked_title">Elegimos esto por ti. ¿Quieres cambiar algo?</string>
