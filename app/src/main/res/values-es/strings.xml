@@ -669,4 +669,8 @@
         <item quantity="many">Los %1$d sistemas que cambiaste se quedan como están.</item>
         <item quantity="other">Los %1$d sistemas que cambiaste se quedan como están.</item>
     </plurals>
+    <string name="err_ra_busy">RetroAchievements pidió ir más despacio</string>
+    <string name="err_ra_busy_hint">Espera unos minutos y vuelve a intentarlo.</string>
+    <string name="ach_core_unsupported">RetroAchievements no admite %1$s: los logros no se desbloquean con él.</string>
+    <string name="ach_armsx2_shared">La sesión queda en la carpeta compartida de ARMSX2, donde las apps con acceso a archivos pueden leerla.</string>
 </resources>

@@ -90,4 +90,17 @@ class PicksTest {
         assertEquals(emptyList<Any>(), Picks.curationChanges(new, new) { false })
         assertEquals(Picks(Tier.HIGH, MapStore()).curation(), Picks(Tier.HIGH, MapStore()).curation())
     }
+
+    @Test fun signedInUsersGetCoresRetroAchievementsSupports() {
+        val off = Picks(Tier.MID, MapStore())
+        val on = Picks(Tier.MID, MapStore(), achievements = true)
+        assertEquals("pcsx_rearmed", off.core(sys("psx")).lib)
+        assertEquals("swanstation", on.core(sys("psx")).lib)
+        assertEquals("gambatte", on.core(sys("gb")).lib)
+        // Strong chips already pick a supported PS1 core.
+        assertEquals("mednafen_psx_hw", Picks(Tier.HIGH, MapStore(), achievements = true).core(sys("psx")).lib)
+        // The user's own pick stays, supported or not.
+        on.setCore(sys("psx"), "pcsx_rearmed")
+        assertEquals("pcsx_rearmed", on.core(sys("psx")).lib)
+    }
 }

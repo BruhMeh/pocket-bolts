@@ -662,4 +662,8 @@
         <item quantity="one">The system you changed stays as it is.</item>
         <item quantity="other">The %1$d systems you changed stay as they are.</item>
     </plurals>
+    <string name="err_ra_busy">RetroAchievements asked us to slow down</string>
+    <string name="err_ra_busy_hint">Wait a few minutes, then try again.</string>
+    <string name="ach_core_unsupported">RetroAchievements doesn\'t support %1$s: achievements won\'t unlock with it.</string>
+    <string name="ach_armsx2_shared">Its sign-in sits in the shared ARMSX2 folder, where apps with file access can read it.</string>
 </resources>

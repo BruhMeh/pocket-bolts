@@ -16,7 +16,11 @@ interface PickStore {
 
 /** This device's picks: the chip's power from its SoC, the user's values from the setup preferences. */
 fun android.content.Context.picks(installed: (Standalone) -> Boolean = { false }) =
-    Picks(com.brumeh.retrosetup.device.DeviceTier.current(), getSharedPreferences("setup", 0).pickStore(), installed)
+    Picks(
+        com.brumeh.retrosetup.device.DeviceTier.current(), getSharedPreferences("setup", 0).pickStore(),
+        achievements = getSharedPreferences("achievements", 0).getString("user", null) != null,
+        installed = installed,
+    )
 
 fun SharedPreferences.pickStore() = object : PickStore {
     override fun get(key: String) = getString(key, null)
@@ -29,7 +33,13 @@ fun SharedPreferences.pickStore() = object : PickStore {
  * curation when a new version changes it. [chip] is the chip's own power; [installed] tells which
  * standalone emulators are on the device (one installed by the user counts as their pick).
  */
-class Picks(val chip: Tier, private val store: PickStore, private val installed: (Standalone) -> Boolean = { false }) {
+class Picks(
+    val chip: Tier,
+    private val store: PickStore,
+    /** Signed in to RetroAchievements: our core avoids the ones it does not support. */
+    val achievements: Boolean = false,
+    private val installed: (Standalone) -> Boolean = { false },
+) {
     /** The power the user chose, null while it is the chip's. */
     val chosen: Tier? get() = store.get(POWER)?.let { runCatching { Tier.valueOf(it) }.getOrNull() }?.takeIf { it != chip }
 
@@ -71,7 +81,9 @@ class Picks(val chip: Tier, private val store: PickStore, private val installed:
     fun setEmulator(system: String, emulator: String) =
         store.set(EMULATOR + system, emulator.takeIf { it != ourEmulator(system) || kept(system) != null })
 
-    fun ourCore(system: GameSystem): Core = system.coreFor(power)
+    fun ourCore(system: GameSystem): Core = system.coreFor(power).let { c ->
+        RA_INSTEAD[c.lib]?.takeIf { achievements }?.let { lib -> system.cores(power).firstOrNull { it.lib == lib } } ?: c
+    }
 
     /** The core ES-DE and RetroArch open for [system]; every core of it is installed either way. */
     fun core(system: GameSystem): Core =
@@ -118,6 +130,15 @@ class Picks(val chip: Tier, private val store: PickStore, private val installed:
     }
 
     companion object {
+        /**
+         * Cores RetroAchievements lists as unsupported (or untested), from its developer docs: their
+         * unlocks do not count. Re-read the list before a release; it changes.
+         */
+        val RA_UNSUPPORTED = setOf("pcsx_rearmed", "mame2003_plus", "mamearcade", "gpsp", "nestopia", "sameboy")
+
+        /** For a signed-in user, the supported core our pick moves to. */
+        val RA_INSTEAD = mapOf("pcsx_rearmed" to "swanstation", "sameboy" to "gambatte")
+
         /**
          * What changed between curations [old] and [new] for systems the user left on our picks:
          * the pick (a standalone's name, else the core) before and after, or only its settings.

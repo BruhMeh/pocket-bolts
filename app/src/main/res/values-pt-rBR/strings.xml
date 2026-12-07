@@ -669,4 +669,8 @@
         <item quantity="many">Os %1$d sistemas que você mudou ficam como estão.</item>
         <item quantity="other">Os %1$d sistemas que você mudou ficam como estão.</item>
     </plurals>
+    <string name="err_ra_busy">O RetroAchievements pediu para ir mais devagar</string>
+    <string name="err_ra_busy_hint">Espere alguns minutos e tente de novo.</string>
+    <string name="ach_core_unsupported">O RetroAchievements não aceita o %1$s: as conquistas não desbloqueiam com ele.</string>
+    <string name="ach_armsx2_shared">A conta fica na pasta compartilhada do ARMSX2, onde apps com acesso aos arquivos podem lê-la.</string>
 </resources>

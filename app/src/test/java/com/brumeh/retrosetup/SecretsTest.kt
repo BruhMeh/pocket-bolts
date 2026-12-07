@@ -59,4 +59,22 @@ class SecretsTest {
         assertEquals("printf '%s' '***' > /x", Secrets.mask("printf '%s' '$token' > /x"))
         assertEquals("a short word", Secrets.mask("a short word"))
     }
+
+    @Test fun aRateLimitStopsTheRunWithItsOwnNote() {
+        val s = server("HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        val t = failure("http://127.0.0.1:${s.localPort}/API")
+        assertTrue(generateSequence(t) { it.cause }.any { it is com.brumeh.retrosetup.achievements.RaRateLimited })
+        s.close()
+    }
+
+    @Test fun webApiCallsArePaced() {
+        val s = server("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        val base = "http://127.0.0.1:${s.localPort}/API"
+        failure(base)
+        val start = System.currentTimeMillis()
+        failure(base)
+        failure(base)
+        assertTrue(System.currentTimeMillis() - start >= 550)
+        s.close()
+    }
 }

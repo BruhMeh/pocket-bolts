@@ -49,6 +49,9 @@ data class RaAchievement(
  * RetroAchievements' public Web API, with the user's Web API key (from their settings page on the
  * site). Game lists with hashes are cached a week per console; progress is always fresh.
  */
+/** RetroAchievements answered HTTP 429: too many requests; the run stops there. */
+class RaRateLimited : java.io.IOException("RetroAchievements: HTTP 429")
+
 class RaWebApi(private val key: String, private val userAgent: String, private val cacheDir: File, private val base: String = BASE, private val timeoutMs: Int = 30_000) {
     init { com.brumeh.retrosetup.Secrets.add(key) }
 
@@ -98,14 +101,16 @@ class RaWebApi(private val key: String, private val userAgent: String, private v
             setRequestProperty("User-Agent", userAgent)
         }
         try {
+            pace()
             val code = conn.responseCode
+            if (code == 429) throw RaRateLimited()
             if (code == 401 || code == 403) throw RaRejected("Web API key refused", webKey = true)
             if (code >= 400) throw java.io.IOException("RetroAchievements $endpoint: HTTP $code")
             conn.inputStream.bufferedReader().use { it.readText() }
         } catch (e: java.io.IOException) {
             // A lost connection stays one (the offline note), with no address in it.
             throw if (com.brumeh.retrosetup.offline(e)) java.net.ConnectException("RetroAchievements $endpoint: no answer")
-            else if (e.message?.startsWith("RetroAchievements ") == true) e
+            else if (e is RaRateLimited || e.message?.startsWith("RetroAchievements ") == true) e
             else java.io.IOException("RetroAchievements $endpoint: ${e.javaClass.simpleName}")
         } finally {
             conn.disconnect()
@@ -113,6 +118,16 @@ class RaWebApi(private val key: String, private val userAgent: String, private v
     }
 
     companion object {
+        /** RetroAchievements asks API users to go easy; RAOfflineProxy keeps 300 ms between calls. */
+        private const val GAP_MS = 300L
+        private var last = 0L
+
+        @Synchronized private fun pace() {
+            val wait = last + GAP_MS - System.currentTimeMillis()
+            if (wait > 0) Thread.sleep(wait)
+            last = System.currentTimeMillis()
+        }
+
         private const val BASE = "https://retroachievements.org/API"
         private const val WEEK = 7L * 24 * 60 * 60 * 1000
         const val MEDIA = "https://media.retroachievements.org"

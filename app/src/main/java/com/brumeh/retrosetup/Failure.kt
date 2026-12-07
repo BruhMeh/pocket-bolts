@@ -79,6 +79,7 @@ data class Failure(@StringRes val title: Int, @StringRes val hint: Int? = null, 
                 t is NotSettingsFile -> Failure(R.string.err_not_settings, R.string.err_not_settings_hint)
                 t is FileUnreadable -> Failure(R.string.err_file, R.string.err_file_hint)
                 t is CopyIncomplete -> Failure(R.string.err_copy, R.string.err_copy_hint)
+                t is com.brumeh.retrosetup.achievements.RaRateLimited -> Failure(R.string.err_ra_busy, R.string.err_ra_busy_hint)
                 t is RaRejected -> if (t.webKey) Failure(R.string.err_ra_key, R.string.err_ra_key_hint) else Failure(R.string.err_ra_sign_in, R.string.err_ra_sign_in_hint)
                 t is ShellTimedOut -> Failure(R.string.err_timeout, R.string.err_timeout_hint)
                 // A network call not wrapped in download { }: still no connection.

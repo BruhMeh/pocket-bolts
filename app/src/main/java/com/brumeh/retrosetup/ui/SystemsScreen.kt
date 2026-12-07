@@ -220,6 +220,7 @@ private fun SystemPane(picks: Picks, system: String, name: String, was: String?,
                     }
                 }
                 Text(tuneLine(core.lib, picks.power), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (picks.achievements && core.lib in Picks.RA_UNSUPPORTED) Text(stringResource(R.string.ach_core_unsupported, core.name), color = WarnColor)
             }
         }
         Row(
