@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 enum class AchState { ON, NOT_YET, MISSING, STALE, SIGN_IN_INSIDE, FAILED }
 
 /** One app that runs achievements: RetroArch ([emulator] null) or a standalone. */
-data class AchTarget(val emulator: Standalone?, val state: AchState, val error: String? = null)
+data class AchTarget(val emulator: Standalone?, val state: AchState, val error: com.brumeh.retrosetup.Failure? = null)
 
 data class AchievementsUi(
     val login: RaLogin? = null,
@@ -33,7 +33,9 @@ data class AchievementsUi(
     val expired: Boolean = false,
     val targets: List<AchTarget> = emptyList(),
     val busy: String? = null,
-    val error: String? = null,
+    val error: com.brumeh.retrosetup.Failure? = null,
+    /** The busy line and the error show under My games (looking for games), else under the sign-in. */
+    val inGames: Boolean = false,
     val hasWebKey: Boolean = false,
     /** Games on the device with achievements; null before the first look. */
     val myGames: List<MyGame>? = null,
@@ -131,7 +133,7 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Hashes the games under ROMs (only new or changed files) and matches them with RetroAchievements. */
-    fun findGames() = work(R.string.ach_looking_games) {
+    fun findGames() = work(R.string.ach_looking_games, inGames = true) {
         val login = _ui.value.login ?: return@work
         val key = store.webKey ?: return@work
         val roms = getApplication<Application>().getSharedPreferences("setup", 0).getString("roms", null)
@@ -162,11 +164,16 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun applyAll(login: RaLogin?) {
         val hardcore = store.hardcore
         val results = installed().map { e ->
-            val r = runCatching {
+            var inside = false
+            val failure = com.brumeh.retrosetup.attempt(getApplication(), "Achievements") {
                 if (e == null) bolts.retroArch.applyAccount(RaConfig.retroArch(login, hardcore))
-                else if (!setup.setAchievements(e, login, hardcore)) return@map AchTarget(e, AchState.SIGN_IN_INSIDE)
+                else inside = !setup.setAchievements(e, login, hardcore)
             }
-            r.fold({ AchTarget(e, AchState.ON) }, { AchTarget(e, AchState.FAILED, it.message) })
+            when {
+                failure != null -> AchTarget(e, AchState.FAILED, failure)
+                inside -> AchTarget(e, AchState.SIGN_IN_INSIDE)
+                else -> AchTarget(e, AchState.ON)
+            }
         }
         prefs.edit().clear().putStringSet(KEY_ON, results.filter { it.state == AchState.ON }.map { key(it.emulator) }.toSet()).apply()
         // What the files say now, keeping each failure's reason.
@@ -204,12 +211,12 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun key(e: Standalone?) = e?.name ?: "RETROARCH"
 
-    private fun work(label: Int, block: suspend () -> Unit) {
+    private fun work(label: Int, inGames: Boolean = false, block: suspend () -> Unit) {
         if (_ui.value.busy != null) return
-        _ui.update { it.copy(busy = getApplication<Application>().getString(label), error = null) }
+        _ui.update { it.copy(busy = getApplication<Application>().getString(label), error = null, inGames = inGames) }
         viewModelScope.launch {
-            val e = runCatching { block() }.exceptionOrNull()
-            _ui.update { it.copy(busy = null, scan = null, error = e?.message) }
+            val failure = com.brumeh.retrosetup.attempt(getApplication(), "Achievements", block)
+            _ui.update { it.copy(busy = null, scan = null, error = failure) }
         }
     }
 

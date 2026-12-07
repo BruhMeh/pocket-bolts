@@ -90,3 +90,16 @@ data class Failure(@StringRes val title: Int, @StringRes val hint: Int? = null, 
         private const val LAST_ERROR = "last_error"
     }
 }
+
+/** Runs [block] for [screen]; a failure comes back as its texts, already logged and kept for the device report. */
+suspend fun attempt(context: Context, screen: String, block: suspend () -> Unit): Failure? {
+    val hadShell = (context.applicationContext as RetroSetupApp).shell.status.value.hasShell
+    return try {
+        block()
+        null
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Failure.report(context, screen, e, hadShell)
+    }
+}

@@ -2,7 +2,6 @@
 <resources>
     <string name="setup_title">Configurar RetroArch</string>
     <string name="setup_tier">Potencia del dispositivo: %1$s</string>
-    <string name="setup_error">Algo salió mal: %1$s</string>
     <string name="hint_bar">Ⓐ Seleccionar    Ⓑ Atrás    L1/R1 Secciones</string>
 
     <string name="step_access">Acceso al sistema</string>
@@ -175,7 +174,6 @@
     <string name="controls_hotkeys_list">Atajo + Start sale · + botón de arriba abre el menú · + cruceta arriba muestra FPS · + R1/L1 guarda/carga state · + R2 avance rápido · + L2 rebobinar</string>
     <string name="controls_saving">Guardando…</string>
     <string name="controls_save">Guardar en RetroArch</string>
-    <string name="controls_save_failed">No se pudo guardar: %1$s</string>
     <string name="controls_saved_msg">Guardado. RetroArch usa estos botones a partir de ahora.</string>
     <string name="controls_duplicate">Ese botón ya está en uso. Pulsa otro, o Saltar.</string>
     <string name="folders_intro">Dónde viven tus juegos, BIOS, saves y states. Se crea una carpeta por sistema dentro de ROMs.</string>

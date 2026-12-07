@@ -54,7 +54,9 @@ data class ExtrasUi(
     val looksApplied: Boolean = false,
     val busy: String? = null,
     val progress: Float? = null,
-    val error: String? = null,
+    val error: com.brumeh.retrosetup.Failure? = null,
+    /** The screen whose action failed: Filters, Looks and BIOS share this state. */
+    val failedOn: String? = null,
 )
 
 /** Shaders and BIOS: both read and write shared storage with the app's own all-files access. */
@@ -119,7 +121,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         u.copy(style = ShaderStyle.CUSTOM, choice = u.choice + (systemId to next), shadersApplied = false)
     }
 
-    fun applyShaders() = run(getApplication<Application>().getString(R.string.busy_installing_shaders)) {
+    fun applyShaders() = run(getApplication<Application>().getString(R.string.busy_installing_shaders), FILTERS) {
         applyShadersNow { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
     }
 
@@ -144,7 +146,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     fun nextMenuTheme() = _ui.update { it.copy(menuTheme = it.menu.nextTheme(it.menuTheme), looksApplied = false) }
 
     /** Aspect and menu go to retroarch.cfg; the palette to the Game Boy folder's core options. */
-    fun applyLooks() = run(getApplication<Application>().getString(R.string.busy_applying)) { applyLooksNow() }
+    fun applyLooks() = run(getApplication<Application>().getString(R.string.busy_applying), LOOKS) { applyLooksNow() }
 
     suspend fun applyLooksNow() {
         val u = _ui.value
@@ -165,7 +167,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Looks for BIOS by content in the BIOS folder, Download and everything near the games. */
-    fun scanBios() = run(getApplication<Application>().getString(R.string.busy_looking_bios)) { scan() }
+    fun scanBios() = run(getApplication<Application>().getString(R.string.busy_looking_bios), BIOS) { scan() }
 
     private suspend fun scan() {
         retroArch.grantOwnStorage()
@@ -217,7 +219,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Copies each ready file where its emulator reads it: Android/data through the shell, the PUP directly. */
-    fun placeEmulatorFiles() = run(getApplication<Application>().getString(R.string.busy_copying_bios)) {
+    fun placeEmulatorFiles() = run(getApplication<Application>().getString(R.string.busy_copying_bios), BIOS) {
         for (f in _ui.value.emuFiles.filter { it.state == EmuFileState.READY }) {
             val src = f.source!!
             val dst = f.target!!
@@ -241,7 +243,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Copies every BIOS found outside the BIOS folder into it, under the name cores expect. */
-    fun copyBiosIn() = run(getApplication<Application>().getString(R.string.busy_copying_bios)) {
+    fun copyBiosIn() = run(getApplication<Application>().getString(R.string.busy_copying_bios), BIOS) {
         val u = _ui.value
         u.bios.filter { it.state == BiosState.FOUND_ELSEWHERE }.forEach { scanner.copyIn(it.source!!, u.biosDir, it.file!!) }
         scan()
@@ -249,21 +251,24 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun biosDir() = prefs.getString("bios", null) ?: "/storage/emulated/0/RetroArch/system"
 
-    private fun run(label: String, block: suspend () -> Unit) {
+    private fun run(label: String, screen: String, block: suspend () -> Unit) {
         if (_ui.value.busy != null) return
         _ui.update { it.copy(busy = label, progress = null, error = null) }
         viewModelScope.launch {
-            val error = runCatching { block() }.exceptionOrNull()
-            _ui.update { it.copy(busy = null, progress = null, error = error?.let { e -> e.message ?: e.toString() }) }
+            val failure = com.brumeh.retrosetup.attempt(getApplication(), screen, block)
+            _ui.update { it.copy(busy = null, progress = null, error = failure, failedOn = screen) }
         }
     }
 
-    private companion object {
-        const val KEY_STYLE = "shader_style"
-        const val KEY_SHADERS = "shaders_applied"
-        const val KEY_LOOKS = "looks_applied"
+    companion object {
+        const val FILTERS = "Filters"
+        const val LOOKS = "Looks"
+        const val BIOS = "BIOS"
+        private const val KEY_STYLE = "shader_style"
+        private const val KEY_SHADERS = "shaders_applied"
+        private const val KEY_LOOKS = "looks_applied"
 
-        inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+        private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
             name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default
     }
 }

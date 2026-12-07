@@ -167,6 +167,7 @@ fun ControlsScreen(vm: ControlsViewModel) {
                     }
                 }
             }
+            ui.failure?.let { com.brumeh.retrosetup.ui.ErrorNote(it) }
             ui.message?.let { Text(it, color = if (it == stringResource(R.string.controls_saved_msg)) OkColor else MaterialTheme.colorScheme.error) }
         }
     }

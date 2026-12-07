@@ -90,7 +90,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
                     if (!ui.retroArch.firstRunDone) Text(stringResource(R.string.folders_needs_ra), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (ui.foldersApplied) Text(stringResource(R.string.folders_done), color = OkColor)
                     ui.busy?.let { Text(it) }
-                    ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    ui.error?.let { com.brumeh.retrosetup.ui.ErrorNote(it) }
                 }
             }
             organizerItems(organizer, org, folders)

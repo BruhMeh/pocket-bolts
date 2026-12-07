@@ -80,7 +80,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     }
                     Switch(ui.hardcore, vm::setHardcore, Modifier.focusRing(), enabled = ui.busy == null)
                 }
-                Busy(ui.busy, null, ui.error)
+                if (!ui.inGames) Busy(ui.busy, null, ui.error)
             }
         }
         items(ui.targets) { t -> TargetRow(t, onOpen = { t.emulator?.let(vm::open) }, onApply = if (ui.login != null && !ui.expired && ui.busy == null) ({ vm.applyAgain() }) else null) }
@@ -110,6 +110,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myGamesItems(vm: Achi
                 AppButton(stringResource(R.string.ach_save_key), { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, primary = true)
             } else {
                 Text(stringResource(R.string.ach_scan_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (ui.inGames) Busy(ui.busy, null, ui.error)
                 AppButton(stringResource(R.string.ach_refresh_games), vm::findGames, enabled = ui.busy == null)
                 ui.scan?.let { (i, n) -> Text(stringResource(R.string.ach_reading_games, i, n)) }
                 ui.myGames?.let { if (it.isEmpty()) Text(stringResource(R.string.ach_no_games)) }
@@ -237,7 +238,7 @@ private fun TargetRow(t: AchTarget, onOpen: () -> Unit, onApply: (() -> Unit)?) 
                     AchState.MISSING -> stringResource(R.string.ach_missing, name)
                     AchState.STALE -> stringResource(R.string.ach_stale)
                     AchState.SIGN_IN_INSIDE -> stringResource(R.string.ach_inside, name)
-                    AchState.FAILED -> stringResource(R.string.ach_failed, t.error.orEmpty())
+                    AchState.FAILED -> stringResource(R.string.ach_failed, t.error?.let { stringResource(it.title, it.arg.orEmpty()) }.orEmpty())
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

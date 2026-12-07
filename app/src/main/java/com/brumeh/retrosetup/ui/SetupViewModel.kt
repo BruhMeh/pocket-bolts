@@ -25,7 +25,7 @@ data class SetupUi(
     /** What is running now ("Installing SameBoy (3/19)"), null when idle. */
     val busy: String? = null,
     val progress: Float? = null,
-    val error: String? = null,
+    val error: com.brumeh.retrosetup.Failure? = null,
     val coresDone: Boolean = false,
     val volumes: List<Volume> = emptyList(),
     val folders: Folders? = null,
@@ -240,8 +240,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         if (_ui.value.busy != null) return
         _ui.update { it.copy(busy = label, progress = null, error = null) }
         viewModelScope.launch {
-            val error = runCatching { block() }.exceptionOrNull()
-            _ui.update { it.copy(busy = null, progress = null, error = error?.let { e -> e.message ?: e.toString() }) }
+            val failure = com.brumeh.retrosetup.attempt(getApplication(), "Setup", block)
+            _ui.update { it.copy(busy = null, progress = null, error = failure) }
             refresh()
         }
     }

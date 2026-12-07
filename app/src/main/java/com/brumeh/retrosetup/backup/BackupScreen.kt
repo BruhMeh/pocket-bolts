@@ -50,12 +50,6 @@ fun BackupScreen(vm: BackupViewModel) {
         if (preview == null) stringResource(R.string.backup_intro) else stringResource(R.string.backup_pick),
         stringResource(R.string.hint_bar),
     ) {
-        if (ui.busy != null || ui.error != null || ui.done != null) item {
-            Column {
-                Busy(ui.busy, ui.progress, ui.error)
-                ui.done?.let { Text(it, color = OkColor) }
-            }
-        }
         if (preview == null) {
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
@@ -72,6 +66,7 @@ fun BackupScreen(vm: BackupViewModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (ui.signIns) Text(stringResource(R.string.backup_signins_warning), color = WarnColor)
+                        if (ui.inSave) Status(ui)
                         Button(
                             onClick = { save.launch("PocketBolts-${Build.MODEL.replace(' ', '-')}-${LocalDate.now()}.zip") },
                             enabled = idle,
@@ -81,6 +76,7 @@ fun BackupScreen(vm: BackupViewModel) {
                     Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                         Text(stringResource(R.string.ui_backup_load), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.ui_backup_load_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!ui.inSave) Status(ui)
                         OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle, modifier = Modifier.focusRing()) {
                             Text(stringResource(R.string.backup_load_file))
                         }
@@ -105,6 +101,7 @@ fun BackupScreen(vm: BackupViewModel) {
                 }
             }
             item {
+                Status(ui)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppButton(stringResource(R.string.backup_import), vm::import, enabled = idle && ui.chosen.isNotEmpty(), primary = true)
                     AppButton(stringResource(R.string.cancel), vm::closePreview, enabled = idle)
@@ -113,4 +110,11 @@ fun BackupScreen(vm: BackupViewModel) {
             }
         }
     }
+}
+
+/** The running action, its failure or what it did, in the card of that action. */
+@Composable
+private fun Status(ui: BackupUi) {
+    Busy(ui.busy, ui.progress, ui.error)
+    ui.done?.let { Text(it, color = OkColor) }
 }

@@ -79,7 +79,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
         }
         ui.error?.let {
             Spacer(Modifier.size(12.dp))
-            Text(stringResource(R.string.setup_error, it), color = MaterialTheme.colorScheme.error)
+            ErrorNote(it)
         }
         Spacer(Modifier.size(8.dp))
         // 3 columns on 16:9 and 3:2, 2 on 4:3 and near-square screens; padding leaves room for the focus ring.

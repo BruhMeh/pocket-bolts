@@ -24,7 +24,7 @@ data class EmulatorsUi(
     val romsDir: String? = null,
     val busy: String? = null,
     val progress: Float? = null,
-    val error: String? = null,
+    val error: com.brumeh.retrosetup.Failure? = null,
     val done: String? = null,
     /** The emulator [done] is about: shown on its card, not above every system's. */
     val doneFor: Standalone? = null,
@@ -215,10 +215,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         if (_ui.value.busy != null) return
         _ui.update { it.copy(busy = label, progress = null, error = null, done = null, doneFor = null) }
         viewModelScope.launch {
-            val error = runCatching { block() }.exceptionOrNull()
-            _ui.update { it.copy(busy = null, progress = null, error = error?.let { e ->
-                if (e is com.brumeh.retrosetup.shell.NoBackendException) str(R.string.emu_needs_access) else e.message ?: e.toString()
-            }) }
+            val failure = com.brumeh.retrosetup.attempt(getApplication(), "Emulators", block)
+            _ui.update { it.copy(busy = null, progress = null, error = failure) }
             refresh()
         }
     }
