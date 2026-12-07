@@ -141,14 +141,20 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
      */
     suspend fun applyAccount(values: Map<String, String>) {
         applyConfig(values)
-        val keychain = CFG.substringBeforeLast('/') + "/retroarch-keychain.cfg"
-        val read = shell.exec(Privilege.SHELL, "cat ${sq(keychain)}")
+        val read = shell.exec(Privilege.SHELL, "cat ${sq(KEYCHAIN)}")
         if (!read.ok) return
         val tmp = File(staging, "retroarch-keychain.cfg")
         withContext(Dispatchers.IO) { tmp.writeText(RetroArchCfg.merge(read.output, values.filterKeys { it in SENSITIVE })) }
-        val r = shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(keychain)}")
+        val r = shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(KEYCHAIN)}")
         tmp.delete()
         check(r.ok) { r.output.takeLast(200) }
+    }
+
+    /** The sign-in keys as RetroArch reads them (the keychain after retroarch.cfg); null without retroarch.cfg. */
+    suspend fun readAccount(): Map<String, String>? {
+        val cfg = shell.exec(Privilege.SHELL, "cat ${sq(CFG)}").takeIf { it.ok } ?: return null
+        val keychain = shell.exec(Privilege.SHELL, "cat ${sq(KEYCHAIN)}").takeIf { it.ok }
+        return RetroArchCfg.parse(cfg.output) + keychain?.output?.let(RetroArchCfg::parse).orEmpty()
     }
 
     /**
@@ -326,6 +332,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         private const val FUTURE_ACTIVITY = "RetroActivityFuture"
         private val SENSITIVE = setOf("cheevos_username", "cheevos_password", "cheevos_token")
         const val CFG = "/storage/emulated/0/Android/data/$PKG/files/retroarch.cfg"
+        const val KEYCHAIN = "/storage/emulated/0/Android/data/$PKG/files/retroarch-keychain.cfg"
         const val BACKUP = "$CFG.before-retrosetup"
         private const val SNAPSHOT = "$CFG.before-import"
         private const val TMP = "/data/local/tmp"

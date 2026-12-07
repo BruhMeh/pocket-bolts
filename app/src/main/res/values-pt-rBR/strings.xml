@@ -392,6 +392,8 @@
     <string name="ach_hardcore_detail">As conquistas valem o dobro, mas save state, rewind e câmera lenta ficam bloqueados (os atalhos com Select param). No ARMSX2 o modo é ligado dentro do ARMSX2.</string>
     <string name="ach_on">Conquistas ligadas</string>
     <string name="ach_not_yet">Ainda não configurado: Aplicar de novo</string>
+    <string name="ach_missing">Sem arquivo de configuração: abra o %1$s uma vez e depois Aplicar de novo</string>
+    <string name="ach_stale">Desligado desde a última aplicação (os dados foram apagados ou mudados): Aplicar de novo</string>
     <string name="ach_inside">O %1$s guarda o login só para ele: entre na conta dentro do %1$s</string>
     <string name="ach_failed">Não foi possível configurar: %1$s</string>
     <string name="ach_signing_in">Entrando…</string>

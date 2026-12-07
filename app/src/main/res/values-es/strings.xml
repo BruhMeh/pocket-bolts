@@ -392,6 +392,8 @@
     <string name="ach_hardcore_detail">Los logros valen el doble, pero los estados guardados, rebobinar y cámara lenta se bloquean (los atajos con Select dejan de funcionar). En ARMSX2 se activa dentro de ARMSX2.</string>
     <string name="ach_on">Logros activados</string>
     <string name="ach_not_yet">Aún no configurado: Aplicar de nuevo</string>
+    <string name="ach_missing">Sin archivo de ajustes: abre %1$s una vez y luego Aplicar de nuevo</string>
+    <string name="ach_stale">Desactivado desde la última aplicación (sus datos se borraron o cambiaron): Aplicar de nuevo</string>
     <string name="ach_inside">%1$s guarda la sesión para sí: inicia sesión dentro de %1$s</string>
     <string name="ach_failed">No se pudo configurar: %1$s</string>
     <string name="ach_signing_in">Iniciando sesión…</string>

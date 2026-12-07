@@ -89,5 +89,17 @@ object RaConfig {
         "Achievements" to mapOf("Enabled" to (login != null).toString(), "Username" to login?.user.orEmpty(), "Token" to login?.token.orEmpty()),
     )
 
+    /**
+     * What an emulator's own file says ([values] null: no file). Signed in needs the switch on and
+     * a token; the token is only checked for presence, never read out.
+     */
+    fun fileState(values: Map<String, String>?, enabledKey: String, tokenKey: String): RaFile = when {
+        values == null -> RaFile.MISSING
+        values[enabledKey].equals("true", ignoreCase = true) && !values[tokenKey].isNullOrBlank() -> RaFile.SIGNED_IN
+        else -> RaFile.OFF
+    }
+
     private fun tf(on: Boolean) = if (on) "True" else "False"
 }
+
+enum class RaFile { SIGNED_IN, OFF, MISSING }

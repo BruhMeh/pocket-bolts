@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.brumeh.retrosetup.achievements.RaConfig
+import com.brumeh.retrosetup.achievements.RaFile
 import com.brumeh.retrosetup.achievements.RaLogin
 import com.brumeh.retrosetup.retroarch.RetroArch
 import com.brumeh.retrosetup.retroarch.Tier
@@ -140,21 +141,14 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
      */
     suspend fun setAchievements(e: Standalone, login: RaLogin?, hardcore: Boolean): Boolean {
         shell.exec(Privilege.SHELL, "am force-stop ${e.pkg}")
-        val files = "/storage/emulated/0/Android/data/${e.pkg}/files"
         when (e) {
-            Standalone.DOLPHIN -> rewriteShared(e, "${Dolphin.CONFIG}/RetroAchievements.ini") { Ini.merge(it, RaConfig.dolphin(login, hardcore)) }
-            // Our prepared Custom folder when ARMSX2 uses it, else its internal one.
-            // shortcut: a folder picked elsewhere is not found.
-            Standalone.ARMSX2 -> {
-                val custom = java.io.File(Armsx2.DATA, "PCSX2-Android.ini").exists()
-                rewriteShared(e, (if (custom) Armsx2.DATA else files) + "/achievements.ini") { Ini.merge(it, RaConfig.armsx2(login)) }
-            }
+            Standalone.DOLPHIN -> rewriteShared(e, DOLPHIN_RA) { Ini.merge(it, RaConfig.dolphin(login, hardcore)) }
+            Standalone.ARMSX2 -> rewriteShared(e, armsx2Ra()) { Ini.merge(it, RaConfig.armsx2(login)) }
             Standalone.PPSSPP -> {
-                val config = shell.exec(Privilege.SHELL, Ppsspp.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("ppsspp.ini") }
-                    ?: error("open ${e.label} once and choose its PSP folder first")
+                val config = ppssppConfig() ?: error("open ${e.label} once and choose its PSP folder first")
                 rewriteShared(e, config) { Ini.merge(it, RaConfig.ppsspp(login, hardcore)) }
                 // The token file is read whole: no newline after it.
-                val path = config.substringBeforeLast('/') + "/" + RaConfig.PPSSPP_TOKEN_FILE
+                val path = ppssppToken(config)
                 val tokenFile = sq(path)
                 val r = shell.exec(Privilege.SHELL, if (login == null) "rm -f $tokenFile" else "printf '%s' ${sq(login.token)} > $tokenFile${ownedLike(path.substringBefore("/files/") + "/files", path)}")
                 check(r.ok) { r.output.takeLast(200) }
@@ -163,6 +157,34 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         }
         return true
     }
+
+    /**
+     * What [e]'s own files say about achievements, read where [setAchievements] writes them; null
+     * when [e] keeps its sign-in to itself. Only the token's presence is looked at.
+     */
+    suspend fun achievementsState(e: Standalone): RaFile? {
+        suspend fun section(path: String) = shell.exec(Privilege.SHELL, "cat ${sq(path)}").takeIf { it.ok }?.output?.let { Ini.section(it, "Achievements") }
+        return when (e) {
+            Standalone.DOLPHIN -> RaConfig.fileState(section(DOLPHIN_RA), "Enabled", "ApiToken")
+            Standalone.ARMSX2 -> RaConfig.fileState(section(armsx2Ra()), "Enabled", "Token")
+            Standalone.PPSSPP -> {
+                val config = ppssppConfig() ?: return RaFile.MISSING
+                val token = shell.exec(Privilege.SHELL, "cat ${sq(ppssppToken(config))}").takeIf { it.ok }?.output.orEmpty()
+                RaConfig.fileState(section(config)?.plus("token" to token), "AchievementsEnable", "token")
+            }
+            else -> null
+        }
+    }
+
+    /** ARMSX2's achievements.ini: in our prepared Custom folder when it uses it, else its internal one. */
+    // shortcut: a folder picked elsewhere is not found.
+    private fun armsx2Ra(): String =
+        (if (java.io.File(Armsx2.DATA, "PCSX2-Android.ini").exists()) Armsx2.DATA else "/storage/emulated/0/Android/data/${Standalone.ARMSX2.pkg}/files") + "/achievements.ini"
+
+    private suspend fun ppssppConfig(): String? =
+        shell.exec(Privilege.SHELL, Ppsspp.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("ppsspp.ini") }
+
+    private fun ppssppToken(config: String) = config.substringBeforeLast('/') + "/" + RaConfig.PPSSPP_TOKEN_FILE
 
     /**
      * WatermelonDS without root: its recommended settings as the settings mirror in its ROM folder
@@ -268,6 +290,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val ARMSX = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3)
 
         val ALL_FILES = setOf(Standalone.AZAHAR, Standalone.ARMSX3, Standalone.XENDROID)
+        const val DOLPHIN_RA = "${Dolphin.CONFIG}/RetroAchievements.ini"
 
         /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
         val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.AZAHAR, Standalone.CEMU, Standalone.EDEN, Standalone.PPSSPP)

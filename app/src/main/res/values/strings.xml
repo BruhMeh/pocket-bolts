@@ -394,6 +394,8 @@
     <string name="ach_hardcore_detail">Achievements count double, but save states, rewind and slow motion are blocked (the Select shortcuts stop working). ARMSX2 is switched inside ARMSX2.</string>
     <string name="ach_on">Achievements on</string>
     <string name="ach_not_yet">Not set yet: Apply again</string>
+    <string name="ach_missing">No settings file: open %1$s once, then Apply again</string>
+    <string name="ach_stale">Turned off since the last apply (its data was cleared or changed): Apply again</string>
     <string name="ach_inside">%1$s keeps its sign-in to itself: sign in inside %1$s</string>
     <string name="ach_failed">Could not set: %1$s</string>
     <string name="ach_signing_in">Signing in…</string>

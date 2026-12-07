@@ -2,9 +2,11 @@ package com.brumeh.retrosetup
 
 import com.brumeh.retrosetup.achievements.RaApi
 import com.brumeh.retrosetup.achievements.RaConfig
+import com.brumeh.retrosetup.achievements.RaFile
 import com.brumeh.retrosetup.achievements.RaLogin
 import com.brumeh.retrosetup.achievements.RaRejected
 import com.brumeh.retrosetup.emulators.Ini
+import com.brumeh.retrosetup.retroarch.RetroArchCfg
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,5 +33,26 @@ class RetroAchievementsTest {
         assertEquals("false", off["cheevos_enable"])
         assertEquals("", off["cheevos_token"])
         assertEquals("False", RaConfig.dolphin(null, false).getValue("Achievements")["Enabled"])
+    }
+
+    private fun dolphin(text: String?) = RaConfig.fileState(text?.let { Ini.section(it, "Achievements") }, "Enabled", "ApiToken")
+
+    @Test fun fileSaysSignedInOnlyWithSwitchOnAndToken() {
+        assertEquals(RaFile.SIGNED_IN, dolphin(Ini.merge("[General]\nX = 1\n", RaConfig.dolphin(login, false))))
+        assertEquals(RaFile.MISSING, dolphin(null))
+        assertEquals(RaFile.OFF, dolphin(Ini.merge("", RaConfig.dolphin(null, false))))
+        // Token left behind but achievements switched off inside the emulator.
+        assertEquals(RaFile.OFF, dolphin("[Achievements]\nEnabled = False\nApiToken = tok\n"))
+        assertEquals(RaFile.OFF, dolphin("[Achievements]\nEnabled = True\nApiToken = \n"))
+        // An empty file (or one without the section) is off, not missing.
+        assertEquals(RaFile.OFF, dolphin(""))
+        // A later section's keys do not count.
+        assertEquals(RaFile.OFF, dolphin("[Achievements]\nEnabled = True\n[Other]\nApiToken = tok\n"))
+    }
+
+    @Test fun retroArchKeychainWinsOverCfg() {
+        val cfg = RetroArchCfg.parse(RetroArchCfg.merge("", RaConfig.retroArch(login, false)))
+        assertEquals(RaFile.SIGNED_IN, RaConfig.fileState(cfg, "cheevos_enable", "cheevos_token"))
+        assertEquals(RaFile.OFF, RaConfig.fileState(cfg + RetroArchCfg.parse("cheevos_token = \"\"\n"), "cheevos_enable", "cheevos_token"))
     }
 }

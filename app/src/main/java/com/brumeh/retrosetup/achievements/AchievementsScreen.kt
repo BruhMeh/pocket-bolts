@@ -83,7 +83,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                 Busy(ui.busy, null, ui.error)
             }
         }
-        items(ui.targets) { t -> TargetRow(t, onOpen = { t.emulator?.let(vm::open) }) }
+        items(ui.targets) { t -> TargetRow(t, onOpen = { t.emulator?.let(vm::open) }, onApply = if (ui.login != null && !ui.expired && ui.busy == null) ({ vm.applyAgain() }) else null) }
         if (ui.login != null && !ui.expired) {
             item {
                 Panel {
@@ -216,7 +216,7 @@ private fun SignInForm(initialUser: String, enabled: Boolean, onSignIn: (String,
 }
 
 @Composable
-private fun TargetRow(t: AchTarget, onOpen: () -> Unit) {
+private fun TargetRow(t: AchTarget, onOpen: () -> Unit, onApply: (() -> Unit)?) {
     val name = t.emulator?.label ?: "RetroArch"
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
@@ -234,6 +234,8 @@ private fun TargetRow(t: AchTarget, onOpen: () -> Unit) {
                 when (t.state) {
                     AchState.ON -> stringResource(R.string.ach_on)
                     AchState.NOT_YET -> stringResource(R.string.ach_not_yet)
+                    AchState.MISSING -> stringResource(R.string.ach_missing, name)
+                    AchState.STALE -> stringResource(R.string.ach_stale)
                     AchState.SIGN_IN_INSIDE -> stringResource(R.string.ach_inside, name)
                     AchState.FAILED -> stringResource(R.string.ach_failed, t.error.orEmpty())
                 },
@@ -242,5 +244,6 @@ private fun TargetRow(t: AchTarget, onOpen: () -> Unit) {
             )
         }
         if (t.state == AchState.SIGN_IN_INSIDE) AppButton(stringResource(R.string.open), onOpen)
+        else if (t.state != AchState.ON && onApply != null) AppButton(stringResource(R.string.ach_apply_again), onApply)
     }
 }

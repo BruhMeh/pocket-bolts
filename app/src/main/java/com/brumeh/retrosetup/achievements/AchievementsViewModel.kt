@@ -17,7 +17,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class AchState { ON, NOT_YET, SIGN_IN_INSIDE, FAILED }
+/**
+ * Per app, from its own files: [ON] signed in, [NOT_YET] off, [MISSING] no settings file. [STALE]:
+ * this app turned it on, but the file now says off (the emulator's data was cleared or changed).
+ */
+enum class AchState { ON, NOT_YET, MISSING, STALE, SIGN_IN_INSIDE, FAILED }
 
 /** One app that runs achievements: RetroArch ([emulator] null) or a standalone. */
 data class AchTarget(val emulator: Standalone?, val state: AchState, val error: String? = null)
@@ -59,7 +63,8 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Lists the apps and, when signed in, checks the token is still good. */
     fun refresh() {
-        _ui.update { it.copy(targets = targets(), proxyInstalled = has(PROXY)) }
+        _ui.update { it.copy(proxyInstalled = has(PROXY)) }
+        viewModelScope.launch { val t = targets(); _ui.update { it.copy(targets = t) } }
         val login = _ui.value.login ?: return
         if (store.webKey != null && _ui.value.myGames == null) findGames()
         viewModelScope.launch {
@@ -90,7 +95,8 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
         store.clear()
         store.webKey = null
         prefs.edit().clear().apply()
-        _ui.update { it.copy(login = null, expired = false, targets = targets(), hasWebKey = false, myGames = null, open = null) }
+        val t = targets()
+        _ui.update { it.copy(login = null, expired = false, targets = t, hasWebKey = false, myGames = null, open = null) }
     }
 
     fun open(e: Standalone) = setup.open(e)
@@ -163,17 +169,25 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
             r.fold({ AchTarget(e, AchState.ON) }, { AchTarget(e, AchState.FAILED, it.message) })
         }
         prefs.edit().clear().putStringSet(KEY_ON, results.filter { it.state == AchState.ON }.map { key(it.emulator) }.toSet()).apply()
-        _ui.update { it.copy(targets = if (login == null) targets() else results) }
+        // What the files say now, keeping each failure's reason.
+        val read = targets()
+        _ui.update { it.copy(targets = read.map { t -> results.firstOrNull { r -> r.emulator == t.emulator && r.state == AchState.FAILED } ?: t }) }
     }
 
-    private fun targets(): List<AchTarget> {
+    /** Each app's state from its own files; what this app last applied only marks a file that changed since as [AchState.STALE]. */
+    private suspend fun targets(): List<AchTarget> {
         val on = prefs.getStringSet(KEY_ON, emptySet()).orEmpty()
         return installed().map { e ->
-            when {
-                e != null && e !in TOKEN_APPS -> AchTarget(e, AchState.SIGN_IN_INSIDE)
-                key(e) in on -> AchTarget(e, AchState.ON)
-                else -> AchTarget(e, AchState.NOT_YET)
-            }
+            if (e != null && e !in TOKEN_APPS) return@map AchTarget(e, AchState.SIGN_IN_INSIDE)
+            val applied = key(e) in on
+            // No shell to read with: only what was applied is known.
+            val file = runCatching { if (e == null) RaConfig.fileState(bolts.retroArch.readAccount(), "cheevos_enable", "cheevos_token") else setup.achievementsState(e) }.getOrNull()
+            AchTarget(e, when (file) {
+                RaFile.SIGNED_IN -> AchState.ON
+                RaFile.OFF -> if (applied) AchState.STALE else AchState.NOT_YET
+                RaFile.MISSING -> AchState.MISSING
+                null -> if (applied) AchState.ON else AchState.NOT_YET
+            })
         }
     }
 
