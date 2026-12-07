@@ -51,7 +51,7 @@ object RaApi {
 }
 
 /**
- * Achievement settings per emulator, from each one's source (see the research notes): the user
+ * Achievement settings per emulator, from each one's source: the user
  * name and token, never the password. A null [login] signs out: achievements off, account cleared.
  */
 object RaConfig {

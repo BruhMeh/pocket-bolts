@@ -26,7 +26,7 @@ object Ppsspp {
     }
 
     /**
-     * Vulkan; internal resolution 4x on strong chips (the Pocket DS owner's choice), 3x mid, 2x
+     * Vulkan; internal resolution 4x on strong chips, 3x mid, 2x
      * weak. Touch controls off.
      * shortcut: MID and LOW are not measured yet.
      */

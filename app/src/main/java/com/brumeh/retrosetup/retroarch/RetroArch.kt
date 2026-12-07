@@ -29,7 +29,7 @@ data class RetroArchState(
 /**
  * RetroArch (buildbot build, `com.retroarch.aarch64`) as seen through uid shell or root:
  * install, first run, cores and retroarch.cfg. All steps were measured on the Konkr Pocket Advance
- * with Shizuku only (see internal/DESIGN.md).
+ * with Shizuku only.
  */
 class RetroArch(private val context: Context, private val shell: ShellManager) {
 

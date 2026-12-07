@@ -23,7 +23,7 @@ object Eden {
             ?.get("browser_download_url")?.jsonPrimitive?.content
 
     /**
-     * Vulkan; on strong chips docked mode at 1.5x as the Pocket DS owner runs it, 1x handheld on
+     * Vulkan; on strong chips docked mode at 1.5x, 1x handheld on
      * mid chips, 0.75x on weak ones (ResolutionSetup: 1 = 3/4x, 2 = 1x, 3 = 3/2x). Touch overlay off.
      * shortcut: MID and LOW are not measured yet.
      */

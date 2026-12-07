@@ -173,8 +173,8 @@ object WatermelonDs {
     const val PREFS = "shared_prefs/me.magnum.melondualds_preferences.xml"
 
     /**
-     * Measured on the Pocket S (SG8275): OpenGL at 4x runs Phantom Hourglass at 60 fps, as the
-     * Pocket DS owner set it. Touch controls never shown (the handhelds have buttons). On two-screen
+     * Measured on the Pocket S (SG8275): OpenGL at 4x runs Phantom Hourglass at 60 fps.
+     * Touch controls never shown (the handhelds have buttons). On two-screen
      * bodies the DS bottom screen goes to the second display.
      * shortcut: MID and LOW are not measured yet (LOW uses SeedlessDS as the main pick).
      */
@@ -211,7 +211,7 @@ object Azahar {
     fun pickAsset(names: List<String>) = names.firstOrNull { it.startsWith("azahar-android-vanilla") && it.endsWith(".apk") }
 
     /**
-     * Vulkan; resolution 4x on strong chips (the Pocket DS owner's choice), 2x mid, native on weak
+     * Vulkan; resolution 4x on strong chips, 2x mid, native on weak
      * ones (Luigi's Mansion and Dream Team at full speed on the KPA). No right-eye 3D render. On
      * two-screen bodies: top screen alone on the main display, bottom screen on the second.
      * shortcut: MID is not measured yet.
