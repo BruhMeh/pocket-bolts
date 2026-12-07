@@ -185,6 +185,11 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             }
             // ARMSX1/2 without root: through the app's own backup and restore.
             else if (e in ARMSX) com.brumeh.retrosetup.automation.ArmsxPrefsRoute(app, screen).run(e.pkg, DOWNLOADS, setup.armsxPrefs(e, tier))
+            // Signed in to RetroAchievements in Bolts: a fresh (or cleared) emulator starts signed out.
+            if (e == Standalone.DOLPHIN || e == Standalone.ARMSX2) {
+                val store = com.brumeh.retrosetup.achievements.TokenStore(app)
+                store.load()?.let { login -> runCatching { setup.setAchievements(e, login, store.hardcore) } }
+            }
             _ui.update { it.copy(done = if (e == Standalone.ARMSX3) str(R.string.emu_guided_done_ps3) else str(R.string.emu_guided_done, e.label), doneFor = e) }
         } catch (stop: com.brumeh.retrosetup.automation.GuidedSetupStopped) {
             error(str(R.string.emu_guided_stopped, stop.message ?: ""))
