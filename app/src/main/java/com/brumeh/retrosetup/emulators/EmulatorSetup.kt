@@ -196,6 +196,10 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         }
     }
 
+    /** The keycode of the east (RetroPad A) button in the Controls profile; BUTTON_B (Xbox layout) without one. */
+    suspend fun eastButton(): Int = ownProfile()?.let { com.brumeh.retrosetup.retroarch.RetroArchCfg.parse(it)["input_a_btn"]?.toIntOrNull() }
+        ?: android.view.KeyEvent.KEYCODE_BUTTON_B
+
     /** The Controls profile and the hotkey button set there (retroarch.cfg; null = Select). */
     private suspend fun armsxPad(): Pair<String, Int?>? {
         val profile = ownProfile() ?: return null

@@ -57,7 +57,32 @@ class DolphinGuide(private val context: Context, private val screen: Screen, pri
 class AzaharGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
 
-    suspend fun run(user: String, games: String?) {
+    /**
+     * The wizard, then Auto-Map Controller (Options, Settings, Gamepad): its dialog waits for the
+     * button in the east position, which tells it the layout; [pressEast] sends that key (Xbox
+     * layout: BUTTON_B). An injected key has no device, so Azahar takes the D-pad as a hat, as on
+     * AYANEO pads.
+     */
+    suspend fun run(user: String, games: String?, pressEast: (suspend () -> Unit)?) {
+        wizard(user, games)
+        if (pressEast != null) autoMap(pressEast)
+    }
+
+    private suspend fun autoMap(pressEast: suspend () -> Unit) {
+        onStep("controls")
+        val tx = AppTexts.resources(context, PKG, listOf("grid_menu_core_settings", "preferences_controls", "controller_auto_map"))
+        screen.wait(10_000) { screen.findId("homeSettingsFragment") }?.let(screen::click) ?: throw GuidedSetupStopped("no Options in Azahar")
+        for ((key, en) in listOf("grid_menu_core_settings" to "Settings", "preferences_controls" to "Gamepad", "controller_auto_map" to "Auto-Map Controller")) {
+            val item = screen.wait(8_000) { screen.find(tx.t(key, en)) } ?: throw GuidedSetupStopped("no '${tx.t(key, en)}' in Azahar")
+            screen.click(item)
+            delay(900)
+        }
+        screen.wait(8_000) { screen.findId("image_face_buttons") } ?: throw GuidedSetupStopped("Azahar's Auto-Map did not open")
+        pressEast()
+        screen.wait(8_000) { if (screen.findId("image_face_buttons") != null) null else Unit } ?: throw GuidedSetupStopped("Azahar's Auto-Map took no button")
+    }
+
+    private suspend fun wizard(user: String, games: String?) {
         launch(context, PKG)
         screen.wait(20_000) { screen.findId("get_started") ?: screen.findId("button_next") } ?: throw GuidedSetupStopped("Azahar's setup did not show (already set up?)")
         var userDone = false

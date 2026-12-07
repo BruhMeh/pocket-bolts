@@ -54,13 +54,18 @@ class AppTexts(private val texts: Map<String, String>) {
         }
 
         /** The system file picker's own strings (DocumentsUI, Google's or AOSP's), in the device language. */
-        fun picker(context: Context): AppTexts = runCatching {
+        fun picker(context: Context): AppTexts {
             val pkg = context.packageManager.resolveActivity(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 0)?.activityInfo?.packageName
                 ?: return ENGLISH
+            return resources(context, pkg, PICKER_KEYS)
+        }
+
+        /** [names] from [pkg]'s string resources in the device language (Android apps such as Azahar). */
+        fun resources(context: Context, pkg: String, names: List<String>): AppTexts = runCatching {
             val config = Configuration(Resources.getSystem().configuration)
             val res = context.createPackageContext(pkg, 0).createConfigurationContext(config).resources
             fun s(name: String) = res.getIdentifier(name, "string", pkg).takeIf { it != 0 }?.let(res::getString)
-            AppTexts(PICKER_KEYS.mapNotNull { k -> s(k)?.let { k to it } }.toMap())
+            AppTexts(names.mapNotNull { k -> s(k)?.let { k to it } }.toMap())
         }.getOrDefault(ENGLISH)
 
         /** DocumentsUI string names (same in its AOSP and Google builds). */

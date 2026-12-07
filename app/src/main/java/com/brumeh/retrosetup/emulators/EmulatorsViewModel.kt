@@ -133,13 +133,16 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                     "firmware" -> R.string.emu_guided_step_firmware
                     "games" -> R.string.emu_guided_step_games
                     "driver" -> R.string.emu_guided_step_driver
+                    "controls" -> R.string.emu_guided_step_controls
                     else -> R.string.emu_guided_step_finish
                 }))
             }
             val roms = u.romsDir!!
             when (e) {
                 Standalone.AZAHAR -> com.brumeh.retrosetup.automation.AzaharGuide(app, screen, onStep)
-                    .run(AZAHAR_USER, "$roms/n3ds".takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } })
+                    .run(AZAHAR_USER, "$roms/n3ds".takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } }) {
+                        com.brumeh.retrosetup.automation.PadPress.press(shell, setup.eastButton())
+                    }
                 Standalone.CEMU -> com.brumeh.retrosetup.automation.CemuGuide(app, screen, onStep).run(games)
                 Standalone.WATERMELONDS -> com.brumeh.retrosetup.automation.WatermelonGuide(app, screen, onStep).run(games)
                 Standalone.EDEN -> com.brumeh.retrosetup.automation.EdenGuide(app, screen, onStep)

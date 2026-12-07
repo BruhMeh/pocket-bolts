@@ -431,6 +431,7 @@
     <string name="emu_guided_need_pup">Coloque antes o PS3UPDAT.PUP do site da Sony no aparelho (tela de BIOS).</string>
     <string name="emu_guided_step_games">Escolhendo a pasta de jogos…</string>
     <string name="emu_guided_step_driver">Instalando o driver de GPU…</string>
+    <string name="emu_guided_step_controls">Mapeando o seu controle…</string>
     <string name="emu_guided_step_finish">Finalizando…</string>
     <string name="emu_guided_done">O %1$s está configurado.</string>
     <string name="emu_guided_done_ps3">O ARMSX3 está configurado. Abra uma vez e deixe ele compilar o firmware (alguns minutos, só na primeira vez).</string>
