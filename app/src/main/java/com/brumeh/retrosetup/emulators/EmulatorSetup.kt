@@ -166,8 +166,15 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                 // The token file is read whole: no newline after it.
                 val path = ppssppToken(config)
                 val tokenFile = sq(path)
-                val r = shell.exec(Privilege.SHELL, if (login == null) "rm -f $tokenFile" else "printf '%s' ${sq(login.token)} > $tokenFile${ownedLike(path.substringBefore("/files/") + "/files", path)}")
-                check(r.ok) { r.output.takeLast(200) }
+                // Through a staging file: a command line is logged when it fails, and the token must not be.
+                val tmp = retroArch.stagingFile("ra-token")
+                try {
+                    if (login != null) withContext(Dispatchers.IO) { tmp.writeText(login.token) }
+                    val r = shell.exec(Privilege.SHELL, if (login == null) "rm -f $tokenFile" else "cat ${sq(tmp.path)} > $tokenFile${ownedLike(path.substringBefore("/files/") + "/files", path)}")
+                    check(r.ok) { r.output.takeLast(200) }
+                } finally {
+                    tmp.delete()
+                }
             }
             else -> return false
         }
@@ -279,8 +286,8 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         withContext(Dispatchers.IO) { tmp.writeText(change(if (read.ok) read.output else "")) }
         // A new file (Cemu's controller profile) must stay readable by the emulator.
         val owner = if (read.ok) "" else ownedLike(path.substringBefore("/files/") + "/files", path)
-        val w = shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(path)}$owner")
-        tmp.delete()
+        // Deleted even when the write fails: the text may hold a sign-in token.
+        val w = try { shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(path)}$owner") } finally { tmp.delete() }
         check(w.ok) { w.output.takeLast(200) }
     }
 
@@ -297,8 +304,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val dir = sq(path.substringBeforeLast('/'))
         val owner = if (read.ok) "" else
             "; chown $(stat -c %u:%g $dir) ${sq(path)}; chmod 600 ${sq(path)}; chcon $(ls -dZ $dir | cut -d' ' -f1) ${sq(path)}"
-        val w = shell.exec(Privilege.ROOT, "cat ${sq(tmp.path)} > ${sq(path)}$owner")
-        tmp.delete()
+        val w = try { shell.exec(Privilege.ROOT, "cat ${sq(tmp.path)} > ${sq(path)}$owner") } finally { tmp.delete() }
         check(w.ok) { w.output.takeLast(200) }
     }
 

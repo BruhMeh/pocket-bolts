@@ -145,7 +145,7 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
         val mine = withContext(Dispatchers.IO) {
             val hashed = library.scan(roms) { i, n, _ -> _ui.update { it.copy(scan = i to n) } }
             if (BuildConfig.DEBUG) hashed.forEach { android.util.Log.d("RaHash", "${it.console} ${it.hash} ${it.path}") }
-            val lists = hashed.map { it.console }.distinct().associateWith { c -> runCatching { api.games(c) }.getOrDefault(emptyList()) }
+            val lists = hashed.map { it.console }.distinct().associateWith { c -> runCatching { api.games(c) }.getOrElse { if (it is RaRateLimited) throw it else emptyList() } }
             RaMatch.myGames(hashed, lists, api.progress(login.user))
         }
         _ui.update { it.copy(myGames = mine, scan = null) }

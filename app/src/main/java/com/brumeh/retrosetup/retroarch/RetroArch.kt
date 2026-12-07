@@ -151,8 +151,8 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         }
         val tmp = File(staging, "retroarch.cfg")
         withContext(Dispatchers.IO) { tmp.writeText(merged) }
-        val r = shell.exec(Privilege.SHELL, "[ -f ${sq(BACKUP)} ] || cp ${sq(CFG)} ${sq(BACKUP)}; cp ${sq(tmp.path)} ${sq(CFG)}")
-        tmp.delete()
+        // Deleted even when the copy fails: retroarch.cfg may hold the sign-in token.
+        val r = try { shell.exec(Privilege.SHELL, "[ -f ${sq(BACKUP)} ] || cp ${sq(CFG)} ${sq(BACKUP)}; cp ${sq(tmp.path)} ${sq(CFG)}") } finally { tmp.delete() }
         check(r.ok) { r.output.takeLast(200) }
     }
 
@@ -172,8 +172,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         if (!read.ok) return
         val tmp = File(staging, "retroarch-keychain.cfg")
         withContext(Dispatchers.IO) { tmp.writeText(RetroArchCfg.merge(read.output, values.filterKeys { it in SENSITIVE })) }
-        val r = shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(KEYCHAIN)}")
-        tmp.delete()
+        val r = try { shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(KEYCHAIN)}") } finally { tmp.delete() }
         check(r.ok) { r.output.takeLast(200) }
     }
 

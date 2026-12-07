@@ -21,17 +21,18 @@ class TokenStore(context: Context) {
         val user = prefs.getString(USER, null) ?: return null
         val sealed = prefs.getString(TOKEN, null) ?: return null
         val token = runCatching { open(sealed) }.getOrNull() ?: return null
+        com.brumeh.retrosetup.Secrets.add(token)
         return RaLogin(user, token, prefs.getInt(SCORE, 0), prefs.getInt(SOFTCORE, 0))
     }
 
-    fun save(login: RaLogin) = prefs.edit().putString(USER, login.user).putString(TOKEN, seal(login.token)).putInt(SCORE, login.score).putInt(SOFTCORE, login.softcore).apply()
+    fun save(login: RaLogin) = com.brumeh.retrosetup.Secrets.add(login.token).let { prefs.edit() }.putString(USER, login.user).putString(TOKEN, seal(login.token)).putInt(SCORE, login.score).putInt(SOFTCORE, login.softcore).apply()
 
     fun clear() = prefs.edit().remove(USER).remove(TOKEN).remove(SCORE).remove(SOFTCORE).apply()
 
     /** The user's Web API key (for progress); sealed like the token. */
     var webKey: String?
-        get() = prefs.getString(WEB_KEY, null)?.let { runCatching { open(it) }.getOrNull() }
-        set(v) = prefs.edit().apply { if (v == null) remove(WEB_KEY) else putString(WEB_KEY, seal(v)) }.apply()
+        get() = prefs.getString(WEB_KEY, null)?.let { runCatching { open(it) }.getOrNull() }?.also(com.brumeh.retrosetup.Secrets::add)
+        set(v) = com.brumeh.retrosetup.Secrets.add(v).let { prefs.edit() }.apply { if (v == null) remove(WEB_KEY) else putString(WEB_KEY, seal(v)) }.apply()
 
     var hardcore: Boolean
         get() = prefs.getBoolean(HARDCORE, false)

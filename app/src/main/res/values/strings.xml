@@ -425,7 +425,7 @@
     <string name="ach_sign_out">Sign out</string>
     <string name="ach_expired">Your sign-in expired (a year unused or changed elsewhere). Sign in again.</string>
     <string name="ach_hardcore">Hardcore mode</string>
-    <string name="ach_hardcore_detail">Achievements count double, but save states, rewind and slow motion are blocked (the Select shortcuts stop working). ARMSX2 is switched inside ARMSX2.</string>
+    <string name="ach_hardcore_detail">Applies the next time you start a game. Achievements count double, but save states, rewind and slow motion are blocked. Turned on in an emulator RetroAchievements has not approved, your unlocks are recorded as casual. ARMSX2 is switched inside ARMSX2.</string>
     <string name="ach_on">Achievements on</string>
     <string name="ach_not_yet">Not set yet: Apply again</string>
     <string name="ach_missing">No settings file: open %1$s once, then Apply again</string>
@@ -451,7 +451,7 @@
     <string name="ach_looking_games">Looking for your games…</string>
     <string name="ach_no_roms">Set up the game folders first (Folders).</string>
     <string name="ach_proxy_title">Play offline (RAOfflineProxy)</string>
-    <string name="ach_proxy_detail">An open-source app (still in alpha) that keeps unlocks made without internet and sends them later. Start and stop it in its own app; it points the emulators at itself. Offline unlocks count as softcore.</string>
+    <string name="ach_proxy_detail">Separate app by another developer, early test version. It keeps unlocks made without internet and sends them later; start and stop it in its own app. Offline unlocks count as casual (not hardcore).</string>
     <string name="ach_proxy_install">Install from GitHub</string>
     <string name="ach_proxy_open">Open RAOfflineProxy</string>
     <string name="ach_proxy_installing">Installing RAOfflineProxy…</string>
@@ -662,4 +662,9 @@
         <item quantity="one">The system you changed stays as it is.</item>
         <item quantity="other">The %1$d systems you changed stay as they are.</item>
     </plurals>
+    <string name="err_ra_busy">RetroAchievements asked us to slow down</string>
+    <string name="err_ra_busy_hint">Wait a few minutes, then try again.</string>
+    <string name="ach_core_unsupported">RetroAchievements doesn\'t support %1$s: achievements won\'t unlock with it.</string>
+    <string name="ach_armsx2_shared">Its sign-in sits in the shared ARMSX2 folder, where apps with file access can read it.</string>
+    <string name="ach_privacy">Kept on this device: your user name, and your sign-in token and Web API key, encrypted. The token is also written into each emulator\'s settings, as signing in there would do. Sent to RetroAchievements: the sign-in and requests for game lists and your progress. Game files are checked on the device; nothing from them is sent.</string>
 </resources>

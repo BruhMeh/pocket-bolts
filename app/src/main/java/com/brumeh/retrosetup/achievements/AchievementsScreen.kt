@@ -88,6 +88,8 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     Switch(ui.hardcore, vm::setHardcore, Modifier.focusRing().keepsFocus(ui.busy == null), enabled = ui.busy == null)
                 }
                 if (!ui.inGames) Busy(ui.busy, null, ui.error)
+                // What is kept and what goes to RetroAchievements.
+                Text(stringResource(R.string.ach_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(ui.targets) { t -> TargetRow(t, onOpen = { t.emulator?.let(vm::open) }, onApply = if (ui.login != null && !ui.expired && ui.busy == null) ({ vm.applyAgain() }) else null) }
@@ -293,6 +295,10 @@ private fun TargetRow(t: AchTarget, onOpen: () -> Unit, onApply: (() -> Unit)?) 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // ARMSX2 with its Custom folder on shared storage keeps the token there, readable by apps with file access.
+            if (t.emulator == com.brumeh.retrosetup.emulators.Standalone.ARMSX2 && t.state == AchState.ON &&
+                java.io.File(com.brumeh.retrosetup.emulators.Armsx2.DATA, "achievements.ini").exists()
+            ) Text(stringResource(R.string.ach_armsx2_shared), style = MaterialTheme.typography.bodySmall, color = WarnColor)
         }
         if (t.state == AchState.SIGN_IN_INSIDE) AppButton(stringResource(R.string.open), onOpen)
         else if (t.state != AchState.ON && onApply != null) AppButton(stringResource(R.string.ach_apply_again), onApply)

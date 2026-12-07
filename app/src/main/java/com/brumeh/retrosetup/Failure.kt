@@ -34,6 +34,21 @@ class InstallFailed(detail: String) : IllegalStateException(detail)
 class NoFileAccess(detail: String) : IllegalStateException(detail)
 class ShellTimedOut(command: String) : IllegalStateException("timed out: $command")
 
+/**
+ * Values that must never reach a log, an exception text or the device report (the RetroAchievements
+ * token and Web API key): registered when read, masked wherever text about a failure is written.
+ */
+object Secrets {
+    private val values = java.util.concurrent.CopyOnWriteArraySet<String>()
+
+    fun add(value: String?) {
+        // Short values would mask ordinary words.
+        if (value != null && value.length >= 8) values += value
+    }
+
+    fun mask(text: String): String = values.fold(text) { t, v -> t.replace(v, "***") }
+}
+
 /** A failure whose message is already a translated sentence for the user (a missing step this app names). */
 class Told(message: String) : IllegalStateException(message)
 
@@ -64,6 +79,7 @@ data class Failure(@StringRes val title: Int, @StringRes val hint: Int? = null, 
                 t is NotSettingsFile -> Failure(R.string.err_not_settings, R.string.err_not_settings_hint)
                 t is FileUnreadable -> Failure(R.string.err_file, R.string.err_file_hint)
                 t is CopyIncomplete -> Failure(R.string.err_copy, R.string.err_copy_hint)
+                t is com.brumeh.retrosetup.achievements.RaRateLimited -> Failure(R.string.err_ra_busy, R.string.err_ra_busy_hint)
                 t is RaRejected -> if (t.webKey) Failure(R.string.err_ra_key, R.string.err_ra_key_hint) else Failure(R.string.err_ra_sign_in, R.string.err_ra_sign_in_hint)
                 t is ShellTimedOut -> Failure(R.string.err_timeout, R.string.err_timeout_hint)
                 // A network call not wrapped in download { }: still no connection.
@@ -77,8 +93,8 @@ data class Failure(@StringRes val title: Int, @StringRes val hint: Int? = null, 
          * texts. [hadShell]: whether a shell was there when the action started.
          */
         fun report(context: Context, screen: String, t: Throwable, hadShell: Boolean): Failure {
-            Log.w("Bolts", "$screen failed", t)
-            val line = "${java.time.LocalDateTime.now().withNano(0)} $screen ${t.javaClass.name}: ${t.message.orEmpty().take(300)}"
+            Log.w("Bolts", Secrets.mask("$screen failed\n" + Log.getStackTraceString(t)))
+            val line = "${java.time.LocalDateTime.now().withNano(0)} $screen ${t.javaClass.name}: ${Secrets.mask(t.message.orEmpty()).take(300)}"
             context.getSharedPreferences(LAST_ERROR, 0).edit().putString(LAST_ERROR, line).apply()
             val app = context.applicationContext as RetroSetupApp
             return of(t, shellStopped = hadShell && !app.shell.status.value.hasShell)
