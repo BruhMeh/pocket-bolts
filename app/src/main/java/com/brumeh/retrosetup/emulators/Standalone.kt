@@ -109,6 +109,13 @@ object Armsx1 {
         Tier.LOW -> mapOf("gpu_backend" to "\"software\"", "renderer" to "\"software\"", "internal_scale" to "1", "pgxp" to "false")
     }
 
+    /**
+     * The emulated DualShock starts in analog mode: handheld pads have no button for its ANALOG
+     * toggle, and many PS1 games only read the sticks after it. ARMSX1's settings store writes this
+     * key under [input] in every settings.toml; shortcut: a file without the line is left as is.
+     */
+    val BOOT_ANALOG = mapOf("analog_mode_default" to "true")
+
     /** Sets [values] on the lines that already hold those keys; the file keeps its own layout. */
     fun apply(toml: String, values: Map<String, String>): String =
         toml.lines().joinToString("\n") { line ->
@@ -303,22 +310,17 @@ object ArmsxPad {
     /** The button mapping, as ARMSX stores it and as its profiles carry it. */
     fun buttons(autoconfig: String): Map<String, Int> = keys(autoconfig).map { (k, code) -> "pad.map.${BUTTONS.getValue(k)}" to code }.toMap()
 
-    /**
-     * Hotkeys held with [hotkey] (a keycode; Select when null). With [analogToggle] (ARMSX1) also
-     * the PS1 analog button on hotkey + Y: a button mapping ("Analog (toggle)") that takes the
-     * same `.mod` modifier as the hotkeys.
-     */
-    fun hotkeys(autoconfig: String, hotkey: Int?, analogToggle: Boolean = false): Map<String, Int> {
+    /** Hotkeys held with [hotkey] (a keycode; Select when null). */
+    fun hotkeys(autoconfig: String, hotkey: Int?): Map<String, Int> {
         val keys = keys(autoconfig)
         val mod = hotkey ?: keys["select"] ?: return emptyMap()
-        val combos = HOTKEYS.mapNotNull { (k, action) -> keys[k]?.takeIf { it != mod }?.let { "pad.$action.keycode" to it } } +
-            listOfNotNull(keys["y"]?.takeIf { analogToggle && it != mod }?.let { "pad.map.analog" to it })
-        return combos.flatMap { (key, code) -> listOf(key to code, "$key.mod" to mod) }.toMap()
+        return HOTKEYS.mapNotNull { (k, action) -> keys[k]?.takeIf { it != mod }?.let { action to it } }
+            .flatMap { (action, code) -> listOf("pad.$action.keycode" to code, "pad.$action.keycode.mod" to mod) }.toMap()
     }
 
     /** [prefs] (ARMSX2.xml) with the mapping and hotkeys set. */
-    fun apply(prefs: String, autoconfig: String, hotkey: Int?, analogToggle: Boolean = false): String =
-        (buttons(autoconfig) + hotkeys(autoconfig, hotkey, analogToggle)).entries.fold(prefs) { x, (k, v) -> SharedPrefsXml.putInt(x, k, v) }
+    fun apply(prefs: String, autoconfig: String, hotkey: Int?): String =
+        (buttons(autoconfig) + hotkeys(autoconfig, hotkey)).entries.fold(prefs) { x, (k, v) -> SharedPrefsXml.putInt(x, k, v) }
 
     /** A profile file ARMSX lists when dropped in its `inputprofiles` folder (as NAME.pad.json). */
     fun profile(name: String, autoconfig: String): String =

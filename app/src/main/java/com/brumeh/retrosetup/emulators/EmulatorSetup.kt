@@ -78,7 +78,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val data = "/data/data/${e.pkg}"
         when (e) {
             Standalone.ARMSX1 -> {
-                Armsx1.SETTINGS_FILES.forEach { name -> rewriteAsRoot(e, "$data/files/$name") { Armsx1.apply(it, Armsx1.recommended(tier)) } }
+                Armsx1.SETTINGS_FILES.forEach { name -> rewriteAsRoot(e, "$data/files/$name") { Armsx1.apply(it, Armsx1.recommended(tier) + Armsx1.BOOT_ANALOG) } }
                 rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = armsxPrefs(e, tier))
             }
             Standalone.ARMSX3 -> rewriteAsRoot(e, "$data/${ArmsxTouch.PREFS}", change = armsxPrefs(e, tier))
@@ -226,7 +226,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         dropPadProfile(e, pad?.first)
         return { x ->
             val base = if (e == Standalone.ARMSX2) Armsx2.applyToPrefs(x, Armsx2.recommended(tier)) else x
-            ArmsxTouch.hide(pad?.let { (profile, hotkey) -> ArmsxPad.apply(base, profile, hotkey, analogToggle = e == Standalone.ARMSX1) } ?: base)
+            ArmsxTouch.hide(pad?.let { (profile, hotkey) -> ArmsxPad.apply(base, profile, hotkey) } ?: base)
         }
     }
 

@@ -86,6 +86,27 @@ class StandaloneTest {
         )
     }
 
+    @Test fun ps1PadBootsInAnalogMode() {
+        val toml = """
+            [video]
+                renderer = "software"
+            [input]
+                analog_mode_default = false
+                multitap = false
+        """.trimIndent()
+        val out = Armsx1.apply(toml, Armsx1.recommended(Tier.LOW) + Armsx1.BOOT_ANALOG)
+        assertEquals(
+            """
+            [video]
+                renderer = "software"
+            [input]
+                analog_mode_default = true
+                multitap = false
+            """.trimIndent(),
+            out,
+        )
+    }
+
     private val armsx2Assets = listOf(
         "ARMSX2-3.0.2-a11-armv8.2-sdk30.apk", "ARMSX2-3.0.2-a13-armv8.2-sdk33.apk",
         "ARMSX2-3.0.2-a15-armv8.2-sdk35.apk", "ARMSX2-3.0.2-legacy-armv8.0-sdk26.apk", "ARMSX2-3.0.2-Linux-arm64.AppImage",
