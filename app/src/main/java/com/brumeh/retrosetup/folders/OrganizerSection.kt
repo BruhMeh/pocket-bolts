@@ -45,9 +45,12 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
                 uri?.let(Folders::pathOf)?.let(vm::setSource)
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // One per row on narrow pages: side by side, both labels were cut.
+            androidx.compose.foundation.layout.BoxWithConstraints {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (maxWidth < 520.dp) 1 else 2) {
                 AppChip(ui.source == null, { vm.setSource(null) }, stringResource(R.string.organizer_everywhere), Modifier.weight(1f))
                 AppChip(ui.source != null, { picker.launch(null) }, ui.source?.substringAfterLast('/') ?: stringResource(R.string.organizer_one_folder), Modifier.weight(1f))
+            }
             }
             Toggle(stringResource(R.string.organizer_console_folders), stringResource(R.string.organizer_console_folders_detail), ui.includeConsoleFolders, vm::setIncludeConsoleFolders, warn = true)
             Toggle(stringResource(R.string.organizer_copy), stringResource(R.string.organizer_copy_detail), ui.copy, vm::setCopy)

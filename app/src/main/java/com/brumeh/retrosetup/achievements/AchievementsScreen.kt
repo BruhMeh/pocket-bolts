@@ -24,6 +24,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,7 +106,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myGamesItems(vm: Achi
             if (!ui.hasWebKey) {
                 var key by rememberSaveable { mutableStateOf("") }
                 Text(stringResource(R.string.ach_web_key_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth().focusRing(), label = { Text(stringResource(R.string.ach_web_key)) }, singleLine = true)
+                OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth().focusRing().keyboardOnlyOnPress(), label = { Text(stringResource(R.string.ach_web_key)) }, singleLine = true, keyboardOptions = NoKeyboardOnFocus)
                 AppButton(stringResource(R.string.ach_save_key), { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, primary = true)
             } else {
                 Text(stringResource(R.string.ach_scan_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -168,18 +174,39 @@ private fun AchievementRow(a: RaAchievement) {
     }
 }
 
+/** The keyboard opens on A or a tap, not when the D-pad merely moves onto a field. */
+private val NoKeyboardOnFocus = KeyboardOptions(showKeyboardOnFocus = false)
+
+/**
+ * The value-based text fields ignore [NoKeyboardOnFocus] (Compose 1.7 honours it only for
+ * state-based ones), so the keyboard is put away again as the D-pad lands on a field; A still opens it.
+ */
+@Composable
+private fun Modifier.keyboardOnlyOnPress(): Modifier {
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    var focused by androidx.compose.runtime.remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(focused) {
+        if (focused) { kotlinx.coroutines.delay(50); keyboard?.hide() }
+    }
+    return this.then(androidx.compose.ui.Modifier.onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e ->
+        val press = e.key == Key.ButtonA || e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+        if (press && e.type == KeyEventType.KeyUp) keyboard?.show()
+        press
+    })
+}
+
 @Composable
 private fun SignInForm(initialUser: String, enabled: Boolean, onSignIn: (String, String) -> Unit) {
     var user by rememberSaveable { mutableStateOf(initialUser) }
     // Not saveable: the password never outlives this screen.
     var password by androidx.compose.runtime.remember { mutableStateOf("") }
     Text(stringResource(R.string.ach_sign_in_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth().focusRing(), label = { Text(stringResource(R.string.ach_user)) }, singleLine = true)
+    OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth().focusRing().keyboardOnlyOnPress(), label = { Text(stringResource(R.string.ach_user)) }, singleLine = true, keyboardOptions = NoKeyboardOnFocus)
     OutlinedTextField(
-        password, { password = it }, Modifier.fillMaxWidth().focusRing(),
+        password, { password = it }, Modifier.fillMaxWidth().focusRing().keyboardOnlyOnPress(),
         label = { Text(stringResource(R.string.ach_password)) }, singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        keyboardOptions = NoKeyboardOnFocus.copy(keyboardType = KeyboardType.Password),
     )
     Button(
         onClick = { onSignIn(user, password); password = "" },

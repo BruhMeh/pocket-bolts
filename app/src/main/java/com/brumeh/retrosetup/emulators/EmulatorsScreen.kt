@@ -91,6 +91,9 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
                 }
             }
         },
+        // The systems beside the cards on near-square pages too (DMG, VERT): stacked, the cards
+        // sat under all eleven system tiles.
+        sideFrom = 420.dp,
     ) {
         if (ui.busy != null || ui.error != null || ui.done != null) item {
             Column {
@@ -152,8 +155,9 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                 }
                 if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
                 if (version != null) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
-                if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
             }
+            // A row of its own: its label is the longest and wrapped in a half-width cell.
+            if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.fillMaxWidth(), enabled = idle)
             if (e.source is Source.Store) Text(stringResource(R.string.emu_store_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val steps = when (e) {
                 Standalone.ARMSX1 -> stringResource(R.string.emu_armsx1_steps, bios, games)

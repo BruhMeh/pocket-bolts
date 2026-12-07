@@ -54,7 +54,7 @@ private val DarkColors = darkColorScheme(
 @OptIn(ExperimentalMaterial3Api::class)
 private val DpadRipple = RippleConfiguration(
     color = Accent,
-    rippleAlpha = RippleAlpha(draggedAlpha = 0.24f, focusedAlpha = 0.45f, hoveredAlpha = 0.08f, pressedAlpha = 0.24f),
+    rippleAlpha = RippleAlpha(draggedAlpha = 0.24f, focusedAlpha = 0.12f, hoveredAlpha = 0.08f, pressedAlpha = 0.24f),
 )
 
 /** Titles: Chakra Petch reads like a console's system menu. */

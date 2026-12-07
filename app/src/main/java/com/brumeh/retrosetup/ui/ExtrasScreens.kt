@@ -44,6 +44,21 @@ import com.brumeh.retrosetup.shaders.ShaderStyle
 import com.brumeh.retrosetup.ui.theme.OkColor
 import com.brumeh.retrosetup.ui.theme.WarnColor
 
+/**
+ * A screen's preview with its caption and buttons. Stacked (the side column is the page's full
+ * width: DMG, VERT) they sit beside each other, so the preview leaves no empty space to its right.
+ */
+@Composable
+private fun PreviewBlock(preview: @Composable () -> Unit, rest: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints {
+        val gap = com.brumeh.retrosetup.ui.theme.Dimens.gap
+        if (maxWidth >= 400.dp) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            preview()
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(gap)) { rest() }
+        } else androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(gap)) { preview(); rest() }
+    }
+}
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ShadersScreen(vm: ExtrasViewModel) {
@@ -53,9 +68,10 @@ fun ShadersScreen(vm: ExtrasViewModel) {
         stringResource(R.string.step_shaders),
         stringResource(R.string.shaders_intro),
         stringResource(R.string.ui_hint_cycle),
-        side = {
+        side = { PreviewBlock({
             // Forty on the Game Boy Color line: grid filters draw lines between the pixels.
             GamePreview("forty", grid = gbc != null && gbc.preset != null)
+        }) {
             Text(stringResource(R.string.shaders_gbc_preview, stringResource(gbc?.label ?: R.string.style_off)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Busy(ui.busy, ui.progress, ui.error)
             Button(onClick = vm::applyShaders, enabled = ui.busy == null, modifier = Modifier.focusRing()) {
@@ -63,7 +79,7 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             }
             if (!ui.packsInstalled) Text(stringResource(R.string.shaders_size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (ui.shadersApplied && ui.busy == null) Text(stringResource(R.string.shaders_done), color = OkColor)
-        },
+        } },
     ) {
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
@@ -215,9 +231,10 @@ fun LooksScreen(vm: ExtrasViewModel) {
         stringResource(R.string.step_looks),
         stringResource(R.string.looks_intro),
         stringResource(R.string.ui_hint_cycle),
-        side = {
+        side = { PreviewBlock({
             // RAM Rush, built as a pure Game Boy game.
             GamePreview("ramrush", palette = ui.palette)
+        }) {
             Text(
                 stringResource(R.string.looks_gb_detail) + if (ui.palette.perGame) " " + stringResource(R.string.looks_gb_per_game) else "",
                 style = MaterialTheme.typography.bodySmall,
@@ -226,7 +243,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
             Busy(ui.busy, ui.progress, ui.error)
             AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null, primary = true)
             if (ui.looksApplied && ui.busy == null) Text(stringResource(R.string.done_short), color = OkColor)
-        },
+        } },
     ) {
         item {
             Text(stringResource(R.string.looks_shape), style = MaterialTheme.typography.titleMedium)
@@ -254,9 +271,12 @@ fun LooksScreen(vm: ExtrasViewModel) {
         }
         item {
             Text(stringResource(R.string.looks_menu), style = MaterialTheme.typography.titleMedium)
-            FlowRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.brumeh.retrosetup.looks.MenuDriver.entries.forEach { m ->
-                    AppChip(ui.menu == m, { vm.setMenu(m) }, m.label, Modifier.weight(1f))
+            // 2x2 when four in a row would cut their names ("Materi…").
+            val menus = com.brumeh.retrosetup.looks.MenuDriver.entries
+            androidx.compose.foundation.layout.BoxWithConstraints {
+                val perRow = if ((maxWidth - 8.dp * (menus.size - 1)) / menus.size < 120.dp) 2 else menus.size
+                FlowRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = perRow) {
+                    menus.forEach { m -> AppChip(ui.menu == m, { vm.setMenu(m) }, m.label, Modifier.weight(1f)) }
                 }
             }
             CycleRow(stringResource(R.string.looks_menu_colours).trimEnd(':', ' '), ui.menu.themes[ui.menuTheme.coerceIn(0, ui.menu.themes.lastIndex)], vm::nextMenuTheme)

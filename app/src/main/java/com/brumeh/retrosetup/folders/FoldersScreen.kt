@@ -68,12 +68,15 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
         }
         if (folders != null) {
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
+              // One column on narrow pages (DMG, VERT), so each path gets the row's width.
+              androidx.compose.foundation.layout.BoxWithConstraints {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (maxWidth < 520.dp) 1 else 2) {
                     FolderRow("ROMs", folders.roms, Modifier.weight(1f)) { editing = { p -> folders.copy(roms = p) }; picker.launch(null) }
                     FolderRow("BIOS", folders.bios, Modifier.weight(1f)) { editing = { p -> folders.copy(bios = p) }; picker.launch(null) }
                     FolderRow(stringResource(R.string.label_saves), folders.saves, Modifier.weight(1f)) { editing = { p -> folders.copy(saves = p) }; picker.launch(null) }
                     FolderRow(stringResource(R.string.label_states), folders.states, Modifier.weight(1f)) { editing = { p -> folders.copy(states = p) }; picker.launch(null) }
                 }
+              }
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

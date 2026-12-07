@@ -74,6 +74,8 @@ fun ScreenFrame(
     hint: String,
     side: (@Composable ColumnScope.() -> Unit)? = null,
     top: (@Composable () -> Unit)? = null,
+    /** Two panes from this width whatever the page's shape (null: landscape pages from 480 dp). */
+    sideFrom: androidx.compose.ui.unit.Dp? = null,
     content: LazyListScope.() -> Unit,
 ) {
     // Only the title and the hint bar stay put; the intro scrolls away with the page, so small
@@ -84,7 +86,7 @@ fun ScreenFrame(
             top?.invoke() ?: Text(title, style = if (small) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, maxLines = 1)
             BoxWithConstraints(Modifier.weight(1f).padding(top = 4.dp)) {
                 // Side by side with room for both; the side column takes about a third.
-                val wide = side != null && maxWidth > maxHeight && maxWidth >= 480.dp
+                val wide = side != null && (sideFrom?.let { maxWidth >= it } ?: (maxWidth > maxHeight && maxWidth >= 480.dp))
                 val sideWidth = (maxWidth * 0.36f).coerceIn(188.dp, 260.dp)
                 val introItem: LazyListScope.() -> Unit = {
                     intro?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }

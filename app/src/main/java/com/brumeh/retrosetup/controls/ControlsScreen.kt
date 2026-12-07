@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -45,7 +46,9 @@ fun ControlsScreen(vm: ControlsViewModel) {
 
     // Drawing beside the options on landscape screens, above them on near-square and vertical ones.
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
-    val side = maxWidth > maxHeight
+    // A near-square page (the DMG, the VERT) still has the width for both side by side.
+    val side = maxWidth >= maxHeight * 0.85f
+    val pageHeight = maxHeight
     Column(Modifier.fillMaxSize()) {
     val drawing: @Composable (Modifier) -> Unit = { m ->
         Column(
@@ -61,20 +64,31 @@ fun ControlsScreen(vm: ControlsViewModel) {
             // Android cannot tell: some pad drivers declare sticks the body does not have.
             if (pad != null && ui.asking == null && !ui.askingHotkey) {
                 Text(stringResource(R.string.controls_sticks), style = MaterialTheme.typography.titleSmall)
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(R.string.sticks_none, R.string.sticks_left, R.string.sticks_both).forEachIndexed { n, label ->
-                        AppChip(pad.sticks == n, { vm.setSticks(n) }, stringResource(label))
+                val choices = listOf(R.string.sticks_none, R.string.sticks_left, R.string.sticks_both)
+                // Three in a row when each gets room for its name, else one per row (a narrow drawing panel).
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth / 3 >= 96.dp) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        choices.forEachIndexed { n, label -> AppChip(pad.sticks == n, { vm.setSticks(n) }, stringResource(label), Modifier.weight(1f)) }
+                    } else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        choices.forEachIndexed { n, label -> AppChip(pad.sticks == n, { vm.setSticks(n) }, stringResource(label), Modifier.fillMaxWidth()) }
                     }
                 }
             }
         }
     }
     val layout: @Composable (@Composable (Modifier) -> Unit) -> Unit = { options ->
-        if (side) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) { drawing(Modifier.weight(1f).fillMaxHeight()); options(Modifier.weight(1f)) }
-        else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { drawing(Modifier.fillMaxWidth()); options(Modifier.weight(1f)) }
+        if (side) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            drawing(Modifier.weight(0.42f).fillMaxHeight())
+            options(Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()))
+        }
+        // Stacked: one scrolling column, so the options can never be squeezed out by the drawing.
+        else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            drawing(Modifier.fillMaxWidth().height(pageHeight * 0.55f))
+            options(Modifier)
+        }
     }
     layout { m ->
-        Column(m.fillMaxHeight().verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(m.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.step_controls), style = MaterialTheme.typography.headlineSmall)
             if (pad == null) {
                 Text(stringResource(R.string.controls_no_pad))
