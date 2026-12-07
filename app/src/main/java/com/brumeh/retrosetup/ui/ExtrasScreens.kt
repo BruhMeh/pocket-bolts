@@ -77,10 +77,10 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             GamePreview("forty", grid = gbc != null && gbc.preset != null)
         }) {
             Text(stringResource(R.string.shaders_gbc_preview, stringResource(gbc?.label ?: R.string.style_off)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val blocked = missing(Need.SHELL, Need.RETROARCH)
-            blocked?.let { Text(it, color = WarnColor) }
+            // retroarch.cfg through the shell or RetroArch's folder grant; presets need file access.
+            val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS })
-            Button(onClick = vm::applyShaders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && blocked == null)) {
+            Button(onClick = vm::applyShaders, enabled = ui.busy == null && !blocked, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && !blocked)) {
                 Text(if (ui.packsInstalled) stringResource(R.string.shaders_apply) else stringResource(R.string.shaders_download))
             }
             if (!ui.packsInstalled) Text(stringResource(R.string.shaders_size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -286,10 +286,9 @@ fun LooksScreen(vm: ExtrasViewModel) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            val blocked = missing(Need.SHELL, Need.RETROARCH)
-            blocked?.let { Text(it, color = WarnColor) }
+            val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS })
-            AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null && blocked == null, primary = true)
+            AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null && !blocked, primary = true)
             if (ui.looksApplied && ui.busy == null) Text(stringResource(R.string.done_short), color = OkColor)
         } },
     ) {
