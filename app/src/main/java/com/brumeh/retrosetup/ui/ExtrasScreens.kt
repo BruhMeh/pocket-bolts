@@ -7,6 +7,7 @@ import androidx.compose.ui.res.stringResource
 import com.brumeh.retrosetup.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -176,8 +178,13 @@ private fun EmuFileRow(f: EmuFile) {
 
 @Composable
 private fun BiosTile(st: com.brumeh.retrosetup.bios.BiosStatus, modifier: Modifier) {
+    // A missing file's expected names stay on one line; A (or a tap) shows them all.
+    val missing = st.state == BiosState.MISSING
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Row(
-        modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.clip(MaterialTheme.shapes.small)
+            .then(if (missing) Modifier.focusRing().clickable { open = !open } else Modifier)
+            .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -200,13 +207,17 @@ private fun BiosTile(st: com.brumeh.retrosetup.bios.BiosStatus, modifier: Modifi
                 when (st.state) {
                     BiosState.OK -> stringResource(R.string.bios_found, st.file ?: "")
                     BiosState.FOUND_ELSEWHERE -> stringResource(R.string.bios_found_elsewhere, st.source ?: "")
-                    BiosState.MISSING -> stringResource(
-                        if (st.need.optional) R.string.bios_optional else R.string.bios_needed,
-                        st.need.names.ifEmpty { listOf(st.need.folder ?: st.need.prefix.orEmpty()) }.joinToString(" " + stringResource(R.string.or) + " "),
-                    )
+                    BiosState.MISSING -> {
+                        val names = st.need.names.ifEmpty { listOf(st.need.folder ?: st.need.prefix.orEmpty()) }
+                        if (names.size > 1 && !open) stringResource(if (st.need.optional) R.string.bios_optional_count else R.string.bios_needed_count, names.size)
+                        else if (!open) stringResource(if (st.need.optional) R.string.bios_optional_one else R.string.bios_needed_one, names.first())
+                        else stringResource(if (st.need.optional) R.string.bios_optional else R.string.bios_needed, names.joinToString(" " + stringResource(R.string.or) + " "))
+                    }
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (st.state == BiosState.FOUND_ELSEWHERE) WarnColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = if (missing && !open) 1 else Int.MAX_VALUE,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
     }

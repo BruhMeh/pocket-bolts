@@ -26,6 +26,8 @@ data class EmulatorsUi(
     val progress: Float? = null,
     val error: String? = null,
     val done: String? = null,
+    /** The emulator [done] is about: shown on its card, not above every system's. */
+    val doneFor: Standalone? = null,
 )
 
 const val RETROARCH = "RETROARCH"
@@ -76,11 +78,14 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Nothing here opens links: show the address to open on another device. */
-    private fun noBrowser(url: String) = _ui.update { it.copy(error = null, done = str(R.string.emu_no_browser, url)) }
+    private fun noBrowser(url: String) = _ui.update { it.copy(error = null, done = str(R.string.emu_no_browser, url), doneFor = null) }
+
+    /** Another system opened: an emulator's "set up" line does not follow. */
+    fun clearDone() = _ui.update { if (it.doneFor != null) it.copy(done = null, doneFor = null) else it }
 
     fun applyRecommended(e: Standalone) = run(str(R.string.busy_applying)) {
         setup.applyRecommended(e, tier)
-        _ui.update { it.copy(done = str(R.string.emu_applied, e.label)) }
+        _ui.update { it.copy(done = str(R.string.emu_applied, e.label), doneFor = e) }
     }
 
     /**
@@ -180,7 +185,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             }
             // ARMSX1/2 without root: through the app's own backup and restore.
             else if (e in ARMSX) com.brumeh.retrosetup.automation.ArmsxPrefsRoute(app, screen).run(e.pkg, DOWNLOADS, setup.armsxPrefs(e, tier))
-            _ui.update { it.copy(done = if (e == Standalone.ARMSX3) str(R.string.emu_guided_done_ps3) else str(R.string.emu_guided_done, e.label)) }
+            _ui.update { it.copy(done = if (e == Standalone.ARMSX3) str(R.string.emu_guided_done_ps3) else str(R.string.emu_guided_done, e.label), doneFor = e) }
         } catch (stop: com.brumeh.retrosetup.automation.GuidedSetupStopped) {
             error(str(R.string.emu_guided_stopped, stop.message ?: ""))
         } finally {
@@ -200,7 +205,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun run(label: String, block: suspend () -> Unit) {
         if (_ui.value.busy != null) return
-        _ui.update { it.copy(busy = label, progress = null, error = null, done = null) }
+        _ui.update { it.copy(busy = label, progress = null, error = null, done = null, doneFor = null) }
         viewModelScope.launch {
             val error = runCatching { block() }.exceptionOrNull()
             _ui.update { it.copy(busy = null, progress = null, error = error?.let { e -> e.message ?: e.toString() }) }

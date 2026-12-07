@@ -225,6 +225,10 @@
     <string name="bios_found_elsewhere">Encontrada em %1$s, fora da pasta de BIOS</string>
     <string name="bios_optional">Opcional. Esperado: %1$s</string>
     <string name="bios_needed">Necessária. Esperado: %1$s</string>
+    <string name="bios_optional_count">Opcional · um de %1$d</string>
+    <string name="bios_needed_count">Necessária · um de %1$d</string>
+    <string name="bios_optional_one">Opcional · %1$s</string>
+    <string name="bios_needed_one">Necessária · %1$s</string>
     <string name="or">ou</string>
     <string name="looks_intro">Formato da tela, cores do Game Boy e o menu do RetroArch.</string>
     <string name="looks_shape">Formato da tela</string>

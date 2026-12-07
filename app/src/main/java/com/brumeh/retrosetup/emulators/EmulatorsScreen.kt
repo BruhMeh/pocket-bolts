@@ -58,6 +58,9 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
     val firstAction = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     val tiles = androidx.compose.runtime.remember(groups.size) { List(groups.size) { androidx.compose.ui.focus.FocusRequester() } }
     var jump by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // Another system opened: the last emulator's "is set up" line stays with it.
+    val shown = androidx.compose.runtime.remember { intArrayOf(open) }
+    LaunchedEffect(open) { if (open != shown[0]) { shown[0] = open; vm.clearDone() } }
     LaunchedEffect(open, jump) {
         if (jump) {
             androidx.compose.runtime.withFrameNanos { }
@@ -95,10 +98,11 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
         // sat under all eleven system tiles.
         sideFrom = 420.dp,
     ) {
-        if (ui.busy != null || ui.error != null || ui.done != null) item {
+        val topDone = ui.done?.takeIf { ui.doneFor == null }
+        if (ui.busy != null || ui.error != null || topDone != null) item {
             Column {
                 Busy(ui.busy, ui.progress, ui.error)
-                ui.done?.let { Text(it, color = OkColor) }
+                topDone?.let { Text(it, color = OkColor) }
             }
         }
         item {
@@ -133,6 +137,7 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                 Text(e.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text(stringResource(if (main) R.string.emu_main else R.string.emu_alternative), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
+            if (ui.doneFor == e) ui.done?.let { Text(it, color = OkColor) }
             Text(
                 if (version != null) stringResource(R.string.emu_installed, version) else stringResource(R.string.emu_not_installed),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
