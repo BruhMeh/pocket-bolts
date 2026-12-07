@@ -22,6 +22,12 @@ fun offline(t: Throwable?) = generateSequence(t) { it.cause }.any {
 /** Runs a network [block]: any I/O failure in it is a [DownloadFailed]. */
 inline fun <T> download(block: () -> T): T = try { block() } catch (e: IOException) { throw if (e is DownloadFailed) e else DownloadFailed(e) }
 
+/**
+ * A to-do, not a failure: an app that was never opened has no settings to write yet. The setup
+ * leaves it for the user's first opening (or its guided setup) instead of ending in red.
+ */
+fun needsFirstOpen(t: Throwable) = generateSequence(t) { it.cause }.any { it is NeverOpened }
+
 /** [app] has never been opened, so its settings folder is not there yet. */
 class NeverOpened(val app: String) : IllegalStateException("$app never opened")
 class NotSettingsFile : IllegalStateException("not a settings file")

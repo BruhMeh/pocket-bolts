@@ -46,4 +46,11 @@ class FailureTest {
         assertEquals(Failure(R.string.err_shizuku_stopped, R.string.err_shizuku_stopped_hint), Failure.of(IllegalStateException("Shizuku: binder died"), shellStopped = true))
         assertEquals(R.string.err_shizuku_stopped, title(NoBackendException(Privilege.SHELL), stopped = true))
     }
+
+    @Test fun anAppNeverOpenedIsAToDoNotAFailure() {
+        assertEquals(true, needsFirstOpen(NeverOpened("WatermelonDS")))
+        assertEquals(true, needsFirstOpen(IllegalStateException("settings", NeverOpened("WatermelonDS"))))
+        assertEquals(false, needsFirstOpen(DownloadFailed()))
+        assertEquals(false, needsFirstOpen(IllegalStateException("cat failed")))
+    }
 }

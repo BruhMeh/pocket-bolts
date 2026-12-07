@@ -236,6 +236,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyRecommended(e: Standalone) = run(str(R.string.busy_applying)) {
         setup.applyRecommended(e, tier)
+        setUpDone(e)
         _ui.update { it.copy(done = str(R.string.emu_applied, e.label), doneFor = e) }
     }
 
@@ -244,6 +245,12 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
      * accessibility service (on only for this run) reads its pages and the folder picker and presses
      * the buttons. Any surprise stops it, and the written steps are still on the card.
      */
+    /** [e] is set up: no longer the "We picked" card's next step. */
+    private fun setUpDone(e: Standalone) {
+        val todo = prefs.getString("standalones_todo", null) ?: return
+        prefs.edit().putString("standalones_todo", todo.split(',').filter { it != e.name }.joinToString(",")).apply()
+    }
+
     fun guidedSetup(e: Standalone) = run(str(R.string.emu_guided_running, e.label)) {
         val app = getApplication<Application>()
         val shell = retroSetup.shell
@@ -347,6 +354,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 val store = com.brumeh.retrosetup.achievements.TokenStore(app)
                 store.load()?.let { login -> runCatching { setup.setAchievements(e, login, store.hardcore) } }
             }
+            setUpDone(e)
             _ui.update { it.copy(done = if (e == Standalone.ARMSX3) str(R.string.emu_guided_done_ps3) else str(R.string.emu_guided_done, e.label), doneFor = e) }
         } catch (stop: com.brumeh.retrosetup.automation.GuidedSetupStopped) {
             throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_stopped, stop.message ?: ""))

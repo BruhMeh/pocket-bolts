@@ -44,6 +44,8 @@ data class SetupUi(
     val manual: Boolean = false,
     /** What the setup picked, in words, for the "We picked" card. */
     val picks: List<String> = emptyList(),
+    /** A picked standalone to open once and set up in Emulators: the "We picked" card's next step. */
+    val standaloneTodo: String? = null,
 ) {
     /** Every step the Recommended setup does by itself is done. */
     val autoDone get() = access.hasShell && retroArch.version != null && retroArch.firstRunDone && coresDone &&
@@ -111,6 +113,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                     manual = prefs.getBoolean(KEY_MANUAL, false),
                     loaded = true,
                     picks = picks(),
+                    // The first picked standalone still to open and set up, installed and still picked.
+                    standaloneTodo = prefs.getString(KEY_STANDALONE_TODO, null).orEmpty().split(',')
+                        .mapNotNull { n -> com.brumeh.retrosetup.emulators.Standalone.entries.firstOrNull { it.name == n } }
+                        .firstOrNull { emulators.version(it) != null && it in systemPicks().standalones() }?.label,
                 )
             }
         }
@@ -277,14 +283,25 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         if (!prefs.getBoolean("looks_applied", false)) { step(str(R.string.busy_applying_looks)); looks() }
         // The standalones we (or the user) picked: installed, and set up where this app can write
         // their settings. Store-only apps and guided first setups stay on Emulators.
+        // An app just installed (or never opened) has no settings yet: it is the next step, not a failure.
+        val todo = mutableListOf<String>()
         for (e in systemPicks().standalones()) {
             if (e.source is com.brumeh.retrosetup.emulators.Source.Store) continue
             if (emulators.version(e) == null) {
                 step(str(R.string.emu_installing, e.label))
                 emulators.install(e) { p -> step(str(R.string.emu_installing, e.label), p) }
             }
-            if (emulators.version(e) != null && emulators.canConfigure(e)) { step(str(R.string.busy_applying)); emulators.applyRecommended(e, tier.standalone) }
+            if (emulators.version(e) != null && emulators.canConfigure(e)) {
+                step(str(R.string.busy_applying))
+                try {
+                    emulators.applyRecommended(e, tier.standalone)
+                } catch (x: Exception) {
+                    if (x is kotlinx.coroutines.CancellationException || !com.brumeh.retrosetup.needsFirstOpen(x)) throw x
+                    todo += e.name
+                }
+            }
         }
+        prefs.edit().putString(KEY_STANDALONE_TODO, todo.joinToString(",")).apply()
         prefs.edit().putString(KEY_PICKS, signature(systemPicks())).putString(KEY_CURATION, kotlinx.serialization.json.Json.encodeToString(curationNow(systemPicks()))).apply()
     }
 
@@ -374,6 +391,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_MANUAL = "setup_manual"
         const val KEY_PICKS = "picks_applied"
         const val KEY_ESDE = "esde_label_"
+        const val KEY_STANDALONE_TODO = "standalones_todo"
         const val KEY_CURATION = "curation_applied"
         const val POWER_KEY = "_power"
     }

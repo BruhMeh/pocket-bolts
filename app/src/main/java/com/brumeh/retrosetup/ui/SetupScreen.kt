@@ -335,19 +335,22 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onSyste
             Text(ui.picks.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
             // Equal widths, two a row (one when a word would not fit); the optional sign-in takes the last row.
             // Screen null: the Systems and cores page.
+            val next = setOfNotNull(Screen.CONTROLS.takeIf { !ui.controlsSaved }, Screen.EMULATORS.takeIf { ui.standaloneTodo != null })
             val buttons = listOfNotNull(
-                R.string.systems_title to null,
-                (R.string.picked_controls to Screen.CONTROLS).takeIf { !ui.controlsSaved },
-                R.string.step_folders to Screen.FOLDERS,
-                R.string.step_shaders to Screen.SHADERS,
-                R.string.step_looks to Screen.LOOKS,
-                R.string.step_bios to Screen.BIOS,
+                stringResource(R.string.systems_title) to null,
+                (stringResource(R.string.picked_controls) to Screen.CONTROLS).takeIf { !ui.controlsSaved },
+                // A standalone the setup installed: its first opening and settings are in Emulators.
+                ui.standaloneTodo?.let { stringResource(R.string.picked_standalone, it) to Screen.EMULATORS },
+                stringResource(R.string.step_folders) to Screen.FOLDERS,
+                stringResource(R.string.step_shaders) to Screen.SHADERS,
+                stringResource(R.string.step_looks) to Screen.LOOKS,
+                stringResource(R.string.step_bios) to Screen.BIOS,
                 // Optional: a sign-in cannot be part of the automatic setup.
-                R.string.picked_achievements to Screen.ACHIEVEMENTS,
-            ).map { (label, to) -> stringResource(label) to to }
+                stringResource(R.string.picked_achievements) to Screen.ACHIEVEMENTS,
+            )
             ButtonGroup(buttons.map { it.first }, gap = com.brumeh.retrosetup.ui.theme.Dimens.gap) {
                 buttons.forEach { (label, to) ->
-                    AppButton(label, { if (to == null) onSystems() else onOpen(to) }, Modifier.weight(1f), enabled = idle, primary = to == Screen.CONTROLS)
+                    AppButton(label, { if (to == null) onSystems() else onOpen(to) }, Modifier.weight(1f), enabled = idle, primary = to in next)
                 }
             }
         }
