@@ -85,10 +85,10 @@ class ShellManager(context: Context) {
             Log.w(
                 TAG,
                 "${shell.kind} rc=${result.exitCode} timedOut=${result.timedOut} " +
-                    "cmd=${command.take(120).replace('\n', ' ')} out=${result.output.take(500)}",
+                    com.brumeh.retrosetup.Secrets.mask("cmd=${command.take(120).replace('\n', ' ')} out=${result.output.take(500)}"),
             )
         }
-        if (result.timedOut && !timeoutOk) throw com.brumeh.retrosetup.ShellTimedOut(command.take(60))
+        if (result.timedOut && !timeoutOk) throw com.brumeh.retrosetup.ShellTimedOut(com.brumeh.retrosetup.Secrets.mask(command).take(60))
         return result
     }
 

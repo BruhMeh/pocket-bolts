@@ -49,7 +49,9 @@ data class RaAchievement(
  * RetroAchievements' public Web API, with the user's Web API key (from their settings page on the
  * site). Game lists with hashes are cached a week per console; progress is always fresh.
  */
-class RaWebApi(private val key: String, private val userAgent: String, private val cacheDir: File) {
+class RaWebApi(private val key: String, private val userAgent: String, private val cacheDir: File, private val base: String = BASE, private val timeoutMs: Int = 30_000) {
+    init { com.brumeh.retrosetup.Secrets.add(key) }
+
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
     /** Games with achievements on [console] and the hashes each one accepts. */
@@ -84,15 +86,30 @@ class RaWebApi(private val key: String, private val userAgent: String, private v
         return map.values.map { json.decodeFromJsonElement<RaAchievement>(it) }.sortedBy { it.DisplayOrder }
     }
 
+    /**
+     * One Web API request. The key rides in the URL (`y=`), and a failed request's exception text is
+     * that URL, so failures are rethrown without it: the endpoint and the status only.
+     */
     private fun get(endpoint: String, vararg params: Pair<String, String>): String = com.brumeh.retrosetup.download {
         val query = (params.toList() + ("y" to key)).joinToString("&") { (k, v) -> "$k=" + URLEncoder.encode(v, "UTF-8") }
-        val conn = (URL("$BASE/$endpoint?$query").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
+        val conn = (URL("$base/$endpoint?$query").openConnection() as HttpURLConnection).apply {
+            connectTimeout = minOf(15_000, timeoutMs)
+            readTimeout = timeoutMs
             setRequestProperty("User-Agent", userAgent)
         }
-        if (conn.responseCode == 401 || conn.responseCode == 403) throw RaRejected("Web API key refused", webKey = true)
-        conn.inputStream.bufferedReader().use { it.readText() }
+        try {
+            val code = conn.responseCode
+            if (code == 401 || code == 403) throw RaRejected("Web API key refused", webKey = true)
+            if (code >= 400) throw java.io.IOException("RetroAchievements $endpoint: HTTP $code")
+            conn.inputStream.bufferedReader().use { it.readText() }
+        } catch (e: java.io.IOException) {
+            // A lost connection stays one (the offline note), with no address in it.
+            throw if (com.brumeh.retrosetup.offline(e)) java.net.ConnectException("RetroAchievements $endpoint: no answer")
+            else if (e.message?.startsWith("RetroAchievements ") == true) e
+            else java.io.IOException("RetroAchievements $endpoint: ${e.javaClass.simpleName}")
+        } finally {
+            conn.disconnect()
+        }
     }
 
     companion object {
