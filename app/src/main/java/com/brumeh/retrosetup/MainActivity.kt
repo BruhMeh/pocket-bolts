@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
     /** The first-launch flow (Welcome, Access, Ready), or only its Access step from Setup's first row. */
     private var onboarding by mutableStateOf(false)
     private var accessOnly by mutableStateOf(false)
+    /** The Systems and cores page, open over the section it came from (Setup or Emulators); null when closed. */
+    private var systemsFrom by mutableStateOf<Screen?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,6 +71,10 @@ class MainActivity : ComponentActivity() {
                         return@Surface
                     }
                     BackHandler(screen != Screen.SETUP) { go(Screen.SETUP) }
+                    BackHandler(systemsFrom != null) {
+                        systemsFrom = null
+                        setup.refresh()
+                    }
                     // Landscape: an icon rail that opens over the page on focus. Portrait and
                     // vertical screens: tabs on top.
                     // A violet dot on Emulators when an installed app has a newer version.
@@ -161,14 +167,22 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Section() {
+        if (systemsFrom != null) {
+            com.brumeh.retrosetup.ui.SystemsScreen(setup, onSetUp = {
+                systemsFrom = null
+                screen = Screen.SETUP
+                setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() }
+            }, onApply = { setup.applyPicks(extras::applyShadersNow) { extras.applyLooksNow() } })
+            return
+        }
         when (screen) {
             Screen.SETUP -> SetupScreen(setup, onOpen = ::go, onRecommended = {
                 setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() }
             }, onAccess = {
                 accessOnly = true
                 onboarding = true
-            })
-            Screen.EMULATORS -> com.brumeh.retrosetup.emulators.EmulatorsScreen(emulators)
+            }, onSystems = { systemsFrom = Screen.SETUP })
+            Screen.EMULATORS -> com.brumeh.retrosetup.emulators.EmulatorsScreen(emulators) { systemsFrom = Screen.EMULATORS }
             Screen.FOLDERS -> FoldersScreen(setup, organizer)
             Screen.CONTROLS -> ControlsScreen(controls)
             Screen.SHADERS -> com.brumeh.retrosetup.ui.ShadersScreen(extras)
@@ -182,6 +196,7 @@ class MainActivity : ComponentActivity() {
 
     /** Leaving a section: a capture stops, an import's choices are read again, the checklist re-reads the device. */
     private fun go(to: Screen) {
+        systemsFrom = null
         if (to == screen) return
         controls.cancel()
         if (screen == Screen.BACKUP) extras.reload()

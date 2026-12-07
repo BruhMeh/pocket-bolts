@@ -49,7 +49,7 @@ import com.brumeh.retrosetup.ui.theme.OkColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun EmulatorsScreen(vm: EmulatorsViewModel) {
+fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     // Back from an install, the store or the emulator itself: read the packages again.
     LaunchedEffect(Unit) { vm.refresh() }
@@ -96,6 +96,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
                 Modifier.focusProperties { enter = { if (open == UPDATES) updatesTile else tiles.getOrNull(open) ?: androidx.compose.ui.focus.FocusRequester.Default } },
                 verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap),
             ) {
+                // It leaves the page: a button, not a tile.
+                AppButton(stringResource(R.string.systems_title), onSystems, Modifier.fillMaxWidth())
                 ChoiceTile(open == UPDATES, { open = UPDATES; jump = true }, Modifier.focusRequester(updatesTile)) {
                     Text(stringResource(R.string.upd_tile), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically) {

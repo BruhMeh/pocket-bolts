@@ -88,6 +88,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() {
+        // Set up before the picks existed: that setup used today's picks.
+        if (prefs.getString(KEY_PICKS, null) == null && prefs.getBoolean(KEY_PROFILE, false)) prefs.edit().putString(KEY_PICKS, signature(systemPicks())).apply()
         viewModelScope.launch {
             val access = shell.refresh()
             _ui.update {
@@ -196,7 +198,33 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * so the "We picked" card sends them there after. [shaders] and [looks] come from the extras
      * screen, which owns those choices.
      */
-    fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
+    fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) { setUp(shaders, looks) }
+
+    /** What the picks were at the last setup: "Apply changes" shows only when they differ. */
+    private fun signature(p: com.brumeh.retrosetup.systems.Picks) = buildString {
+        append(p.power)
+        p.systems().forEach { s ->
+            append('|').append(s).append(':').append(p.emulator(s)).append(',').append(p.enabled(s))
+            Catalog.systems.firstOrNull { it.id == s }?.let { append(',').append(p.core(it).lib) }
+        }
+    }
+
+    /** The picks changed since the last setup or apply. */
+    fun picksPending() = prefs.getString(KEY_PICKS, null) != signature(systemPicks())
+
+    /**
+     * Sets up what the Systems page changed: the setup runs again, with the profile and per-core
+     * tuning rewritten and, when the power changed, the filters and looks too.
+     */
+    fun applyPicks(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
+        val powerChanged = prefs.getString(KEY_PICKS, null)?.substringBefore('|') != systemPicks().power.name
+        prefs.edit().putBoolean(KEY_PROFILE, false).apply {
+            if (powerChanged) putBoolean("shaders_applied", false).putBoolean("looks_applied", false)
+        }.apply()
+        setUp(shaders, looks)
+    }
+
+    private suspend fun setUp(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) {
         if (!_ui.value.access.hasShell) throw com.brumeh.retrosetup.Told(str(R.string.recommended_needs_access))
         fun step(label: String, p: Float? = null) = _ui.update { it.copy(busy = label, progress = p) }
         var ra = retroArch.probe()
@@ -220,6 +248,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (emulators.version(e) != null && emulators.canConfigure(e)) { step(str(R.string.busy_applying)); emulators.applyRecommended(e, tier.standalone) }
         }
+        prefs.edit().putString(KEY_PICKS, signature(systemPicks())).apply()
     }
 
     private fun picks(): List<String> =
@@ -292,6 +321,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_FOLDERS = "folders_applied"
         const val KEY_PROFILE = "profile_applied"
         const val KEY_MANUAL = "setup_manual"
+        const val KEY_PICKS = "picks_applied"
     }
 }
 

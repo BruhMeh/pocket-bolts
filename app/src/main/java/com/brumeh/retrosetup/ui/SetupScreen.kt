@@ -42,7 +42,7 @@ import com.brumeh.retrosetup.ui.theme.WarnColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit) {
+fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val ra = ui.retroArch
     val access = ui.access.hasShell
@@ -247,8 +247,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
             ) {
                 item {
                     when {
-                        ui.autoDone -> Picked(ui, idle, onOpen)
-                        !ui.manual -> Recommended(access, idle, onRecommended, vm::chooseManually)
+                        ui.autoDone -> Picked(ui, idle, onOpen, onSystems)
+                        !ui.manual -> Recommended(access, idle, onRecommended, onSystems, vm.systemPicks().changedCount())
                         done == total -> AllSet()
                     }
                 }
@@ -264,17 +264,19 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
 }
 
 @Composable
-private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onManual: () -> Unit) {
+private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onChoose: () -> Unit, changed: Int) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.recommended_title), style = MaterialTheme.typography.titleMedium)
             // Short screens (DMG, VERT, Air Mini) get one short line, so more step tiles show.
             val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 520
             Text(stringResource(if (short) R.string.recommended_detail_short else R.string.recommended_detail), style = MaterialTheme.typography.bodyMedium)
+            // The user's own picks go into "Set up everything" too.
+            if (changed > 0) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.recommended_yours, changed, changed), color = MaterialTheme.colorScheme.primary)
             if (!access) Text(stringResource(R.string.recommended_needs_access), color = WarnColor)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppButton(stringResource(R.string.recommended_go), onRecommended, enabled = idle && access, primary = true)
-                AppButton(stringResource(R.string.recommended_manual), onManual, enabled = idle)
+                AppButton(stringResource(R.string.recommended_choose), onChoose, enabled = idle)
             }
         }
     }
@@ -283,13 +285,15 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
 /** After the setup: what was picked, a way to change each part, and what still needs the user. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit) {
+private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onSystems: () -> Unit) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(com.brumeh.retrosetup.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap)) {
             Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
             Text(ui.picks.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
             // Equal widths, two a row (one when a word would not fit); the optional sign-in takes the last row.
+            // Screen null: the Systems and cores page.
             val buttons = listOfNotNull(
+                R.string.systems_title to null,
                 (R.string.picked_controls to Screen.CONTROLS).takeIf { !ui.controlsSaved },
                 R.string.step_folders to Screen.FOLDERS,
                 R.string.step_shaders to Screen.SHADERS,
@@ -300,7 +304,7 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit) {
             ).map { (label, to) -> stringResource(label) to to }
             ButtonGroup(buttons.map { it.first }, gap = com.brumeh.retrosetup.ui.theme.Dimens.gap) {
                 buttons.forEach { (label, to) ->
-                    AppButton(label, { onOpen(to) }, Modifier.weight(1f), enabled = idle, primary = to == Screen.CONTROLS)
+                    AppButton(label, { if (to == null) onSystems() else onOpen(to) }, Modifier.weight(1f), enabled = idle, primary = to == Screen.CONTROLS)
                 }
             }
         }
