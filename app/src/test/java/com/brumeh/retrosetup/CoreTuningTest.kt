@@ -61,7 +61,8 @@ class CoreTuningTest {
         for (tier in Tier.entries) {
             val (path, text) = file("flycast", tier)
             assertEquals("Flycast/Flycast.cfg", path)
-            assertTrue(text, "video_driver = \"gl\"\n" in text)
+            // glcore, not gl: the plain GL driver ignores the .slangp filter.
+            assertTrue(text, "video_driver = \"glcore\"\n" in text)
         }
         // Other cores keep the base profile's driver.
         assertFalse("video_driver" in file("mesen", Tier.HIGH).value)
