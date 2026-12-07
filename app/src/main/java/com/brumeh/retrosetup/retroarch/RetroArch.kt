@@ -287,6 +287,30 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         return mapOf("auto_remaps_enable" to "true")
     }
 
+    /**
+     * Writes per-core override files (path under the config folder to text). A user's own file in
+     * the way is kept as `<name>.before-retrosetup`.
+     */
+    suspend fun writeOverrides(files: Map<String, String>) {
+        grantOwnStorage()
+        val dir = configDir()
+        withContext(Dispatchers.IO) { files.forEach { (path, text) -> writeOwnFile(File(dir, path), text, OWN_MARK) } }
+    }
+
+    /** Removes our override files at [paths] and puts back the user's own ones they replaced. */
+    suspend fun removeOverrides(paths: Collection<String>) {
+        grantOwnStorage()
+        val dir = configDir()
+        withContext(Dispatchers.IO) {
+            paths.forEach { path ->
+                val f = File(dir, path)
+                writeOwnFile(f, null, OWN_MARK)
+                val keep = File(f.path + ".before-retrosetup")
+                if (!f.exists() && keep.exists()) keep.renameTo(f)
+            }
+        }
+    }
+
     /** Puts back the retroarch.cfg the user had before our first change. */
     suspend fun restoreConfig() {
         stop()

@@ -152,7 +152,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     fun applyProfile() = run(str(R.string.busy_applying_profile)) { applyProfileNow() }
 
     private suspend fun applyProfileNow() {
-        retroArch.applyConfig(BaseProfile.settings)
+        retroArch.applyConfig(BaseProfile.forTier(tier))
+        retroArch.writeOverrides(com.brumeh.retrosetup.retroarch.CoreTuning.files(cores, tier))
         prefs.edit().putBoolean(KEY_PROFILE, true).apply()
     }
 
@@ -233,6 +234,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun restoreConfig() = run(str(R.string.busy_restoring)) {
         retroArch.restoreConfig()
+        retroArch.removeOverrides(com.brumeh.retrosetup.retroarch.CoreTuning.files(cores, tier).keys)
         // The folders and controls lived in that config: their steps are open again.
         prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
     }
