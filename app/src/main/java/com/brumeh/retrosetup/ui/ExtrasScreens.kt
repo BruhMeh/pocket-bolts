@@ -84,7 +84,7 @@ fun ShadersScreen(vm: ExtrasViewModel) {
                 Text(if (ui.packsInstalled) stringResource(R.string.shaders_apply) else stringResource(R.string.shaders_download))
             }
             if (!ui.packsInstalled) Text(stringResource(R.string.shaders_size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (ui.shadersApplied && ui.busy == null) Text(stringResource(R.string.shaders_done), color = OkColor)
+            if (ui.shadersApplied) ResultLine(stringResource(R.string.shaders_done), ui.busy, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS })
         } },
     ) {
         item {
@@ -248,6 +248,15 @@ fun Busy(busy: String?, progress: Float?, error: com.brumeh.retrosetup.Failure?)
 }
 
 /**
+ * What an action did ("Done…"), in green: only while nothing runs and the last attempt did not
+ * fail, so a new attempt never shows an old success next to its own failure.
+ */
+@Composable
+fun ResultLine(text: String, busy: String?, error: com.brumeh.retrosetup.Failure?) {
+    if (busy == null && error == null) Text(text, color = OkColor)
+}
+
+/**
  * A failed action, in its place above its button: what failed (error colour, with an icon so it
  * is not told by colour alone) and what to do. It takes no focus, so A on the button retries, and
  * scrolls itself into view.
@@ -289,7 +298,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
             val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS })
             AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null && !blocked, primary = true)
-            if (ui.looksApplied && ui.busy == null) Text(stringResource(R.string.done_short), color = OkColor)
+            if (ui.looksApplied) ResultLine(stringResource(R.string.done_short), ui.busy, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS })
         } },
     ) {
         item {
