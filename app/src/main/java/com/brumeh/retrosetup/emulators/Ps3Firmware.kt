@@ -10,8 +10,6 @@ import com.brumeh.retrosetup.shell.sq
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * The PS3 system software ARMSX3 installs in its first setup, from Sony's own update server. The
@@ -37,9 +35,7 @@ object Ps3Firmware {
 
     /** The image's size from a HEAD request, null when the server does not say. Blocking. */
     fun size(): Long? = com.brumeh.retrosetup.download {
-        val url = imageUrl(Apk.get(LIST)) ?: throw com.brumeh.retrosetup.DownloadFailed()
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply { requestMethod = "HEAD"; connectTimeout = 15_000; readTimeout = 15_000 }
-        try { conn.contentLengthLong.takeIf { it > 0 } } finally { conn.disconnect() }
+        Apk.size(imageUrl(Apk.get(LIST)) ?: throw com.brumeh.retrosetup.DownloadFailed())
     }
 
     /**
