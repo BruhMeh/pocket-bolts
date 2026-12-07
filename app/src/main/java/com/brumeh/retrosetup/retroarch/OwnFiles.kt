@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.retroarch
 
+import android.content.Context
+import android.media.MediaScannerConnection
 import java.io.File
 
 /**
@@ -18,4 +20,14 @@ fun writeOwnFile(file: File, text: String?, mark: String) {
         file.parentFile!!.mkdirs()
         file.writeText(text)
     }
+}
+
+/**
+ * Deletes [files] from shared storage and has the media scanner drop their rows: a plain delete
+ * left the MediaStore row of a zip an emulator saved through the file picker, so the picker's
+ * Downloads kept listing the gone file.
+ */
+fun deleteShared(context: Context, vararg files: File) {
+    files.forEach { it.delete() }
+    MediaScannerConnection.scanFile(context, files.map { it.path }.toTypedArray(), null, null)
 }

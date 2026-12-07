@@ -132,8 +132,7 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
             if (screen.findWhere(failed::matches) != null) throw GuidedSetupStopped("the restore failed")
             delay(4_000)
         } finally {
-            backup.delete()
-            ours.delete()
+            com.brumeh.retrosetup.retroarch.deleteShared(context, backup, ours)
         }
     }
 
