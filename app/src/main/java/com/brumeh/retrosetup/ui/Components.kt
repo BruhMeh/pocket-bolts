@@ -30,6 +30,23 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.onFocusedBoundsChanged
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.composed
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,8 +115,10 @@ fun ScreenFrame(
                 val introItem: LazyListScope.() -> Unit = {
                     intro?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                 }
+                val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                val sideState = rememberScrollState()
                 val list: @Composable (Modifier) -> Unit = { m ->
-                    LazyColumn(m, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
+                    LazyColumn(m.dpadScroll(listState), state = listState, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
                         introItem()
                         if (side != null && !wide) item { Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) { side() } }
                         content()
@@ -108,7 +127,7 @@ fun ScreenFrame(
                 if (wide) {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(
-                            Modifier.width(sideWidth).fillMaxHeight().verticalScroll(rememberScrollState()).padding(8.dp),
+                            Modifier.width(sideWidth).fillMaxHeight().dpadScroll(sideState).verticalScroll(sideState).padding(8.dp),
                             verticalArrangement = Arrangement.spacedBy(Dimens.gap),
                         ) { side!!() }
                         list(Modifier.weight(1f))
@@ -119,6 +138,69 @@ fun ScreenFrame(
         }
     }
 }
+
+/**
+ * D-pad Down/Up with nothing focusable further that way scrolls this pane by two thirds of its
+ * height, focus staying where it is, so text and disabled actions below the last control can be
+ * read. A on a focused control scrolled out of view brings it back instead of pressing it.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun Modifier.dpadScroll(state: ScrollableState): Modifier = composed {
+    val scope = rememberCoroutineScope()
+    val margin = with(LocalDensity.current) { 16.dp.toPx() }
+    val seen = remember { DpadScrollState() }
+    this
+        .onGloballyPositioned { seen.pane = it }
+        .onFocusedBoundsChanged { seen.focused = it }
+        .onPreviewKeyEvent { e ->
+            if (!isConfirm(e.key)) return@onPreviewKeyEvent false
+            if (e.type == KeyEventType.KeyUp && seen.swallowUp) { seen.swallowUp = false; return@onPreviewKeyEvent true }
+            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            val pane = seen.pane ?: return@onPreviewKeyEvent false
+            fun offView(): Float {
+                val f = seen.focused?.takeIf { it.isAttached } ?: return 0f
+                val r = pane.localBoundingBoxOf(f, clipBounds = false)
+                return when {
+                    r.top < 0f -> r.top - margin
+                    r.bottom > pane.size.height -> r.bottom - pane.size.height + margin
+                    else -> 0f
+                }
+            }
+            if (offView() == 0f) return@onPreviewKeyEvent false
+            seen.swallowUp = true
+            // A lazy item far out of view keeps its last place until it is laid out again, so
+            // scroll in steps and measure again until it is in view.
+            scope.launch {
+                repeat(20) {
+                    val d = offView()
+                    if (d == 0f || state.scrollBy(d) == 0f) return@launch
+                    withFrameNanos { }
+                }
+            }
+            true
+        }
+        .onKeyEvent { e ->
+            // Reaches here only when no control used the key. The default focus move runs after
+            // it; if focus is still on the same control a frame later, nothing was that way.
+            val down = e.key == Key.DirectionDown
+            if (e.type != KeyEventType.KeyDown || (!down && e.key != Key.DirectionUp)) return@onKeyEvent false
+            val before = seen.focused
+            val pane = seen.pane ?: return@onKeyEvent false
+            scope.launch {
+                withFrameNanos { }
+                if (seen.focused === before) state.animateScrollBy((if (down) 1f else -1f) * pane.size.height * 2f / 3f)
+            }
+            false
+        }
+}
+
+private class DpadScrollState {
+    var pane: LayoutCoordinates? = null
+    var focused: LayoutCoordinates? = null
+    var swallowUp = false
+}
+
+private fun isConfirm(k: Key) = k == Key.ButtonA || k == Key.DirectionCenter || k == Key.Enter || k == Key.NumPadEnter
 
 /** A choice as a tile: violet and outlined when it is the one in use. */
 @Composable

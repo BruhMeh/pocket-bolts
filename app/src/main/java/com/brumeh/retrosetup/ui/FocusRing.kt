@@ -106,6 +106,8 @@ fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 
         if (!enabled || !lost) return@LaunchedEffect
         lost = false
         requester.requestFocus()
+        // After the focus move's own scroll and the note's, so this band (note, button and its ring) wins.
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
         view.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -extra, width.toFloat(), height + extra))
     }
     this
