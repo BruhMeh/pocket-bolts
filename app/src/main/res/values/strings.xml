@@ -75,10 +75,16 @@
     <string name="section_files">Core options, remaps and screen filters</string>
     <string name="section_saves">Saves and states</string>
     <string name="section_sign_ins">Sign-ins</string>
-    <string name="backup_n_settings">%1$d settings</string>
+    <plurals name="backup_n_settings">
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
+    </plurals>
     <string name="backup_hotkeys_only">Hotkeys only</string>
-    <string name="backup_n_files">%1$d files</string>
-    <string name="backup_saves_states">%1$d saves, %2$d states</string>
+    <plurals name="backup_n_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <string name="backup_saves_states">Saves: %1$d · States: %2$d</string>
     <string name="backup_signins_detail">RetroAchievements, netplay or cloud sync logins</string>
     <string name="progress_pad_profiles">Installing controller profiles</string>
     <string name="backup_skipped">%1$s skipped: set up the folders first.</string>
@@ -266,7 +272,10 @@
     <string name="busy_recommended_settings">Applying the recommended settings</string>
     <string name="busy_applying_looks">Applying the looks</string>
     <string name="busy_restoring">Restoring your config</string>
-    <string name="picks_cores">%1$d cores picked for a %2$s-power chip</string>
+    <plurals name="picks_cores">
+        <item quantity="one">%1$d core picked for a %2$s-power chip</item>
+        <item quantity="other">%1$d cores picked for a %2$s-power chip</item>
+    </plurals>
     <string name="picks_games">Games in %1$s</string>
     <string name="picks_filters_light">Screen filters: light (best for this chip)</string>
     <string name="picks_filters">Screen filters: %1$s</string>
@@ -285,7 +294,10 @@
     <string name="emu_installed">Version %1$s</string>
     <string name="emu_yours">you already had it</string>
     <string name="upd_tile">Updates</string>
-    <string name="upd_tile_count">%1$d newer versions</string>
+    <plurals name="upd_tile_count">
+        <item quantity="one">%1$d newer version</item>
+        <item quantity="other">%1$d newer versions</item>
+    </plurals>
     <string name="upd_tile_none">All up to date</string>
     <string name="upd_not_checked">Not checked yet</string>
     <string name="upd_checked">Checked %1$s</string>
@@ -375,8 +387,11 @@
     <string name="organizer_moving">Placing games…</string>
     <string name="organizer_undoing">Undoing the last run…</string>
     <string name="organizer_progress">%1$d of %2$d · %3$s</string>
-    <string name="organizer_done">Done: %1$d files placed, %2$d already there, %3$d failed.</string>
-    <string name="organizer_undone">Undone: %1$d files back where they were.</string>
+    <string name="organizer_done">Done. Placed: %1$d · Already there: %2$d · Failed: %3$d</string>
+    <plurals name="organizer_undone">
+        <item quantity="one">Undone: %1$d file back where it was.</item>
+        <item quantity="other">Undone: %1$d files back where they were.</item>
+    </plurals>
     <string name="emufile_title">Standalone emulators</string>
     <string name="emufile_place">Copy to the emulators</string>
     <string name="emufile_ps1_bios">PS1 BIOS</string>
