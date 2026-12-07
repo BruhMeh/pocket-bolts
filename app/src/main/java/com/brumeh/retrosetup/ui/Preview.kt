@@ -3,7 +3,9 @@ package com.brumeh.retrosetup.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -39,7 +41,8 @@ fun GamePreview(name: String, palette: GbPalette? = null, grid: Boolean = false)
     val image = remember(pixels, palette) {
         Bitmap.createBitmap(palette?.recolor(pixels) ?: pixels, W, H, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
-    Canvas(Modifier.size(240.dp, 216.dp)) {
+    // The picture's own shape at the column's width (240 dp at most): no empty band under it.
+    Canvas(Modifier.widthIn(max = 240.dp).fillMaxWidth().aspectRatio(W.toFloat() / H)) {
         val scale = minOf(size.width / W, size.height / H)
         drawImage(image, dstOffset = IntOffset.Zero, dstSize = IntSize((W * scale).toInt(), (H * scale).toInt()), filterQuality = FilterQuality.None)
         if (grid && scale >= 2) {
