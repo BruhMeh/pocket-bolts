@@ -54,6 +54,9 @@ class Screen(private val service: SetupAutomation) {
     private fun roots(): List<AccessibilityNodeInfo> =
         runCatching { service.windows.mapNotNull { it.root } }.getOrDefault(emptyList()).ifEmpty { listOfNotNull(service.rootInActiveWindow) }
 
+    /** The apps whose windows are on screen, top first (for traces). */
+    fun packages(): List<String> = roots().mapNotNull { it.packageName?.toString() }
+
     private fun all(): Sequence<AccessibilityNodeInfo> = roots().asSequence().flatMap { walk(it) }
 
     private fun walk(n: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
@@ -84,7 +87,8 @@ class Screen(private val service: SetupAutomation) {
      * Azahar names its buttons after their strings, "<pkg>:string/games"): language-proof.
      */
     fun findId(id: String): AccessibilityNodeInfo? = all().firstOrNull { n ->
-        n.viewIdResourceName?.let { it.endsWith(":id/$id") || it.endsWith(":string/$id") } == true
+        // Only what is on screen: a wizard's pager keeps its neighbour pages (and their buttons) in the tree.
+        n.isVisibleToUser && n.viewIdResourceName?.let { it.endsWith(":id/$id") || it.endsWith(":string/$id") } == true
     }
 
     /**

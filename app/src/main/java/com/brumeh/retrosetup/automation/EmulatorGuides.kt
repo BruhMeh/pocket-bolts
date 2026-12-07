@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import kotlinx.coroutines.delay
 
+/** One line per guide decision in logcat (tag BoltsGuide), to see where a run went. */
+internal fun trace(msg: String) { android.util.Log.d("BoltsGuide", msg) }
+
 /** Opens [pkg] from its launcher entry. */
 internal fun launch(context: Context, pkg: String) {
     val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: throw GuidedSetupStopped("$pkg is not installed")
@@ -109,6 +112,72 @@ class CemuGuide(private val context: Context, private val screen: Screen, privat
         }
         screen.wait(8_000) { screen.find("Game paths") } ?: throw GuidedSetupStopped("no 'Game paths' in Cemu")
         screen.findClass("android.widget.Button", last = true)?.let(screen::click) ?: throw GuidedSetupStopped("no + in Cemu")
+        picker.pick(games)
+        delay(1_000)
+    }
+}
+
+/**
+ * Eden's setup wizard (same family as Azahar's): notification access granted beforehand, then on its
+ * data page the keys file, the firmware zip and the games folder through the system picker, each
+ * result dialog closed, then on to the end. Buttons by their string names, so any language.
+ */
+class EdenGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(keys: String, firmware: String?, games: String?) {
+        launch(context, "dev.eden.eden_emulator")
+        screen.wait(20_000) { screen.findId("get_started") ?: screen.findId("button_next") } ?: throw GuidedSetupStopped("Eden's setup did not show (already set up?)")
+        var keysDone = false
+        var firmwareDone = firmware == null
+        var gamesDone = games == null
+        var idle = 0
+        repeat(40) {
+            delay(900)
+            trace("eden: keys=${screen.findId("keys") != null} next=${screen.findId("button_next") != null} alert=${screen.findId("alertTitle") != null} msg=${screen.findId("message") != null} setup=${screen.findId("setup_root") != null} start=${screen.findId("get_started") != null} on=${screen.packages()}")
+            when {
+                // A result ("keys installed", "firmware installed") or a warning: acknowledge it.
+                screen.findId("alertTitle") != null || screen.findId("message") != null -> screen.findId("button1")?.let(screen::click)
+                screen.findId("get_started") != null -> screen.findId("get_started")?.let(screen::click)
+                !keysDone && screen.findId("keys") != null -> {
+                    onStep("bios")
+                    screen.click(screen.findId("keys")!!)
+                    picker.open(keys)
+                    keysDone = true
+                }
+                !firmwareDone && screen.findId("firmware") != null -> {
+                    onStep("firmware")
+                    screen.click(screen.findId("firmware")!!)
+                    picker.open(firmware!!)
+                    // Unpacking the firmware takes a while; its result dialog (with OK) ends it.
+                    screen.wait(5 * 60_000L) { screen.findId("button1") }
+                    firmwareDone = true
+                }
+                !gamesDone && screen.findId("games") != null -> {
+                    onStep("games")
+                    screen.click(screen.findId("games")!!)
+                    picker.pick(games!!)
+                    gamesDone = true
+                }
+                screen.findId("button_next") != null -> screen.findId("button_next")?.let(screen::click)
+                screen.findId("text_continue") != null -> screen.findId("text_continue")?.let(screen::click)
+                screen.findId("setup_root") == null -> if (++idle >= 4) return else return@repeat
+            }
+            idle = 0
+        }
+        throw GuidedSetupStopped("Eden's setup did not finish")
+    }
+}
+
+/** WatermelonDS (melonDS): "Set ROM directory" (buttonAction) on its empty library, then the picker. */
+class WatermelonGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(games: String) {
+        launch(context, "me.magnum.melondualds")
+        val set = screen.wait(20_000) { screen.findId("buttonAction") } ?: throw GuidedSetupStopped("WatermelonDS has its ROM folder already (or did not open)")
+        onStep("games")
+        screen.click(set)
         picker.pick(games)
         delay(1_000)
     }

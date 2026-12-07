@@ -100,8 +100,15 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val firmware = if (e != Standalone.ARMSX3) null else withContext(Dispatchers.IO) {
             com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })[com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE]
         } ?: error(str(R.string.emu_guided_need_pup))
+        // Eden takes the keys and the firmware zip from wherever they are on the device.
+        val switchFiles = if (e != Standalone.EDEN) emptyMap() else withContext(Dispatchers.IO) {
+            com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })
+        }
+        val keys = switchFiles[com.brumeh.retrosetup.bios.EmuFileKind.SWITCH_PROD_KEYS]
+        if (e == Standalone.EDEN && keys == null) error(str(R.string.emu_guided_need_keys))
         when (e) {
             Standalone.ARMSX1, Standalone.ARMSX2 -> setup.prepareArmsx(e)
+            Standalone.EDEN -> shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL, "pm grant ${e.pkg} android.permission.POST_NOTIFICATIONS")
             Standalone.ARMSX3 -> shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
             // Granted up front so its wizard asks nothing; the user folder is the one its steps name.
             Standalone.AZAHAR -> shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL,
@@ -134,6 +141,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 Standalone.AZAHAR -> com.brumeh.retrosetup.automation.AzaharGuide(app, screen, onStep)
                     .run(AZAHAR_USER, "$roms/n3ds".takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } })
                 Standalone.CEMU -> com.brumeh.retrosetup.automation.CemuGuide(app, screen, onStep).run(games)
+                Standalone.WATERMELONDS -> com.brumeh.retrosetup.automation.WatermelonGuide(app, screen, onStep).run(games)
+                Standalone.EDEN -> com.brumeh.retrosetup.automation.EdenGuide(app, screen, onStep)
+                    .run(keys!!, switchFiles[com.brumeh.retrosetup.bios.EmuFileKind.SWITCH_FIRMWARE], games.takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } })
                 Standalone.DOLPHIN -> com.brumeh.retrosetup.automation.DolphinGuide(app, screen, onStep)
                     .run(withContext(Dispatchers.IO) { e.systems.map { "$roms/$it" }.filter { java.io.File(it).isDirectory } })
                 else -> com.brumeh.retrosetup.automation.ArmsxGuide(app, screen, onStep).run(
@@ -190,7 +200,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         private val ARMSX = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3)
 
         /** Emulators whose first setup [guidedSetup] can do. */
-        val GUIDED = ARMSX + Standalone.DOLPHIN + Standalone.AZAHAR + Standalone.CEMU
+        val GUIDED = ARMSX + Standalone.DOLPHIN + Standalone.AZAHAR + Standalone.CEMU + Standalone.EDEN + Standalone.WATERMELONDS
 
         /** Azahar's user folder, made when it is installed and named in its steps. */
         const val AZAHAR_USER = "/storage/emulated/0/Azahar"

@@ -427,6 +427,7 @@
     <string name="emu_guided_step_bios">Escolhendo a BIOS…</string>
     <string name="emu_guided_step_firmware">Instalando o firmware do PS3 (leva alguns minutos)…</string>
     <string name="emu_guided_need_ps2_bios">Coloque antes a BIOS de PS2 em BIOS/ps2 (tela de BIOS).</string>
+    <string name="emu_guided_need_keys">Coloque antes o seu prod.keys do Switch no aparelho (tela de BIOS).</string>
     <string name="emu_guided_need_pup">Coloque antes o PS3UPDAT.PUP do site da Sony no aparelho (tela de BIOS).</string>
     <string name="emu_guided_step_games">Escolhendo a pasta de jogos…</string>
     <string name="emu_guided_step_driver">Instalando o driver de GPU…</string>
