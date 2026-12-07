@@ -57,6 +57,16 @@ class CoreTuningTest {
         assertEquals("64", BaseProfile.forTier(Tier.MAX)["audio_latency"])
     }
 
+    @Test fun flycastRunsOnGlEverywhere() {
+        for (tier in Tier.entries) {
+            val (path, text) = file("flycast", tier)
+            assertEquals("Flycast/Flycast.cfg", path)
+            assertTrue(text, "video_driver = \"gl\"\n" in text)
+        }
+        // Other cores keep the base profile's driver.
+        assertFalse("video_driver" in file("mesen", Tier.HIGH).value)
+    }
+
     @Test fun rewindBufferIsWrittenInBytes() {
         // RetroArch's own retroarch.cfg holds the 20 MB default as "20971520".
         assertEquals("20971520", CoreTuning.keys(CoreTuning.tuning("mesen", Tier.LOW))["rewind_buffer_size"])
