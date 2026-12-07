@@ -2,7 +2,6 @@ package com.brumeh.retrosetup.backup
 
 import com.brumeh.retrosetup.R
 import android.content.Context
-import android.os.Build
 import com.brumeh.retrosetup.BuildConfig
 import com.brumeh.retrosetup.controls.connectedPads
 import com.brumeh.retrosetup.folders.Folders
@@ -63,7 +62,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                     }
                 val manifest = Manifest(
                     app = BuildConfig.VERSION_NAME,
-                    device = "${Build.MANUFACTURER} ${Build.MODEL}",
+                    device = Backup.thisDeviceName(context),
                     created = LocalDateTime.now().withNano(0).toString(),
                     prefs = Backup.exportPrefs(prefs.all),
                 )
