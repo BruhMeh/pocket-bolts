@@ -42,7 +42,7 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
 
     /**
      * Writes [choice] as presets. Files we wrote before are replaced or removed; a user's own preset
-     * in the way is kept as `<name>.before-retrosetup` first.
+     * in the way is kept as `<name>.before-pocketbolts` first.
      */
     suspend fun apply(choice: Map<String, ShaderOption>, tier: com.brumeh.retrosetup.retroarch.Tier) {
         retroArch.grantOwnStorage()
@@ -51,7 +51,7 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
             writeOwnPresets()
             installGlsl()
             for ((path, preset) in ShaderPlan.files(choice, tier)) {
-                com.brumeh.retrosetup.retroarch.writeOwnFile(File(configDir, path), preset?.let(ShaderPlan::referencePreset), ShaderPlan.MARK)
+                com.brumeh.retrosetup.retroarch.writeOwnFile(File(configDir, path), preset?.let(ShaderPlan::referencePreset))
             }
         }
         // Slang presets need Vulkan (or glcore): the plain "gl" driver only loads GLSL and silently

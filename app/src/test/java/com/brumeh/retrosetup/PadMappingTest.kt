@@ -70,7 +70,7 @@ class PadMappingTest {
     }
 
     @Test fun fileNameIsSafe() {
-        assertEquals("RetroSetup_Microsoft_X_box_360_pad.cfg", aya.copy(deviceName = "Microsoft X-box 360 pad").fileName())
+        assertEquals("PocketBolts_Microsoft_X_box_360_pad.cfg", aya.copy(deviceName = "Microsoft X-box 360 pad").fileName())
     }
 
     @Test fun triggerAxisIsWrittenNextToItsKey() {

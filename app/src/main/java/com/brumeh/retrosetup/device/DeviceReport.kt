@@ -15,7 +15,7 @@ import com.brumeh.retrosetup.folders.Folders
  */
 object DeviceReport {
     fun build(context: Context): String = buildString {
-        appendLine("# RetroSetup device report v1 (app ${BuildConfig.VERSION_NAME})")
+        appendLine("# Pocket Bolts device report v1 (app ${BuildConfig.VERSION_NAME})")
         appendLine("== identity ==")
         appendLine("manufacturer=${Build.MANUFACTURER} model=${Build.MODEL} device=${Build.DEVICE} product=${Build.PRODUCT}")
         appendLine("build=${Build.DISPLAY} android=${Build.VERSION.RELEASE} (sdk ${Build.VERSION.SDK_INT})")

@@ -13,7 +13,7 @@ import com.brumeh.retrosetup.retroarch.Tier
  * face button (A right, Y left, B down, X up; inputGetKeys_default).
  */
 object Remaps {
-    const val MARK = "# Made by RetroSetup"
+    const val MARK = com.brumeh.retrosetup.retroarch.Marks.MARK
 
     /** Games that move with the analog stick and still work with the D-pad standing in for it. */
     val DPAD_AS_STICK = listOf("n64", "psp")

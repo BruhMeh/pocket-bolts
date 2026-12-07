@@ -92,7 +92,7 @@ class ShellManager(context: Context) {
     }
 
     companion object {
-        private const val TAG = "RetroSetupShell"
+        private const val TAG = "PocketBoltsShell"
 
         /**
          * A failed command and its output for the log: secrets masked in the whole text first, then

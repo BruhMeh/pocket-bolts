@@ -80,7 +80,7 @@ data class PadMapping(
 ) {
     /** RetroArch autoconfig file for this pad (written to joypad_autoconfig_dir/android/). */
     fun autoconfig(): String = buildString {
-        appendLine("# Made by RetroSetup")
+        appendLine(com.brumeh.retrosetup.retroarch.Marks.MARK)
         appendLine("input_driver = \"android\"")
         appendLine("input_device = \"$deviceName\"")
         appendLine("input_vendor_id = \"$vendorId\"")
@@ -122,7 +122,7 @@ data class PadMapping(
     }
 
     /** File name RetroArch shows nowhere; only has to be unique and safe. */
-    fun fileName() = "RetroSetup_" + deviceName.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_') + ".cfg"
+    fun fileName() = "PocketBolts_" + deviceName.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_') + ".cfg"
 }
 
 /** Matches an official autoconfig file to [mapping]'s pad, so ours is the only one that fits it. */

@@ -27,7 +27,7 @@ class CoreTuningTest {
         val (path, text) = file("pcsx_rearmed", Tier.LOW)
         assertEquals("PCSX-ReARMed/PCSX-ReARMed.cfg", path)
         assertEquals(
-            "# Made by RetroSetup\nrun_ahead_enabled = \"false\"\nrun_ahead_frames = \"1\"\nrewind_enable = \"false\"\nvideo_frame_delay_auto = \"false\"\n",
+            "# Made by Pocket Bolts\nrun_ahead_enabled = \"false\"\nrun_ahead_frames = \"1\"\nrewind_enable = \"false\"\nvideo_frame_delay_auto = \"false\"\n",
             text,
         )
         assertFalse(CoreTuning.tuning("snes9x", Tier.LOW).runAhead)
@@ -40,7 +40,7 @@ class CoreTuningTest {
         assertEquals(CoreTuning.Tuning(true, 15 to 20), CoreTuning.tuning("snes9x", Tier.MID))
         val (_, text) = file("mesen", Tier.HIGH)
         assertEquals(
-            "# Made by RetroSetup\nrun_ahead_enabled = \"true\"\nrun_ahead_frames = \"1\"\nrewind_enable = \"true\"\n" +
+            "# Made by Pocket Bolts\nrun_ahead_enabled = \"true\"\nrun_ahead_frames = \"1\"\nrewind_enable = \"true\"\n" +
                 "rewind_granularity = \"8\"\nrewind_buffer_size = \"33554432\"\nvideo_frame_delay_auto = \"true\"\n",
             text,
         )
@@ -87,12 +87,32 @@ class CoreTuningTest {
     @Test fun aUsersOwnOverrideIsKeptAside() {
         val dir = kotlin.io.path.createTempDirectory().toFile()
         val f = File(dir, "Mesen/Mesen.cfg").apply { parentFile!!.mkdirs(); writeText("video_shader_enable = \"false\"\n") }
-        writeOwnFile(f, "# Made by RetroSetup\nrewind_enable = \"true\"\n", "# Made by RetroSetup")
-        assertEquals("video_shader_enable = \"false\"\n", File(dir, "Mesen/Mesen.cfg.before-retrosetup").readText())
+        writeOwnFile(f, "# Made by Pocket Bolts\nrewind_enable = \"true\"\n")
+        assertEquals("video_shader_enable = \"false\"\n", File(dir, "Mesen/Mesen.cfg.before-pocketbolts").readText())
         // Ours again: replaced in place, the kept copy untouched.
-        writeOwnFile(f, "# Made by RetroSetup\nrewind_enable = \"false\"\n", "# Made by RetroSetup")
-        assertEquals("# Made by RetroSetup\nrewind_enable = \"false\"\n", f.readText())
-        assertEquals("video_shader_enable = \"false\"\n", File(dir, "Mesen/Mesen.cfg.before-retrosetup").readText())
+        writeOwnFile(f, "# Made by Pocket Bolts\nrewind_enable = \"false\"\n")
+        assertEquals("# Made by Pocket Bolts\nrewind_enable = \"false\"\n", f.readText())
+        assertEquals("video_shader_enable = \"false\"\n", File(dir, "Mesen/Mesen.cfg.before-pocketbolts").readText())
+        dir.deleteRecursively()
+    }
+
+    @Test fun filesWrittenUnderTheOldNameAreStillOurs() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        // A device set up by RetroSetup: our override, and the user's file kept under the old suffix.
+        val f = File(dir, "Snes9x/Snes9x.cfg").apply { parentFile!!.mkdirs(); writeText("# Made by RetroSetup\nrewind_enable = \"true\"\n") }
+        val oldKept = File(dir, "Snes9x/Snes9x.cfg.before-retrosetup").apply { writeText("user = \"1\"\n") }
+        assertTrue(com.brumeh.retrosetup.retroarch.Marks.ours(f.readText()))
+        assertEquals(oldKept, com.brumeh.retrosetup.retroarch.Marks.kept(f))
+        // Replaced in place as ours: no second kept copy, the old one untouched.
+        writeOwnFile(f, "# Made by Pocket Bolts\nrewind_enable = \"false\"\n")
+        assertFalse(File(dir, "Snes9x/Snes9x.cfg.before-pocketbolts").exists())
+        assertEquals("user = \"1\"\n", oldKept.readText())
+        // Removing ours still works on a file under the old mark.
+        f.writeText("# Made by RetroSetup\n")
+        writeOwnFile(f, null)
+        assertFalse(f.exists())
+        assertTrue(com.brumeh.retrosetup.retroarch.Marks.isMarkLine("# Made by RetroSetup"))
+        assertTrue(com.brumeh.retrosetup.retroarch.Marks.isKept("x.cfg.before-retrosetup") && com.brumeh.retrosetup.retroarch.Marks.isKept("x.cfg.before-pocketbolts"))
         dir.deleteRecursively()
     }
 }

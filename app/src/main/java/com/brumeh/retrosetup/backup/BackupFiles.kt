@@ -57,7 +57,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                     z.putNextEntry(ZipEntry(name)); z.write(bytes); z.closeEntry()
                 }
                 fun putTree(prefix: String, dir: File, keep: (File) -> Boolean) =
-                    dir.walkTopDown().filter { it.isFile && keep(it) && !it.name.endsWith(KEEP) }.forEach {
+                    dir.walkTopDown().filter { it.isFile && keep(it) && !com.brumeh.retrosetup.retroarch.Marks.isKept(it.name) }.forEach {
                         put(prefix + it.relativeTo(dir).invariantSeparatorsPath, it.readBytes())
                     }
                 val manifest = Manifest(
@@ -183,7 +183,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             for (w in log.files) {
                 val f = File(w.path)
                 when {
-                    w.kept -> { f.delete(); File(w.path + KEEP).renameTo(f) }
+                    w.kept -> { f.delete(); com.brumeh.retrosetup.retroarch.Marks.kept(f).renameTo(f) }
                     !w.wasThere -> f.delete()
                     // Overwritten while an older copy already held the .before-retrosetup name: left as is.
                 }
@@ -217,7 +217,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
         var kept = false
         if (wasThere) {
             if (out.readBytes().contentEquals(bytes)) return null
-            val keep = File(out.path + KEEP)
+            val keep = com.brumeh.retrosetup.retroarch.Marks.kept(out)
             if (!keep.exists()) kept = out.renameTo(keep)
         }
         out.parentFile!!.mkdirs()
@@ -240,7 +240,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
     private fun ZipFile.text(e: ZipEntry) = bytes(e).decodeToString()
 
     private companion object {
-        const val KEEP = ".before-retrosetup"
+        const val KEEP = com.brumeh.retrosetup.retroarch.Marks.KEEP
         val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
     }
 }

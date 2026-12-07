@@ -19,15 +19,15 @@ data class ShaderOption(val id: String, @StringRes val label: Int, val preset: S
 /**
  * Which filter each system gets. Paths are relative to [ROOT] (video_shader_dir): the official
  * slang pack in `shaders_slang/`, Retro Crisis in `shaders_slang/retro crisis/` (its presets
- * reach the CRT shaders through `../../../shaders_slang/`), ours in `retrosetup/`.
+ * reach the CRT shaders through `../../../shaders_slang/`), ours in `pocketbolts/`.
  */
 object ShaderPlan {
     const val ROOT = "/storage/emulated/0/RetroArch/shaders"
     const val SLANG_ZIP = "https://buildbot.libretro.com/assets/frontend/shaders_slang.zip"
     const val RC_REPO = "RetroCrisis/Retro-Crisis-GDV-NTSC"
-    const val GB_PRESET = "retrosetup/gb-lcd-transparency.slangp"
+    const val GB_PRESET = "pocketbolts/gb-lcd-transparency.slangp"
     /** Marks files we wrote, so Off removes ours and never the user's. */
-    const val MARK = "# Made by RetroSetup"
+    const val MARK = com.brumeh.retrosetup.retroarch.Marks.MARK
 
     private val handhelds = setOf("gb", "gbc", "gba", "gamegear", "ngp", "wonderswan", "atarilynx")
 
@@ -180,9 +180,9 @@ object ShaderPlan {
     /**
      * Raised when the presets this plan writes change for the same choices: filters written by an
      * older plan are applied again (2: no Retro Crisis on GPU-rendered cores; 3: crt-easymode for them on
-     * strong chips; 4: GLSL presets for cores on the "gl" driver).
+     * strong chips; 4: GLSL presets for cores on the "gl" driver; 5: the Game Boy preset moved to pocketbolts/).
      */
-    const val PLAN = 4
+    const val PLAN = 5
     const val KEY_PLAN = "shader_plan"
 
     /** The one-pass CRT that stands in for Retro Crisis on GPU-rendered cores of weaker chips. */

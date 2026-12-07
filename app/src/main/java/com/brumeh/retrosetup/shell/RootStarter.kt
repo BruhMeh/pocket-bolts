@@ -21,7 +21,7 @@ import java.io.File
  * starter is denied and the server never comes up.
  */
 object RootStarter {
-    const val FILE_NAME = "retrosetup_shizuku_root.sh"
+    const val FILE_NAME = "pocketbolts_shizuku_root.sh"
 
     /** The file the user picks in Root Script: a comment plus the single starter line. */
     fun script(starterCommand: String): String =

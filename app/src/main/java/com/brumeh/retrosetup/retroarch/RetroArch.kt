@@ -58,10 +58,10 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         if (s.version == null) return s
         return when (cfgRoute()) {
             CfgRoute.SHELL -> {
-                val r = shell.exec(Privilege.SHELL, "[ -f ${sq(CFG)} ] && echo cfg; [ -f ${sq(BACKUP)} ] && echo bak")
+                val r = shell.exec(Privilege.SHELL, "[ -f ${sq(CFG)} ] && echo cfg; { [ -f ${sq(BACKUP)} ] || [ -f ${sq(OLD_BACKUP)} ]; } && echo bak")
                 s.copy(firstRunDone = "cfg" in r.output, hasBackup = "bak" in r.output)
             }
-            CfgRoute.GRANT -> s.copy(firstRunDone = folder.exists(CFG_NAME), hasBackup = folder.exists(BACKUP_NAME))
+            CfgRoute.GRANT -> s.copy(firstRunDone = folder.exists(CFG_NAME), hasBackup = folder.exists(BACKUP_NAME) || folder.exists(OLD_BACKUP_NAME))
             CfgRoute.NONE -> s
         }
     }
@@ -145,14 +145,14 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         val current = readConfig()
         val merged = RetroArchCfg.merge(current, values)
         if (cfgRoute() == CfgRoute.GRANT) {
-            if (!folder.exists(BACKUP_NAME)) folder.write(BACKUP_NAME, current)
+            if (!folder.exists(BACKUP_NAME) && !folder.exists(OLD_BACKUP_NAME)) folder.write(BACKUP_NAME, current)
             if (!folder.write(CFG_NAME, merged)) throw NoBackendException(Privilege.SHELL)
             return
         }
         val tmp = File(staging, "retroarch.cfg")
         withContext(Dispatchers.IO) { tmp.writeText(merged) }
         // Deleted even when the copy fails: retroarch.cfg may hold the sign-in token.
-        val r = try { shell.exec(Privilege.SHELL, "[ -f ${sq(BACKUP)} ] || cp ${sq(CFG)} ${sq(BACKUP)}; cp ${sq(tmp.path)} ${sq(CFG)}") } finally { tmp.delete() }
+        val r = try { shell.exec(Privilege.SHELL, "[ -f ${sq(BACKUP)} ] || [ -f ${sq(OLD_BACKUP)} ] || cp ${sq(CFG)} ${sq(BACKUP)}; cp ${sq(tmp.path)} ${sq(CFG)}") } finally { tmp.delete() }
         check(r.ok) { r.output.takeLast(200) }
     }
 
@@ -242,7 +242,8 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         val dir = File(staging, "autoconfig/android")
         grantOwnStorage()
         withContext(Dispatchers.IO) {
-            val all = ownAutoconfig() + ours
+            // An older profile of ours for the same pad (under the old file name too) gives way to the new one.
+            val all = ownAutoconfig().filterValues { own -> ours.values.none { com.brumeh.retrosetup.controls.sameDevice(own, it) } } + ours
             dir.parentFile!!.deleteRecursively()
             dir.mkdirs()
             val zip = File(staging, "autoconfig.zip")
@@ -276,7 +277,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** Our controller profiles in the shared autoconfig folder (file name to text). Needs all-files access. */
     fun ownAutoconfig(): Map<String, String> =
         File(AUTOCONFIG_DIR, "android").listFiles().orEmpty()
-            .filter { it.name.endsWith(".cfg") && it.useLines { l -> l.firstOrNull() == OWN_MARK } }
+            .filter { it.name.endsWith(".cfg") && it.useLines { l -> Marks.isMarkLine(l.firstOrNull()) } }
             .associate { it.name to it.readText() }
 
     /**
@@ -287,7 +288,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         grantOwnStorage()
         val dir = cfgPath("input_remapping_directory") ?: "${configDir()}/remaps"
         withContext(Dispatchers.IO) {
-            files.forEach { (path, text) -> writeOwnFile(File(dir, path), text, com.brumeh.retrosetup.controls.Remaps.MARK) }
+            files.forEach { (path, text) -> writeOwnFile(File(dir, path), text) }
         }
         return mapOf("auto_remaps_enable" to "true")
     }
@@ -299,7 +300,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     suspend fun writeOverrides(files: Map<String, String>) {
         grantOwnStorage()
         val dir = configDir()
-        withContext(Dispatchers.IO) { files.forEach { (path, text) -> writeOwnFile(File(dir, path), text, OWN_MARK) } }
+        withContext(Dispatchers.IO) { files.forEach { (path, text) -> writeOwnFile(File(dir, path), text) } }
     }
 
     /** Removes our override files at [paths] and puts back the user's own ones they replaced. */
@@ -309,8 +310,8 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         withContext(Dispatchers.IO) {
             paths.forEach { path ->
                 val f = File(dir, path)
-                writeOwnFile(f, null, OWN_MARK)
-                val keep = File(f.path + ".before-retrosetup")
+                writeOwnFile(f, null)
+                val keep = Marks.kept(f)
                 if (!f.exists() && keep.exists()) keep.renameTo(f)
             }
         }
@@ -319,7 +320,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** Puts back the retroarch.cfg the user had before our first change. */
     suspend fun restoreConfig() {
         stop()
-        val r = shell.exec(Privilege.SHELL, "[ -f ${sq(BACKUP)} ] && cp ${sq(BACKUP)} ${sq(CFG)} && rm ${sq(BACKUP)}")
+        val r = shell.exec(Privilege.SHELL, "B=${sq(BACKUP)}; [ -f \"\$B\" ] || B=${sq(OLD_BACKUP)}; [ -f \"\$B\" ] && cp \"\$B\" ${sq(CFG)} && rm \"\$B\"")
         check(r.ok) { "no backup to restore" }
     }
 
@@ -404,7 +405,8 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         const val KEYCHAIN = "/storage/emulated/0/Android/data/$PKG/files/retroarch-keychain.cfg"
         private const val CFG_NAME = "retroarch.cfg"
         private const val KEYCHAIN_NAME = "retroarch-keychain.cfg"
-        private const val BACKUP_NAME = "retroarch.cfg.before-retrosetup"
+        private const val BACKUP_NAME = "retroarch.cfg" + Marks.KEEP
+        private const val OLD_BACKUP_NAME = "retroarch.cfg" + Marks.OLD_KEEP
 
         /** How retroarch.cfg is reached: the shell first, then the folder grant, else not at all. */
         fun route(hasShell: Boolean, granted: Boolean) = when {
@@ -412,7 +414,9 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
             granted -> CfgRoute.GRANT
             else -> CfgRoute.NONE
         }
-        const val BACKUP = "$CFG.before-retrosetup"
+        const val BACKUP = CFG + Marks.KEEP
+        /** The backup an install under the app's old name made: still restored. */
+        const val OLD_BACKUP = CFG + Marks.OLD_KEEP
         private const val SNAPSHOT = "$CFG.before-import"
         private const val TMP = "/data/local/tmp"
         private const val NIGHTLY_APK = "https://buildbot.libretro.com/nightly/android/RetroArch_aarch64.apk"
@@ -420,7 +424,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         private const val AUTOCONFIG_ZIP = "https://buildbot.libretro.com/assets/frontend/autoconfig.zip"
         const val AUTOCONFIG_DIR = "/storage/emulated/0/RetroArch/autoconfig"
         /** First line of the controller profiles we write (PadMapping.autoconfig). */
-        const val OWN_MARK = "# Made by RetroSetup"
+        const val OWN_MARK = Marks.MARK
         private const val INSTALL_TIMEOUT_MS = 600_000L
 
         /** Highest `x.y.z` linked from the buildbot's stable index page. */
