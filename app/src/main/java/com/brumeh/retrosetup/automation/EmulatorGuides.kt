@@ -24,18 +24,22 @@ class DolphinGuide(private val context: Context, private val screen: Screen, pri
     suspend fun run(folders: List<String>) {
         launch(context, PKG)
         screen.wait(20_000) { screen.findId(ADD) ?: screen.findId("alertTitle") } ?: throw GuidedSetupStopped("Dolphin did not open")
-        if (screen.findId("alertTitle") != null) {
-            screen.findId("button2")?.let(screen::click) ?: throw GuidedSetupStopped("no answer to Dolphin's question")
-            delay(1_000)
-        }
+        // The question comes a moment after the library shows: give it time.
+        delay(2_500)
         for (folder in folders) {
             onStep("games")
-            val add = screen.wait(10_000) { screen.findId(ADD) } ?: throw GuidedSetupStopped("no 'Add Games' in Dolphin")
+            val add = screen.wait(10_000) { answerQuestion() ?: screen.findId(ADD) } ?: throw GuidedSetupStopped("no 'Add Games' in Dolphin")
             screen.click(add)
             picker.pick(folder)
             // Dolphin scans the folder it was given before it shows the button again.
             delay(1_500)
         }
+    }
+
+    /** Its usage statistics question, when it is up: No. Null so a wait goes on. */
+    private fun answerQuestion(): android.view.accessibility.AccessibilityNodeInfo? {
+        if (screen.findId("alertTitle") != null) screen.findId("button2")?.let(screen::click)
+        return null
     }
 
     private companion object {
