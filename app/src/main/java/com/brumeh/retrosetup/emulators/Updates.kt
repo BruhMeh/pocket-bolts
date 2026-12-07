@@ -25,11 +25,36 @@ object Updates {
     }
 
     /**
-     * Another version, published after this install when the source dates it: a tag that never
-     * matches the app's versionName (XenDroid's commit tags) then does not read as newer forever.
+     * A dotted version's numbers and whether a pre-release suffix follows ("0.7.0.rc5" → [0, 7, 0],
+     * true); null for tags that are not versions (XenDroid's commit tags, Dolphin's build numbers).
      */
-    fun newer(installed: String, latest: Latest, installedAt: Long) =
-        !same(installed, latest.version) && (latest.published == null || latest.published > installedAt)
+    fun parse(v: String): Pair<List<Int>, Boolean>? {
+        val m = Regex("""^(\d+(?:\.\d+)+)(.*)$""").find(clean(v)) ?: return null
+        val rest = m.groupValues[2].lowercase()
+        return m.groupValues[1].split('.').map { it.toInt() } to Regex("""(alpha|beta|rc|pre|dev)""").containsMatchIn(rest)
+    }
+
+    /** Above zero when [a] is the later version; both must [parse]. */
+    fun compare(a: Pair<List<Int>, Boolean>, b: Pair<List<Int>, Boolean>): Int {
+        for (i in 0 until maxOf(a.first.size, b.first.size)) {
+            val d = a.first.getOrElse(i) { 0 } - b.first.getOrElse(i) { 0 }
+            if (d != 0) return d
+        }
+        // Same numbers: the release comes after its pre-releases.
+        return (if (a.second) 0 else 1) - (if (b.second) 0 else 1)
+    }
+
+    /**
+     * Another, later version. Versions on both sides are compared as versions, so an older app
+     * installed by hand is offered the update. A tag that is not a version (XenDroid's commit tags)
+     * counts only when published after this install, so it does not read as newer forever.
+     */
+    fun newer(installed: String, latest: Latest, installedAt: Long): Boolean {
+        if (same(installed, latest.version)) return false
+        val i = parse(installed)
+        val l = parse(latest.version)
+        return if (i != null && l != null) compare(l, i) > 0 else latest.published == null || latest.published > installedAt
+    }
 
     /** A release as GitHub or Forgejo (tag_name, published_at) or Dolphin's feed (shortrev, date) give it. */
     fun fromJson(json: String): Latest? {
