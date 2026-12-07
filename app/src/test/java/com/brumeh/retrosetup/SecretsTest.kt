@@ -60,6 +60,18 @@ class SecretsTest {
         assertEquals("a short word", Secrets.mask("a short word"))
     }
 
+    @Test fun aSecretAcrossTheLogCutIsMaskedNotCut() {
+        val token = "STRADDLE0123456789abcdef"
+        Secrets.add(token)
+        // The token starts 10 characters before the 120-character cut of the command, and before the 500-character cut of the output.
+        val command = "x".repeat(110) + token + " > /file"
+        val output = "y".repeat(490) + token
+        val line = com.brumeh.retrosetup.shell.ShellManager.failureText(command, output)
+        assertFalse(line, token.take(10) in line)
+        assertTrue(line, line.startsWith("cmd=" + "x".repeat(110) + "***"))
+        assertTrue(line, line.endsWith("y".repeat(490) + "***"))
+    }
+
     @Test fun aRateLimitStopsTheRunWithItsOwnNote() {
         val s = server("HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
         val t = failure("http://127.0.0.1:${s.localPort}/API")
