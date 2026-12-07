@@ -105,7 +105,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
                         }
                         Text(
                             when {
-                                ui.newerCount > 0 -> stringResource(R.string.upd_tile_count, ui.newerCount)
+                                ui.newerCount > 0 -> androidx.compose.ui.res.pluralStringResource(R.plurals.upd_tile_count, ui.newerCount, ui.newerCount)
                                 ui.checkedAt == 0L || ui.checkError != null -> stringResource(R.string.upd_not_checked)
                                 else -> stringResource(R.string.upd_tile_none)
                             },

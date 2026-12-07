@@ -73,10 +73,18 @@
     <string name="section_files">Opciones de cores, remaps y filtros de pantalla</string>
     <string name="section_saves">Saves y states</string>
     <string name="section_sign_ins">Inicios de sesión</string>
-    <string name="backup_n_settings">%1$d ajustes</string>
+    <plurals name="backup_n_settings">
+        <item quantity="one">%1$d ajuste</item>
+        <item quantity="many">%1$d ajustes</item>
+        <item quantity="other">%1$d ajustes</item>
+    </plurals>
     <string name="backup_hotkeys_only">Solo atajos</string>
-    <string name="backup_n_files">%1$d archivos</string>
-    <string name="backup_saves_states">%1$d saves, %2$d states</string>
+    <plurals name="backup_n_files">
+        <item quantity="one">%1$d archivo</item>
+        <item quantity="many">%1$d archivos</item>
+        <item quantity="other">%1$d archivos</item>
+    </plurals>
+    <string name="backup_saves_states">Saves: %1$d · States: %2$d</string>
     <string name="backup_signins_detail">Cuentas de RetroAchievements, netplay o sincronización en la nube</string>
     <string name="progress_pad_profiles">Instalando perfiles de mando</string>
     <string name="backup_skipped">%1$s omitidos: configura las carpetas primero.</string>
@@ -264,7 +272,11 @@
     <string name="busy_recommended_settings">Aplicando los ajustes recomendados</string>
     <string name="busy_applying_looks">Aplicando el aspecto</string>
     <string name="busy_restoring">Restaurando tu configuración</string>
-    <string name="picks_cores">%1$d cores elegidos para un chip de potencia %2$s</string>
+    <plurals name="picks_cores">
+        <item quantity="one">%1$d core elegido para un chip de potencia %2$s</item>
+        <item quantity="many">%1$d cores elegidos para un chip de potencia %2$s</item>
+        <item quantity="other">%1$d cores elegidos para un chip de potencia %2$s</item>
+    </plurals>
     <string name="picks_games">Juegos en %1$s</string>
     <string name="picks_filters_light">Filtros de pantalla: ligero (el mejor para este chip)</string>
     <string name="picks_filters">Filtros de pantalla: %1$s</string>
@@ -282,7 +294,11 @@
     <string name="emu_installed">Versión %1$s</string>
     <string name="emu_yours">ya lo tenías</string>
     <string name="upd_tile">Actualizaciones</string>
-    <string name="upd_tile_count">%1$d versiones nuevas</string>
+    <plurals name="upd_tile_count">
+        <item quantity="one">%1$d versión nueva</item>
+        <item quantity="many">%1$d versiones nuevas</item>
+        <item quantity="other">%1$d versiones nuevas</item>
+    </plurals>
     <string name="upd_tile_none">Todo al día</string>
     <string name="upd_not_checked">Aún no comprobado</string>
     <string name="upd_checked">Comprobado %1$s</string>
@@ -372,8 +388,12 @@
     <string name="organizer_moving">Colocando juegos…</string>
     <string name="organizer_undoing">Deshaciendo la última organización…</string>
     <string name="organizer_progress">%1$d de %2$d · %3$s</string>
-    <string name="organizer_done">Listo: %1$d archivos colocados, %2$d ya estaban, %3$d fallaron.</string>
-    <string name="organizer_undone">Deshecho: %1$d archivos de vuelta en su lugar.</string>
+    <string name="organizer_done">Listo. Colocados: %1$d · Ya estaban: %2$d · Fallaron: %3$d</string>
+    <plurals name="organizer_undone">
+        <item quantity="one">Deshecho: %1$d archivo de vuelta en su lugar.</item>
+        <item quantity="many">Deshecho: %1$d archivos de vuelta en su lugar.</item>
+        <item quantity="other">Deshecho: %1$d archivos de vuelta en su lugar.</item>
+    </plurals>
     <string name="emufile_title">Emuladores standalone</string>
     <string name="emufile_place">Copiar a los emuladores</string>
     <string name="emufile_ps1_bios">BIOS de PS1</string>

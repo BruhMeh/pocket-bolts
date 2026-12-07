@@ -73,10 +73,18 @@
     <string name="section_files">Opções dos cores, remaps e filtros de tela</string>
     <string name="section_saves">Saves e states</string>
     <string name="section_sign_ins">Logins</string>
-    <string name="backup_n_settings">%1$d configurações</string>
+    <plurals name="backup_n_settings">
+        <item quantity="one">%1$d configuração</item>
+        <item quantity="many">%1$d configurações</item>
+        <item quantity="other">%1$d configurações</item>
+    </plurals>
     <string name="backup_hotkeys_only">Só hotkeys</string>
-    <string name="backup_n_files">%1$d arquivos</string>
-    <string name="backup_saves_states">%1$d saves, %2$d states</string>
+    <plurals name="backup_n_files">
+        <item quantity="one">%1$d arquivo</item>
+        <item quantity="many">%1$d arquivos</item>
+        <item quantity="other">%1$d arquivos</item>
+    </plurals>
+    <string name="backup_saves_states">Saves: %1$d · States: %2$d</string>
     <string name="backup_signins_detail">Logins do RetroAchievements, netplay ou sincronização na nuvem</string>
     <string name="progress_pad_profiles">Instalando perfis de controle</string>
     <string name="backup_skipped">%1$s ignorados: configure as pastas primeiro.</string>
@@ -264,7 +272,11 @@
     <string name="busy_recommended_settings">Aplicando as configurações recomendadas</string>
     <string name="busy_applying_looks">Aplicando o visual</string>
     <string name="busy_restoring">Restaurando sua configuração</string>
-    <string name="picks_cores">%1$d cores escolhidos para um chip de potência %2$s</string>
+    <plurals name="picks_cores">
+        <item quantity="one">%1$d core escolhido para um chip de potência %2$s</item>
+        <item quantity="many">%1$d cores escolhidos para um chip de potência %2$s</item>
+        <item quantity="other">%1$d cores escolhidos para um chip de potência %2$s</item>
+    </plurals>
     <string name="picks_games">Jogos em %1$s</string>
     <string name="picks_filters_light">Filtros de tela: leve (o melhor para este chip)</string>
     <string name="picks_filters">Filtros de tela: %1$s</string>
@@ -282,7 +294,11 @@
     <string name="emu_installed">Versão %1$s</string>
     <string name="emu_yours">você já tinha</string>
     <string name="upd_tile">Atualizações</string>
-    <string name="upd_tile_count">%1$d versões novas</string>
+    <plurals name="upd_tile_count">
+        <item quantity="one">%1$d versão nova</item>
+        <item quantity="many">%1$d versões novas</item>
+        <item quantity="other">%1$d versões novas</item>
+    </plurals>
     <string name="upd_tile_none">Tudo atualizado</string>
     <string name="upd_not_checked">Ainda não verificado</string>
     <string name="upd_checked">Verificado %1$s</string>
@@ -372,8 +388,12 @@
     <string name="organizer_moving">Organizando jogos…</string>
     <string name="organizer_undoing">Desfazendo a última organização…</string>
     <string name="organizer_progress">%1$d de %2$d · %3$s</string>
-    <string name="organizer_done">Pronto: %1$d arquivos organizados, %2$d já estavam lá, %3$d falharam.</string>
-    <string name="organizer_undone">Desfeito: %1$d arquivos de volta ao lugar.</string>
+    <string name="organizer_done">Pronto. Organizados: %1$d · Já estavam lá: %2$d · Falharam: %3$d</string>
+    <plurals name="organizer_undone">
+        <item quantity="one">Desfeito: %1$d arquivo de volta ao lugar.</item>
+        <item quantity="many">Desfeito: %1$d arquivos de volta ao lugar.</item>
+        <item quantity="other">Desfeito: %1$d arquivos de volta ao lugar.</item>
+    </plurals>
     <string name="emufile_title">Emuladores standalone</string>
     <string name="emufile_place">Copiar para os emuladores</string>
     <string name="emufile_ps1_bios">BIOS de PS1</string>

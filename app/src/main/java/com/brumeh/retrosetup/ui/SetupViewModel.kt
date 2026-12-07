@@ -205,7 +205,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun picks(): List<String> =
         listOfNotNull(
-            str(R.string.picks_cores, cores.size, str(tierLabel(tier))),
+            getApplication<RetroSetupApp>().resources.getQuantityString(R.plurals.picks_cores, cores.size, cores.size, str(tierLabel(tier))),
             prefs.getString("roms", null)?.let { str(R.string.picks_games, it) },
             prefs.getString("shader_style", null)?.let { st ->
                 // Best falls back to Light on weak chips (ShaderPlan.pick).

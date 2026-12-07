@@ -72,7 +72,7 @@ class OrganizerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun undo() = work(R.string.organizer_undoing) {
         val n = withContext(Dispatchers.IO) { mover.undo(::progress) }
-        _ui.update { it.copy(found = null, message = getApplication<Application>().getString(R.string.organizer_undone, n)) }
+        _ui.update { it.copy(found = null, message = getApplication<Application>().resources.getQuantityString(R.plurals.organizer_undone, n, n)) }
     }
 
     private fun progress(i: Int, total: Int, name: String) =

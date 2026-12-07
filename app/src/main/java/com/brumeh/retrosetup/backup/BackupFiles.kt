@@ -91,14 +91,14 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             val profiles = names.filter { it.startsWith(Backup.AUTOCONFIG) }.map { zip.text(zip.getEntry(it)) }
             val here = connectedPads()
             val sections = buildMap {
-                keys.keys.count { Backup.sectionOf(it) == Section.SETTINGS }.takeIf { it > 0 }?.let { put(Section.SETTINGS, context.getString(R.string.backup_n_settings, it)) }
+                keys.keys.count { Backup.sectionOf(it) == Section.SETTINGS }.takeIf { it > 0 }?.let { put(Section.SETTINGS, context.resources.getQuantityString(R.plurals.backup_n_settings, it, it)) }
                 val pads = profiles.map { RetroArchCfg.parse(it)["input_device"] ?: "a controller" }
                 if (pads.isNotEmpty() || keys.keys.any { Backup.sectionOf(it) == Section.CONTROLS }) {
                     put(Section.CONTROLS, pads.joinToString().ifEmpty { context.getString(R.string.backup_hotkeys_only) })
                 }
                 Backup.FOLDER_KEYS.mapNotNull { k -> keys[k]?.let { "${label(k)}: ${Backup.remap(it, sd)}" } }
                     .takeIf { it.isNotEmpty() }?.let { put(Section.FOLDERS, it.joinToString("\n")) }
-                count(Backup.CONFIG).takeIf { it > 0 }?.let { put(Section.FILES, context.getString(R.string.backup_n_files, it)) }
+                count(Backup.CONFIG).takeIf { it > 0 }?.let { put(Section.FILES, context.resources.getQuantityString(R.plurals.backup_n_files, it, it)) }
                 if (count(Backup.SAVES) + count(Backup.STATES) > 0) put(Section.SAVES, context.getString(R.string.backup_saves_states, count(Backup.SAVES), count(Backup.STATES)))
                 if (keys.keys.any { Backup.sectionOf(it) == Section.SIGN_INS }) put(Section.SIGN_INS, context.getString(R.string.backup_signins_detail))
             }
