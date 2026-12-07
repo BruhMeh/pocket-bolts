@@ -4,7 +4,6 @@ import com.brumeh.retrosetup.ui.AppButton
 import com.brumeh.retrosetup.ui.AppChip
 import androidx.compose.ui.res.stringResource
 import com.brumeh.retrosetup.R
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +38,7 @@ import java.time.LocalDate
 @Composable
 fun BackupScreen(vm: BackupViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> uri?.let(vm::export) }
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::open) }
     val idle = ui.busy == null
@@ -73,7 +73,7 @@ fun BackupScreen(vm: BackupViewModel) {
                         )
                         if (ui.signIns) Text(stringResource(R.string.backup_signins_warning), color = WarnColor)
                         Button(
-                            onClick = { save.launch("PocketBolts-${Build.MODEL.replace(' ', '-')}-${LocalDate.now()}.zip") },
+                            onClick = { save.launch("PocketBolts-${Backup.thisDeviceName(context).replace(' ', '-')}-${LocalDate.now()}.zip") },
                             enabled = idle,
                             modifier = Modifier.focusRing(),
                         ) { Text(stringResource(R.string.backup_save_file)) }
