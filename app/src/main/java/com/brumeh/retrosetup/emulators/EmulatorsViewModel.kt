@@ -28,6 +28,8 @@ data class EmulatorsUi(
     val done: String? = null,
     /** The emulator [done] is about: shown on its card, not above every system's. */
     val doneFor: Standalone? = null,
+    /** Shizuku or root is up: the guided setup needs it. */
+    val hasShell: Boolean = false,
 )
 
 const val RETROARCH = "RETROARCH"
@@ -52,6 +54,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             // The main pick unless the user chose otherwise (RetroArch stays set up either way).
             preferred = Standalone.systems.associateWith { s -> prefs.getString("preferred_$s", null) ?: Standalone.forSystem(s, tier).firstOrNull()?.name ?: RETROARCH },
             configurable = Standalone.entries.filter(setup::canConfigure).toSet(),
+            hasShell = retroSetup.shell.status.value.hasShell,
             biosDir = prefs.getString("bios", null),
             romsDir = prefs.getString("roms", null),
         )

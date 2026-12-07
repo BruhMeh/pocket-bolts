@@ -164,6 +164,8 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                 if (version != null) stringResource(R.string.emu_installed, version) else stringResource(R.string.emu_not_installed),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // Above the buttons: a disabled button takes no D-pad focus, so its reason must be in view.
+            if (version != null && e in EmulatorsViewModel.GUIDED && !ui.hasShell) Text(stringResource(R.string.emu_needs_access), color = com.brumeh.retrosetup.ui.theme.WarnColor)
             // Equal widths, two a row; the primary action first, an odd last one takes the row.
             val firstMod = first?.let { Modifier.focusRequester(it) } ?: Modifier
             // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
@@ -182,7 +184,7 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                         AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) firstMod else Modifier).weight(1f).fillMaxRowHeight(), primary = src.betaPage == null, enabled = idle)
                     }
                 }
-                if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
+                if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle && ui.hasShell)
                 if (version != null) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
             }
             }
