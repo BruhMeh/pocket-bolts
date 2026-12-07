@@ -58,7 +58,10 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
             Column {
                 Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    stringResource(R.string.setup_tier, stringResource(tierLabel(vm.tier))),
+                    vm.systemPicks().let { p ->
+                        p.chosen?.let { stringResource(R.string.setup_tier_override, stringResource(tierLabel(p.chip)), stringResource(tierLabel(it))) }
+                            ?: stringResource(R.string.setup_tier, stringResource(tierLabel(p.chip)))
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -14,6 +14,10 @@ interface PickStore {
     fun set(key: String, value: String?)
 }
 
+/** This device's picks: the chip's power from its SoC, the user's values from the setup preferences. */
+fun android.content.Context.picks(installed: (Standalone) -> Boolean = { false }) =
+    Picks(com.brumeh.retrosetup.device.DeviceTier.current(), getSharedPreferences("setup", 0).pickStore(), installed)
+
 fun SharedPreferences.pickStore() = object : PickStore {
     override fun get(key: String) = getString(key, null)
     override fun set(key: String, value: String?) = edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()

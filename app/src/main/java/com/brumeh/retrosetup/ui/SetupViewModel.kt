@@ -10,6 +10,8 @@ import com.brumeh.retrosetup.device.DeviceTier
 import com.brumeh.retrosetup.folders.Folders
 import com.brumeh.retrosetup.folders.Volume
 import com.brumeh.retrosetup.retroarch.BaseProfile
+import com.brumeh.retrosetup.retroarch.Tier
+import com.brumeh.retrosetup.systems.picks
 import com.brumeh.retrosetup.retroarch.Catalog
 import com.brumeh.retrosetup.retroarch.RetroArchState
 import com.brumeh.retrosetup.shell.BackendsStatus
@@ -56,10 +58,14 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private val emulators = com.brumeh.retrosetup.emulators.EmulatorSetup(app, shell, retroArch)
     private val prefs = app.getSharedPreferences("setup", 0)
 
-    val tier = DeviceTier.current()
+    /** The user's picks over our curation, read fresh: the Systems page changes them. */
+    fun systemPicks() = getApplication<Application>().picks { emulators.version(it) != null }
 
-    /** The usual cores of every system (this device's pick first), each downloaded once. */
-    val cores = Catalog.systems.flatMap { it.cores(tier) }.distinctBy { it.lib }
+    /** The device power in use: the chip's, or the one the user chose. */
+    val tier get() = systemPicks().power
+
+    /** The cores of every system that is set up (its picked core first), each downloaded once. */
+    val cores get() = systemPicks().cores()
 
     /** [cores] plus any core ES-DE on this device was set to launch for a system. */
     private fun coresToInstall(): List<Core> {
@@ -154,6 +160,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun applyProfileNow() {
         retroArch.applyConfig(BaseProfile.forTier(tier))
         retroArch.writeOverrides(com.brumeh.retrosetup.retroarch.CoreTuning.files(cores, tier))
+
         prefs.edit().putBoolean(KEY_PROFILE, true).apply()
     }
 
@@ -166,7 +173,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun applyFoldersNow() {
         val f = _ui.value.folders ?: return
-        retroArch.createFolders(f.toCreate())
+        val p = systemPicks()
+        retroArch.createFolders(f.toCreate(p.systems().filter(p::enabled)))
         retroArch.applyConfig(f.retroArchKeys())
         prefs.edit().putString("roms", f.roms).putString("bios", f.bios).putString("saves", f.saves)
             .putString("states", f.states).putBoolean(KEY_FOLDERS, true).apply()
@@ -202,6 +210,16 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         if (!prefs.getBoolean(KEY_PROFILE, false)) { step(str(R.string.busy_recommended_settings)); applyProfileNow() }
         if (!prefs.getBoolean("shaders_applied", false)) shaders { label, p -> step(label, p) }
         if (!prefs.getBoolean("looks_applied", false)) { step(str(R.string.busy_applying_looks)); looks() }
+        // The standalones we (or the user) picked: installed, and set up where this app can write
+        // their settings. Store-only apps and guided first setups stay on Emulators.
+        for (e in systemPicks().standalones()) {
+            if (e.source is com.brumeh.retrosetup.emulators.Source.Store) continue
+            if (emulators.version(e) == null) {
+                step(str(R.string.emu_installing, e.label))
+                emulators.install(e) { p -> step(str(R.string.emu_installing, e.label), p) }
+            }
+            if (emulators.version(e) != null && emulators.canConfigure(e)) { step(str(R.string.busy_applying)); emulators.applyRecommended(e, tier.standalone) }
+        }
     }
 
     private fun picks(): List<String> =
@@ -234,7 +252,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun restoreConfig() = run(str(R.string.busy_restoring)) {
         retroArch.restoreConfig()
-        retroArch.removeOverrides(com.brumeh.retrosetup.retroarch.CoreTuning.files(cores, tier).keys)
+        retroArch.removeOverrides(com.brumeh.retrosetup.retroarch.CoreTuning.files(Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }, tier).keys)
         // The folders and controls lived in that config: their steps are open again.
         prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
     }

@@ -1,11 +1,12 @@
 package com.brumeh.retrosetup.emulators
 
+import com.brumeh.retrosetup.systems.picks
+
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.retrosetup.R
 import com.brumeh.retrosetup.RetroSetupApp
-import com.brumeh.retrosetup.device.DeviceTier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -73,7 +74,13 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     /** Last versions the sources gave (v_<id>, p_<id> = published ms) and when they were asked. */
     private val cache = app.getSharedPreferences("updates", 0)
     private var checking = false
-    val tier = DeviceTier.current().standalone
+    private fun picks(installed: (Standalone) -> Boolean = { setup.version(it) != null }) = getApplication<Application>().picks(installed)
+
+    /** The power standalones are set up for (max takes high's values until measured). */
+    val tier get() = picks().power.standalone
+
+    /** Emulators are offered at the higher of the chip's and the chosen power, so a lower choice hides none. */
+    val offerTier get() = picks().let { maxOf(it.chip, it.power) }.standalone
 
     private val _ui = MutableStateFlow(EmulatorsUi())
     val ui: StateFlow<EmulatorsUi> = _ui.asStateFlow()
@@ -88,10 +95,11 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val versions = Standalone.entries.associateWith(setup::version)
         val installed = { e: Standalone -> versions[e] != null }
         val saved = { s: String -> prefs.getString("preferred_$s", null) }
+        val picks = picks(installed)
         it.copy(
             versions = versions,
             // The user's choice, else what is installed, else the main pick (RetroArch stays set up either way).
-            preferred = Standalone.systems.associateWith { s -> saved(s) ?: Standalone.defaultFor(s, tier, installed) },
+            preferred = Standalone.systems.associateWith(picks::emulator),
             kept = Standalone.kept(tier, saved, installed).map { k -> k.second }.toSet(),
             configurable = Standalone.entries.filter(setup::canConfigure).toSet(),
             hasShell = retroSetup.shell.status.value.hasShell,
@@ -168,7 +176,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setPreferred(system: String, emulator: String) {
-        prefs.edit().putString("preferred_$system", emulator).apply()
+        picks().setEmulator(system, emulator)
         refresh()
     }
 

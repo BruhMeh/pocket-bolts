@@ -55,11 +55,11 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
     LaunchedEffect(Unit) { vm.refresh() }
     val idle = ui.busy == null
     // Systems served by the same emulators share one entry (GameCube and Wii: Dolphin).
-    val groups = Standalone.groupsFor(vm.tier)
+    val groups = Standalone.groupsFor(vm.offerTier)
     var open by rememberSaveable { mutableIntStateOf(0) }
     val systems = groups.getOrNull(open) ?: groups.first()
     val system = systems.first()
-    val emulators = Standalone.forSystem(system, vm.tier)
+    val emulators = Standalone.forSystem(system, vm.offerTier)
     val title = { g: List<String> -> g.joinToString(" / ") { id -> Catalog.systems.firstOrNull { it.id == id }?.name ?: Standalone.SYSTEM_NAMES[id] ?: id } }
     val updatesTile = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     // Updating installs through the shell, as each card's Update does.
