@@ -531,4 +531,5 @@
     <string name="ob_rootsz_save">Guardar script root</string>
     <string name="ob_rootsz_need">Instala Shizuku primero (paso 1).</string>
     <string name="ob_rootsz_steps">Guardado en %1$s. Abre AyaSettings o Handheld Settings, ve a Dispositivo y Root Script y elige ese archivo. Shizuku pasa a ejecutarse como root. Vuelve y permite Pocket Bolts.</string>
+    <string name="setup_first">Antes: %1$s</string>
 </resources>

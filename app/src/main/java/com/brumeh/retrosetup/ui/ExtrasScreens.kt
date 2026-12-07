@@ -79,7 +79,7 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             Text(stringResource(R.string.shaders_gbc_preview, stringResource(gbc?.label ?: R.string.style_off)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val blocked = missing(Need.SHELL, Need.RETROARCH)
             blocked?.let { Text(it, color = WarnColor) }
-            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS })
+            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS }, gated = blocked != null)
             Button(onClick = vm::applyShaders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && blocked == null)) {
                 Text(if (ui.packsInstalled) stringResource(R.string.shaders_apply) else stringResource(R.string.shaders_download))
             }
@@ -90,11 +90,9 @@ fun ShadersScreen(vm: ExtrasViewModel) {
         item {
             val labels = ShaderStyle.entries.map { stringResource(it.label) }
             androidx.compose.foundation.layout.BoxWithConstraints {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = tilesPerRow(maxWidth, labels, MaterialTheme.typography.titleMedium, 2)) {
-                    ShaderStyle.entries.forEachIndexed { i, s ->
-                        ChoiceTile(ui.style == s, { vm.setStyle(s) }, Modifier.weight(1f)) {
-                            Text(labels[i], style = MaterialTheme.typography.titleMedium)
-                        }
+                CardGrid(ShaderStyle.entries.withIndex().toList(), tilesPerRow(maxWidth, labels, MaterialTheme.typography.titleMedium, 2)) { (i, s), m ->
+                    ChoiceTile(ui.style == s, { vm.setStyle(s) }, m) {
+                        Text(labels[i], style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
@@ -134,12 +132,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
                 AppButton(stringResource(R.string.look_again), vm::scanBios, enabled = ui.busy == null && blocked == null)
             }
         }
-        items(ui.bios.chunked(2)) { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { st -> BiosTile(st, Modifier.weight(1f)) }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
+        cardRows(ui.bios, 2) { st, m -> BiosTile(st, m) }
         if (ui.emuFiles.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.size(4.dp))
@@ -237,15 +230,19 @@ private fun BiosTile(st: com.brumeh.retrosetup.bios.BiosStatus, modifier: Modifi
 }
 
 @Composable
-fun Busy(busy: String?, progress: Float?, error: com.brumeh.retrosetup.Failure?) {
+fun Busy(busy: String?, progress: Float?, error: com.brumeh.retrosetup.Failure?, gated: Boolean = false) {
     busy?.let {
         Spacer(Modifier.size(4.dp))
         Text(it)
         if (progress != null) LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth())
         else LinearProgressIndicator(Modifier.fillMaxWidth())
     }
-    error?.let { ErrorNote(it) }
+    // One state line at a time: while the amber gate shows, a note that only says access is
+    // missing (or Shizuku stopped) would repeat it.
+    error?.takeUnless { gated && it.title in ACCESS_TITLES }?.let { ErrorNote(it) }
 }
+
+private val ACCESS_TITLES = setOf(R.string.emu_needs_access, R.string.err_shizuku_stopped)
 
 /**
  * A failed action, in its place above its button: what failed (error colour, with an icon so it
@@ -288,7 +285,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
             )
             val blocked = missing(Need.SHELL, Need.RETROARCH)
             blocked?.let { Text(it, color = WarnColor) }
-            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS })
+            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS }, gated = blocked != null)
             AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null && blocked == null, primary = true)
             if (ui.looksApplied && ui.busy == null) Text(stringResource(R.string.done_short), color = OkColor)
         } },
@@ -298,9 +295,10 @@ fun LooksScreen(vm: ExtrasViewModel) {
             val aspects = com.brumeh.retrosetup.looks.Aspect.entries
             val labels = aspects.map { stringResource(it.label) }
             androidx.compose.foundation.layout.BoxWithConstraints {
-                FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = tilesPerRow(maxWidth, labels, MaterialTheme.typography.titleSmall, 2)) {
-                    aspects.forEachIndexed { i, a ->
-                        ChoiceTile(ui.aspect == a, { vm.setAspect(a) }, Modifier.weight(1f)) {
+                val columns = tilesPerRow(maxWidth, labels, MaterialTheme.typography.titleSmall, 2)
+                androidx.compose.foundation.layout.Box(Modifier.padding(top = 6.dp)) {
+                    CardGrid(aspects.withIndex().toList(), columns) { (i, a), m ->
+                        ChoiceTile(ui.aspect == a, { vm.setAspect(a) }, m) {
                             Text(labels[i], style = MaterialTheme.typography.titleSmall)
                             Text(stringResource(a.detail), style = MaterialTheme.typography.bodySmall)
                         }
@@ -313,9 +311,10 @@ fun LooksScreen(vm: ExtrasViewModel) {
             val palettes = com.brumeh.retrosetup.looks.GbPalette.entries
             val labels = palettes.map { stringResource(it.label) }
             androidx.compose.foundation.layout.BoxWithConstraints {
-                FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = tilesPerRow(maxWidth, labels, MaterialTheme.typography.bodySmall, 3)) {
-                    palettes.forEachIndexed { i, p ->
-                        ChoiceTile(ui.palette == p, { vm.setPalette(p) }, Modifier.weight(1f)) {
+                val columns = tilesPerRow(maxWidth, labels, MaterialTheme.typography.bodySmall, 3)
+                androidx.compose.foundation.layout.Box(Modifier.padding(top = 6.dp)) {
+                    CardGrid(palettes.withIndex().toList(), columns) { (i, p), m ->
+                        ChoiceTile(ui.palette == p, { vm.setPalette(p) }, m) {
                             Row(Modifier.padding(vertical = 2.dp)) {
                                 p.preview.forEach { c -> Spacer(Modifier.size(12.dp, 22.dp).background(Color(c))) }
                             }

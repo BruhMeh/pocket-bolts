@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -216,7 +218,10 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
             containerColor = if (selected) colors.secondaryContainer else colors.surfaceContainer,
             contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
         ),
-    ) { Column(Modifier.fillMaxWidth().heightIn(min = Dimens.tile).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center, content = content) }
+    ) {
+        // Fills a grid row's height (CardRow), content centred: the tile is the control.
+        Column(Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = Dimens.tile).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center, content = content)
+    }
 }
 
 /**
@@ -276,14 +281,57 @@ fun CycleRow(label: String, value: String, onClick: () -> Unit, enabled: Boolean
 }
 
 /** A dark panel holding one group of controls. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Panel(
+    modifier: Modifier = Modifier,
+    actions: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
         modifier.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer).padding(Dimens.group),
         verticalArrangement = Arrangement.spacedBy(Dimens.gap),
-        content = content,
-    )
+    ) {
+        content()
+        if (actions != null) {
+            // The actions are last and pinned to the bottom: a panel given its row's height puts the
+            // free space above them. With the gaps around it this spacer leaves 16 dp at least, as
+            // a focused button's ring and growth reach 12-14 dp out.
+            Spacer(Modifier.weight(1f))
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Dimens.gap),
+                verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+            ) { actions() }
+        }
+    }
 }
+
+/**
+ * One row of cards or tiles: [columns] cells of equal width, every one as tall as the tallest
+ * ([cell] gets a modifier with weight and fillMaxHeight); a short last row keeps the column widths.
+ * Rows measure intrinsic heights, so cells must not use subcomposition (BoxWithConstraints, lazy lists).
+ */
+@Composable
+fun <T> CardRow(cells: List<T>, columns: Int, cell: @Composable (T, Modifier) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Dimens.gap)) {
+        cells.forEach { cell(it, Modifier.weight(1f).fillMaxHeight()) }
+        repeat(columns - cells.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/** [items] as [CardRow]s of [columns], [Dimens.gap] apart. */
+@Composable
+fun <T> CardGrid(items: List<T>, columns: Int, cell: @Composable (T, Modifier) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) { items.chunked(columns.coerceAtLeast(1)).forEach { CardRow(it, columns, cell) } }
+}
+
+/** The same in a lazy list: one item per row. */
+fun <T> LazyListScope.cardRows(items: List<T>, columns: Int, cell: @Composable (T, Modifier) -> Unit) {
+    items(items.chunked(columns.coerceAtLeast(1))) { CardRow(it, columns, cell) }
+}
+
+/** How many cells of at least [minCell] fit in [width], [Dimens.gap] apart. */
+fun columnsFor(width: Dp, minCell: Dp): Int = ((width + Dimens.gap) / (minCell + Dimens.gap)).toInt().coerceAtLeast(1)
 
 /** The launcher icon, drawn from the same vector on the launcher's background colour. */
 @Composable
