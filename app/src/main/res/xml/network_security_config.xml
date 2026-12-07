@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sony's PS3 update servers answer on plain HTTP only; every other host stays HTTPS-only. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">ps3.update.playstation.net</domain>
+    </domain-config>
+</network-security-config>

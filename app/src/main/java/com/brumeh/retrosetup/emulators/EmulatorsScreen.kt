@@ -1,6 +1,8 @@
 package com.brumeh.retrosetup.emulators
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -115,7 +117,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
         sideFrom = 420.dp,
     ) {
         val topDone = ui.done?.takeIf { ui.doneFor == null }
-        if (ui.busy != null || ui.error != null || topDone != null) item {
+        // The PS3 firmware download shows its progress on the ARMSX3 card instead.
+        if ((ui.busy != null && !ui.ps3.downloading) || ui.error != null || topDone != null) item {
             Column {
                 Busy(ui.busy, ui.progress, ui.error)
                 topDone?.let { Text(it, color = OkColor) }
@@ -147,6 +150,41 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
     }
 }
 
+/**
+ * The PS3 firmware on ARMSX3's card: "ready" once found; while missing, the opt-in switch (one focus
+ * stop, A toggles) and, when on, Get with Sony's size, its progress in place and any failure above it.
+ */
+@Composable
+private fun Ps3FirmwareRows(fw: Ps3Fw, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel) {
+    if (fw.found) {
+        Text(stringResource(R.string.ps3fw_ready), color = OkColor)
+        return
+    }
+    Row(
+        Modifier.focusRing(12, inset = true).fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(fw.wanted, enabled = idle, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = vm::setPs3Download),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.ps3fw_switch))
+            Text(stringResource(R.string.ps3fw_switch_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Switch(fw.wanted, null, enabled = idle)
+    }
+    if (!fw.wanted) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Writing to internal storage: all-files access, or a shell that moves the file.
+    val gate = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.FILES)
+    if (fw.noSpace) Text(stringResource(R.string.ps3fw_space, android.text.format.Formatter.formatShortFileSize(context, Ps3Firmware.needs(fw.size))), color = com.brumeh.retrosetup.ui.theme.WarnColor)
+    else gate?.let { Text(it, color = com.brumeh.retrosetup.ui.theme.WarnColor) }
+    fw.error?.let { com.brumeh.retrosetup.ui.ErrorNote(it) }
+    if (fw.downloading) Busy(ui.busy, ui.progress, null)
+    else AppButton(
+        stringResource(R.string.ps3fw_get, android.text.format.Formatter.formatShortFileSize(context, fw.size ?: Ps3Firmware.APPROX_SIZE)),
+        vm::getPs3Firmware, Modifier.fillMaxWidth(), primary = true, enabled = idle && !fw.noSpace && gate == null,
+    )
+}
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester? = null) {
@@ -165,8 +203,14 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                 else stringResource(R.string.emu_installed, version) + if (e in ui.kept) " · " + stringResource(R.string.emu_yours) else "",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // ARMSX3's first setup needs the PS3 firmware: an opt-in download from Sony while it is missing.
+            val fw = ui.ps3.takeIf { e == Standalone.ARMSX3 && version != null }
+            LaunchedEffect(fw != null, idle) { if (fw != null && idle) vm.checkPs3() }
+            val fwBlocks = fw != null && !fw.found && (!fw.wanted || fw.noSpace)
+            if (fw != null) Ps3FirmwareRows(fw, ui, idle, vm)
             // Above the buttons: a disabled button takes no D-pad focus, so its reason must be in view.
             if (version != null && e in EmulatorsViewModel.GUIDED && !ui.hasShell) Text(stringResource(R.string.emu_needs_access), color = com.brumeh.retrosetup.ui.theme.WarnColor)
+            else if (fw != null && fwBlocks && !fw.wanted) Text(stringResource(R.string.ps3fw_need_off), color = com.brumeh.retrosetup.ui.theme.WarnColor)
             // Equal widths, two a row; the primary action first, an odd last one takes the row.
             val firstMod = first?.let { Modifier.focusRequester(it) } ?: Modifier
             // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
@@ -185,7 +229,7 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                         AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) firstMod else Modifier).weight(1f).fillMaxRowHeight(), primary = src.betaPage == null, enabled = idle)
                     }
                 }
-                if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle && ui.hasShell)
+                if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle && ui.hasShell && !fwBlocks)
                 if (version != null) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
             }
             }
