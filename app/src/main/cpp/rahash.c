@@ -160,7 +160,7 @@ static uint32_t any_first_sector(void* handle) {
 static int ready = 0;
 
 JNIEXPORT jstring JNICALL
-Java_com_brumeh_retrosetup_achievements_RaHash_hash(JNIEnv* env, jclass cls, jint console, jstring jpath) {
+Java_com_brumeh_pocketbolts_achievements_RaHash_hash(JNIEnv* env, jclass cls, jint console, jstring jpath) {
     if (!ready) {
         rc_hash_get_default_cdreader(&default_reader);
         struct rc_hash_cdreader reader = {0};
@@ -180,7 +180,7 @@ Java_com_brumeh_retrosetup_achievements_RaHash_hash(JNIEnv* env, jclass cls, jin
 
 /* Cartridge games inside a zip: the app unzips the game and rcheevos hashes the bytes. */
 JNIEXPORT jstring JNICALL
-Java_com_brumeh_retrosetup_achievements_RaHash_hashBytes(JNIEnv* env, jclass cls, jint console, jbyteArray data) {
+Java_com_brumeh_pocketbolts_achievements_RaHash_hashBytes(JNIEnv* env, jclass cls, jint console, jbyteArray data) {
     jsize size = (*env)->GetArrayLength(env, data);
     jbyte* bytes = (*env)->GetByteArrayElements(env, data, NULL);
     char hash[33] = {0};

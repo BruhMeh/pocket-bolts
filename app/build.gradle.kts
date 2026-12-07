@@ -14,7 +14,7 @@ val keystoreProps = rootProject.file("keystore.properties").takeIf { it.exists()
 }
 
 android {
-    namespace = "com.brumeh.retrosetup"
+    namespace = "com.brumeh.pocketbolts"
     compileSdk = 35
 
     defaultConfig {

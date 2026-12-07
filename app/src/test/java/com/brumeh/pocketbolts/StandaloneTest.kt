@@ -1,0 +1,160 @@
+package com.brumeh.pocketbolts
+
+import com.brumeh.pocketbolts.emulators.Armsx1
+import com.brumeh.pocketbolts.emulators.Armsx2
+import com.brumeh.pocketbolts.emulators.Standalone
+import com.brumeh.pocketbolts.retroarch.Tier
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class StandaloneTest {
+    @Test fun armsx1IsThePs1MainPick() {
+        assertEquals(listOf(Standalone.ARMSX1, Standalone.DUCKSTATION), Standalone.forSystem("psx"))
+        assertEquals(listOf("psx", "ps2", "gc", "wii", "nds", "n3ds", "wiiu", "switch", "psp", "ps3", "xbox", "xbox360"), Standalone.systems)
+        assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("nds"), listOf("n3ds"), listOf("wiiu"), listOf("switch"), listOf("psp"), listOf("ps3"), listOf("xbox"), listOf("xbox360")), Standalone.groups)
+    }
+
+    @Test fun installedEmulatorIsKeptUnlessTheUserChose() {
+        val duck = { e: Standalone -> e == Standalone.DUCKSTATION }
+        assertEquals("DUCKSTATION", Standalone.defaultFor("psx", Tier.HIGH, duck))
+        assertEquals(listOf(listOf("psx") to Standalone.DUCKSTATION), Standalone.kept(Tier.HIGH, { null }, duck))
+        // A saved choice wins and nothing is "kept".
+        assertEquals(emptyList<Pair<List<String>, Standalone>>(), Standalone.kept(Tier.HIGH, { s -> if (s == "psx") "ARMSX1" else null }, duck))
+        // Main pick installed too: it stays the default.
+        val both = { e: Standalone -> e == Standalone.DUCKSTATION || e == Standalone.ARMSX1 }
+        assertEquals("ARMSX1", Standalone.defaultFor("psx", Tier.HIGH, both))
+        assertEquals(emptyList<Pair<List<String>, Standalone>>(), Standalone.kept(Tier.HIGH, { null }, both))
+        // Nothing installed: the main pick; no emulator for this chip: RetroArch.
+        assertEquals("ARMSX1", Standalone.defaultFor("psx", Tier.HIGH) { false })
+        assertEquals(com.brumeh.pocketbolts.emulators.RETROARCH, Standalone.defaultFor("switch", Tier.LOW) { false })
+    }
+
+    @Test fun newestPpssppApkOnTheDownloadPage() {
+        val page = "<a href=\"https://www.ppsspp.org/files/1_9_4/ppsspp.apk\"> <a href=\"https://www.ppsspp.org/files/1_20_4/ppsspp.apk\"> <a href=\"https://www.ppsspp.org/files/1_20/ppsspp.apk\">"
+        assertEquals("https://www.ppsspp.org/files/1_20_4/ppsspp.apk", com.brumeh.pocketbolts.emulators.Ppsspp.apkUrl(page))
+    }
+
+    @Test fun wiiUAndSwitchNotOfferedOnWeakChips() {
+        assertEquals(emptyList<Standalone>(), Standalone.forSystem("switch", Tier.LOW))
+        assertEquals(listOf(Standalone.EDEN), Standalone.forSystem("switch", Tier.MID))
+        assertEquals(false, Standalone.groupsFor(Tier.LOW).any { "wiiu" in it || "switch" in it })
+    }
+
+    @Test fun weakChipsGetTheLightDsEmulatorFirst() {
+        assertEquals(listOf(Standalone.WATERMELONDS, Standalone.SEEDLESSDS), Standalone.forSystem("nds", Tier.HIGH))
+        assertEquals(listOf(Standalone.SEEDLESSDS, Standalone.WATERMELONDS), Standalone.forSystem("nds", Tier.LOW))
+    }
+
+    @Test fun azaharVanillaApkAndDualScreenLayout() {
+        val az = com.brumeh.pocketbolts.emulators.Azahar
+        assertEquals(
+            "azahar-android-vanilla-2127.1.apk",
+            az.pickAsset(listOf("azahar-android-googleplay-2127.1.apk", "azahar-android-vanilla-2127.1.aab", "azahar-android-vanilla-2127.1.apk")),
+        )
+        // The [Storage] section repeats some layout keys: only [Layout] may change.
+        val ini = "[Renderer]\nresolution_factor = \n[Layout]\nlayout_option = \nswap_screen = true\n[Storage]\nswap_screen = \n"
+        assertEquals(
+            "[Renderer]\nresolution_factor = 1\ngraphics_api = 2\nasync_shader_compilation = true\ndisable_right_eye_render = true\n" +
+                "[Layout]\nlayout_option = 1\nswap_screen = false\nenable_secondary_display = true\nsecondary_display_layout = 2\n[Storage]\nswap_screen = \n",
+            com.brumeh.pocketbolts.emulators.Ini.merge(ini, az.recommended(Tier.LOW, dualScreen = true)),
+        )
+        assertEquals(setOf("Renderer"), az.recommended(Tier.HIGH, dualScreen = false).keys)
+        assertEquals(
+            "<map>\n    <boolean name=\"EmulationMenuSettings_ShowOverlay\" value=\"false\" />\n" +
+                "    <boolean name=\"EmulationMenuSettings_SwapScreens\" value=\"false\" />\n</map>",
+            az.prefs("<map>\n    <boolean name=\"EmulationMenuSettings_ShowOverlay\" value=\"true\" />\n</map>"),
+        )
+    }
+
+    @Test fun watermelonPrefsSetInPlaceAndAdded() {
+        val xml = "<map>\n    <string name=\"soft_input_behaviour\">hide_system_buttons_when_controller_connected</string>\n</map>"
+        val out = com.brumeh.pocketbolts.emulators.WatermelonDs.apply(xml, com.brumeh.pocketbolts.emulators.WatermelonDs.recommended(Tier.HIGH, dualScreen = true))
+        assertEquals(
+            "<map>\n    <string name=\"soft_input_behaviour\">always_invisible</string>\n" +
+                "    <string name=\"video_renderer\">opengl</string>\n" +
+                "    <string name=\"video_internal_resolution\">4</string>\n" +
+                "    <string name=\"dual_screen_preset\">internal_top_external_bottom</string>\n</map>",
+            out,
+        )
+    }
+
+    @Test fun settingsChangeOnlyTheirLines() {
+        val toml = """
+            [video]
+                vsync = true
+                gpu_backend = "software"
+                renderer = "software"
+                internal_scale = 1
+                pgxp = false
+        """.trimIndent()
+        val out = Armsx1.apply(toml, Armsx1.recommended(Tier.HIGH))
+        assertEquals(
+            """
+            [video]
+                vsync = true
+                gpu_backend = "vulkan"
+                renderer = "hardware"
+                internal_scale = 4
+                pgxp = true
+            """.trimIndent(),
+            out,
+        )
+    }
+
+    @Test fun ps1PadBootsInAnalogMode() {
+        val toml = """
+            [video]
+                renderer = "software"
+            [input]
+                analog_mode_default = false
+                multitap = false
+        """.trimIndent()
+        val out = Armsx1.apply(toml, Armsx1.recommended(Tier.LOW) + Armsx1.BOOT_ANALOG)
+        assertEquals(
+            """
+            [video]
+                renderer = "software"
+            [input]
+                analog_mode_default = true
+                multitap = false
+            """.trimIndent(),
+            out,
+        )
+    }
+
+    private val armsx2Assets = listOf(
+        "ARMSX2-3.0.2-a11-armv8.2-sdk30.apk", "ARMSX2-3.0.2-a13-armv8.2-sdk33.apk",
+        "ARMSX2-3.0.2-a15-armv8.2-sdk35.apk", "ARMSX2-3.0.2-legacy-armv8.0-sdk26.apk", "ARMSX2-3.0.2-Linux-arm64.AppImage",
+    )
+
+    @Test fun armsx2BuildFollowsAndroidAndCpu() {
+        assertEquals("ARMSX2-3.0.2-a13-armv8.2-sdk33.apk", Armsx2.pickAsset(armsx2Assets, sdk = 33, armv82 = true)) // Pocket S
+        assertEquals("ARMSX2-3.0.2-a11-armv8.2-sdk30.apk", Armsx2.pickAsset(armsx2Assets, sdk = 31, armv82 = true)) // KPA, Block
+        assertEquals("ARMSX2-3.0.2-a15-armv8.2-sdk35.apk", Armsx2.pickAsset(armsx2Assets, sdk = 36, armv82 = true))
+        assertEquals("ARMSX2-3.0.2-legacy-armv8.0-sdk26.apk", Armsx2.pickAsset(armsx2Assets, sdk = 33, armv82 = false))
+    }
+
+    @Test fun armsx2SettingsGoInsideItsPrefsJson() {
+        val xml = """
+            <map>
+                <boolean name="setupComplete" value="true" />
+                <string name="config.global">{&quot;renderer&quot;:&quot;auto&quot;,&quot;upscaleFloat&quot;:1,&quot;osdShowFps&quot;:false}</string>
+            </map>
+        """.trimIndent()
+        val out = Armsx2.applyToPrefs(xml, Armsx2.recommended(Tier.HIGH))
+        assertEquals(
+            """
+            <map>
+                <boolean name="setupComplete" value="true" />
+                <string name="config.global">{&quot;renderer&quot;:&quot;vulkan&quot;,&quot;upscaleFloat&quot;:2,&quot;osdShowFps&quot;:false}</string>
+            </map>
+            """.trimIndent(),
+            out,
+        )
+    }
+
+    @Test fun watermelonMirrorHoldsOnlyOurSettings() {
+        val json = com.brumeh.pocketbolts.emulators.WatermelonDs.mirror(mapOf("video_renderer" to "opengl", "video_internal_resolution" to "4"))
+        assertEquals("{\"version\":1,\"settings\":{\"video_renderer\":\"opengl\",\"video_internal_resolution\":\"4\"}}", json)
+    }
+}

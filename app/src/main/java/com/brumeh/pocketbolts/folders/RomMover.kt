@@ -1,0 +1,137 @@
+package com.brumeh.pocketbolts.folders
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.util.zip.ZipFile
+
+/** Finds games on disk, moves or copies them as planned and undoes the last run. Needs all-files access. */
+class RomMover(private val logFile: File) {
+
+    data class Scan(val found: List<Found>, val consoleFolders: List<String>)
+
+    data class Result(val done: Int, val existed: Int, val failed: Int)
+
+    @Serializable
+    data class Entry(val from: String, val to: String, val copied: Boolean)
+
+    /** What the last run did, so it can be undone: written after every step. */
+    @Serializable
+    data class Log(val entries: List<Entry> = emptyList(), val playlists: List<String> = emptyList(), val dirs: List<String> = emptyList())
+
+    /**
+     * Games under [roots], [maxDepth] folders deep. [skip]: the app's own folders. Folders named
+     * after a console are listed in [Scan.consoleFolders] and left out unless [includeConsoleFolders].
+     */
+    fun scan(roots: List<String>, skip: Set<String>, includeConsoleFolders: Boolean, maxDepth: Int = 4): Scan {
+        val found = mutableListOf<Found>()
+        val consoleFolders = mutableListOf<String>()
+        fun visit(dir: File, depth: Int) {
+            val entries = dir.listFiles() ?: return
+            for (d in entries.filter { it.isDirectory }.sortedBy { it.name.lowercase() }) {
+                val name = d.name
+                if (name.startsWith(".") || name.lowercase() in SKIP || d.invariantSeparatorsPath in skip || (depth == 0 && name.equals("Android", true))) continue
+                if (Organizer.systemOf(name) != null && !includeConsoleFolders) { consoleFolders += d.invariantSeparatorsPath; continue }
+                // ES-DE's multi-disc folder (Game.m3u holding the discs and its m3u) moves whole.
+                if (name.endsWith(".m3u", true)) {
+                    val inner = Organizer.identify(d.invariantSeparatorsPath, d.list().orEmpty().sorted(), { n -> File(d, n).readText() }, { null }).singleOrNull()
+                    if (inner != null) found += inner.copy(path = d.invariantSeparatorsPath, parts = emptyList())
+                    continue
+                }
+                val game = Organizer.gameFolder(d.list().orEmpty().toList())
+                if (game != null) { found += Found(d.invariantSeparatorsPath, system = game); continue }
+                if (depth + 1 < maxDepth) visit(d, depth + 1)
+            }
+            val files = entries.filter { it.isFile }.map { it.name }.sorted()
+            found += Organizer.identify(
+                dir.invariantSeparatorsPath, files,
+                read = { n -> File(dir, n).takeIf { it.length() < 1_000_000 }?.readText() },
+                zipNames = { n -> runCatching { ZipFile(File(dir, n)).use { z -> z.entries().asSequence().map { it.name }.toList() } }.getOrNull() },
+            )
+        }
+        roots.distinct().map(::File).filter { it.isDirectory }.forEach { visit(it, 0) }
+        return Scan(found.map { f -> f.copy(size = (listOf(f.path) + f.parts).sumOf { sizeOf(File(it)) }) }, consoleFolders)
+    }
+
+    /**
+     * Runs [plan]: moves (or copies, with [copy]) each file, never over an existing one. A move on
+     * one volume is a rename; across volumes it copies, checks the size and only then deletes.
+     */
+    fun run(plan: Plan, copy: Boolean, onProgress: (Int, Int, String) -> Unit): Result {
+        var log = Log()
+        var done = 0
+        var existed = 0
+        var failed = 0
+        plan.steps.forEachIndexed { i, step ->
+            onProgress(i, plan.steps.size, step.from.substringAfterLast('/'))
+            val from = File(step.from)
+            val to = File(step.to)
+            if (to.exists()) { existed++; return@forEachIndexed }
+            val newDirs = generateSequence(to.parentFile) { it.parentFile }.takeWhile { !it.exists() }.map { it.path }.toList()
+            log = log.copy(dirs = log.dirs + newDirs)
+            if (runCatching { transfer(from, to, copy) }.isSuccess) {
+                done++
+                log = log.copy(entries = log.entries + Entry(step.from, step.to, copy))
+            } else failed++
+            save(log)
+        }
+        for ((path, lines) in plan.playlists) {
+            val f = File(path)
+            if (f.exists() || !f.parentFile!!.isDirectory) continue
+            f.writeText(lines.joinToString("\n", postfix = "\n"))
+            log = log.copy(playlists = log.playlists + path)
+            save(log)
+        }
+        return Result(done, existed, failed)
+    }
+
+    fun canUndo() = logFile.exists()
+
+    /** Puts back what the last run moved, deletes what it copied or wrote. Returns the files restored. */
+    fun undo(onProgress: (Int, Int, String) -> Unit): Int {
+        val log = runCatching { Json.decodeFromString(Log.serializer(), logFile.readText()) }.getOrNull() ?: return 0
+        log.playlists.forEach { File(it).delete() }
+        var restored = 0
+        log.entries.asReversed().forEachIndexed { i, e ->
+            onProgress(i, log.entries.size, e.to.substringAfterLast('/'))
+            val ok = runCatching {
+                if (e.copied) File(e.to).deleteRecursively()
+                else if (!File(e.from).exists()) transfer(File(e.to), File(e.from), copy = false)
+            }.isSuccess
+            if (ok) restored++
+        }
+        // Folders the run made, deepest first, only if empty now.
+        log.dirs.distinct().sortedByDescending { it.length }.forEach { File(it).delete() }
+        logFile.delete()
+        return restored
+    }
+
+    private fun save(log: Log) = logFile.writeText(Json.encodeToString(Log.serializer(), log))
+
+    private fun transfer(from: File, to: File, copy: Boolean) {
+        to.parentFile!!.mkdirs()
+        if (!copy && from.renameTo(to)) return
+        val size = sizeOf(from)
+        if (to.parentFile!!.usableSpace <= size) throw com.brumeh.pocketbolts.NoSpace()
+        try {
+            if (from.isDirectory) from.copyRecursively(to) else from.copyTo(to)
+            if (sizeOf(to) != size) throw com.brumeh.pocketbolts.CopyIncomplete()
+        } catch (t: Throwable) {
+            to.deleteRecursively()
+            throw t
+        }
+        if (!copy) check(from.deleteRecursively())
+    }
+
+    private fun sizeOf(f: File): Long = if (f.isDirectory) f.walkTopDown().filter { it.isFile }.sumOf { it.length() } else f.length()
+
+    private companion object {
+        /** Emulator data, frontends and media: never games to move. */
+        val SKIP = setOf(
+            "retroarch", "es-de", "es-de companion", "psp", "armsx2", "armsx3", "duckstation", "dolphin-emu",
+            "citra-emu", "azahar", "eden", "yuzu", "cemu", "dcim", "pictures", "music", "movies", "alarms",
+            "notifications", "podcasts", "ringtones", "recordings", "audiobooks", "lost.dir", "bios",
+            "saves", "states", "thumbnails",
+        )
+    }
+}
