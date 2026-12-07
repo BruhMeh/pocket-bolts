@@ -58,16 +58,27 @@ class MainActivity : ComponentActivity() {
                             var railOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
                             // At start and after L1/R1 from the page, focus goes to the page, not the rail.
                             val page = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                            var pageFocused by androidx.compose.runtime.remember { mutableStateOf(false) }
                             androidx.compose.runtime.LaunchedEffect(screen) {
                                 if (!railOpen) {
                                     kotlinx.coroutines.delay(120)
                                     runCatching { page.requestFocus() }
                                 }
                             }
+                            // The app opens in touch mode, where that focus is dropped: the first
+                            // D-pad press leaves touch mode, so focus the page then.
+                            val view = androidx.compose.ui.platform.LocalView.current
+                            androidx.compose.runtime.DisposableEffect(view) {
+                                val listener = android.view.ViewTreeObserver.OnTouchModeChangeListener { touch ->
+                                    if (!touch && !railOpen && !pageFocused) runCatching { page.requestFocus() }
+                                }
+                                view.viewTreeObserver.addOnTouchModeChangeListener(listener)
+                                onDispose { view.viewTreeObserver.removeOnTouchModeChangeListener(listener) }
+                            }
                             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                                 androidx.compose.foundation.layout.Row {
                                     androidx.compose.foundation.layout.Spacer(Modifier.width(64.dp))
-                                    androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).focusGroup()) { Section() }
+                                    androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.focusGroup()) { Section() }
                                 }
                                 if (railOpen) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)))
                                 com.brumeh.retrosetup.ui.SectionRail(
