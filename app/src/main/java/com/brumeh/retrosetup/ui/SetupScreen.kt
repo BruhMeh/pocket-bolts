@@ -1,6 +1,8 @@
 package com.brumeh.retrosetup.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,19 +47,10 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
     val ra = ui.retroArch
     val access = ui.access.hasShell
     val idle = ui.busy == null
-    // Step by step, the list reopens on the first unfinished row (item 0 is the card).
-    val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val columnsNow = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(2) }
-    // Steps that know their own state, in grid order (BIOS and Share have none, so the ring skips them).
-    val states = listOf(access, ra.version != null, ra.firstRunDone, ui.coresDone, ui.foldersApplied, ui.controlsSaved, ui.shadersApplied, ui.looksApplied, true, ui.profileApplied)
-    androidx.compose.runtime.LaunchedEffect(ui.loaded) {
-        if (!ui.loaded || !ui.manual) return@LaunchedEffect
-        val open = states.indexOfFirst { !it }
-        // Item 0 is the card; then one item per row of steps.
-        if (open >= 0) list.scrollToItem(1 + open / columnsNow.intValue)
-    }
-    val done = states.count { it } - 1
-    val total = states.size - 1
+    // Steps that know their own state, in checklist order (BIOS and Backup are tools: the ring skips them).
+    val states = listOf(access, ra.version != null, ra.firstRunDone, ui.coresDone, ui.foldersApplied, ui.controlsSaved, ui.shadersApplied, ui.looksApplied, ui.profileApplied)
+    val done = states.count { it }
+    val total = states.size
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -90,22 +83,38 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
         val firstRunName = stringResource(R.string.step_first_run)
         // The first earlier step a step's button waits for (none while something runs).
         fun first(vararg needs: Pair<Boolean, String>): String? = if (!idle) null else needs.firstOrNull { !it.first }?.second
-        val steps: List<@Composable (Modifier) -> Unit> = listOf(
-            { m ->
+        // Each card with its state: true done, false to do, null a tool (no done state).
+        val profileActions: @Composable () -> Unit = {
+            if (!ui.profileApplied) Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
+            if (ra.hasBackup) {
+                OutlinedButton(onClick = vm::restoreConfig, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
+                    Text(stringResource(R.string.profile_restore))
+                }
+            }
+        }
+        val steps: List<Pair<Boolean?, @Composable (Modifier) -> Unit>> = listOf(
+            access to { m ->
                 Step(
                     m,
                     stringResource(R.string.step_access),
                     when {
                         ui.access.hasRoot -> stringResource(R.string.access_root)
                         access -> stringResource(R.string.access_shizuku)
-                        else -> stringResource(R.string.shizuku_status, stringResource(ui.access.shizuku.labelRes))
+                        else -> stringResource(
+                            when (ui.access.shizuku) {
+                                com.brumeh.retrosetup.shell.ShizukuState.NOT_INSTALLED -> R.string.setup_shizuku_not_installed
+                                com.brumeh.retrosetup.shell.ShizukuState.NOT_RUNNING -> R.string.setup_shizuku_not_running
+                                com.brumeh.retrosetup.shell.ShizukuState.NO_PERMISSION -> R.string.setup_shizuku_no_permission
+                                com.brumeh.retrosetup.shell.ShizukuState.READY -> R.string.access_shizuku
+                            },
+                        )
                     },
                     done = access,
                     // One place teaches the steps: the Access step, at the first one not done yet.
                     actions = if (access) null else ({ Action(R.string.setup_access_go, idle, onAccess) }),
                 )
             },
-            { m ->
+            (ra.version != null) to { m ->
                 Step(
                     m,
                     stringResource(R.string.step_retroarch),
@@ -129,7 +138,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                     }),
                 )
             },
-            { m ->
+            ra.firstRunDone to { m ->
                 Step(
                     m,
                     stringResource(R.string.step_first_run),
@@ -139,11 +148,11 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                     actions = if (ra.firstRunDone) null else ({ Action(R.string.first_run_action, idle && access && ra.version != null, vm::firstRun) }),
                 )
             },
-            { m ->
+            ui.coresDone to { m ->
                 Step(
                     m,
                     stringResource(R.string.step_cores),
-                    stringResource(R.string.cores_detail, vm.cores.size, vm.cores.joinToString { it.name }),
+                    stringResource(R.string.cores_detail, vm.cores.size),
                     done = ui.coresDone,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
                 ) {
@@ -154,88 +163,81 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                     )
                 }
             },
-            { m ->
+            ui.foldersApplied to { m ->
                 Step(
                     m,
                     stringResource(R.string.step_folders),
-                    ui.folders?.let { stringResource(R.string.folders_detail, it.roms.substringBeforeLast('/')) } ?: "",
+                    ui.folders?.let { stringResource(if (it.roms.startsWith("/storage/emulated/")) R.string.folders_on_internal else R.string.folders_on_sd) } ?: "",
                     done = ui.foldersApplied,
                     first = first(access to accessName),
-                ) {
-                    Action(R.string.open, idle && access, { onOpen(Screen.FOLDERS) })
-                }
+                    // A done step loses its Open: the rail reaches the section.
+                    actions = if (ui.foldersApplied) null else ({ Action(R.string.open, idle && access, { onOpen(Screen.FOLDERS) }) }),
+                )
             },
-            { m ->
+            ui.controlsSaved to { m ->
                 Step(
                     m,
                     stringResource(R.string.step_controls),
                     stringResource(if (ui.controlsSaved) R.string.controls_done else R.string.controls_todo),
                     done = ui.controlsSaved,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                ) {
-                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.CONTROLS) })
-                }
+                    actions = if (ui.controlsSaved) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.CONTROLS) }) }),
+                )
             },
-            { m ->
+            ui.shadersApplied to { m ->
                 Step(
                     m,
                     stringResource(R.string.step_shaders),
                     stringResource(R.string.shaders_detail),
                     done = ui.shadersApplied,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                ) {
-                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.SHADERS) })
-                }
+                    actions = if (ui.shadersApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.SHADERS) }) }),
+                )
             },
-            { m ->
+            ui.looksApplied to { m ->
                 Step(
                     m,
                     stringResource(R.string.step_looks),
                     stringResource(R.string.looks_detail),
                     done = ui.looksApplied,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                ) {
-                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.LOOKS) })
-                }
+                    actions = if (ui.looksApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.LOOKS) }) }),
+                )
             },
-            { m ->
+            null to { m ->
                 Step(
                     m,
                     stringResource(R.string.step_bios),
                     stringResource(R.string.bios_detail),
-                    done = false,
+                    done = null,
                     first = first(access to accessName),
                 ) {
                     Action(R.string.open, idle && access, { onOpen(Screen.BIOS) })
                 }
             },
-            { m ->
+            ui.profileApplied to { m ->
                 Step(
                     m,
                     stringResource(R.string.step_profile),
                     stringResource(if (ui.profileApplied) R.string.profile_applied else R.string.profile_todo),
                     done = ui.profileApplied,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                ) {
-                    Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
-                    if (ra.hasBackup) {
-                        OutlinedButton(onClick = vm::restoreConfig, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
-                            Text(stringResource(R.string.profile_restore))
-                        }
-                    }
-                }
+                    // Done: only the way back stays.
+                    actions = if (ui.profileApplied && !ra.hasBackup) null else ({ profileActions() }),
+                )
             },
-            { m ->
-                Step(m, stringResource(R.string.step_backup), stringResource(R.string.backup_detail), done = false, first = first(access to accessName, ra.firstRunDone to firstRunName)) {
+            null to { m ->
+                Step(m, stringResource(R.string.step_backup), stringResource(R.string.backup_detail), done = null, first = first(access to accessName, ra.firstRunDone to firstRunName)) {
                     Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.BACKUP) })
                 }
             },
         )
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
             val columns = com.brumeh.retrosetup.ui.columnsFor(maxWidth - 16.dp, 200.dp)
-            columnsNow.intValue = columns
+            // What is left first (open steps, then the tools), then the done steps under a heading.
+            val (finished, rest) = steps.partition { it.first == true }
+            val open = rest.sortedBy { it.first == null }
             androidx.compose.foundation.lazy.LazyColumn(
-                state = list,
                 contentPadding = PaddingValues(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize(),
@@ -244,9 +246,14 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                     when {
                         ui.autoDone -> Picked(ui, idle, onOpen)
                         !ui.manual -> Recommended(access, idle, onRecommended, vm::chooseManually)
+                        done == total -> AllSet()
                     }
                 }
-                cardRows(steps, columns) { step, m -> step(m) }
+                cardRows(open, columns) { step, m -> step.second(m) }
+                if (finished.isNotEmpty()) {
+                    item { DoneHeading(finished.size) }
+                    cardRows(finished, columns) { step, m -> step.second(m) }
+                }
             }
         }
         HintBar(stringResource(R.string.hint_bar), Modifier.padding(top = 4.dp))
@@ -300,17 +307,18 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit) {
 /** One step as a tile: state at the top, then what it is, then its buttons. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Step(modifier: Modifier, title: String, detail: String, done: Boolean, warn: Boolean = false, first: String? = null, actions: (@Composable () -> Unit)?) {
+private fun Step(modifier: Modifier, title: String, detail: String, done: Boolean?, warn: Boolean = false, first: String? = null, actions: (@Composable () -> Unit)?) {
     val tint = when {
-        done -> OkColor
+        done == true -> OkColor
         warn -> WarnColor
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Panel(modifier, actions = actions) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (done) Icons.Filled.CheckCircle else Icons.Outlined.Circle, contentDescription = null, tint = tint)
+            // A tool has no done state: no circle to fill.
+            if (done != null) Icon(if (done) Icons.Filled.CheckCircle else Icons.Outlined.Circle, contentDescription = null, tint = tint)
             Spacer(Modifier.weight(1f))
-            Text(stringResource(if (done) R.string.ui_ready else R.string.ui_to_do), style = MaterialTheme.typography.labelMedium, color = tint)
+            Text(stringResource(when (done) { true -> R.string.ui_ready; false -> R.string.ui_to_do; null -> R.string.ui_tool }), style = MaterialTheme.typography.labelMedium, color = tint)
         }
         Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.tight)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -318,6 +326,30 @@ private fun Step(modifier: Modifier, title: String, detail: String, done: Boolea
         }
         // A step waiting for an earlier one says which, muted: in a checklist that is the normal order.
         first?.let { Text(stringResource(R.string.setup_first, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/** Everything done: one line above the tools a returning user comes back for. */
+@Composable
+private fun AllSet() {
+    Text(
+        stringResource(R.string.setup_all_set),
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 16.dp, vertical = 12.dp),
+        style = MaterialTheme.typography.titleSmall,
+    )
+}
+
+/** "Done" and how many, over the done steps: says why step 1 can sit at the bottom. */
+@Composable
+private fun DoneHeading(count: Int) {
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.setup_done_heading), style = MaterialTheme.typography.titleSmall)
+        Text(
+            count.toString(),
+            Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(OkColor.copy(alpha = 0.18f)).padding(horizontal = 8.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = OkColor,
+        )
     }
 }
 

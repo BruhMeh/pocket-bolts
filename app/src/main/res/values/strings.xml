@@ -9,7 +9,6 @@
     <string name="step_access">System access</string>
     <string name="access_root">Root access ready</string>
     <string name="access_shizuku">Shizuku ready</string>
-    <string name="shizuku_status">Shizuku: %1$s</string>
     <string name="shizuku_not_installed">not installed</string>
     <string name="shizuku_not_running">installed but not running</string>
     <string name="shizuku_no_permission">running, permission not granted</string>
@@ -19,40 +18,39 @@
     <string name="shizuku_grant">Allow access</string>
 
     <string name="step_retroarch">RetroArch</string>
-    <string name="retroarch_missing">Not installed. We install the stable build from libretro.</string>
+    <string name="retroarch_missing">Not installed</string>
     <string name="retroarch_nightly">Nightly</string>
-    <string name="retroarch_play_store">The Play Store build is installed. It cannot take cores from this app: install the libretro build next to it.</string>
+    <string name="retroarch_play_store">Play Store build: get the libretro one</string>
     <string name="retroarch_installed">Version %1$s</string>
-    <string name="retroarch_no_sideload">Version %1$s. This build cannot take cores without root: use the stable build.</string>
+    <string name="retroarch_no_sideload">Nightly %1$s: get the stable build</string>
     <string name="retroarch_install">Install</string>
     <string name="retroarch_installing">Installing RetroArch. If Google Play Protect says \"Unsafe app blocked\", tap More details, then Install anyway: it only means RetroArch targets an older Android.</string>
 
     <string name="step_first_run">First start</string>
-    <string name="first_run_todo">RetroArch has to open once to create its folders.</string>
-    <string name="first_run_done">Done</string>
+    <string name="first_run_todo">Opens once to make its folders</string>
+    <string name="first_run_done">Folders made</string>
     <string name="first_run_action">Open once</string>
 
     <string name="step_cores">Cores</string>
-    <string name="cores_detail">%1$d recommended for this device: %2$s</string>
+    <string name="cores_detail">%1$d picked for this chip</string>
     <string name="cores_install">Install</string>
     <string name="cores_reinstall">Install again</string>
 
-    <string name="step_profile">Recommended settings</string>
-    <string name="profile_todo">Vulkan, integer scale, run-ahead, rewind and auto save states. Your current config is kept as a backup.</string>
-    <string name="profile_applied">Applied. Your previous config is kept as a backup.</string>
+    <string name="step_profile">Settings</string>
+    <string name="profile_todo">Vulkan, rewind and auto saves</string>
+    <string name="profile_applied">Applied. Your old config is kept.</string>
     <string name="profile_apply">Apply</string>
     <string name="profile_restore">Restore my config</string>
 
     <string name="open">Open</string>
     <string name="step_folders">Folders</string>
-    <string name="folders_detail">ROMs, BIOS, Saves and States in %1$s</string>
     <string name="step_controls">Controls</string>
-    <string name="controls_todo">Map your buttons once for every core, and set the hotkeys.</string>
+    <string name="controls_todo">Map your buttons once</string>
     <string name="controls_done">Mapped. Hotkeys set.</string>
     <string name="step_shaders">Screen filters</string>
-    <string name="shaders_detail">LCD looks for handhelds, CRT looks for consoles, picked for this screen.</string>
+    <string name="shaders_detail">LCD for handhelds, CRT for consoles</string>
     <string name="step_bios">BIOS</string>
-    <string name="bios_detail">Check which BIOS files you have and put them where the cores look.</string>
+    <string name="bios_detail">Find your BIOS files and copy them in</string>
     <string name="recommended_title">Recommended for this device</string>
     <string name="recommended_detail">Installs RetroArch and the cores that suit this chip, makes your game folders (on the SD card when there is one), and turns on the settings, screen filters and looks we recommend. You can change any of it after.</string>
     <string name="recommended_detail_short">Sets up RetroArch, cores, folders and our recommended settings in one go.</string>
@@ -67,10 +65,10 @@
     <string name="report_detail_unknown">This device is not in our list yet. A report tells us what it has, so we can add it.</string>
     <string name="report_share">Share a report</string>
     <string name="report_saved">Report saved to %1$s</string>
-    <string name="step_backup">Share or back up</string>
-    <string name="backup_detail">Save your setup to a file, or load one from a friend or another device.</string>
+    <string name="step_backup">Backup</string>
+    <string name="backup_detail">Save or load your setup</string>
     <string name="step_looks">Looks</string>
-    <string name="looks_detail">Screen shape, Game Boy colours and the RetroArch menu theme.</string>
+    <string name="looks_detail">Screen shape, colours and menu</string>
 
     <string name="section_settings">RetroArch settings</string>
     <string name="section_controls">Controller profiles and hotkeys</string>
@@ -186,9 +184,9 @@
     <string name="folders_needs_ra">Install RetroArch and open it once first.</string>
     <string name="folders_done">Done. RetroArch uses these folders.</string>
     <string name="aspect_original">Original</string>
-    <string name="aspect_original_detail">The shape the console had, with black bars</string>
+    <string name="aspect_original_detail">As on the console</string>
     <string name="aspect_stretched">Stretched</string>
-    <string name="aspect_stretched_detail">Fills the whole screen</string>
+    <string name="aspect_stretched_detail">Fills the screen</string>
     <string name="palette_grey">Greyscale</string>
     <string name="palette_dmg">Game Boy green</string>
     <string name="palette_pocket">Game Boy Pocket</string>
@@ -332,7 +330,7 @@
     <string name="ui_hint_controls">Any button: test it    Ⓑ Back</string>
     <string name="ui_hint_mapping">Every button is listening: touch Skip, Previous or Cancel</string>
     <string name="ui_backup_load">Load</string>
-    <string name="ui_backup_load_detail">From a friend or another device. You see what is in it and pick what comes in; your own files are kept.</string>
+    <string name="ui_backup_load_detail">From a friend or another device. You pick what comes in; your files are kept.</string>
     <string name="credit_fonts">Fonts Chakra Petch and Inter, SIL Open Font License: their authors</string>
     <string name="emu_watermelon_steps">In WatermelonDS, tap Set ROM Directory and pick the DS folder (%1$s). No BIOS needed; your controller works as is. On two-screen handhelds the bottom screen goes to the second display.</string>
     <string name="emu_watermelon_rec_high">OpenGL, 4x resolution, touch controls hidden</string>
@@ -558,4 +556,12 @@
     <string name="ob_rootsz_again">Save again</string>
     <string name="ob_rootsz_steps">Saved to %1$s. In AyaSettings or Handheld Settings, go to Device › Root Script and run \"Start Shizuku in root mode\" if it is listed; if not, add that file with + and run it. Shizuku then runs as root. Come back and allow Pocket Bolts.</string>
     <string name="setup_first">First: %1$s</string>
+    <string name="setup_shizuku_not_installed">Shizuku is not installed</string>
+    <string name="setup_shizuku_not_running">Shizuku is not running</string>
+    <string name="setup_shizuku_no_permission">Shizuku is waiting for your OK</string>
+    <string name="folders_on_sd">On the SD card</string>
+    <string name="folders_on_internal">In internal storage</string>
+    <string name="ui_tool">Tool</string>
+    <string name="setup_done_heading">Done</string>
+    <string name="setup_all_set">All set. Play, or come back for BIOS and backups.</string>
 </resources>

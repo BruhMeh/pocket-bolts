@@ -27,7 +27,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -44,6 +46,17 @@ import com.brumeh.retrosetup.ui.theme.OkColor
 fun ControlsScreen(vm: ControlsViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.detect() }
+    // When a mapping ends, its buttons go away: focus goes to Save, the next thing to do.
+    val save = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    var mapping by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(ui.asking != null) {
+        if (ui.asking != null) mapping = true
+        else if (mapping) {
+            mapping = false
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { save.requestFocus() }
+        }
+    }
     val pad = ui.pad
 
     // Drawing beside the options on landscape screens, above them on near-square and vertical ones.
@@ -162,9 +175,9 @@ fun ControlsScreen(vm: ControlsViewModel) {
                         }
                     }
                     if (ui.binds.isNotEmpty()) {
-                        val blocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL, com.brumeh.retrosetup.ui.Need.RETROARCH)
-                        blocked?.let { Text(it, color = com.brumeh.retrosetup.ui.theme.WarnColor) }
-                        AppButton(if (ui.busy) stringResource(R.string.controls_saving) else stringResource(R.string.controls_save), vm::save, enabled = !ui.busy && blocked == null, primary = true)
+                        // retroarch.cfg through the shell or RetroArch's folder grant; profiles and remaps need file access.
+                        val blocked = com.brumeh.retrosetup.ui.gated(com.brumeh.retrosetup.ui.Need.RA_CFG, com.brumeh.retrosetup.ui.Need.FILES, com.brumeh.retrosetup.ui.Need.RETROARCH)
+                        AppButton(if (ui.busy) stringResource(R.string.controls_saving) else stringResource(R.string.controls_save), vm::save, Modifier.focusRequester(save), enabled = !ui.busy && !blocked, primary = true)
                     }
                 }
             }

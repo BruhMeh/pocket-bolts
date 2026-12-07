@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.onFocusedBoundsChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.brumeh.retrosetup.controls.ControlsScreen
@@ -96,10 +97,11 @@ class MainActivity : ComponentActivity() {
                                 view.viewTreeObserver.addOnTouchModeChangeListener(listener)
                                 onDispose { view.viewTreeObserver.removeOnTouchModeChangeListener(listener) }
                             }
+                            val lostFocus = pageFocusLost(page, { pageFocused }, { railOpen })
                             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                                 androidx.compose.foundation.layout.Row {
                                     androidx.compose.foundation.layout.Spacer(Modifier.width(64.dp))
-                                    androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.focusGroup()) {
+                                    androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.then(lostFocus).focusGroup()) {
                                         androidx.compose.runtime.CompositionLocalProvider(
                                             com.brumeh.retrosetup.ui.LocalRefocusPage provides { if (!pageFocused && !railOpen) runCatching { page.requestFocus() } },
                                         ) { Section() }
@@ -113,10 +115,14 @@ class MainActivity : ComponentActivity() {
                             }
                         } else {
                             androidx.compose.foundation.layout.Column {
-                                com.brumeh.retrosetup.ui.SectionTabs(screen, onSelect = ::go, dots = dots)
+                                var tabsFocused by androidx.compose.runtime.remember { mutableStateOf(false) }
+                                androidx.compose.foundation.layout.Box(Modifier.onFocusChanged { tabsFocused = it.hasFocus }) {
+                                    com.brumeh.retrosetup.ui.SectionTabs(screen, onSelect = ::go, dots = dots)
+                                }
                                 val page = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
                                 var pageFocused by androidx.compose.runtime.remember { mutableStateOf(false) }
-                                androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.focusGroup()) {
+                                val lostFocus = pageFocusLost(page, { pageFocused }, { tabsFocused })
+                                androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.then(lostFocus).focusGroup()) {
                                     androidx.compose.runtime.CompositionLocalProvider(
                                         com.brumeh.retrosetup.ui.LocalRefocusPage provides { if (!pageFocused) runCatching { page.requestFocus() } },
                                     ) { Section() }
@@ -127,6 +133,30 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Makes this page the one [refocusIfLost] serves while it is shown, and returns the modifier for
+     * its container that follows its focused control. Lost: the page does not have focus and
+     * neither does [elsewhere] (the rail or the tabs), or the control it last reported is no longer
+     * on screen.
+     */
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    @Composable
+    private fun pageFocusLost(page: androidx.compose.ui.focus.FocusRequester, hasFocus: () -> Boolean, elsewhere: () -> Boolean): Modifier {
+        val focused = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+        androidx.compose.runtime.DisposableEffect(page) {
+            refocusIfLost = {
+                val lost = !elsewhere() && (!hasFocus() || focused[0]?.isAttached == false)
+                if (lost) {
+                    android.util.Log.i("BoltsFocus", "no focused control on $screen: the page takes focus")
+                    runCatching { page.requestFocus() }
+                }
+                lost
+            }
+            onDispose { refocusIfLost = { false } }
+        }
+        return Modifier.onFocusedBoundsChanged { focused[0] = it }
     }
 
     @Composable
@@ -159,10 +189,28 @@ class MainActivity : ComponentActivity() {
         setup.refresh()
     }
 
+    /** Set by the open page: gives it focus when nothing on it holds focus; true when it did. */
+    private var refocusIfLost: () -> Boolean = { false }
+    private var swallowUp = -1
+
+    /**
+     * A focused control that goes away (removed or disabled when a run ends, a grant comes back,
+     * another app was on top) leaves nothing focused and the D-pad dead. Whatever the cause, the
+     * first D-pad or A press then puts focus back on the page, and that press (with its release) is
+     * used up so it does not also act.
+     */
+    private fun refocused(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_UP && event.keyCode == swallowUp) { swallowUp = -1; return true }
+        if (event.action != KeyEvent.ACTION_DOWN || event.keyCode !in FOCUS_KEYS || !refocusIfLost()) return false
+        swallowUp = event.keyCode
+        return true
+    }
+
     // The controls screen reads the pad itself: while it asks for a button, every press is its.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (onboarding) return super.dispatchKeyEvent(event)
-        if (screen == Screen.CONTROLS) return controls.onKey(event) || super.dispatchKeyEvent(event)
+        if (screen == Screen.CONTROLS) return controls.onKey(event) || refocused(event) || super.dispatchKeyEvent(event)
+        if (refocused(event)) return true
         // L1/R1 walk the sections (not on Controls, where every button belongs to the test).
         val step = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_L1 -> -1
@@ -192,6 +240,13 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideBars()
+    }
+
+    private companion object {
+        val FOCUS_KEYS = setOf(
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_ENTER,
+        )
     }
 
     // Back from Shizuku, Settings or the installer: every step re-reads its state.
