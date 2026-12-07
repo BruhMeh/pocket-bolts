@@ -37,13 +37,24 @@ import androidx.compose.ui.zIndex
  * tight lists like the section rail, a thinner ring sits 2 dp inside the bounds, with no halo or
  * growth, so it never reaches a neighbour.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     // Follows the system animator scale, so "Remove animations" leaves only the ring.
     val grow by animateFloatAsState(if (focused && !inset) 1f else 0f, tween(120), label = "focus")
     val accent = MaterialTheme.colorScheme.primary
+    // The focus move scrolls a list just enough for the control's own bounds; the ring, its halo
+    // and the growth reach past them, so also ask for the control plus that margin.
+    val view = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var bounds by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val margin = with(androidx.compose.ui.platform.LocalDensity.current) { (if (inset) 2.dp else 12.dp).toPx() }
+    androidx.compose.runtime.LaunchedEffect(focused) {
+        if (focused) view.bringIntoView(androidx.compose.ui.geometry.Rect(-margin, -margin, bounds.width + margin, bounds.height + margin))
+    }
     this
         .zIndex(if (focused) 1f else 0f)
+        .bringIntoViewRequester(view)
+        .onSizeChanged { bounds = it }
         .onFocusChanged { focused = it.hasFocus }
         // At most 4 % and at most 4 dp a side: a wide tile must not outgrow the list's padding.
         .graphicsLayer { val s = 1f + minOf(0.04f, 8.dp.toPx() / maxOf(1f, size.width)) * grow; scaleX = s; scaleY = s }
