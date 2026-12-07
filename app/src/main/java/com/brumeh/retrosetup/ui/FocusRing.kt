@@ -102,7 +102,8 @@ fun Modifier.dpadSlider(
 /**
  * Gives focus back to a control that lost it by being disabled (busy while its action ran) once
  * it is enabled again, and scrolls it into view with [around] above and below it, where the busy
- * line and the error note sit. Without it nothing keeps focus and the D-pad does nothing.
+ * line and the error note sit. Removed instead (its card replaced), it hands focus to the page.
+ * Without it nothing keeps focus and the D-pad does nothing.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 112.dp): Modifier = composed {
@@ -126,6 +127,12 @@ fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 
         repeat(2) { androidx.compose.runtime.withFrameNanos { } }
         view.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -extra, width.toFloat(), height + extra))
         lost = false
+    }
+    // Removed while it held focus or waited for it (a card replaced when its run ends): nothing on
+    // the page has focus, so the page takes it once the new content is laid out.
+    val host = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { if (focused || lost) host.postOnAnimation { host.post { refocusPage() } } }
     }
     this
         .focusRequester(requester)
