@@ -84,8 +84,7 @@ class ShellManager(context: Context) {
         if (!result.ok) {
             Log.w(
                 TAG,
-                "${shell.kind} rc=${result.exitCode} timedOut=${result.timedOut} " +
-                    com.brumeh.retrosetup.Secrets.mask("cmd=${command.take(120).replace('\n', ' ')} out=${result.output.take(500)}"),
+                "${shell.kind} rc=${result.exitCode} timedOut=${result.timedOut} " + failureText(command, result.output),
             )
         }
         if (result.timedOut && !timeoutOk) throw com.brumeh.retrosetup.ShellTimedOut(com.brumeh.retrosetup.Secrets.mask(command).take(60))
@@ -94,5 +93,14 @@ class ShellManager(context: Context) {
 
     companion object {
         private const val TAG = "RetroSetupShell"
+
+        /**
+         * A failed command and its output for the log: secrets masked in the whole text first, then
+         * cut, so a secret across the cut cannot leave its first part unmasked.
+         */
+        fun failureText(command: String, output: String): String {
+            val mask = com.brumeh.retrosetup.Secrets::mask
+            return "cmd=${mask(command).take(120).replace('\n', ' ')} out=${mask(output).take(500)}"
+        }
     }
 }
