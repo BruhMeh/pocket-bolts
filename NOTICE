@@ -1,0 +1,82 @@
+Pocket Bolts
+Copyright (C) 2026 BruhMeh
+
+Pocket Bolts is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, version 3 (see LICENSE).
+
+This file lists third-party work. Part 1 is included in the app; part 2 is downloaded by the app,
+on the device, from its official source, and is not part of the app.
+
+
+1. Included in the app
+----------------------
+
+rcheevos
+  Copyright (c) 2018 RetroAchievements.org
+  MIT License. https://github.com/RetroAchievements/rcheevos
+  Used to compute RetroAchievements game hashes.
+
+libchdr
+  Copyright Romain Tisserand
+  BSD 3-Clause License. https://github.com/rtissera/libchdr
+  Used to read CHD disc images for hashing. It includes:
+  - LZMA SDK 26.02, Igor Pavlov: public domain.
+  - miniz 3.1.2, Rich Geldreich: public domain (Unlicense, as stated in miniz.h).
+  - zstd 1.6.0 decoder, Copyright (c) Meta Platforms, Inc. and affiliates: BSD 3-Clause License
+    (dual-licensed BSD / GPLv2; used here under BSD).
+
+Shizuku API and provider 13.1.5
+  Copyright RikkaW
+  Apache License 2.0. https://github.com/RikkaApps/Shizuku-API
+
+AndroidX, Jetpack Compose, Material 3 and Material Icons
+  Copyright The Android Open Source Project
+  Apache License 2.0. https://developer.android.com/jetpack
+
+Kotlin standard library, kotlinx.coroutines, kotlinx.serialization
+  Copyright JetBrains s.r.o. and contributors
+  Apache License 2.0. https://github.com/JetBrains/kotlin
+
+Inter font
+  Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+  SIL Open Font License 1.1 (app/src/main/assets/licenses/Inter-OFL.txt)
+
+Chakra Petch font
+  Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)
+  SIL Open Font License 1.1 (app/src/main/assets/licenses/ChakraPetch-OFL.txt)
+
+SameBoy palettes
+  Game Boy colour values taken from SameBoy (Core/display.c), Copyright (c) Lior Halphon.
+  MIT License (Expat). https://github.com/LIJI32/SameBoy
+
+Preview frames: Forty and RAM Rush (app/src/main/assets/preview)
+  Homebrew Game Boy games. Licence: to be confirmed by the owner before release.
+
+
+2. Downloaded by the app on the device
+--------------------------------------
+
+RetroArch, libretro cores and controller autoconfig profiles
+  The libretro team and each core's authors, mostly GPL-2.0 or GPL-3.0; each core keeps its own
+  licence. https://www.libretro.com, https://buildbot.libretro.com
+
+libretro slang-shaders pack
+  Each shader keeps its own licence (mostly GPL, MIT or public domain).
+  https://github.com/libretro/slang-shaders
+
+libretro glsl-shaders: zfast-crt and crt-easymode only
+  zfast_crt.glsl: Copyright (C) 2017 Greg Hogan (SoltanGris42), GPL-2.0-or-later.
+  crt-easymode.glsl: EasyMode, GPL.
+  https://github.com/libretro/glsl-shaders
+
+Retro Crisis GDV-NTSC presets
+  Retro Crisis. Presets for crt-guest-advanced (guest(r), GPL-2.0-or-later); the release zip
+  states no licence of its own. https://github.com/RetroCrisis/Retro-Crisis-GDV-NTSC
+
+Shizuku app
+  RikkaApps, Apache License 2.0. https://github.com/RikkaApps/Shizuku
+
+Standalone emulators (ARMSX1, ARMSX2, ARMSX3, Dolphin, WatermelonDS, SeedlessDS, Azahar, Cemu,
+Eden, PPSSPP, hakuX, XenDroid) and the PS3 system software
+  Downloaded from each project's own release page or official server, under their own licences.
+  Store-only apps (DuckStation) are opened in the store and never downloaded by Pocket Bolts.

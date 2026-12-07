@@ -218,6 +218,12 @@ fun AboutScreen() {
                         stringResource(R.string.credit_fonts),
                     ).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
+                Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
+                    Text(stringResource(R.string.about_licences), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.about_licence_app), style = MaterialTheme.typography.bodySmall)
+                    Text(THIRD_PARTY.joinToString(" · ") { (name, licence) -> "$name: $licence" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.about_licence_downloaded), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
