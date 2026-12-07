@@ -56,4 +56,16 @@ class ArmsxPadTest {
         assertTrue(json.startsWith("{\"name\":\"Bolts\",\"values\":{"))
         assertTrue("\"pad.map.cross\":97" in json)
     }
+
+    @Test fun armsx1AnalogToggleIsHotkeyPlusY() {
+        val h = ArmsxPad.hotkeys(autoconfig, null, analogToggle = true)
+        assertEquals(100, h["pad.map.analog"])
+        assertEquals(109, h["pad.map.analog.mod"])
+        // Y is no other hotkey's button.
+        assertEquals(1, h.filterKeys { !it.endsWith(".mod") }.values.count { it == 100 })
+        assertFalse("pad.map.analog" in ArmsxPad.hotkeys(autoconfig, null))
+        val out = ArmsxPad.apply("<map>\n</map>\n", autoconfig, 110, analogToggle = true)
+        assertTrue("<int name=\"pad.map.analog\" value=\"100\" />" in out)
+        assertTrue("<int name=\"pad.map.analog.mod\" value=\"110\" />" in out)
+    }
 }

@@ -226,7 +226,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         dropPadProfile(e, pad?.first)
         return { x ->
             val base = if (e == Standalone.ARMSX2) Armsx2.applyToPrefs(x, Armsx2.recommended(tier)) else x
-            ArmsxTouch.hide(pad?.let { (profile, hotkey) -> ArmsxPad.apply(base, profile, hotkey) } ?: base)
+            ArmsxTouch.hide(pad?.let { (profile, hotkey) -> ArmsxPad.apply(base, profile, hotkey, analogToggle = e == Standalone.ARMSX1) } ?: base)
         }
     }
 
