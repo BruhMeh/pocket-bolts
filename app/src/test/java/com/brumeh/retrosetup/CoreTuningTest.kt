@@ -12,6 +12,8 @@ import org.junit.Test
 import java.io.File
 
 class CoreTuningTest {
+    private fun q(v: String) = "\"" + v + "\""
+
     private fun core(lib: String) = Catalog.systems.flatMap { it.cores(Tier.HIGH) }.first { it.lib == lib }
     private fun file(lib: String, tier: Tier) = CoreTuning.files(listOf(core(lib)), tier).entries.single()
 
@@ -61,8 +63,8 @@ class CoreTuningTest {
         for (tier in Tier.entries) {
             val (path, text) = file("flycast", tier)
             assertEquals("Flycast/Flycast.cfg", path)
-            // glcore, not gl: the plain GL driver ignores the .slangp filter.
-            assertTrue(text, "video_driver = \"glcore\"\n" in text)
+            // Plain gl: RetroArch 1.22.2 for Android has no glcore driver; the filter comes as .glslp.
+            assertTrue(text, text.contains("video_driver = " + q("gl")))
         }
         // Other cores keep the base profile's driver.
         assertFalse("video_driver" in file("mesen", Tier.HIGH).value)

@@ -49,6 +49,7 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
         val configDir = File(retroArch.configDir())
         withContext(Dispatchers.IO) {
             writeOwnPresets()
+            installGlsl()
             for ((path, preset) in ShaderPlan.files(choice, tier)) {
                 com.brumeh.retrosetup.retroarch.writeOwnFile(File(configDir, path), preset?.let(ShaderPlan::referencePreset), ShaderPlan.MARK)
             }
@@ -63,6 +64,20 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
                 "auto_shaders_enable" to "true",
             ),
         )
+    }
+
+    /**
+     * The few GLSL presets and shaders cores on the "gl" driver need (ShaderPlan.GLSL_FILES), each
+     * fetched once; a cut download never leaves a broken file in place.
+     */
+    private fun installGlsl() {
+        for (f in ShaderPlan.GLSL_FILES) {
+            val out = File(root, "shaders_glsl/$f")
+            if (out.exists()) continue
+            val part = File(out.path + ".part").apply { parentFile!!.mkdirs() }
+            Apk.download(ShaderPlan.GLSL_BASE + f, part) {}
+            if (!part.renameTo(out)) part.delete()
+        }
     }
 
     /** The presets our per-system presets point at (the Game Boy look). */
