@@ -26,6 +26,11 @@ data class DeviceProfile(
      * stick axes, so this cannot be read from Android. Null = not known yet.
      */
     val sticks: Int? = null,
+    /**
+     * AYANEO's Root Script can start Shizuku as root here (no app root, SELinux Permissive). Not on
+     * Enforcing firmwares (MT6785: Air Mini, Konkr Pocket Advance), where its starter is denied.
+     */
+    val rootScript: Boolean = false,
 )
 
 data class DeviceInfo(val model: String, val device: String, val product: String, val buildDisplay: String) {

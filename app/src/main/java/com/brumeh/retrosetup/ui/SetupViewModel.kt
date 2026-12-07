@@ -232,6 +232,18 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun installShizuku() = viewModelScope.launch { (getApplication<RetroSetupApp>()).shizukuInstaller.installLatest() }
 
+    /** Shizuku's download and install, for the Access step. */
+    val shizukuSetup get() = getApplication<RetroSetupApp>().shizukuInstaller.state
+
+    /** Only the access backends: the Access step looks again every second and a half. */
+    fun refreshAccess() {
+        viewModelScope.launch { val access = shell.refresh(); _ui.update { it.copy(access = access) } }
+    }
+
+    /** Writes the one-line starter AYANEO's Root Script runs to start Shizuku as root; its path, or null. */
+    fun saveRootStarter(): String? = getApplication<RetroSetupApp>().shizukuInstaller.starterCommand()
+        ?.let { com.brumeh.retrosetup.shell.RootStarter.saveToDownloads(getApplication(), it) }
+
     fun openShizuku() = getApplication<RetroSetupApp>().shizukuInstaller.openShizuku()
 
     fun requestShizukuPermission() = shell.shizuku.requestPermission()

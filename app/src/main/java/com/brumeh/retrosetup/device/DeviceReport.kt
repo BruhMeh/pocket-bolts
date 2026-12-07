@@ -61,4 +61,13 @@ object DeviceReport {
             .putExtra(Intent.EXTRA_TEXT, report),
         null,
     )
+
+    /** Saves the report to Download (devices with nothing to share to) and opens the share sheet. */
+    fun saveAndShare(context: Context) {
+        val report = build(context)
+        runCatching { saveToDownloads(context, report) }.onSuccess {
+            android.widget.Toast.makeText(context, context.getString(com.brumeh.retrosetup.R.string.report_saved, it), android.widget.Toast.LENGTH_LONG).show()
+        }
+        runCatching { context.startActivity(shareIntent(report)) }
+    }
 }
