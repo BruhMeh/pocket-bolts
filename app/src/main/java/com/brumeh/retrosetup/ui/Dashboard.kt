@@ -78,7 +78,7 @@ private val ICONS = mapOf(
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit, modifier: Modifier = Modifier) {
+fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit, modifier: Modifier = Modifier, dots: Set<Screen> = emptySet()) {
     val requesters = androidx.compose.runtime.remember { SECTIONS.associate { it.first to androidx.compose.ui.focus.FocusRequester() } }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     var chosen by androidx.compose.runtime.remember { mutableStateOf(false) }
@@ -123,7 +123,11 @@ fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit,
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                androidx.compose.material3.Icon(ICONS.getValue(screen), contentDescription = stringResource(label), tint = tint, modifier = Modifier.size(24.dp))
+                androidx.compose.foundation.layout.Box {
+                    androidx.compose.material3.Icon(ICONS.getValue(screen), contentDescription = stringResource(label), tint = tint, modifier = Modifier.size(24.dp))
+                    // Something newer to install there (Emulators' Updates).
+                    if (screen in dots) com.brumeh.retrosetup.emulators.NewerDot(Modifier.align(Alignment.TopEnd))
+                }
                 if (width > 120.dp) {
                     androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
                     Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
@@ -135,7 +139,7 @@ fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit,
 
 /** Portrait and vertical screens: the sections as a row of tabs on top. */
 @Composable
-fun SectionTabs(selected: Screen, onSelect: (Screen) -> Unit) {
+fun SectionTabs(selected: Screen, onSelect: (Screen) -> Unit, dots: Set<Screen> = emptySet()) {
     // When the section changes (L1/R1, or a card's Open), focus follows it, so the ring never stays
     // on the section left behind. Not on the first frame: nothing has moved yet.
     val requesters = androidx.compose.runtime.remember { SECTIONS.associate { it.first to androidx.compose.ui.focus.FocusRequester() } }
@@ -151,7 +155,7 @@ fun SectionTabs(selected: Screen, onSelect: (Screen) -> Unit) {
         SECTIONS.forEach { (screen, label) ->
             val on = screen == selected
             Text(
-                stringResource(label),
+                stringResource(label) + if (screen in dots) " •" else "",
                 style = MaterialTheme.typography.labelLarge,
                 color = if (on) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
