@@ -7,7 +7,6 @@
     <string name="step_access">Acceso al sistema</string>
     <string name="access_root">Acceso root listo</string>
     <string name="access_shizuku">Shizuku listo</string>
-    <string name="shizuku_status">Shizuku: %1$s</string>
     <string name="shizuku_not_installed">no instalado</string>
     <string name="shizuku_not_running">instalado, pero no está en ejecución</string>
     <string name="shizuku_no_permission">en ejecución, sin permiso</string>
@@ -17,40 +16,39 @@
     <string name="shizuku_grant">Permitir acceso</string>
 
     <string name="step_retroarch">RetroArch</string>
-    <string name="retroarch_missing">No instalado. Instalamos la versión stable de libretro.</string>
+    <string name="retroarch_missing">No instalado</string>
     <string name="retroarch_nightly">Nightly</string>
-    <string name="retroarch_play_store">Está instalada la versión de Play Store. No acepta cores de esta app: instala la versión de libretro junto a ella.</string>
+    <string name="retroarch_play_store">Versión de Play Store: usa la de libretro</string>
     <string name="retroarch_installed">Versión %1$s</string>
-    <string name="retroarch_no_sideload">Versión %1$s. Esta versión no acepta cores sin root: usa la versión stable.</string>
+    <string name="retroarch_no_sideload">Nightly %1$s: usa la versión stable</string>
     <string name="retroarch_install">Instalar</string>
     <string name="retroarch_installing">Instalando RetroArch. Si Google Play Protect dice \"Se bloqueó una app no segura\", toca Más detalles y luego Instalar de todos modos: solo significa que RetroArch está hecho para un Android más antiguo.</string>
 
     <string name="step_first_run">Primer inicio</string>
-    <string name="first_run_todo">RetroArch tiene que abrirse una vez para crear sus carpetas.</string>
-    <string name="first_run_done">Hecho</string>
+    <string name="first_run_todo">Se abre una vez y crea sus carpetas</string>
+    <string name="first_run_done">Carpetas creadas</string>
     <string name="first_run_action">Abrir una vez</string>
 
     <string name="step_cores">Cores</string>
-    <string name="cores_detail">%1$d recomendados para este dispositivo: %2$s</string>
+    <string name="cores_detail">%1$d elegidos para este chip</string>
     <string name="cores_install">Instalar</string>
     <string name="cores_reinstall">Instalar de nuevo</string>
 
-    <string name="step_profile">Ajustes recomendados</string>
-    <string name="profile_todo">Vulkan, escala entera, run-ahead, rebobinado y save states automáticos. Tu configuración actual se guarda como copia.</string>
-    <string name="profile_applied">Aplicado. Tu configuración anterior está guardada como copia.</string>
+    <string name="step_profile">Ajustes</string>
+    <string name="profile_todo">Vulkan, rebobinado y autoguardado</string>
+    <string name="profile_applied">Aplicado. La config anterior se guarda.</string>
     <string name="profile_apply">Aplicar</string>
     <string name="profile_restore">Restaurar mi configuración</string>
 
     <string name="open">Abrir</string>
     <string name="step_folders">Carpetas</string>
-    <string name="folders_detail">ROMs, BIOS, Saves y States en %1$s</string>
     <string name="step_controls">Controles</string>
-    <string name="controls_todo">Asigna tus botones una vez para todos los cores y define los atajos.</string>
+    <string name="controls_todo">Asigna tus botones una vez</string>
     <string name="controls_done">Asignado. Atajos definidos.</string>
     <string name="step_shaders">Filtros de pantalla</string>
-    <string name="shaders_detail">Aspecto LCD en las portátiles, CRT en las consolas, elegidos para esta pantalla.</string>
+    <string name="shaders_detail">LCD en portátiles, CRT en consolas</string>
     <string name="step_bios">BIOS</string>
-    <string name="bios_detail">Mira qué BIOS tienes y ponlas donde los cores las buscan.</string>
+    <string name="bios_detail">Busca tus BIOS y cópialas a su sitio</string>
     <string name="recommended_title">Recomendado para este dispositivo</string>
     <string name="recommended_detail">Instala RetroArch y los cores adecuados para este chip, crea las carpetas de juegos (en la tarjeta SD si hay una) y activa los ajustes, filtros de pantalla y aspecto que recomendamos. Puedes cambiar cualquier cosa después.</string>
     <string name="recommended_detail_short">Configura RetroArch, los cores, las carpetas y los ajustes recomendados de una vez.</string>
@@ -65,10 +63,10 @@
     <string name="report_detail_unknown">Este dispositivo aún no está en nuestra lista. Un informe nos dice lo que tiene para poder añadirlo.</string>
     <string name="report_share">Compartir informe</string>
     <string name="report_saved">Informe guardado en %1$s</string>
-    <string name="step_backup">Compartir o hacer copia</string>
-    <string name="backup_detail">Guarda tu configuración en un archivo o carga la de un amigo o de otro dispositivo.</string>
+    <string name="step_backup">Copia</string>
+    <string name="backup_detail">Guarda o carga tu configuración</string>
     <string name="step_looks">Aspecto</string>
-    <string name="looks_detail">Forma de la pantalla, colores de Game Boy y el tema del menú de RetroArch.</string>
+    <string name="looks_detail">Forma de pantalla, colores y menú</string>
 
     <string name="section_settings">Ajustes de RetroArch</string>
     <string name="section_controls">Perfiles de mando y atajos</string>
@@ -184,9 +182,9 @@
     <string name="folders_needs_ra">Instala RetroArch y ábrelo una vez primero.</string>
     <string name="folders_done">Hecho. RetroArch usa estas carpetas.</string>
     <string name="aspect_original">Original</string>
-    <string name="aspect_original_detail">La forma que tenía la consola, con bordes negros</string>
+    <string name="aspect_original_detail">Como en la consola</string>
     <string name="aspect_stretched">Estirado</string>
-    <string name="aspect_stretched_detail">Ocupa toda la pantalla</string>
+    <string name="aspect_stretched_detail">Llena la pantalla</string>
     <string name="palette_grey">Escala de grises</string>
     <string name="palette_dmg">Verde de Game Boy</string>
     <string name="palette_pocket">Game Boy Pocket</string>
@@ -329,7 +327,7 @@
     <string name="ui_hint_controls">Cualquier botón: probarlo    Ⓑ Atrás</string>
     <string name="ui_hint_mapping">Todos los botones están escuchando: toca Saltar, Anterior o Cancelar</string>
     <string name="ui_backup_load">Cargar</string>
-    <string name="ui_backup_load_detail">De un amigo o de otro dispositivo. Ves lo que contiene y eliges qué entra; tus archivos se conservan.</string>
+    <string name="ui_backup_load_detail">De un amigo o de otro dispositivo. Tú eliges qué entra; tus archivos se quedan.</string>
     <string name="credit_fonts">Fuentes Chakra Petch e Inter, licencia SIL Open Font: sus autores</string>
     <string name="emu_watermelon_steps">En WatermelonDS, toca Set ROM Directory y elige la carpeta de DS (%1$s). No necesita BIOS; tu mando ya funciona. En portátiles con dos pantallas, la de abajo va a la segunda pantalla.</string>
     <string name="emu_watermelon_rec_high">OpenGL, resolución 4x, controles táctiles ocultos</string>
@@ -555,4 +553,12 @@
     <string name="ob_rootsz_again">Guardar de nuevo</string>
     <string name="ob_rootsz_steps">Guardado en %1$s. En AyaSettings o Handheld Settings, ve a Dispositivo › Root Script y ejecuta \"Start Shizuku in root mode\" si aparece; si no, añade ese archivo con + y ejecútalo. Shizuku pasa a ejecutarse como root. Vuelve y permite Pocket Bolts.</string>
     <string name="setup_first">Antes: %1$s</string>
+    <string name="setup_shizuku_not_installed">Shizuku no está instalado</string>
+    <string name="setup_shizuku_not_running">Shizuku no está en marcha</string>
+    <string name="setup_shizuku_no_permission">Shizuku espera tu permiso</string>
+    <string name="folders_on_sd">En la tarjeta SD</string>
+    <string name="folders_on_internal">En la memoria interna</string>
+    <string name="ui_tool">Herramienta</string>
+    <string name="setup_done_heading">Listos</string>
+    <string name="setup_all_set">Todo listo. Juega, o vuelve para BIOS y copias.</string>
 </resources>
