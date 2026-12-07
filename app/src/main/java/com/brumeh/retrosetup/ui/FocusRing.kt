@@ -27,6 +27,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.launch
 
 /**
  * An accent ring 3 dp outside the control with a soft halo, and the control grows a little. These
@@ -110,6 +111,10 @@ fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 
     val isEnabled by androidx.compose.runtime.rememberUpdatedState(enabled)
     var focused by remember { mutableStateOf(false) }
     var lost by remember { mutableStateOf(false) }
+    // When A (or Enter) was last pressed on it: a control disabled right after is running its action.
+    var pressedAt by remember { mutableStateOf(0L) }
+    val refocusPage = LocalRefocusPage.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var height by remember { mutableStateOf(0) }
     var width by remember { mutableStateOf(0) }
     val extra = with(androidx.compose.ui.platform.LocalDensity.current) { around.toPx() }
@@ -124,10 +129,26 @@ fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 
     }
     this
         .focusRequester(requester)
+        .onPreviewKeyEvent { e ->
+            val confirm = e.key == Key.ButtonA || e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+            if (confirm && e.type == KeyEventType.KeyDown) pressedAt = android.os.SystemClock.uptimeMillis()
+            false
+        }
         .onFocusChanged { f ->
-            if (focused && !f.hasFocus && !isEnabled) lost = true
+            if (focused && !f.hasFocus && !isEnabled) {
+                // Its own action runs: focus comes back when it ends. Disabled from outside (system
+                // access lost while the page is open): nothing would hold focus, so the page takes it.
+                if (android.os.SystemClock.uptimeMillis() - pressedAt < 1_500) lost = true
+                else scope.launch { androidx.compose.runtime.withFrameNanos { }; refocusPage() }
+            }
             focused = f.hasFocus
         }
         .bringIntoViewRequester(view)
         .onSizeChanged { width = it.width; height = it.height }
 }
+
+/**
+ * Puts focus back on the page (its first enabled control) when nothing on it holds focus any more.
+ * The app provides it around each section; the default does nothing.
+ */
+val LocalRefocusPage = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }

@@ -99,7 +99,11 @@ class MainActivity : ComponentActivity() {
                             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                                 androidx.compose.foundation.layout.Row {
                                     androidx.compose.foundation.layout.Spacer(Modifier.width(64.dp))
-                                    androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.focusGroup()) { Section() }
+                                    androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.focusGroup()) {
+                                        androidx.compose.runtime.CompositionLocalProvider(
+                                            com.brumeh.retrosetup.ui.LocalRefocusPage provides { if (!pageFocused && !railOpen) runCatching { page.requestFocus() } },
+                                        ) { Section() }
+                                    }
                                 }
                                 if (railOpen) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)))
                                 com.brumeh.retrosetup.ui.SectionRail(
@@ -110,7 +114,13 @@ class MainActivity : ComponentActivity() {
                         } else {
                             androidx.compose.foundation.layout.Column {
                                 com.brumeh.retrosetup.ui.SectionTabs(screen, onSelect = ::go, dots = dots)
-                                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Section() }
+                                val page = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                                var pageFocused by androidx.compose.runtime.remember { mutableStateOf(false) }
+                                androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.focusGroup()) {
+                                    androidx.compose.runtime.CompositionLocalProvider(
+                                        com.brumeh.retrosetup.ui.LocalRefocusPage provides { if (!pageFocused) runCatching { page.requestFocus() } },
+                                    ) { Section() }
+                                }
                             }
                         }
                     }
