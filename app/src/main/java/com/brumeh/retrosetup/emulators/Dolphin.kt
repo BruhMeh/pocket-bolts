@@ -100,6 +100,11 @@ object Dolphin {
 
 /** Dolphin-style INI: `[Section]` and `Key = Value`. Keys are set in place, missing ones appended to their section. */
 object Ini {
+    /** The `key = value` pairs of [section] in [text]; empty when the section is not there. */
+    fun section(text: String, section: String): Map<String, String> =
+        text.lines().dropWhile { it.trim() != "[$section]" }.drop(1).takeWhile { !it.trimStart().startsWith("[") }
+            .filter { '=' in it }.associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
+
     fun merge(text: String, values: Map<String, Map<String, String>>): String {
         val lines = text.lines().filter { it.isNotEmpty() }.toMutableList()
         for ((section, keys) in values) {
