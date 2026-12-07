@@ -14,6 +14,21 @@ class StandaloneTest {
         assertEquals(listOf(listOf("psx"), listOf("ps2"), listOf("gc", "wii"), listOf("nds"), listOf("n3ds"), listOf("wiiu"), listOf("switch"), listOf("psp"), listOf("ps3"), listOf("xbox"), listOf("xbox360")), Standalone.groups)
     }
 
+    @Test fun installedEmulatorIsKeptUnlessTheUserChose() {
+        val duck = { e: Standalone -> e == Standalone.DUCKSTATION }
+        assertEquals("DUCKSTATION", Standalone.defaultFor("psx", Tier.HIGH, duck))
+        assertEquals(listOf(listOf("psx") to Standalone.DUCKSTATION), Standalone.kept(Tier.HIGH, { null }, duck))
+        // A saved choice wins and nothing is "kept".
+        assertEquals(emptyList<Pair<List<String>, Standalone>>(), Standalone.kept(Tier.HIGH, { s -> if (s == "psx") "ARMSX1" else null }, duck))
+        // Main pick installed too: it stays the default.
+        val both = { e: Standalone -> e == Standalone.DUCKSTATION || e == Standalone.ARMSX1 }
+        assertEquals("ARMSX1", Standalone.defaultFor("psx", Tier.HIGH, both))
+        assertEquals(emptyList<Pair<List<String>, Standalone>>(), Standalone.kept(Tier.HIGH, { null }, both))
+        // Nothing installed: the main pick; no emulator for this chip: RetroArch.
+        assertEquals("ARMSX1", Standalone.defaultFor("psx", Tier.HIGH) { false })
+        assertEquals(com.brumeh.retrosetup.emulators.RETROARCH, Standalone.defaultFor("switch", Tier.LOW) { false })
+    }
+
     @Test fun newestPpssppApkOnTheDownloadPage() {
         val page = "<a href=\"https://www.ppsspp.org/files/1_9_4/ppsspp.apk\"> <a href=\"https://www.ppsspp.org/files/1_20_4/ppsspp.apk\"> <a href=\"https://www.ppsspp.org/files/1_20/ppsspp.apk\">"
         assertEquals("https://www.ppsspp.org/files/1_20_4/ppsspp.apk", com.brumeh.retrosetup.emulators.Ppsspp.apkUrl(page))

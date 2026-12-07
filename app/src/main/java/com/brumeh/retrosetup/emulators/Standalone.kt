@@ -75,6 +75,22 @@ enum class Standalone(
         fun forSystem(system: String, tier: Tier? = null) =
             entries.filter { system in it.systems && (tier == null || tier >= it.minTier) }.sortedByDescending { tier == Tier.LOW && it.light }
 
+        /**
+         * The emulator [system] uses when the user chose none: the first installed one in order (an
+         * installed emulator is the user's own pick), else the main pick, else RetroArch.
+         */
+        fun defaultFor(system: String, tier: Tier, installed: (Standalone) -> Boolean): String {
+            val list = forSystem(system, tier)
+            return (list.firstOrNull(installed) ?: list.firstOrNull())?.name ?: RETROARCH
+        }
+
+        /** Per group with no saved choice ([saved] by system), the installed emulator kept instead of the main pick. */
+        fun kept(tier: Tier, saved: (String) -> String?, installed: (Standalone) -> Boolean): List<Pair<List<String>, Standalone>> =
+            groupsFor(tier).mapNotNull { g ->
+                val list = forSystem(g.first(), tier)
+                list.firstOrNull(installed)?.takeIf { saved(g.first()) == null && it != list.first() }?.let { g to it }
+            }
+
         /** [groups] that have an emulator for this chip tier. */
         fun groupsFor(tier: Tier) = groups.filter { forSystem(it.first(), tier).isNotEmpty() }
 

@@ -53,6 +53,7 @@ data class SetupUi(
 class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private val shell = (app as RetroSetupApp).shell
     private val retroArch = (app as RetroSetupApp).retroArch
+    private val emulators = com.brumeh.retrosetup.emulators.EmulatorSetup(app, shell, retroArch)
     private val prefs = app.getSharedPreferences("setup", 0)
 
     val tier = DeviceTier.current()
@@ -220,7 +221,13 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                 val aspect = runCatching { com.brumeh.retrosetup.looks.Aspect.valueOf(prefs.getString("aspect", "ORIGINAL")!!).label }.getOrDefault(R.string.aspect_original)
                 str(R.string.picks_menu, menu, str(aspect).lowercase())
             },
+            // Emulators a system keeps as its default because they were already installed.
+            com.brumeh.retrosetup.emulators.Standalone.kept(tier, { s -> prefs.getString("preferred_$s", null) }) { e -> emulators.version(e) != null }
+                .takeIf { it.isNotEmpty() }
+                ?.joinToString(", ") { (g, e) -> str(R.string.picks_kept_item, e.label, g.joinToString(" / ") { id -> Catalog.systems.firstOrNull { it.id == id }?.name ?: com.brumeh.retrosetup.emulators.Standalone.SYSTEM_NAMES[id] ?: id }) }
+                ?.let { str(R.string.picks_kept, it) },
         )
+
 
     private fun str(id: Int, vararg args: Any): String = getApplication<RetroSetupApp>().getString(id, *args)
 
