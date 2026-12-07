@@ -126,7 +126,7 @@ class Picks(
      */
     fun curation(): Map<String, String> = systems().associateWith { s ->
         val core = Catalog.systems.firstOrNull { it.id == s }?.let(::ourCore)
-        listOf(ourEmulator(s), core?.lib.orEmpty(), core?.let { com.brumeh.retrosetup.retroarch.CoreTuning.tuning(it.lib, power).toString() }.orEmpty()).joinToString("|")
+        listOf(ourEmulator(s), core?.lib.orEmpty(), core?.let { com.brumeh.retrosetup.retroarch.CoreTuning.tuning(it.lib, power).toString() + com.brumeh.retrosetup.retroarch.CoreTuning.coreKeys[it.lib].orEmpty() }.orEmpty()).joinToString("|")
     }
 
     companion object {

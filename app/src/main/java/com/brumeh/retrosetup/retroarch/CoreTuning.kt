@@ -68,6 +68,16 @@ object CoreTuning {
 
     /** Override files for [cores], path under RetroArch's config folder (`<core>/<core>.cfg`) to text. */
     fun files(cores: List<Core>, tier: Tier): Map<String, String> = cores.associate { c ->
-        "${c.configDir}/${c.configDir}.cfg" to (listOf(RetroArch.OWN_MARK) + keys(tuning(c.lib, tier)).map { (k, v) -> "$k = \"$v\"" }).joinToString("\n", postfix = "\n")
+        val all = keys(tuning(c.lib, tier)) + coreKeys[c.lib].orEmpty()
+        "${c.configDir}/${c.configDir}.cfg" to (listOf(RetroArch.OWN_MARK) + all.map { (k, v) -> "$k = \"$v\"" }).joinToString("\n", postfix = "\n")
     }
+
+    /**
+     * Settings one core needs whatever the tier. Flycast under the base profile's Vulkan driver ran
+     * at 1.6 fps on an Adreno 650 (MICRO 2) and at 60 with GL; GL is set on every device, as a core
+     * override cannot tell GPUs apart and GL held 60 with no slow frames.
+     */
+    val coreKeys: Map<String, Map<String, String>> = mapOf(
+        "flycast" to mapOf("video_driver" to "gl"),
+    )
 }
