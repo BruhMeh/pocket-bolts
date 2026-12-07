@@ -14,11 +14,11 @@ val keystoreProps = rootProject.file("keystore.properties").takeIf { it.exists()
 }
 
 android {
-    namespace = "com.brumeh.retrosetup"
+    namespace = "com.brumeh.pocketbolts"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.brumeh.retrosetup"
+        applicationId = "com.brumeh.pocketbolts"
         // Android 11: the Pocket Air Mini, the oldest handheld of the family.
         minSdk = 30
         targetSdk = 35
@@ -93,4 +93,4 @@ dependencies {
     testImplementation(libs.junit)
 }
 
-base.archivesName = "RetroSetup-${android.defaultConfig.versionName}"
+base.archivesName = "PocketBolts-${android.defaultConfig.versionName}"

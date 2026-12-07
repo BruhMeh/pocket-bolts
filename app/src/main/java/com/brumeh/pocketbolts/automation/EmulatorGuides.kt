@@ -1,0 +1,336 @@
+package com.brumeh.pocketbolts.automation
+
+import android.content.Context
+import android.content.Intent
+import kotlinx.coroutines.delay
+
+/** One line per guide decision in logcat (tag BoltsGuide), to see where a run went. */
+internal fun trace(msg: String) { android.util.Log.d("BoltsGuide", msg) }
+
+/** Opens [pkg] from its launcher entry. */
+internal fun launch(context: Context, pkg: String) {
+    val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: throw GuidedSetupStopped("$pkg is not installed")
+    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+/**
+ * Dolphin's first open: its usage statistics question answered No (Bolts never opts the user in),
+ * then each game folder added with "Add Games" (button_add_directory) through the system picker,
+ * closing the notice an empty folder brings up.
+ * Read by view ids, so the device language does not matter.
+ */
+class DolphinGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(folders: List<String>) {
+        launch(context, PKG)
+        screen.wait(20_000) { screen.findId(ADD) ?: screen.findId("alertTitle") } ?: throw GuidedSetupStopped("Dolphin did not open")
+        // The question comes a moment after the library shows: give it time.
+        delay(2_500)
+        for (folder in folders) {
+            onStep("games")
+            val add = screen.wait(10_000) { closeDialog() ?: screen.findId(ADD) } ?: throw GuidedSetupStopped("no 'Add Games' in Dolphin")
+            screen.click(add)
+            picker.pick(folder)
+            // Dolphin scans the folder it was given before it shows the button again.
+            delay(1_500)
+        }
+        // An empty last folder leaves its notice up: close it too.
+        screen.wait(5_000) { closeDialog() ?: screen.findId(ADD) }
+    }
+
+    /**
+     * A dialog over the library, when it is up: the usage statistics question (Yes/No) answered
+     * No, and a notice with only OK closed, such as "No compatible files were found" after an
+     * empty games folder (the folder is added all the same). Null so a wait goes on.
+     */
+    private fun closeDialog(): android.view.accessibility.AccessibilityNodeInfo? {
+        (screen.findId("button2") ?: screen.findId("button1"))?.let(screen::click)
+        return null
+    }
+
+    private companion object {
+        const val PKG = "org.dolphinemu.dolphinemu"
+        const val ADD = "button_add_directory"
+    }
+}
+
+/**
+ * Azahar's setup wizard: Get started, the permissions page passed (Bolts grants file and
+ * notification access beforehand, so no warning asks to skip them), then the data folders page:
+ * the user folder (required) and the games folder through the system picker, then on to the end.
+ * Its buttons are named after their strings ("<pkg>:string/games"), so the language does not matter.
+ */
+class AzaharGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    /**
+     * The wizard, then Auto-Map Controller (Options, Settings, Gamepad): its dialog waits for the
+     * button in the east position, which tells it the layout; [pressEast] sends that key (Xbox
+     * layout: BUTTON_B). An injected key has no device, so Azahar takes the D-pad as a hat, as on
+     * AYANEO pads.
+     */
+    suspend fun run(user: String, games: String?, pressEast: (suspend () -> Unit)?) {
+        wizard(user, games)
+        if (pressEast != null) autoMap(pressEast)
+    }
+
+    private suspend fun autoMap(pressEast: suspend () -> Unit) {
+        onStep("controls")
+        val tx = AppTexts.resources(context, PKG, listOf("grid_menu_core_settings", "preferences_controls", "controller_auto_map"))
+        screen.wait(10_000) { screen.findId("homeSettingsFragment") }?.let(screen::click) ?: throw GuidedSetupStopped("no Options in Azahar")
+        for ((key, en) in listOf("grid_menu_core_settings" to "Settings", "preferences_controls" to "Gamepad", "controller_auto_map" to "Auto-Map Controller")) {
+            val item = screen.wait(8_000) { screen.find(tx.t(key, en)) } ?: throw GuidedSetupStopped("no '${tx.t(key, en)}' in Azahar")
+            screen.click(item)
+            delay(900)
+        }
+        screen.wait(8_000) { screen.findId("image_face_buttons") } ?: throw GuidedSetupStopped("Azahar's Auto-Map did not open")
+        pressEast()
+        screen.wait(8_000) { if (screen.findId("image_face_buttons") != null) null else Unit } ?: throw GuidedSetupStopped("Azahar's Auto-Map took no button")
+    }
+
+    private suspend fun wizard(user: String, games: String?) {
+        launch(context, PKG)
+        screen.wait(20_000) { screen.findId("get_started") ?: screen.findId("button_next") } ?: throw GuidedSetupStopped("Azahar's setup did not show (already set up?)")
+        var userDone = false
+        var gamesDone = games == null
+        var idle = 0
+        repeat(30) {
+            delay(900)
+            when {
+                screen.findId("get_started") != null -> screen.findId("get_started")?.let(screen::click)
+                !userDone && screen.findId("select_citra_user_folder") != null -> {
+                    onStep("data")
+                    screen.click(screen.findId("select_citra_user_folder")!!)
+                    picker.pick(user)
+                    userDone = true
+                }
+                !gamesDone && screen.findId("games") != null && screen.findId("select_citra_user_folder") != null -> {
+                    onStep("games")
+                    screen.click(screen.findId("games")!!)
+                    picker.pick(games!!)
+                    gamesDone = true
+                }
+                // A warning about something it could not get (a permission): go on without it.
+                screen.findId("alertTitle") != null -> screen.findId("button1")?.let(screen::click)
+                screen.findId("button_next") != null -> screen.findId("button_next")?.let(screen::click)
+                // The last page ("Done") has Continue instead of Next.
+                screen.findId("text_continue") != null -> screen.findId("text_continue")?.let(screen::click)
+                screen.findId("setup_root") == null -> if (++idle >= 4) return else return@repeat
+            }
+            idle = 0
+        }
+        throw GuidedSetupStopped("Azahar's setup did not finish")
+    }
+
+    private companion object {
+        const val PKG = "org.azahar_emu.azahar"
+    }
+}
+
+/**
+ * Cemu's games folder: ⋮ (its only Button on the library screen), Settings, General settings,
+ * Add game path, + (the last Button on Game paths), then the system picker. Cemu writes the path when it leaves the screen. Its menu
+ * texts are English in its code (no translations), so they are matched as they are.
+ */
+class CemuGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(games: String) {
+        launch(context, "info.cemu.cemu")
+        screen.wait(20_000) { screen.find("Search games") } ?: throw GuidedSetupStopped("Cemu did not open")
+        onStep("games")
+        screen.findClass("android.widget.Button")?.let(screen::click) ?: throw GuidedSetupStopped("no menu in Cemu")
+        for (item in listOf("Settings", "General settings", "Add game path")) {
+            val node = screen.wait(8_000) { screen.find(item) } ?: throw GuidedSetupStopped("no '$item' in Cemu")
+            screen.click(node)
+            delay(900)
+        }
+        screen.wait(8_000) { screen.find("Game paths") } ?: throw GuidedSetupStopped("no 'Game paths' in Cemu")
+        screen.findClass("android.widget.Button", last = true)?.let(screen::click) ?: throw GuidedSetupStopped("no + in Cemu")
+        picker.pick(games)
+        delay(1_000)
+    }
+}
+
+/**
+ * Eden's setup wizard (same family as Azahar's): notification access granted beforehand, then on its
+ * data page the keys file, the firmware zip and the games folder through the system picker, each
+ * result dialog closed, then on to the end. Buttons by their string names, so any language.
+ */
+class EdenGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(keys: String, firmware: String?, games: String?) {
+        launch(context, "dev.eden.eden_emulator")
+        screen.wait(20_000) { screen.findId("get_started") ?: screen.findId("button_next") } ?: throw GuidedSetupStopped("Eden's setup did not show (already set up?)")
+        var keysDone = false
+        var firmwareDone = firmware == null
+        var gamesDone = games == null
+        var idle = 0
+        repeat(40) {
+            delay(900)
+            trace("eden: keys=${screen.findId("keys") != null} next=${screen.findId("button_next") != null} alert=${screen.findId("alertTitle") != null} msg=${screen.findId("message") != null} setup=${screen.findId("setup_root") != null} start=${screen.findId("get_started") != null} on=${screen.packages()}")
+            when {
+                // A result ("keys installed", "firmware installed") or a warning: acknowledge it.
+                screen.findId("alertTitle") != null || screen.findId("message") != null -> screen.findId("button1")?.let(screen::click)
+                screen.findId("get_started") != null -> screen.findId("get_started")?.let(screen::click)
+                !keysDone && screen.findId("keys") != null -> {
+                    onStep("bios")
+                    screen.click(screen.findId("keys")!!)
+                    picker.open(keys)
+                    keysDone = true
+                }
+                !firmwareDone && screen.findId("firmware") != null -> {
+                    onStep("firmware")
+                    screen.click(screen.findId("firmware")!!)
+                    picker.open(firmware!!)
+                    // Unpacking the firmware takes a while; its result dialog (with OK) ends it.
+                    screen.wait(5 * 60_000L) { screen.findId("button1") }
+                    firmwareDone = true
+                }
+                !gamesDone && screen.findId("games") != null -> {
+                    onStep("games")
+                    screen.click(screen.findId("games")!!)
+                    picker.pick(games!!)
+                    gamesDone = true
+                }
+                screen.findId("button_next") != null -> screen.findId("button_next")?.let(screen::click)
+                screen.findId("text_continue") != null -> screen.findId("text_continue")?.let(screen::click)
+                screen.findId("setup_root") == null -> if (++idle >= 4) return else return@repeat
+            }
+            idle = 0
+        }
+        throw GuidedSetupStopped("Eden's setup did not finish")
+    }
+}
+
+/**
+ * WatermelonDS (melonDS): "Set ROM directory" (buttonAction) on its empty library, then the picker.
+ * With [writeMirror] (no root) its settings come in through its settings mirror: Bolts writes
+ * melonDualDS.opts into the ROM folder, then Settings, System, "Save internal config as a file"
+ * finds it and asks to restore it: Restore. Texts from its own resources.
+ */
+class WatermelonGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(games: String, writeMirror: (suspend () -> Unit)?) {
+        launch(context, PKG)
+        val set = screen.wait(20_000) { screen.findId("buttonAction") } ?: throw GuidedSetupStopped("WatermelonDS has its ROM folder already (or did not open)")
+        onStep("games")
+        screen.click(set)
+        picker.pick(games)
+        delay(1_000)
+        if (writeMirror != null) restoreMirror(writeMirror)
+    }
+
+    private suspend fun restoreMirror(writeMirror: suspend () -> Unit) {
+        onStep("finish")
+        writeMirror()
+        val tx = AppTexts.resources(context, PKG, listOf("settings", "category_system", "save_internal_config_as_file", "abc_action_menu_overflow_description"))
+        // Settings sits in the toolbar, or under its overflow menu.
+        val settings = screen.wait(10_000) {
+            screen.findId("action_settings") ?: screen.find(tx.t("settings", "Settings")) ?: run {
+                screen.find(tx.t("abc_action_menu_overflow_description", "More options"))?.let(screen::click)
+                null
+            }
+        } ?: throw GuidedSetupStopped("no Settings in WatermelonDS")
+        screen.click(settings)
+        val system = screen.wait(8_000) { screen.find(tx.t("category_system", "System")) } ?: throw GuidedSetupStopped("no System in WatermelonDS")
+        screen.click(system)
+        val mirror = screen.wait(8_000) { screen.find(tx.t("save_internal_config_as_file", "Save internal config as a file")) }
+            ?: screen.findScrolling(tx.t("save_internal_config_as_file", "Save internal config as a file"), tries = 10)
+            ?: throw GuidedSetupStopped("no 'Save internal config as a file' in WatermelonDS")
+        screen.click(mirror)
+        // "Previous settings detected": Restore (the positive button).
+        val restore = screen.wait(8_000) { screen.findId("button1") } ?: throw GuidedSetupStopped("WatermelonDS did not offer the settings")
+        screen.click(restore)
+        delay(1_000)
+    }
+
+    private companion object {
+        const val PKG = "me.magnum.melondualds"
+    }
+}
+
+/** SeedlessDS: "Add folder" in its library bar, then the system picker. English-only texts. */
+class SeedlessGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(games: String) {
+        launch(context, "com.seedlessds.app")
+        val add = screen.wait(20_000) { screen.find("Add folder") } ?: throw GuidedSetupStopped("no 'Add folder' in SeedlessDS")
+        onStep("games")
+        screen.click(add)
+        picker.pick(games)
+        delay(1_000)
+    }
+}
+
+/** hakuX's welcome: Choose Games Folder (system picker), then Finish. English-only texts. */
+class HakuxGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(games: String) {
+        launch(context, "com.rfandango.haku_x")
+        val choose = screen.wait(20_000) { screen.find("Choose Games Folder") } ?: throw GuidedSetupStopped("hakuX's welcome did not show (already set up?)")
+        onStep("games")
+        screen.click(choose)
+        picker.pick(games)
+        screen.wait(8_000) { screen.find("Finish") }?.let(screen::click) ?: throw GuidedSetupStopped("no 'Finish' in hakuX")
+        delay(1_000)
+    }
+}
+
+/**
+ * XenDroid (all-files access granted by Bolts): its update notice closed, Set game folder, then
+ * its own browser, which opens where it was last: on its volume list (no "Up") the volume's row,
+ * else up or down folder by folder by the path it shows, then Use this folder. English-only texts.
+ */
+class XenDroidGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    suspend fun run(games: String) {
+        launch(context, "xendroid.compose")
+        val set = screen.wait(20_000) {
+            screen.find("No updates available")?.let { screen.click("OK"); null } ?: screen.find("Set game folder")
+        } ?: throw GuidedSetupStopped("XenDroid has a game folder already (or did not open)")
+        onStep("games")
+        screen.click(set)
+        val volume = java.io.File(games).let { f -> generateSequence(f) { it.parentFile }.firstOrNull { it.parent == "/storage" || it.path == INTERNAL } }
+            ?: throw GuidedSetupStopped("no volume for $games")
+        // Its volume list, or a folder (with Up).
+        screen.wait(10_000) { screen.find(volume.path) ?: screen.find("Up") } ?: throw GuidedSetupStopped("XenDroid's browser did not open")
+        repeat(40) {
+            // Its online update check can answer late, over the browser.
+            if (screen.find("No updates available") != null) {
+                screen.click("OK")
+                delay(800)
+                return@repeat
+            }
+            val here = if (screen.find("Up") == null) null else screen.findWhere { it.startsWith("/storage") }?.text?.toString()
+            trace("xendroid: at $here")
+            when {
+                // On the volume list only the row's Open button takes a click; neither the list nor
+                // Up on screen means it is between two folders: look again.
+                here == null -> screen.find(volume.path)?.let { row ->
+                    screen.click(screen.findInRow(row, "Open") ?: throw GuidedSetupStopped("no 'Open' in XenDroid"))
+                }
+                here == games -> {
+                    if (!screen.click("Use this folder")) throw GuidedSetupStopped("no 'Use this folder' in XenDroid")
+                    delay(1_500)
+                    return
+                }
+                games.startsWith("$here/") -> {
+                    val next = games.removePrefix("$here/").substringBefore('/')
+                    screen.click(screen.findScrolling(next, tries = 40) ?: throw GuidedSetupStopped("no folder '$next' in XenDroid"))
+                }
+                else -> screen.click(screen.find("Up")!!)
+            }
+            delay(1_200)
+        }
+        throw GuidedSetupStopped("could not reach $games in XenDroid")
+    }
+
+    private companion object {
+        const val INTERNAL = "/storage/emulated/0"
+    }
+}
