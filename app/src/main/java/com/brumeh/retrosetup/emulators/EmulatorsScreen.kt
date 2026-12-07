@@ -69,9 +69,11 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
         }
     }
 
+    // Short pages (DMG, VERT): the intro goes under the systems, so the first card starts at the top.
+    val shortPage = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 520
     ScreenFrame(
         stringResource(R.string.nav_emulators),
-        stringResource(R.string.emu_intro),
+        stringResource(R.string.emu_intro).takeUnless { shortPage },
         stringResource(R.string.hint_bar),
         side = {
             // D-pad Left from the emulators lands back on the open system.
@@ -86,12 +88,14 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
                     ChoiceTile(i == open, { open = i; jump = true }, Modifier.focusRequester(tiles[i])) {
                         Text(title(g), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
+                            // The version is on the card; here it only cut the line.
                             if (pick == null) "RetroArch"
-                            else pick.label + " · " + (ui.versions[pick] ?: stringResource(R.string.emu_not_installed_short)),
+                            else pick.label + (if (ui.versions[pick] == null) " · " + stringResource(R.string.emu_not_installed_short) else ""),
                             style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
+                if (shortPage) Text(stringResource(R.string.emu_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         // The systems beside the cards on near-square pages too (DMG, VERT): stacked, the cards
@@ -110,13 +114,19 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
                 Text(stringResource(R.string.emu_for_games, title(systems)), style = MaterialTheme.typography.titleSmall)
                 // RetroArch only for systems it runs. One choice: equal widths, two or three a row.
                 val retroArch = if (Catalog.systems.any { it.id == system }) listOf(RETROARCH to "RetroArch") else emptyList()
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap),
-                    verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap),
-                    maxItemsInEachRow = 3,
-                ) {
-                    (emulators.map { it.name to it.label } + retroArch).forEach { (id, label) ->
-                        AppChip(ui.preferred[system] == id, { systems.forEach { vm.setPreferred(it, id) } }, label, Modifier.weight(1f))
+                val choices = emulators.map { it.name to it.label } + retroArch
+                val gap = com.brumeh.retrosetup.ui.theme.Dimens.gap
+                // As many a row as get 120 dp each (a narrow pane cut "DuckSta…").
+                androidx.compose.foundation.layout.BoxWithConstraints {
+                    val perRow = ((maxWidth + gap) / (120.dp + gap)).toInt().coerceIn(1, 3)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                        verticalArrangement = Arrangement.spacedBy(gap),
+                        maxItemsInEachRow = perRow,
+                    ) {
+                        choices.forEach { (id, label) ->
+                            AppChip(ui.preferred[system] == id, { systems.forEach { vm.setPreferred(it, id) } }, label, Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -144,10 +154,12 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
             )
             // Equal widths, two a row; the primary action first, an odd last one takes the row.
             val firstMod = first?.let { Modifier.focusRequester(it) } ?: Modifier
+            // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
+            androidx.compose.foundation.layout.BoxWithConstraints {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap),
                 verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap),
-                maxItemsInEachRow = 2,
+                maxItemsInEachRow = if (maxWidth < 320.dp) 1 else 2,
             ) {
                 when (val src = e.source) {
                     is Source.GitHub, is Source.Feed ->
@@ -160,6 +172,7 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
                 }
                 if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
                 if (version != null) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
+            }
             }
             // A row of its own: its label is the longest and wrapped in a half-width cell.
             if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.fillMaxWidth(), enabled = idle)
