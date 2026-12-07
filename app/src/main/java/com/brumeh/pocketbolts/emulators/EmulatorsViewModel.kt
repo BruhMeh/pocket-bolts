@@ -6,7 +6,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.pocketbolts.R
-import com.brumeh.pocketbolts.RetroSetupApp
+import com.brumeh.pocketbolts.PocketBoltsApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,8 +68,8 @@ data class Ps3Fw(
 const val RETROARCH = "RETROARCH"
 
 class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
-    private val retroSetup = app as RetroSetupApp
-    private val setup = EmulatorSetup(app, retroSetup.shell, retroSetup.retroArch)
+    private val bolts = app as PocketBoltsApp
+    private val setup = EmulatorSetup(app, bolts.shell, bolts.retroArch)
     private val prefs = app.getSharedPreferences("setup", 0)
     /** Last versions the sources gave (v_<id>, p_<id> = published ms) and when they were asked. */
     private val cache = app.getSharedPreferences("updates", 0)
@@ -87,7 +87,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         // Root shows up after the first access check: what can be configured follows it.
-        viewModelScope.launch { retroSetup.shell.status.collect { refresh() } }
+        viewModelScope.launch { bolts.shell.status.collect { refresh() } }
         checkUpdates(DAY_MS)
     }
 
@@ -102,7 +102,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             preferred = Standalone.systems.associateWith(picks::emulator),
             kept = Standalone.kept(tier, saved, installed).map { k -> k.second }.toSet(),
             configurable = Standalone.entries.filter(setup::canConfigure).toSet(),
-            hasShell = retroSetup.shell.status.value.hasShell,
+            hasShell = bolts.shell.status.value.hasShell,
             biosDir = prefs.getString("bios", null),
             romsDir = prefs.getString("roms", null),
             updates = updateRows(versions),
@@ -116,7 +116,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             val latest = cache.getString("v_$id", null)?.let { Latest(it, cache.getLong("p_$id", 0).takeIf { p -> p > 0 }) }
             return UpdateRow(app, label, installed, latest?.version, latest != null && Updates.newer(installed, latest, installedAt), store = false)
         }
-        val ra = retroSetup.retroArch.state()
+        val ra = bolts.retroArch.state()
         val raRow = when {
             ra.version != null -> row(null, "RetroArch", ra.version, 0)
             ra.playStoreBuild -> UpdateRow(null, "RetroArch", "", null, newer = false, store = true)
@@ -149,7 +149,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     /** Asks [app]'s source (null: RetroArch) for its newest version and caches it; a failure comes back. */
     private suspend fun checkLatest(app: Standalone?) = com.brumeh.pocketbolts.attempt(getApplication(), "Updates") {
         val latest = withContext(Dispatchers.IO) {
-            if (app == null) retroSetup.retroArch.latestVersion()?.let { Latest(it, null) } else setup.latest(app)
+            if (app == null) bolts.retroArch.latestVersion()?.let { Latest(it, null) } else setup.latest(app)
         }
         if (latest != null) cache.edit().putString("v_${app?.name ?: RETROARCH}", latest.version).putLong("p_${app?.name ?: RETROARCH}", latest.published ?: 0).apply()
     }
@@ -166,7 +166,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(busy = str(R.string.upd_running, i + 1, rows.size, r.label), progress = null) }
             val onProgress = { p: Float? -> _ui.update { it.copy(progress = p) } }
             val f = com.brumeh.pocketbolts.attempt(getApplication(), "Updates") {
-                if (r.app == null) retroSetup.retroArch.installStable(onProgress = onProgress) else setup.install(r.app, onProgress)
+                if (r.app == null) bolts.retroArch.installStable(onProgress = onProgress) else setup.install(r.app, onProgress)
             }
             if (f == null) done += r.id else failed[r.id] = f
             refresh()
@@ -209,7 +209,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         checkPs3().join()
     }
 
-    private suspend fun fetchPs3() = Ps3Firmware.fetch(getApplication(), retroSetup.shell) { p -> _ui.update { it.copy(progress = p) } }
+    private suspend fun fetchPs3() = Ps3Firmware.fetch(getApplication(), bolts.shell) { p -> _ui.update { it.copy(progress = p) } }
 
     fun install(e: Standalone) = run(str(R.string.emu_installing, e.label)) {
         setup.install(e) { p -> _ui.update { it.copy(progress = p) } }
@@ -253,7 +253,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun guidedSetup(e: Standalone) = run(str(R.string.emu_guided_running, e.label)) {
         val app = getApplication<Application>()
-        val shell = retroSetup.shell
+        val shell = bolts.shell
         val u = _ui.value
         val biosDir = u.biosDir ?: throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders))
         val games = (u.romsDir ?: throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders))) + "/" + e.systems.first()

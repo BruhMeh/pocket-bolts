@@ -30,7 +30,7 @@ import com.brumeh.pocketbolts.controls.ControlsViewModel
 import com.brumeh.pocketbolts.folders.FoldersScreen
 import com.brumeh.pocketbolts.ui.SetupScreen
 import com.brumeh.pocketbolts.ui.SetupViewModel
-import com.brumeh.pocketbolts.ui.theme.RetroSetupTheme
+import com.brumeh.pocketbolts.ui.theme.PocketBoltsTheme
 
 enum class Screen { SETUP, EMULATORS, FOLDERS, CONTROLS, SHADERS, BIOS, ACHIEVEMENTS, LOOKS, BACKUP, ABOUT }
 
@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
         hideBars()
         onboarding = !com.brumeh.pocketbolts.ui.onboardingDone(this)
         setContent {
-            RetroSetupTheme {
+            PocketBoltsTheme {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
                     if (onboarding) {
                         com.brumeh.pocketbolts.ui.OnboardingScreen(

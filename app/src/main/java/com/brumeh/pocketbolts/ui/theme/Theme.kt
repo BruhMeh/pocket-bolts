@@ -103,7 +103,7 @@ private val AppShapes = Shapes(
 /** Always dark: handheld screens, often played at night. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RetroSetupTheme(content: @Composable () -> Unit) {
+fun PocketBoltsTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = DarkColors, typography = AppTypography, shapes = AppShapes) {
         CompositionLocalProvider(LocalRippleConfiguration provides DpadRipple, content = content)
     }

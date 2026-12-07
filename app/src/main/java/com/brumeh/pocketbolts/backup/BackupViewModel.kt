@@ -5,7 +5,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.brumeh.pocketbolts.RetroSetupApp
+import com.brumeh.pocketbolts.PocketBoltsApp
 import com.brumeh.pocketbolts.shaders.ShaderInstaller
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +34,7 @@ data class BackupUi(
 )
 
 class BackupViewModel(app: Application) : AndroidViewModel(app) {
-    private val retroArch = (app as RetroSetupApp).retroArch
+    private val retroArch = (app as PocketBoltsApp).retroArch
     private val files = BackupFiles(app, retroArch, ShaderInstaller(app, retroArch))
     private val resolver = app.contentResolver
     /** The opened file, copied here: a zip needs random access. */

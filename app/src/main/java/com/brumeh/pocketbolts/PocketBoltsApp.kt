@@ -6,7 +6,7 @@ import com.brumeh.pocketbolts.shell.ShellManager
 import com.brumeh.pocketbolts.shell.ShizukuInstaller
 
 /** Manual DI: one instance of each service for the whole app. */
-class RetroSetupApp : Application() {
+class PocketBoltsApp : Application() {
     lateinit var shell: ShellManager
         private set
     lateinit var shizukuInstaller: ShizukuInstaller
