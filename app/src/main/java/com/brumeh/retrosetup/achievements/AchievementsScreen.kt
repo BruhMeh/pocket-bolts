@@ -68,8 +68,10 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     SignInForm(login?.user.orEmpty(), enabled = ui.busy == null, onSignIn = vm::signIn)
                 } else {
                     Text(stringResource(R.string.ach_signed_in, login.user, login.score, login.softcore), style = MaterialTheme.typography.titleMedium)
+                    val blocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL)
+                    blocked?.let { Text(it, color = WarnColor) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppButton(stringResource(R.string.ach_apply_again), vm::applyAgain, enabled = ui.busy == null)
+                        AppButton(stringResource(R.string.ach_apply_again), vm::applyAgain, enabled = ui.busy == null && blocked == null)
                         AppButton(stringResource(R.string.ach_sign_out), vm::signOut, enabled = ui.busy == null)
                     }
                 }
@@ -90,7 +92,11 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     Text(stringResource(R.string.ach_proxy_title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.ach_proxy_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (ui.proxyInstalled) AppButton(stringResource(R.string.ach_proxy_open), vm::openProxy)
-                    else AppButton(stringResource(R.string.ach_proxy_install), vm::installProxy, enabled = ui.busy == null)
+                    else {
+                        val blocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL)
+                        blocked?.let { Text(it, color = WarnColor) }
+                        AppButton(stringResource(R.string.ach_proxy_install), vm::installProxy, enabled = ui.busy == null && blocked == null)
+                    }
                 }
             }
             myGamesItems(vm, ui)
@@ -110,8 +116,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myGamesItems(vm: Achi
                 AppButton(stringResource(R.string.ach_save_key), { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, primary = true)
             } else {
                 Text(stringResource(R.string.ach_scan_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val blocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.FILES) ?: stringResource(R.string.ach_no_roms).takeIf { !ui.hasRoms }
+                blocked?.let { Text(it, color = WarnColor) }
                 if (ui.inGames) Busy(ui.busy, null, ui.error)
-                AppButton(stringResource(R.string.ach_refresh_games), vm::findGames, enabled = ui.busy == null)
+                AppButton(stringResource(R.string.ach_refresh_games), vm::findGames, enabled = ui.busy == null && blocked == null)
                 ui.scan?.let { (i, n) -> Text(stringResource(R.string.ach_reading_games, i, n)) }
                 ui.myGames?.let { if (it.isEmpty()) Text(stringResource(R.string.ach_no_games)) }
             }

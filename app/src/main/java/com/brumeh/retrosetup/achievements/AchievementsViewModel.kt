@@ -44,6 +44,8 @@ data class AchievementsUi(
     val open: MyGame? = null,
     val achievements: List<RaAchievement>? = null,
     val proxyInstalled: Boolean = false,
+    /** The game folders are set (Folders): looking for games needs them. */
+    val hasRoms: Boolean = false,
 )
 
 /**
@@ -65,7 +67,7 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Lists the apps and, when signed in, checks the token is still good. */
     fun refresh() {
-        _ui.update { it.copy(proxyInstalled = has(PROXY)) }
+        _ui.update { it.copy(proxyInstalled = has(PROXY), hasRoms = getApplication<Application>().getSharedPreferences("setup", 0).getString("roms", null) != null) }
         viewModelScope.launch { val t = targets(); _ui.update { it.copy(targets = t) } }
         val login = _ui.value.login ?: return
         if (store.webKey != null && _ui.value.myGames == null) findGames()

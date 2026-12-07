@@ -35,6 +35,8 @@ object DeviceReport {
         appendLine("== retroarch ==")
         val ra = (context.applicationContext as com.brumeh.retrosetup.RetroSetupApp).retroArch.state()
         appendLine("version=${ra.version ?: "none"} play_store=${ra.playStoreBuild} sideload=${ra.canSideload}")
+        appendLine("== last error ==")
+        appendLine(com.brumeh.retrosetup.Failure.last(context) ?: "none")
         appendLine("== end ==")
     }
 

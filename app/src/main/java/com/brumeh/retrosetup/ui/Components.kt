@@ -31,6 +31,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -210,4 +217,40 @@ fun AppMark(size: Dp = 72.dp) {
 @Composable
 fun HintBar(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+}
+
+/** What an action needs at the moment it runs. FILES: all-files access, or a shell to grant it. */
+enum class Need { SHELL, FILES, RETROARCH }
+
+/**
+ * Why an action that needs [needs] cannot run now, or null: the first missing one in the order
+ * system access, then RetroArch opened once. Rechecked when the screen resumes and when the shell
+ * comes or goes, so the action re-enables by itself. Show it in amber above the disabled action.
+ */
+@Composable
+fun missing(vararg needs: Need): String? {
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.retrosetup.RetroSetupApp
+    val status by app.shell.status.collectAsStateWithLifecycle()
+    val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
+    val resumed = lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    val wantsRa = Need.RETROARCH in needs
+    var raOpened by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(status.hasShell, resumed) {
+        if (!wantsRa || !resumed) return@LaunchedEffect
+        // Only a shell can see RetroArch's config; unknown is not a reason to block.
+        raOpened = if (!status.hasShell) null else try {
+            app.retroArch.probe().firstRunDone
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+    val files = remember(status, resumed) { android.os.Environment.isExternalStorageManager() }
+    return when {
+        Need.SHELL in needs && !status.hasShell -> stringResource(com.brumeh.retrosetup.R.string.emu_needs_access)
+        Need.FILES in needs && !files && !status.hasShell -> stringResource(com.brumeh.retrosetup.R.string.emu_needs_access)
+        wantsRa && raOpened == false -> stringResource(com.brumeh.retrosetup.R.string.folders_needs_ra)
+        else -> null
+    }
 }

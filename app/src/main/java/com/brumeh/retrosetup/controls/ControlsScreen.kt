@@ -163,7 +163,9 @@ fun ControlsScreen(vm: ControlsViewModel) {
                         }
                     }
                     if (ui.binds.isNotEmpty()) {
-                        AppButton(if (ui.busy) stringResource(R.string.controls_saving) else stringResource(R.string.controls_save), vm::save, enabled = !ui.busy, primary = true)
+                        val blocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL, com.brumeh.retrosetup.ui.Need.RETROARCH)
+                        blocked?.let { Text(it, color = com.brumeh.retrosetup.ui.theme.WarnColor) }
+                        AppButton(if (ui.busy) stringResource(R.string.controls_saving) else stringResource(R.string.controls_save), vm::save, enabled = !ui.busy && blocked == null, primary = true)
                     }
                 }
             }

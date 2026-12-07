@@ -77,8 +77,10 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             GamePreview("forty", grid = gbc != null && gbc.preset != null)
         }) {
             Text(stringResource(R.string.shaders_gbc_preview, stringResource(gbc?.label ?: R.string.style_off)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val blocked = missing(Need.SHELL, Need.RETROARCH)
+            blocked?.let { Text(it, color = WarnColor) }
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS })
-            Button(onClick = vm::applyShaders, enabled = ui.busy == null, modifier = Modifier.focusRing()) {
+            Button(onClick = vm::applyShaders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRing()) {
                 Text(if (ui.packsInstalled) stringResource(R.string.shaders_apply) else stringResource(R.string.shaders_download))
             }
             if (!ui.packsInstalled) Text(stringResource(R.string.shaders_size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -120,13 +122,16 @@ fun BiosScreen(vm: ExtrasViewModel) {
         },
     ) {
         item {
+            // Looking and copying in use this app's own file access; a shell is only needed to grant it.
+            val blocked = missing(Need.FILES)
+            blocked?.let { Text(it, color = WarnColor) }
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS })
             // Actions first: the rows below are not focusable, so a D-pad could not scroll down to them.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ui.bios.any { it.state == BiosState.FOUND_ELSEWHERE }) {
-                    AppButton(stringResource(R.string.bios_copy_in), vm::copyBiosIn, enabled = ui.busy == null, primary = true)
+                    AppButton(stringResource(R.string.bios_copy_in), vm::copyBiosIn, enabled = ui.busy == null && blocked == null, primary = true)
                 }
-                AppButton(stringResource(R.string.look_again), vm::scanBios, enabled = ui.busy == null)
+                AppButton(stringResource(R.string.look_again), vm::scanBios, enabled = ui.busy == null && blocked == null)
             }
         }
         items(ui.bios.chunked(2)) { pair ->
@@ -140,7 +145,10 @@ fun BiosScreen(vm: ExtrasViewModel) {
                 Spacer(Modifier.size(4.dp))
                 Text(stringResource(R.string.emufile_title), style = MaterialTheme.typography.titleMedium)
                 if (ui.emuFiles.any { it.state == EmuFileState.READY }) {
-                    AppButton(stringResource(R.string.emufile_place), vm::placeEmulatorFiles, enabled = ui.busy == null, primary = true)
+                    // The emulators' folders are only reachable through the shell.
+                    val blocked = missing(Need.SHELL)
+                    blocked?.let { Text(it, color = WarnColor) }
+                    AppButton(stringResource(R.string.emufile_place), vm::placeEmulatorFiles, enabled = ui.busy == null && blocked == null, primary = true)
                 }
             }
         }
@@ -278,8 +286,10 @@ fun LooksScreen(vm: ExtrasViewModel) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            val blocked = missing(Need.SHELL, Need.RETROARCH)
+            blocked?.let { Text(it, color = WarnColor) }
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS })
-            AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null, primary = true)
+            AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null && blocked == null, primary = true)
             if (ui.looksApplied && ui.busy == null) Text(stringResource(R.string.done_short), color = OkColor)
         } },
     ) {

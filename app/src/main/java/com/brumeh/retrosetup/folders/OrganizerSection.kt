@@ -54,9 +54,11 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             }
             Toggle(stringResource(R.string.organizer_console_folders), stringResource(R.string.organizer_console_folders_detail), ui.includeConsoleFolders, vm::setIncludeConsoleFolders, warn = true)
             Toggle(stringResource(R.string.organizer_copy), stringResource(R.string.organizer_copy_detail), ui.copy, vm::setCopy)
+            val blocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.FILES)
+            blocked?.let { Text(it, color = WarnColor) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppButton(stringResource(R.string.organizer_scan), { vm.scan(folders) }, enabled = ui.busy == null, primary = true)
-                if (ui.canUndo) AppButton(stringResource(R.string.organizer_undo), vm::undo, enabled = ui.busy == null)
+                AppButton(stringResource(R.string.organizer_scan), { vm.scan(folders) }, enabled = ui.busy == null && blocked == null, primary = true)
+                if (ui.canUndo) AppButton(stringResource(R.string.organizer_undo), vm::undo, enabled = ui.busy == null && blocked == null)
             }
             Busy(ui.busy, ui.progress, ui.error)
             ui.message?.let { Text(it, color = OkColor) }
