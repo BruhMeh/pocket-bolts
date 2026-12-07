@@ -146,15 +146,15 @@ class MainActivity : ComponentActivity() {
     private fun pageFocusLost(page: androidx.compose.ui.focus.FocusRequester, hasFocus: () -> Boolean, elsewhere: () -> Boolean): Modifier {
         val focused = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
         androidx.compose.runtime.DisposableEffect(page) {
-            refocusIfLost = {
-                val lost = !elsewhere() && (!hasFocus() || focused[0]?.isAttached == false)
-                if (lost) {
-                    android.util.Log.i("BoltsFocus", "no focused control on $screen: the page takes focus")
-                    runCatching { page.requestFocus() }
-                }
-                lost
+            focusLost = { !elsewhere() && (!hasFocus() || focused[0]?.isAttached == false) }
+            focusPage = {
+                android.util.Log.i("BoltsFocus", "no focused control on $screen: the page takes focus")
+                runCatching { page.requestFocus() }
             }
-            onDispose { refocusIfLost = { false } }
+            onDispose {
+                focusLost = { false }
+                focusPage = {}
+            }
         }
         return Modifier.onFocusedBoundsChanged { focused[0] = it }
     }
@@ -189,9 +189,26 @@ class MainActivity : ComponentActivity() {
         setup.refresh()
     }
 
-    /** Set by the open page: gives it focus when nothing on it holds focus; true when it did. */
-    private var refocusIfLost: () -> Boolean = { false }
+    /** Set by the open page: whether nothing on it holds focus, and how to give it focus. */
+    private var focusLost: () -> Boolean = { false }
+    private var focusPage: () -> Unit = {}
+    private fun refocusIfLost(): Boolean = focusLost().also { if (it) focusPage() }
     private var swallowUp = -1
+
+    /**
+     * Leaves touch mode, where Android drops every focus request, so focus and its ring show. The
+     * app starts in touch mode and a tap puts it back; only D-pad directions leave it on their own,
+     * not A or the other pad buttons.
+     */
+    private fun padMode() {
+        val v = window.decorView
+        if (v.isInTouchMode) (findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) ?: v).requestFocusFromTouch()
+    }
+
+    /** A physical gamepad is connected: the handheld's own pad, or one plugged in. */
+    private fun hasPad() = android.view.InputDevice.getDeviceIds().any { id ->
+        android.view.InputDevice.getDevice(id)?.let { !it.isVirtual && it.supportsSource(android.view.InputDevice.SOURCE_GAMEPAD) } == true
+    }
 
     /**
      * A focused control that goes away (removed or disabled when a run ends, a grant comes back,
@@ -208,8 +225,19 @@ class MainActivity : ComponentActivity() {
 
     // The controls screen reads the pad itself: while it asks for a button, every press is its.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // A pad button after a tap: back to pad mode. If that leaves nothing focused, this press
+        // only brings focus back, so it cannot press whatever just took focus.
+        val padKey = event.action == KeyEvent.ACTION_DOWN && KeyEvent.isGamepadButton(event.keyCode) && window.decorView.isInTouchMode
+        val lostBefore = padKey && !onboarding && focusLost()
+        if (padKey) padMode()
         if (onboarding) return super.dispatchKeyEvent(event)
-        if (screen == Screen.CONTROLS) return controls.onKey(event) || refocused(event) || super.dispatchKeyEvent(event)
+        if (screen == Screen.CONTROLS && controls.onKey(event)) return true
+        if (lostBefore) {
+            focusPage()
+            swallowUp = event.keyCode
+            return true
+        }
+        if (screen == Screen.CONTROLS) return refocused(event) || super.dispatchKeyEvent(event)
         if (refocused(event)) return true
         // L1/R1 walk the sections (not on Controls, where every button belongs to the test).
         val step = when (event.keyCode) {
@@ -239,7 +267,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideBars()
+        if (!hasFocus) return
+        hideBars()
+        // On a handheld the pad is the input: show focus at once, at start and back from another
+        // app (picker, Settings), where a focus request made meanwhile was dropped.
+        if (hasPad()) {
+            padMode()
+            refocusIfLost()
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // Before the first frame, so the first screen's focus request (Welcome's Continue) is kept.
+        if (hasPad()) padMode()
     }
 
     private companion object {
