@@ -37,6 +37,7 @@ import com.brumeh.retrosetup.ui.ChoiceTile
 import com.brumeh.retrosetup.ui.ScreenFrame
 import com.brumeh.retrosetup.ui.SetupViewModel
 import com.brumeh.retrosetup.ui.focusRing
+import com.brumeh.retrosetup.ui.keepsFocus
 import com.brumeh.retrosetup.ui.theme.OkColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -84,13 +85,14 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
-                    Button(onClick = vm::applyFolders, enabled = ui.busy == null && ui.retroArch.firstRunDone, modifier = Modifier.focusRing()) {
+                    val blocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL, com.brumeh.retrosetup.ui.Need.RETROARCH)
+                    blocked?.let { Text(it, color = com.brumeh.retrosetup.ui.theme.WarnColor) }
+                    Button(onClick = vm::applyFolders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && blocked == null)) {
                         Text(stringResource(R.string.folders_apply))
                     }
-                    if (!ui.retroArch.firstRunDone) Text(stringResource(R.string.folders_needs_ra), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (ui.foldersApplied) Text(stringResource(R.string.folders_done), color = OkColor)
                     ui.busy?.let { Text(it) }
-                    ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    ui.error?.let { com.brumeh.retrosetup.ui.ErrorNote(it) }
                 }
             }
             organizerItems(organizer, org, folders)

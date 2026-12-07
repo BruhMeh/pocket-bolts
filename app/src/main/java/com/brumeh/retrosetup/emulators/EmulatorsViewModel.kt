@@ -24,7 +24,7 @@ data class EmulatorsUi(
     val romsDir: String? = null,
     val busy: String? = null,
     val progress: Float? = null,
-    val error: String? = null,
+    val error: com.brumeh.retrosetup.Failure? = null,
     val done: String? = null,
     /** The emulator [done] is about: shown on its card, not above every system's. */
     val doneFor: Standalone? = null,
@@ -100,20 +100,20 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         val shell = retroSetup.shell
         val u = _ui.value
-        val biosDir = u.biosDir ?: error(str(R.string.emu_guided_need_folders))
-        val games = (u.romsDir ?: error(str(R.string.emu_guided_need_folders))) + "/" + e.systems.first()
+        val biosDir = u.biosDir ?: throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_need_folders))
+        val games = (u.romsDir ?: throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_need_folders))) + "/" + e.systems.first()
         // ARMSX2's setup scans BIOS/ps2, which the BIOS screen fills.
-        if (e == Standalone.ARMSX2 && withContext(Dispatchers.IO) { java.io.File(biosDir, com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR).listFiles().isNullOrEmpty() }) error(str(R.string.emu_guided_need_ps2_bios))
+        if (e == Standalone.ARMSX2 && withContext(Dispatchers.IO) { java.io.File(biosDir, com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR).listFiles().isNullOrEmpty() }) throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_need_ps2_bios))
         // ARMSX3 reads PS3UPDAT.PUP through its own file browser, from wherever it is on the device.
         val firmware = if (e != Standalone.ARMSX3) null else withContext(Dispatchers.IO) {
             com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })[com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE]
-        } ?: error(str(R.string.emu_guided_need_pup))
+        } ?: throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_need_pup))
         // Eden takes the keys and the firmware zip from wherever they are on the device.
         val switchFiles = if (e != Standalone.EDEN) emptyMap() else withContext(Dispatchers.IO) {
             com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })
         }
         val keys = switchFiles[com.brumeh.retrosetup.bios.EmuFileKind.SWITCH_PROD_KEYS]
-        if (e == Standalone.EDEN && keys == null) error(str(R.string.emu_guided_need_keys))
+        if (e == Standalone.EDEN && keys == null) throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_need_keys))
         when (e) {
             Standalone.ARMSX1, Standalone.ARMSX2 -> setup.prepareArmsx(e)
             Standalone.EDEN -> shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL, "pm grant ${e.pkg} android.permission.POST_NOTIFICATIONS")
@@ -131,7 +131,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val cover = com.brumeh.retrosetup.ui.InstallCover(app)
         var step = 0
         try {
-            val service = com.brumeh.retrosetup.automation.SetupAutomation.instance ?: error(str(R.string.emu_guided_no_service))
+            val service = com.brumeh.retrosetup.automation.SetupAutomation.instance ?: throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_no_service))
             cover.show()
             cover.update(step++, str(R.string.emu_guided_step_start, e.label))
             val screen = com.brumeh.retrosetup.automation.Screen(service)
@@ -195,7 +195,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             }
             _ui.update { it.copy(done = if (e == Standalone.ARMSX3) str(R.string.emu_guided_done_ps3) else str(R.string.emu_guided_done, e.label), doneFor = e) }
         } catch (stop: com.brumeh.retrosetup.automation.GuidedSetupStopped) {
-            error(str(R.string.emu_guided_stopped, stop.message ?: ""))
+            throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_stopped, stop.message ?: ""))
         } finally {
             cover.hide()
             com.brumeh.retrosetup.automation.SetupAutomation.disable(shell, before)
@@ -215,10 +215,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         if (_ui.value.busy != null) return
         _ui.update { it.copy(busy = label, progress = null, error = null, done = null, doneFor = null) }
         viewModelScope.launch {
-            val error = runCatching { block() }.exceptionOrNull()
-            _ui.update { it.copy(busy = null, progress = null, error = error?.let { e ->
-                if (e is com.brumeh.retrosetup.shell.NoBackendException) str(R.string.emu_needs_access) else e.message ?: e.toString()
-            }) }
+            val failure = com.brumeh.retrosetup.attempt(getApplication(), "Emulators", block)
+            _ui.update { it.copy(busy = null, progress = null, error = failure) }
             refresh()
         }
     }

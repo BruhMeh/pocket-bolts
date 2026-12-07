@@ -105,7 +105,7 @@ class ShizukuInstaller(
     }
 
     private fun latestApkUrl(): String {
-        return pickApkAsset(Apk.get(RELEASE_API)) ?: error("no APK in the latest Shizuku release")
+        return pickApkAsset(Apk.get(RELEASE_API)) ?: throw com.brumeh.retrosetup.DownloadFailed()
     }
 
     private fun verify(apk: File): Boolean {

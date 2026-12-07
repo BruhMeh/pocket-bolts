@@ -84,15 +84,15 @@ class RaWebApi(private val key: String, private val userAgent: String, private v
         return map.values.map { json.decodeFromJsonElement<RaAchievement>(it) }.sortedBy { it.DisplayOrder }
     }
 
-    private fun get(endpoint: String, vararg params: Pair<String, String>): String {
+    private fun get(endpoint: String, vararg params: Pair<String, String>): String = com.brumeh.retrosetup.download {
         val query = (params.toList() + ("y" to key)).joinToString("&") { (k, v) -> "$k=" + URLEncoder.encode(v, "UTF-8") }
         val conn = (URL("$BASE/$endpoint?$query").openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
             setRequestProperty("User-Agent", userAgent)
         }
-        if (conn.responseCode == 401 || conn.responseCode == 403) throw RaRejected("Web API key refused")
-        return conn.inputStream.bufferedReader().use { it.readText() }
+        if (conn.responseCode == 401 || conn.responseCode == 403) throw RaRejected("Web API key refused", webKey = true)
+        conn.inputStream.bufferedReader().use { it.readText() }
     }
 
     companion object {

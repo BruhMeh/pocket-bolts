@@ -24,7 +24,9 @@ data class BackupUi(
     val chosen: Set<Section> = emptySet(),
     val busy: String? = null,
     val progress: Float? = null,
-    val error: String? = null,
+    val error: com.brumeh.retrosetup.Failure? = null,
+    /** The busy line and the error show in the Save card, else where the file is loaded. */
+    val inSave: Boolean = false,
     /** The last import can be undone. */
     val canUndo: Boolean = false,
     /** What the last export or import did, in words. */
@@ -45,16 +47,16 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSignIns(on: Boolean) = _ui.update { it.copy(signIns = on && it.full, done = null) }
 
-    fun export(uri: Uri) = run(getApplication<Application>().getString(R.string.busy_saving_settings)) {
+    fun export(uri: Uri) = run(getApplication<Application>().getString(R.string.busy_saving_settings), inSave = true) {
         val u = _ui.value
-        val out = withContext(Dispatchers.IO) { resolver.openOutputStream(uri, "wt") } ?: error("cannot write that file")
+        val out = withContext(Dispatchers.IO) { readable { resolver.openOutputStream(uri, "wt") } }
         files.export(out, u.full, u.signIns)
         _ui.update { it.copy(done = getApplication<Application>().getString(R.string.backup_saved_done)) }
     }
 
     fun open(uri: Uri) = run(getApplication<Application>().getString(R.string.busy_reading_file)) {
         withContext(Dispatchers.IO) {
-            val input = resolver.openInputStream(uri) ?: error("cannot read that file")
+            val input = readable { resolver.openInputStream(uri) }
             input.use { i -> incoming.outputStream().use { i.copyTo(it) } }
         }
         val preview = files.open(incoming)
@@ -82,12 +84,17 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closePreview() = _ui.update { it.copy(preview = null) }
 
-    private fun run(label: String, block: suspend () -> Unit) {
+    /** A picked file's stream; a picker URI that is gone (or a removed card) is [com.brumeh.retrosetup.FileUnreadable]. */
+    private fun <T> readable(open: () -> T?): T =
+        try { open() } catch (e: java.io.IOException) { throw com.brumeh.retrosetup.FileUnreadable(e) } catch (e: SecurityException) { throw com.brumeh.retrosetup.FileUnreadable(e) }
+            ?: throw com.brumeh.retrosetup.FileUnreadable()
+
+    private fun run(label: String, inSave: Boolean = false, block: suspend () -> Unit) {
         if (_ui.value.busy != null) return
-        _ui.update { it.copy(busy = label, progress = null, error = null, done = null) }
+        _ui.update { it.copy(busy = label, progress = null, error = null, done = null, inSave = inSave) }
         viewModelScope.launch {
-            val error = runCatching { block() }.exceptionOrNull()
-            _ui.update { it.copy(busy = null, progress = null, canUndo = files.canUndo(), error = error?.let { e -> e.message ?: e.toString() }) }
+            val failure = com.brumeh.retrosetup.attempt(getApplication(), "Backup", block)
+            _ui.update { it.copy(busy = null, progress = null, canUndo = files.canUndo(), error = failure) }
         }
     }
 }

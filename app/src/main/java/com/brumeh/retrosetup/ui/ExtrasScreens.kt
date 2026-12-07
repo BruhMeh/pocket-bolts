@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -75,8 +77,10 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             GamePreview("forty", grid = gbc != null && gbc.preset != null)
         }) {
             Text(stringResource(R.string.shaders_gbc_preview, stringResource(gbc?.label ?: R.string.style_off)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Busy(ui.busy, ui.progress, ui.error)
-            Button(onClick = vm::applyShaders, enabled = ui.busy == null, modifier = Modifier.focusRing()) {
+            val blocked = missing(Need.SHELL, Need.RETROARCH)
+            blocked?.let { Text(it, color = WarnColor) }
+            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS })
+            Button(onClick = vm::applyShaders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && blocked == null)) {
                 Text(if (ui.packsInstalled) stringResource(R.string.shaders_apply) else stringResource(R.string.shaders_download))
             }
             if (!ui.packsInstalled) Text(stringResource(R.string.shaders_size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -118,13 +122,16 @@ fun BiosScreen(vm: ExtrasViewModel) {
         },
     ) {
         item {
-            Busy(ui.busy, ui.progress, ui.error)
+            // Looking and copying in use this app's own file access; a shell is only needed to grant it.
+            val blocked = missing(Need.FILES)
+            blocked?.let { Text(it, color = WarnColor) }
+            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS })
             // Actions first: the rows below are not focusable, so a D-pad could not scroll down to them.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ui.bios.any { it.state == BiosState.FOUND_ELSEWHERE }) {
-                    AppButton(stringResource(R.string.bios_copy_in), vm::copyBiosIn, enabled = ui.busy == null, primary = true)
+                    AppButton(stringResource(R.string.bios_copy_in), vm::copyBiosIn, enabled = ui.busy == null && blocked == null, primary = true)
                 }
-                AppButton(stringResource(R.string.look_again), vm::scanBios, enabled = ui.busy == null)
+                AppButton(stringResource(R.string.look_again), vm::scanBios, enabled = ui.busy == null && blocked == null)
             }
         }
         items(ui.bios.chunked(2)) { pair ->
@@ -138,7 +145,10 @@ fun BiosScreen(vm: ExtrasViewModel) {
                 Spacer(Modifier.size(4.dp))
                 Text(stringResource(R.string.emufile_title), style = MaterialTheme.typography.titleMedium)
                 if (ui.emuFiles.any { it.state == EmuFileState.READY }) {
-                    AppButton(stringResource(R.string.emufile_place), vm::placeEmulatorFiles, enabled = ui.busy == null, primary = true)
+                    // The emulators' folders are only reachable through the shell.
+                    val blocked = missing(Need.SHELL)
+                    blocked?.let { Text(it, color = WarnColor) }
+                    AppButton(stringResource(R.string.emufile_place), vm::placeEmulatorFiles, enabled = ui.busy == null && blocked == null, primary = true)
                 }
             }
         }
@@ -227,14 +237,36 @@ private fun BiosTile(st: com.brumeh.retrosetup.bios.BiosStatus, modifier: Modifi
 }
 
 @Composable
-fun Busy(busy: String?, progress: Float?, error: String?) {
+fun Busy(busy: String?, progress: Float?, error: com.brumeh.retrosetup.Failure?) {
     busy?.let {
         Spacer(Modifier.size(4.dp))
         Text(it)
         if (progress != null) LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth())
         else LinearProgressIndicator(Modifier.fillMaxWidth())
     }
-    error?.let { Text(stringResource(R.string.setup_error, it), color = MaterialTheme.colorScheme.error) }
+    error?.let { ErrorNote(it) }
+}
+
+/**
+ * A failed action, in its place above its button: what failed (error colour, with an icon so it
+ * is not told by colour alone) and what to do. It takes no focus, so A on the button retries, and
+ * scrolls itself into view.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun ErrorNote(failure: com.brumeh.retrosetup.Failure) {
+    val requester = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    androidx.compose.runtime.LaunchedEffect(failure) { requester.bringIntoView() }
+    Row(Modifier.bringIntoViewRequester(requester).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.Rounded.ErrorOutline, contentDescription = null,
+            modifier = Modifier.padding(top = 1.dp).size(18.dp), tint = MaterialTheme.colorScheme.error,
+        )
+        Column {
+            Text(stringResource(failure.title, failure.arg.orEmpty()), color = MaterialTheme.colorScheme.error, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            failure.hint?.let { Text(stringResource(it)) }
+        }
+    }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -254,8 +286,10 @@ fun LooksScreen(vm: ExtrasViewModel) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Busy(ui.busy, ui.progress, ui.error)
-            AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null, primary = true)
+            val blocked = missing(Need.SHELL, Need.RETROARCH)
+            blocked?.let { Text(it, color = WarnColor) }
+            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS })
+            AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null && blocked == null, primary = true)
             if (ui.looksApplied && ui.busy == null) Text(stringResource(R.string.done_short), color = OkColor)
         } },
     ) {

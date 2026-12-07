@@ -79,7 +79,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
         }
         ui.error?.let {
             Spacer(Modifier.size(12.dp))
-            Text(stringResource(R.string.setup_error, it), color = MaterialTheme.colorScheme.error)
+            ErrorNote(it)
         }
         Spacer(Modifier.size(8.dp))
         // 3 columns on 16:9 and 3:2, 2 on 4:3 and near-square screens; padding leaves room for the focus ring.
@@ -131,7 +131,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                         Action(R.string.retroarch_install, idle && access) { vm.installRetroArch() }
                         // The nightly takes cores only through root.
                         if (ui.access.hasRoot) {
-                            OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing()) {
+                            OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
                                 Text(stringResource(R.string.retroarch_nightly))
                             }
                         }
@@ -213,7 +213,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                 ) {
                     Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
                     if (ra.hasBackup) {
-                        OutlinedButton(onClick = vm::restoreConfig, enabled = idle, modifier = Modifier.focusRing()) {
+                        OutlinedButton(onClick = vm::restoreConfig, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
                             Text(stringResource(R.string.profile_restore))
                         }
                     }

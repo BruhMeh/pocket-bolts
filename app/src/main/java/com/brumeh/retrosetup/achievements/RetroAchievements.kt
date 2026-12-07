@@ -10,8 +10,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** The server refused the sign-in (wrong password, expired token), as opposed to no connection. */
-class RaRejected(message: String) : Exception(message)
+/** The server refused the sign-in (wrong password, expired token) or, with [webKey], the Web API key; not a lost connection. */
+class RaRejected(message: String, val webKey: Boolean = false) : Exception(message)
 
 /** A RetroAchievements account as the server returned it ([user] is the case-corrected name). */
 data class RaLogin(val user: String, val token: String, val score: Int = 0, val softcore: Int = 0)
@@ -36,8 +36,10 @@ object RaApi {
             setRequestProperty("User-Agent", userAgent)
             setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
         }
-        conn.outputStream.use { it.write(body.toByteArray()) }
-        val text = (if (conn.responseCode < 400) conn.inputStream else conn.errorStream).bufferedReader().use { it.readText() }
+        val text = com.brumeh.retrosetup.download {
+            conn.outputStream.use { it.write(body.toByteArray()) }
+            (if (conn.responseCode < 400) conn.inputStream else conn.errorStream).bufferedReader().use { it.readText() }
+        }
         parse(text).getOrThrow()
     }
 

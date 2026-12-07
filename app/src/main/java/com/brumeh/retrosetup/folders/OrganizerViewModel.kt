@@ -27,7 +27,7 @@ data class OrganizerUi(
     val busy: String? = null,
     val progress: Float? = null,
     val message: String? = null,
-    val error: String? = null,
+    val error: com.brumeh.retrosetup.Failure? = null,
     val canUndo: Boolean = false,
 )
 
@@ -82,8 +82,8 @@ class OrganizerViewModel(app: Application) : AndroidViewModel(app) {
         if (_ui.value.busy != null) return
         _ui.update { it.copy(busy = getApplication<Application>().getString(label), progress = null, error = null, message = null) }
         viewModelScope.launch {
-            val error = runCatching { retroArch.grantOwnStorage(); block() }.exceptionOrNull()
-            _ui.update { it.copy(busy = null, progress = null, error = error?.message, canUndo = mover.canUndo()) }
+            val failure = com.brumeh.retrosetup.attempt(getApplication(), "Organizer") { retroArch.grantOwnStorage(); block() }
+            _ui.update { it.copy(busy = null, progress = null, error = failure, canUndo = mover.canUndo()) }
         }
     }
 }

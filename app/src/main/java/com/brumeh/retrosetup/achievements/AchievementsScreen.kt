@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -51,6 +52,7 @@ import com.brumeh.retrosetup.ui.Busy
 import com.brumeh.retrosetup.ui.Panel
 import com.brumeh.retrosetup.ui.ScreenFrame
 import com.brumeh.retrosetup.ui.focusRing
+import com.brumeh.retrosetup.ui.keepsFocus
 import com.brumeh.retrosetup.ui.theme.OkColor
 import com.brumeh.retrosetup.ui.theme.WarnColor
 
@@ -65,11 +67,13 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                 val login = ui.login
                 if (login == null || ui.expired) {
                     if (ui.expired) Text(stringResource(R.string.ach_expired), color = WarnColor)
-                    SignInForm(login?.user.orEmpty(), enabled = ui.busy == null, onSignIn = vm::signIn)
+                    SignInForm(login?.user.orEmpty(), enabled = ui.busy == null, failed = ui.error.takeIf { !ui.inGames }, onSignIn = vm::signIn)
                 } else {
                     Text(stringResource(R.string.ach_signed_in, login.user, login.score, login.softcore), style = MaterialTheme.typography.titleMedium)
+                    val blocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL)
+                    blocked?.let { Text(it, color = WarnColor) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppButton(stringResource(R.string.ach_apply_again), vm::applyAgain, enabled = ui.busy == null)
+                        AppButton(stringResource(R.string.ach_apply_again), vm::applyAgain, enabled = ui.busy == null && blocked == null)
                         AppButton(stringResource(R.string.ach_sign_out), vm::signOut, enabled = ui.busy == null)
                     }
                 }
@@ -78,9 +82,9 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                         Text(stringResource(R.string.ach_hardcore))
                         Text(stringResource(R.string.ach_hardcore_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(ui.hardcore, vm::setHardcore, Modifier.focusRing(), enabled = ui.busy == null)
+                    Switch(ui.hardcore, vm::setHardcore, Modifier.focusRing().keepsFocus(ui.busy == null), enabled = ui.busy == null)
                 }
-                Busy(ui.busy, null, ui.error)
+                if (!ui.inGames) Busy(ui.busy, null, ui.error)
             }
         }
         items(ui.targets) { t -> TargetRow(t, onOpen = { t.emulator?.let(vm::open) }, onApply = if (ui.login != null && !ui.expired && ui.busy == null) ({ vm.applyAgain() }) else null) }
@@ -90,7 +94,11 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     Text(stringResource(R.string.ach_proxy_title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.ach_proxy_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (ui.proxyInstalled) AppButton(stringResource(R.string.ach_proxy_open), vm::openProxy)
-                    else AppButton(stringResource(R.string.ach_proxy_install), vm::installProxy, enabled = ui.busy == null)
+                    else {
+                        val blocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL)
+                        blocked?.let { Text(it, color = WarnColor) }
+                        AppButton(stringResource(R.string.ach_proxy_install), vm::installProxy, enabled = ui.busy == null && blocked == null)
+                    }
                 }
             }
             myGamesItems(vm, ui)
@@ -110,7 +118,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myGamesItems(vm: Achi
                 AppButton(stringResource(R.string.ach_save_key), { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, primary = true)
             } else {
                 Text(stringResource(R.string.ach_scan_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AppButton(stringResource(R.string.ach_refresh_games), vm::findGames, enabled = ui.busy == null)
+                val blocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.FILES) ?: stringResource(R.string.ach_no_roms).takeIf { !ui.hasRoms }
+                blocked?.let { Text(it, color = WarnColor) }
+                if (ui.inGames) Busy(ui.busy, null, ui.error)
+                AppButton(stringResource(R.string.ach_refresh_games), vm::findGames, enabled = ui.busy == null && blocked == null)
                 ui.scan?.let { (i, n) -> Text(stringResource(R.string.ach_reading_games, i, n)) }
                 ui.myGames?.let { if (it.isEmpty()) Text(stringResource(R.string.ach_no_games)) }
             }
@@ -196,21 +207,25 @@ private fun Modifier.keyboardOnlyOnPress(): Modifier {
 }
 
 @Composable
-private fun SignInForm(initialUser: String, enabled: Boolean, onSignIn: (String, String) -> Unit) {
+private fun SignInForm(initialUser: String, enabled: Boolean, failed: com.brumeh.retrosetup.Failure?, onSignIn: (String, String) -> Unit) {
+    // The password is cleared on Sign in, which disables the button: after a failure, focus goes
+    // to the password field so the D-pad has somewhere to be and A types it again.
+    val password = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(failed) { if (failed != null) password.requestFocus() }
     var user by rememberSaveable { mutableStateOf(initialUser) }
     // Not saveable: the password never outlives this screen.
-    var password by androidx.compose.runtime.remember { mutableStateOf("") }
+    var secret by androidx.compose.runtime.remember { mutableStateOf("") }
     Text(stringResource(R.string.ach_sign_in_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth().focusRing().keyboardOnlyOnPress(), label = { Text(stringResource(R.string.ach_user)) }, singleLine = true, keyboardOptions = NoKeyboardOnFocus)
     OutlinedTextField(
-        password, { password = it }, Modifier.fillMaxWidth().focusRing().keyboardOnlyOnPress(),
+        secret, { secret = it }, Modifier.fillMaxWidth().focusRing().keyboardOnlyOnPress().focusRequester(password),
         label = { Text(stringResource(R.string.ach_password)) }, singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = NoKeyboardOnFocus.copy(keyboardType = KeyboardType.Password),
     )
     Button(
-        onClick = { onSignIn(user, password); password = "" },
-        enabled = enabled && user.isNotBlank() && password.isNotEmpty(),
+        onClick = { onSignIn(user, secret); secret = "" },
+        enabled = enabled && user.isNotBlank() && secret.isNotEmpty(),
         modifier = Modifier.focusRing(),
     ) { Text(stringResource(R.string.ach_sign_in)) }
 }
@@ -237,7 +252,7 @@ private fun TargetRow(t: AchTarget, onOpen: () -> Unit, onApply: (() -> Unit)?) 
                     AchState.MISSING -> stringResource(R.string.ach_missing, name)
                     AchState.STALE -> stringResource(R.string.ach_stale)
                     AchState.SIGN_IN_INSIDE -> stringResource(R.string.ach_inside, name)
-                    AchState.FAILED -> stringResource(R.string.ach_failed, t.error.orEmpty())
+                    AchState.FAILED -> stringResource(R.string.ach_failed, t.error?.let { stringResource(it.title, it.arg.orEmpty()) }.orEmpty())
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

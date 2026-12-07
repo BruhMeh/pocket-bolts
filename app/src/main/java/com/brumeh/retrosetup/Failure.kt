@@ -1,0 +1,105 @@
+package com.brumeh.retrosetup
+
+import android.content.Context
+import android.util.Log
+import androidx.annotation.StringRes
+import com.brumeh.retrosetup.achievements.RaRejected
+import com.brumeh.retrosetup.shell.NoBackendException
+import com.brumeh.retrosetup.shell.Privilege
+import java.io.IOException
+
+/** A download failed: [offline] when the device has no connection, else the server did not answer. */
+class DownloadFailed(cause: Throwable? = null) : IOException(cause) {
+    val offline = offline(cause)
+}
+
+/** No connection somewhere in [t]'s causes. */
+fun offline(t: Throwable?) = generateSequence(t) { it.cause }.any {
+    it is java.net.UnknownHostException || it is java.net.ConnectException || it is java.net.SocketTimeoutException ||
+        it is java.net.NoRouteToHostException || it is javax.net.ssl.SSLException
+}
+
+/** Runs a network [block]: any I/O failure in it is a [DownloadFailed]. */
+inline fun <T> download(block: () -> T): T = try { block() } catch (e: IOException) { throw if (e is DownloadFailed) e else DownloadFailed(e) }
+
+/** [app] has never been opened, so its settings folder is not there yet. */
+class NeverOpened(val app: String) : IllegalStateException("$app never opened")
+class NotSettingsFile : IllegalStateException("not a settings file")
+class FileUnreadable(cause: Throwable? = null) : IOException(cause)
+class NoSpace : IOException("no space")
+class CopyIncomplete : IOException("copy incomplete")
+class RetroArchNotOpened(detail: String) : IllegalStateException(detail)
+class FirstRunTimeout : IllegalStateException("RetroArch did not create its config")
+class InstallFailed(detail: String) : IllegalStateException(detail)
+class NoFileAccess(detail: String) : IllegalStateException(detail)
+class ShellTimedOut(command: String) : IllegalStateException("timed out: $command")
+
+/** A failure whose message is already a translated sentence for the user (a missing step this app names). */
+class Told(message: String) : IllegalStateException(message)
+
+/**
+ * What the user sees after a failed action: what failed ([title]) and what to do ([hint]), with
+ * [arg] for the `%1$s` in the title. Raw exception text never shows; it goes to the log and the
+ * device report.
+ */
+data class Failure(@StringRes val title: Int, @StringRes val hint: Int? = null, val arg: String? = null) {
+    companion object {
+        /**
+         * The texts for [t], by type. [shellStopped]: a shell was there when the action started
+         * and is gone now, which explains the failure whatever was thrown.
+         */
+        fun of(t: Throwable, shellStopped: Boolean = false): Failure {
+            val chain = generateSequence(t) { it.cause }
+            return when {
+                shellStopped -> Failure(R.string.err_shizuku_stopped, R.string.err_shizuku_stopped_hint)
+                t is NoBackendException -> if (t.required == Privilege.ROOT) Failure(R.string.err_needs_root, R.string.err_needs_root_hint) else Failure(R.string.emu_needs_access)
+                t is Told -> Failure(R.string.err_said, arg = t.message)
+                t is DownloadFailed -> if (t.offline) Failure(R.string.err_offline, R.string.err_offline_hint) else Failure(R.string.err_server, R.string.err_server_hint)
+                t is NoSpace || chain.any { it is android.system.ErrnoException && it.errno == android.system.OsConstants.ENOSPC } -> Failure(R.string.err_no_space, R.string.err_no_space_hint)
+                t is RetroArchNotOpened -> Failure(R.string.folders_needs_ra)
+                t is FirstRunTimeout -> Failure(R.string.err_first_run, R.string.err_first_run_hint)
+                t is InstallFailed -> Failure(R.string.err_install, R.string.err_install_hint)
+                t is NoFileAccess -> Failure(R.string.err_files, R.string.err_files_hint)
+                t is NeverOpened -> Failure(R.string.err_never_opened, R.string.err_never_opened_hint, t.app)
+                t is NotSettingsFile -> Failure(R.string.err_not_settings, R.string.err_not_settings_hint)
+                t is FileUnreadable -> Failure(R.string.err_file, R.string.err_file_hint)
+                t is CopyIncomplete -> Failure(R.string.err_copy, R.string.err_copy_hint)
+                t is RaRejected -> if (t.webKey) Failure(R.string.err_ra_key, R.string.err_ra_key_hint) else Failure(R.string.err_ra_sign_in, R.string.err_ra_sign_in_hint)
+                t is ShellTimedOut -> Failure(R.string.err_timeout, R.string.err_timeout_hint)
+                // A network call not wrapped in download { }: still no connection.
+                offline(t) -> Failure(R.string.err_offline, R.string.err_offline_hint)
+                else -> Failure(R.string.err_other, R.string.err_other_hint)
+            }
+        }
+
+        /**
+         * Logs [t] for [screen], keeps it as the last error for the device report and returns its
+         * texts. [hadShell]: whether a shell was there when the action started.
+         */
+        fun report(context: Context, screen: String, t: Throwable, hadShell: Boolean): Failure {
+            Log.w("Bolts", "$screen failed", t)
+            val line = "${java.time.LocalDateTime.now().withNano(0)} $screen ${t.javaClass.name}: ${t.message.orEmpty().take(300)}"
+            context.getSharedPreferences(LAST_ERROR, 0).edit().putString(LAST_ERROR, line).apply()
+            val app = context.applicationContext as RetroSetupApp
+            return of(t, shellStopped = hadShell && !app.shell.status.value.hasShell)
+        }
+
+        /** The last error [report] kept, for the device report. */
+        fun last(context: Context): String? = context.getSharedPreferences(LAST_ERROR, 0).getString(LAST_ERROR, null)
+
+        private const val LAST_ERROR = "last_error"
+    }
+}
+
+/** Runs [block] for [screen]; a failure comes back as its texts, already logged and kept for the device report. */
+suspend fun attempt(context: Context, screen: String, block: suspend () -> Unit): Failure? {
+    val hadShell = (context.applicationContext as RetroSetupApp).shell.status.value.hasShell
+    return try {
+        block()
+        null
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Failure.report(context, screen, e, hadShell)
+    }
+}

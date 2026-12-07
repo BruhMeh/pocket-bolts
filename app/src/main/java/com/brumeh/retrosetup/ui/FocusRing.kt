@@ -16,6 +16,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -82,4 +85,37 @@ fun Modifier.dpadSlider(
     }
     if (e.type == KeyEventType.KeyDown) onCommit((value + dir * step).coerceIn(range.start, range.endInclusive))
     true
+}
+
+/**
+ * Gives focus back to a control that lost it by being disabled (busy while its action ran) once
+ * it is enabled again, and scrolls it into view with [around] above and below it, where the busy
+ * line and the error note sit. Without it nothing keeps focus and the D-pad does nothing.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 112.dp): Modifier = composed {
+    val requester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val view = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val isEnabled by androidx.compose.runtime.rememberUpdatedState(enabled)
+    var focused by remember { mutableStateOf(false) }
+    var lost by remember { mutableStateOf(false) }
+    var height by remember { mutableStateOf(0) }
+    var width by remember { mutableStateOf(0) }
+    val extra = with(androidx.compose.ui.platform.LocalDensity.current) { around.toPx() }
+    androidx.compose.runtime.LaunchedEffect(enabled, lost) {
+        if (!enabled || !lost) return@LaunchedEffect
+        lost = false
+        requester.requestFocus()
+        // After the focus move's own scroll and the note's, so this band (note, button and its ring) wins.
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        view.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -extra, width.toFloat(), height + extra))
+    }
+    this
+        .focusRequester(requester)
+        .onFocusChanged { f ->
+            if (focused && !f.hasFocus && !isEnabled) lost = true
+            focused = f.hasFocus
+        }
+        .bringIntoViewRequester(view)
+        .onSizeChanged { width = it.width; height = it.height }
 }

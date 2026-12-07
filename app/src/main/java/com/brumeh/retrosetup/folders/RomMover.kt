@@ -112,10 +112,10 @@ class RomMover(private val logFile: File) {
         to.parentFile!!.mkdirs()
         if (!copy && from.renameTo(to)) return
         val size = sizeOf(from)
-        check(to.parentFile!!.usableSpace > size) { "no space" }
+        if (to.parentFile!!.usableSpace <= size) throw com.brumeh.retrosetup.NoSpace()
         try {
             if (from.isDirectory) from.copyRecursively(to) else from.copyTo(to)
-            check(sizeOf(to) == size) { "size differs" }
+            if (sizeOf(to) != size) throw com.brumeh.retrosetup.CopyIncomplete()
         } catch (t: Throwable) {
             to.deleteRecursively()
             throw t

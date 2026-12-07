@@ -51,6 +51,7 @@ data class ControlsUi(
     val leftAxis: Offset = Offset.Zero,
     val rightAxis: Offset = Offset.Zero,
     val message: String? = null,
+    val failure: com.brumeh.retrosetup.Failure? = null,
     val busy: Boolean = false,
     val saved: Boolean = false,
 )
@@ -161,15 +162,15 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
         val u = _ui.value
         val pad = u.pad ?: return
         val mapping = PadMapping(pad.name, pad.vendorId, pad.productId, u.binds, pad.leftStick, pad.rightStick, u.hotkey, u.bottomConfirms, u.analog)
-        _ui.update { it.copy(busy = true, message = null) }
+        _ui.update { it.copy(busy = true, message = null, failure = null) }
         viewModelScope.launch {
-            val error = runCatching {
+            val failure = com.brumeh.retrosetup.attempt(getApplication(), "Controls") {
                 val remaps = retroArch.writeRemaps(Remaps.files(pad.leftStick, com.brumeh.retrosetup.device.DeviceTier.current()))
                 // A physical pad is mapped: no touch overlay over the game.
                 retroArch.applyConfig(retroArch.installAutoconfig(mapping) + remaps + mapOf("input_overlay_enable" to "false"))
-            }.exceptionOrNull()
-            if (error == null) prefs.edit().putBoolean(KEY_SAVED, true).apply()
-            _ui.update { it.copy(busy = false, saved = error == null || it.saved, message = error?.let { e -> getApplication<Application>().getString(R.string.controls_save_failed, e.message) } ?: getApplication<Application>().getString(R.string.controls_saved_msg)) }
+            }
+            if (failure == null) prefs.edit().putBoolean(KEY_SAVED, true).apply()
+            _ui.update { it.copy(busy = false, saved = failure == null || it.saved, failure = failure, message = if (failure == null) getApplication<Application>().getString(R.string.controls_saved_msg) else null) }
         }
     }
 

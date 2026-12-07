@@ -2,7 +2,6 @@
 <resources>
     <string name="setup_title">Configurar RetroArch</string>
     <string name="setup_tier">Potencia del dispositivo: %1$s</string>
-    <string name="setup_error">Algo salió mal: %1$s</string>
     <string name="hint_bar">Ⓐ Seleccionar    Ⓑ Atrás    L1/R1 Secciones</string>
 
     <string name="step_access">Acceso al sistema</string>
@@ -175,7 +174,6 @@
     <string name="controls_hotkeys_list">Atajo + Start sale · + botón de arriba abre el menú · + cruceta arriba muestra FPS · + R1/L1 guarda/carga state · + R2 avance rápido · + L2 rebobinar</string>
     <string name="controls_saving">Guardando…</string>
     <string name="controls_save">Guardar en RetroArch</string>
-    <string name="controls_save_failed">No se pudo guardar: %1$s</string>
     <string name="controls_saved_msg">Guardado. RetroArch usa estos botones a partir de ahora.</string>
     <string name="controls_duplicate">Ese botón ya está en uso. Pulsa otro, o Saltar.</string>
     <string name="folders_intro">Dónde viven tus juegos, BIOS, saves y states. Se crea una carpeta por sistema dentro de ROMs.</string>
@@ -395,7 +393,7 @@
     <string name="ach_missing">Sin archivo de ajustes: abre %1$s una vez y luego Aplicar de nuevo</string>
     <string name="ach_stale">Desactivado desde la última aplicación (sus datos se borraron o cambiaron): Aplicar de nuevo</string>
     <string name="ach_inside">%1$s guarda la sesión para sí: inicia sesión dentro de %1$s</string>
-    <string name="ach_failed">No se pudo configurar: %1$s</string>
+    <string name="ach_failed">No se pudo configurar. %1$s</string>
     <string name="ach_signing_in">Iniciando sesión…</string>
     <string name="ach_applying">Activando los logros…</string>
     <string name="ach_signing_out">Cerrando sesión en todos…</string>
@@ -442,4 +440,37 @@
     <string name="emu_guided_done">%1$s está configurado.</string>
     <string name="emu_guided_done_ps3">ARMSX3 está configurado. Ábrelo una vez y deja que compile el firmware (unos minutos, solo la primera vez).</string>
     <string name="emu_guided_stopped">La configuración guiada se detuvo (%1$s). Termínala con los pasos de abajo.</string>
+    <string name="err_said">%1$s</string>
+    <string name="err_shizuku_stopped">Shizuku se detuvo.</string>
+    <string name="err_shizuku_stopped_hint">Vuelve a iniciarlo en Configurar (primera fila) e inténtalo de nuevo.</string>
+    <string name="err_needs_root">Esto necesita acceso root.</string>
+    <string name="err_needs_root_hint">Este dispositivo no lo tiene. Usa los pasos dentro del emulador.</string>
+    <string name="err_offline">Sin conexión a internet.</string>
+    <string name="err_offline_hint">Conéctate al Wi-Fi e inténtalo de nuevo.</string>
+    <string name="err_server">El servidor de descarga no respondió.</string>
+    <string name="err_server_hint">Inténtalo de nuevo en unos minutos.</string>
+    <string name="err_no_space">No hay suficiente espacio libre.</string>
+    <string name="err_no_space_hint">Libera espacio en este almacenamiento e inténtalo de nuevo.</string>
+    <string name="err_first_run">RetroArch no terminó su primer inicio.</string>
+    <string name="err_first_run_hint">Abre RetroArch, espera a que salga su menú, ciérralo e inténtalo de nuevo.</string>
+    <string name="err_install">La instalación no se completó.</string>
+    <string name="err_install_hint">Si Play Protect pregunta, elige Instalar de todos modos. Luego inténtalo de nuevo.</string>
+    <string name="err_files">Pocket Bolts no puede acceder a tus archivos.</string>
+    <string name="err_files_hint">Permite el acceso a todos los archivos para Pocket Bolts en los ajustes de Android e inténtalo de nuevo.</string>
+    <string name="err_never_opened">%1$s nunca se ha abierto.</string>
+    <string name="err_never_opened_hint">Ábrelo una vez, completa sus primeras pantallas e inténtalo de nuevo.</string>
+    <string name="err_not_settings">Ese no es un archivo de ajustes de Pocket Bolts.</string>
+    <string name="err_not_settings_hint">Elige un archivo hecho con Guardar archivo de ajustes.</string>
+    <string name="err_file">No se pudo abrir ese archivo.</string>
+    <string name="err_file_hint">Elígelo otra vez o elige otro.</string>
+    <string name="err_copy">Un archivo no se copió completo.</string>
+    <string name="err_copy_hint">No se borró nada. Revisa el espacio libre e inténtalo de nuevo.</string>
+    <string name="err_ra_sign_in">RetroAchievements no aceptó el inicio de sesión.</string>
+    <string name="err_ra_sign_in_hint">Revisa el usuario y la contraseña e inicia sesión de nuevo.</string>
+    <string name="err_ra_key">RetroAchievements no aceptó la clave de la Web API.</string>
+    <string name="err_ra_key_hint">Cópiala otra vez desde tu página de ajustes en retroachievements.org.</string>
+    <string name="err_timeout">Tardó demasiado y se detuvo.</string>
+    <string name="err_timeout_hint">Inténtalo de nuevo. Si vuelve a pasar, reinicia Shizuku en Configurar.</string>
+    <string name="err_other">No funcionó.</string>
+    <string name="err_other_hint">Inténtalo de nuevo. Si sigue fallando, comparte un informe desde Acerca de.</string>
 </resources>
