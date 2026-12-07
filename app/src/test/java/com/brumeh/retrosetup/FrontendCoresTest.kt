@@ -36,4 +36,26 @@ class FrontendCoresTest {
             for (tier in Tier.entries) assertTrue("${system.id} $tier lacks $default", system.cores(tier).any { it.lib == default })
         }
     }
+
+    @Test fun aPickedCoreBecomesEsdesLabel() {
+        assertEquals("bsnes", FrontendCores.label("snes", "bsnes", labels))
+        assertEquals(true, FrontendCores.isDefault("snes", "snes9x", labels))
+        assertEquals(false, FrontendCores.isDefault("snes", "bsnes", labels))
+        assertEquals(null, FrontendCores.label("psx", "duckstation", labels))
+        // No gamelist yet: a new one with only the choice.
+        assertEquals("<?xml version=\"1.0\"?>\n<alternativeEmulator>\n\t<label>bsnes</label>\n</alternativeEmulator>\n<gameList />\n", FrontendCores.withLabel(null, "bsnes"))
+        // ES-DE's own file: the choice goes after the declaration, the games stay.
+        val games = "<?xml version=\"1.0\"?>\n<gameList>\n\t<game><path>./a.sfc</path></game>\n</gameList>\n"
+        assertEquals(
+            "<?xml version=\"1.0\"?>\n<alternativeEmulator>\n\t<label>bsnes</label>\n</alternativeEmulator>\n<gameList>\n\t<game><path>./a.sfc</path></game>\n</gameList>\n",
+            FrontendCores.withLabel(games, "bsnes"),
+        )
+        // A choice already there is replaced, nothing else changes.
+        val chosen = FrontendCores.withLabel(games, "Snes9x 2010")
+        assertEquals(FrontendCores.withLabel(games, "bsnes"), FrontendCores.withLabel(chosen, "bsnes"))
+        assertEquals(mapOf("snes" to "Snes9x 2010"), run {
+            val esde = tmp.newFolder("E2"); File(esde, "gamelists/snes").mkdirs(); File(esde, "gamelists/snes/gamelist.xml").writeText(chosen)
+            FrontendCores.esdeChoices(esde)
+        })
+    }
 }

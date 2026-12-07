@@ -77,6 +77,9 @@ class Picks(val chip: Tier, private val store: PickStore, private val installed:
     fun core(system: GameSystem): Core =
         store.get(CORE + system.id)?.let { lib -> system.cores(power).firstOrNull { it.lib == lib } } ?: ourCore(system)
 
+    /** The user chose [system]'s core here (not our pick). */
+    fun coreChanged(system: GameSystem) = store.get(CORE + system.id) != null
+
     fun setCore(system: GameSystem, lib: String) = store.set(CORE + system.id, lib.takeIf { it != ourCore(system).lib })
 
     /** Off: no cores, emulator or games folder for it; what is installed stays. */

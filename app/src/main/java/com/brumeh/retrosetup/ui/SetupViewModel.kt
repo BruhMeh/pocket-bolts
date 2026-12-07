@@ -200,6 +200,40 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) { setUp(shaders, looks) }
 
+    /**
+     * Makes ES-DE open each system's picked core where it would open another: when ES-DE has no
+     * choice for it and our pick is not its default, or when the user picked the core here. A
+     * choice made in ES-DE itself stays; labels this app wrote are remembered so they can change.
+     * Standalones are left alone (their ES-DE labels are not in the table).
+     */
+    private suspend fun writeEsdeLabels() {
+        val app = getApplication<Application>()
+        runCatching { retroArch.grantOwnStorage() }.onFailure { return }
+        val labels = app.assets.open("esde_cores.json").bufferedReader().use { it.readText() }
+        val p = systemPicks()
+        val volumes = Folders.volumes(app).map { it.path }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            for (dir in com.brumeh.retrosetup.retroarch.FrontendCores.esdeFolders(volumes)) {
+                val choices = com.brumeh.retrosetup.retroarch.FrontendCores.esdeChoices(dir)
+                for (s in Catalog.systems) {
+                    if (!p.enabled(s.id) || p.emulator(s.id) != com.brumeh.retrosetup.emulators.RETROARCH) continue
+                    val lib = p.core(s).lib
+                    val label = com.brumeh.retrosetup.retroarch.FrontendCores.label(s.id, lib, labels) ?: continue
+                    val theirs = choices[s.id]?.takeIf { it != prefs.getString(KEY_ESDE + s.id, null) }
+                    val skip = choices[s.id] == label || if (theirs != null) !p.coreChanged(s)
+                        else choices[s.id] == null && com.brumeh.retrosetup.retroarch.FrontendCores.isDefault(s.id, lib, labels)
+                    if (skip) continue
+                    val f = java.io.File(dir, "gamelists/${s.id}/gamelist.xml")
+                    runCatching {
+                        f.parentFile!!.mkdirs()
+                        f.writeText(com.brumeh.retrosetup.retroarch.FrontendCores.withLabel(f.takeIf { it.isFile }?.readText(), label))
+                        prefs.edit().putString(KEY_ESDE + s.id, label).apply()
+                    }.onFailure { android.util.Log.w("Bolts", "ES-DE label for ${s.id}", it) }
+                }
+            }
+        }
+    }
+
     /** What the picks were at the last setup: "Apply changes" shows only when they differ. */
     private fun signature(p: com.brumeh.retrosetup.systems.Picks) = buildString {
         append(p.power)
@@ -234,6 +268,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (!ra.firstRunDone) { step(str(R.string.busy_first_run)); retroArch.firstRun() }
         if (missingCores().isNotEmpty()) installCoresNow()
+        writeEsdeLabels()
         if (!prefs.getBoolean(KEY_FOLDERS, false)) { step(str(R.string.busy_creating_folders)); applyFoldersNow() }
         if (!prefs.getBoolean(KEY_PROFILE, false)) { step(str(R.string.busy_recommended_settings)); applyProfileNow() }
         if (!prefs.getBoolean("shaders_applied", false)) shaders { label, p -> step(label, p) }
@@ -322,6 +357,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_PROFILE = "profile_applied"
         const val KEY_MANUAL = "setup_manual"
         const val KEY_PICKS = "picks_applied"
+        const val KEY_ESDE = "esde_label_"
     }
 }
 
