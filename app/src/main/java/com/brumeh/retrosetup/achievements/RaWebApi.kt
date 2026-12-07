@@ -91,7 +91,7 @@ class RaWebApi(private val key: String, private val userAgent: String, private v
             readTimeout = 30_000
             setRequestProperty("User-Agent", userAgent)
         }
-        if (conn.responseCode == 401 || conn.responseCode == 403) throw RaRejected("Web API key refused")
+        if (conn.responseCode == 401 || conn.responseCode == 403) throw RaRejected("Web API key refused", webKey = true)
         return conn.inputStream.bufferedReader().use { it.readText() }
     }
 
