@@ -123,8 +123,31 @@ object ShaderPlan {
             val dir = file.substringBefore('/')
             if (preset == null && corePresets["$dir/$dir.slangp"] != null) dirPresets[file] = NEAREST
         }
-        return corePresets + dirPresets
+        // Cores forced onto the "gl" driver read only .glslp presets: the same files in GLSL beside them.
+        val glDirs = Catalog.systems.flatMap { it.cores(tier) }.filter { it.lib in com.brumeh.retrosetup.retroarch.CoreTuning.glCores }.map { it.configDir }.toSet()
+        val glsl = (corePresets + dirPresets).filterKeys { it.substringBefore('/') in glDirs }
+            .entries.associate { (file, preset) -> file.removeSuffix(".slangp") + ".glslp" to glslFor(preset) }
+        return corePresets + dirPresets + glsl
     }
+
+    /**
+     * The GLSL counterpart of a slang preset this plan writes, from libretro's glsl-shaders: the CRTs
+     * GPU-rendered cores get. Anything else has no counterpart here and means no filter on "gl".
+     */
+    fun glslFor(slang: String?): String? = slang?.let { GLSL[it] }
+
+    private val GLSL = mapOf(
+        LIGHT_CRT to "shaders_glsl/crt/zfast-crt.glslp",
+        "shaders_slang/crt/crt-easymode.slangp" to "shaders_glsl/crt/crt-easymode.glslp",
+    )
+
+    /**
+     * The GLSL files those presets need, fetched one by one from libretro/glsl-shaders into
+     * shaders_glsl/ (a whole GLSL pack for two shaders would be most of a download for nothing).
+     * zfast_crt: GPL-2.0-or-later, Greg Hogan (SoltanGris42); crt-easymode: GPL, EasyMode.
+     */
+    const val GLSL_BASE = "https://raw.githubusercontent.com/libretro/glsl-shaders/master/"
+    val GLSL_FILES = listOf("crt/zfast-crt.glslp", "crt/shaders/zfast_crt.glsl", "crt/crt-easymode.glslp", "crt/shaders/crt-easymode.glsl")
 
     private const val NEAREST = "shaders_slang/nearest.slangp"
 
@@ -157,9 +180,9 @@ object ShaderPlan {
     /**
      * Raised when the presets this plan writes change for the same choices: filters written by an
      * older plan are applied again (2: no Retro Crisis on GPU-rendered cores; 3: crt-easymode for them on
-     * strong chips).
+     * strong chips; 4: GLSL presets for cores on the "gl" driver).
      */
-    const val PLAN = 3
+    const val PLAN = 4
     const val KEY_PLAN = "shader_plan"
 
     /** The one-pass CRT that stands in for Retro Crisis on GPU-rendered cores of weaker chips. */

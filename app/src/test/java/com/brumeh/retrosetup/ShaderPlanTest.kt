@@ -60,6 +60,25 @@ class ShaderPlanTest {
         assertEquals("shaders_slang/crt/crt-geom.slangp", ShaderPlan.forCore("mednafen_psx_hw", "shaders_slang/crt/crt-geom.slangp", Tier.HIGH))
     }
 
+    @Test fun coresOnTheGlDriverGetTheGlslCounterpart() {
+        val choice = Catalog.systems.associate { it.id to ShaderPlan.pick(ShaderStyle.BEST, it, Tier.HIGH, 1440) }
+        val high = ShaderPlan.files(choice, Tier.HIGH)
+        // Flycast runs on "gl": its CRT as GLSL, next to the slang one.
+        assertEquals("shaders_glsl/crt/crt-easymode.glslp", high["Flycast/Flycast.glslp"])
+        assertEquals("shaders_glsl/crt/crt-easymode.glslp", high["Flycast/dreamcast.glslp"])
+        assertEquals("shaders_slang/crt/crt-easymode.slangp", high["Flycast/dreamcast.slangp"])
+        val mid = ShaderPlan.files(Catalog.systems.associate { it.id to ShaderPlan.pick(ShaderStyle.BEST, it, Tier.MID, 1080) }, Tier.MID)
+        assertEquals("shaders_glsl/crt/zfast-crt.glslp", mid["Flycast/dreamcast.glslp"])
+        // Cores on Vulkan get no GLSL presets.
+        assertTrue(high.keys.none { it.endsWith(".glslp") && !it.startsWith("Flycast/") })
+        // A filter with no GLSL counterpart means no filter on gl, never a slang path.
+        assertNull(ShaderPlan.glslFor("shaders_slang/retro crisis/1440p Flat/RC GDV-NTSC - SNES - Clean.slangp"))
+        // Every GLSL preset the mapping names is among the files fetched.
+        for (p in listOf(ShaderPlan.glslFor(ShaderPlan.LIGHT_CRT), ShaderPlan.glslFor("shaders_slang/crt/crt-easymode.slangp"))) {
+            assertTrue(p!!.removePrefix("shaders_glsl/") in ShaderPlan.GLSL_FILES)
+        }
+    }
+
     @Test fun gpuCoreCrtFollowsTheTier() {
         val rc = "shaders_slang/retro crisis/1440p Flat/RC GDV-NTSC - PlayStation - Clean.slangp"
         val expected = mapOf(

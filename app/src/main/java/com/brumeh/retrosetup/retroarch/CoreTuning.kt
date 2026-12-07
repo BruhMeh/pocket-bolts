@@ -75,15 +75,16 @@ object CoreTuning {
     /**
      * Settings one core needs whatever the tier. Flycast under the base profile's Vulkan driver ran
      * at 1.6 fps on an Adreno 650 (MICRO 2) and at 60 with GL, set on every device as a core
-     * override cannot tell GPUs apart. Not the plain "gl" driver: it reads only .glslp presets, so
-     * the .slangp CRT was ignored; "glcore" is OpenGL too and takes slang presets.
+     * override cannot tell GPUs apart. The "gl" driver reads only .glslp presets, so such cores get
+     * the GLSL counterpart of their filter (ShaderPlan.glslFor); RetroArch 1.22.2 for Android has no
+     * "glcore" driver, which would take the slang one.
      */
     val coreKeys: Map<String, Map<String, String>> = mapOf(
-        "flycast" to mapOf("video_driver" to FLYCAST_DRIVER),
+        "flycast" to mapOf("video_driver" to "gl"),
     )
 
-    /** Flycast's video driver; "gl" is the fallback (full speed, no filter) if glcore is slow somewhere. */
-    const val FLYCAST_DRIVER = "glcore"
+    /** Cores whose override forces the "gl" driver: their filters must be GLSL presets. */
+    val glCores: Set<String> get() = coreKeys.filterValues { it["video_driver"] == "gl" }.keys
 
     /**
      * Cores that render on the GPU (by default, with upscaling): heavy multi-pass filters sized from
