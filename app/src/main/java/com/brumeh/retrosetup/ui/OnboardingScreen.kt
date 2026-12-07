@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-
 package com.brumeh.retrosetup.ui
 
 import android.content.Context
@@ -279,6 +277,7 @@ private fun Access(vm: SetupViewModel, b: com.brumeh.retrosetup.shell.BackendsSt
  * `rootScript`): what root adds here is writing the settings emulators keep to themselves.
  * Hidden where it would not work (SELinux Enforcing) or where root is already there.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun RootCard(vm: SetupViewModel, b: com.brumeh.retrosetup.shell.BackendsStatus) {
     val context = LocalContext.current
