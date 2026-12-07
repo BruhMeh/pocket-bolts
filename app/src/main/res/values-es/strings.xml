@@ -531,7 +531,7 @@
     <string name="ob_s5_how">Toca el botón y elige Permitir en la ventana que se abre.</string>
     <string name="ob_s5_do">Permitir acceso</string>
     <string name="ob_checking">Comprobando automáticamente…</string>
-    <string name="ob_root_hint">¿Tiene root (Magisk, KernelSU)? Pocket Bolts lo usa y se salta esto.</string>
+    <string name="ob_root_hint">¿El dispositivo tiene root (Magisk, KernelSU)? Pocket Bolts lo usa y se salta este paso.</string>
     <string name="ob_skip">Omitir por ahora</string>
     <string name="ob_s1_offline_hint">Conéctate al Wi-Fi y toca Instalar Shizuku otra vez. ¿Ya tienes el APK de Shizuku? Instálalo y este paso se comprueba solo.</string>
     <string name="ob_downloading">Descargando Shizuku… %1$d%%</string>
@@ -552,5 +552,6 @@
     <string name="ob_rootsz_sub">Shizuku puede ejecutarse como root en este modelo. Así Pocket Bolts también escribe los ajustes que los emuladores guardan para sí: los recomendados y los atajos de ARMSX sin el paso de la copia, los juegos de PS1 empezando en modo analógico, los controles táctiles y el cambio de pantallas de Azahar. Los cores se copian directamente. Usa el Root Script de la propia AYANEO, sin PC.</string>
     <string name="ob_rootsz_save">Guardar script root</string>
     <string name="ob_rootsz_need">Instala Shizuku primero (paso 1).</string>
-    <string name="ob_rootsz_steps">Guardado en %1$s. Abre AyaSettings o Handheld Settings, ve a Dispositivo y Root Script y elige ese archivo. Shizuku pasa a ejecutarse como root. Vuelve y permite Pocket Bolts.</string>
+    <string name="ob_rootsz_again">Guardar de nuevo</string>
+    <string name="ob_rootsz_steps">Guardado en %1$s. En AyaSettings o Handheld Settings, ve a Dispositivo › Root Script y ejecuta \"Start Shizuku in root mode\" si aparece; si no, añade ese archivo con + y ejecútalo. Shizuku pasa a ejecutarse como root. Vuelve y permite Pocket Bolts.</string>
 </resources>

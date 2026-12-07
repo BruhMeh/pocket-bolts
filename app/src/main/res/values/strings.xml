@@ -554,5 +554,6 @@
     <string name="ob_rootsz_sub">Shizuku can run as root on this model. Pocket Bolts then also writes the settings emulators keep to themselves: ARMSX\'s recommended settings and hotkeys without the backup step, PS1 games starting in analog mode, Azahar\'s touch controls and screen swap. Cores are copied directly. It uses AYANEO\'s own Root Script, no PC needed.</string>
     <string name="ob_rootsz_save">Save root script</string>
     <string name="ob_rootsz_need">Install Shizuku first (step 1).</string>
-    <string name="ob_rootsz_steps">Saved to %1$s. Open AyaSettings or Handheld Settings, go to Device and Root Script, and pick that file. Shizuku then runs as root. Come back and allow Pocket Bolts.</string>
+    <string name="ob_rootsz_again">Save again</string>
+    <string name="ob_rootsz_steps">Saved to %1$s. In AyaSettings or Handheld Settings, go to Device › Root Script and run \"Start Shizuku in root mode\" if it is listed; if not, add that file with + and run it. Shizuku then runs as root. Come back and allow Pocket Bolts.</string>
 </resources>

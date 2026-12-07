@@ -5,6 +5,7 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -277,25 +278,31 @@ private fun Access(vm: SetupViewModel, b: com.brumeh.retrosetup.shell.BackendsSt
  * `rootScript`): what root adds here is writing the settings emulators keep to themselves.
  * Hidden where it would not work (SELinux Enforcing) or where root is already there.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun RootCard(vm: SetupViewModel, b: com.brumeh.retrosetup.shell.BackendsStatus) {
     val context = LocalContext.current
     val profile = remember { runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(context) }.getOrNull() }
     if (profile?.rootScript != true || b.hasRoot) return
     var saved by remember { mutableStateOf<String?>(null) }
+    val card = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    // After saving, the card (steps and button) comes into view; the button stays, with focus.
+    LaunchedEffect(saved) { if (saved != null) card.bringIntoView() }
     Column(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.large).padding(16.dp),
+        Modifier.fillMaxWidth().bringIntoViewRequester(card)
+            .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.large).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(stringResource(R.string.ob_rootsz_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.ob_rootsz_sub), style = MaterialTheme.typography.bodySmall)
-        val path = saved
-        if (path == null) {
-            if (b.shizuku == ShizukuState.NOT_INSTALLED) Text(stringResource(R.string.ob_rootsz_need), color = WarnColor, style = MaterialTheme.typography.bodySmall)
-            AppButton(stringResource(R.string.ob_rootsz_save), { saved = vm.saveRootStarter() }, enabled = b.shizuku != ShizukuState.NOT_INSTALLED)
-        } else {
-            Text(stringResource(R.string.ob_rootsz_steps, path), style = MaterialTheme.typography.bodyMedium)
-        }
+        // The state line before the action, so it is never under the hint bar.
+        saved?.let { Text(stringResource(R.string.ob_rootsz_steps, it), style = MaterialTheme.typography.bodyMedium) }
+        if (b.shizuku == ShizukuState.NOT_INSTALLED) Text(stringResource(R.string.ob_rootsz_need), color = WarnColor, style = MaterialTheme.typography.bodySmall)
+        AppButton(
+            stringResource(if (saved == null) R.string.ob_rootsz_save else R.string.ob_rootsz_again),
+            { saved = vm.saveRootStarter() ?: saved },
+            enabled = b.shizuku != ShizukuState.NOT_INSTALLED,
+        )
     }
 }
 
