@@ -43,7 +43,15 @@ import com.brumeh.pocketbolts.ui.theme.WarnColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: () -> Unit, onApplyNew: () -> Unit) {
+/** [onSystems] opens the Systems page, on a system or null; [backFromSystems]: B just closed it, its button takes focus. */
+fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: (String?) -> Unit, onApplyNew: () -> Unit, backFromSystems: Boolean = false, onBackHandled: () -> Unit = {}) {
+    val systemsButton = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(backFromSystems) {
+        if (!backFromSystems) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { systemsButton.requestFocus() }
+        onBackHandled()
+    }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val ra = ui.retroArch
     val access = ui.access.hasShell
@@ -250,12 +258,12 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                     // An update moved our picks for systems the user left alone: never applied silently.
                     val news = androidx.compose.runtime.remember(ui) { vm.curationChanges() }
                     if (news.isNotEmpty()) {
-                        CurationNotice(news, vm.systemPicks().changedCount(), idle, onApplyNew, onSystems)
+                        CurationNotice(news, vm.systemPicks().changedCount(), idle, onApplyNew) { onSystems((news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
                         Spacer(Modifier.size(8.dp))
                     }
                     when {
-                        ui.autoDone -> Picked(ui, idle, onOpen, onSystems)
-                        !ui.manual -> Recommended(access, idle, onRecommended, onSystems, vm.systemPicks().changedCount())
+                        ui.autoDone -> Picked(ui, idle, onOpen, { onSystems(null) }, systemsButton)
+                        !ui.manual -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton)
                         done == total -> AllSet()
                     }
                 }
@@ -271,7 +279,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
 }
 
 @Composable
-private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onChoose: () -> Unit, changed: Int) {
+private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onChoose: () -> Unit, changed: Int, chooseFocus: androidx.compose.ui.focus.FocusRequester) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.recommended_title), style = MaterialTheme.typography.titleMedium)
@@ -283,7 +291,7 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
             if (!access) Text(stringResource(R.string.recommended_needs_access), color = WarnColor)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppButton(stringResource(R.string.recommended_go), onRecommended, enabled = idle && access, primary = true)
-                AppButton(stringResource(R.string.recommended_choose), onChoose, enabled = idle)
+                AppButton(stringResource(R.string.recommended_choose), onChoose, Modifier.focusRequester(chooseFocus), enabled = idle)
             }
         }
     }
@@ -315,7 +323,8 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
                 moved.take(3).forEach { Text(stringResource(R.string.curation_item, systemName(it.system), pickName(it.now), pickName(it.was)), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (moved.size > 3) Text(stringResource(R.string.curation_more, moved.size - 3), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (settings.isNotEmpty()) Text(stringResource(R.string.curation_settings, settings.joinToString(", ") { systemName(it.system) }))
+            // "too" only after picks that moved.
+            if (settings.isNotEmpty()) Text(stringResource(if (moved.isEmpty()) R.string.curation_settings_only else R.string.curation_settings, settings.joinToString(", ") { systemName(it.system) }))
             if (yours > 0) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.curation_yours, yours, yours), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppButton(stringResource(R.string.curation_apply), onApply, Modifier.focusRequester(focus), enabled = idle, primary = true)
@@ -328,7 +337,7 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
 /** After the setup: what was picked, a way to change each part, and what still needs the user. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onSystems: () -> Unit) {
+private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
             Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
@@ -350,7 +359,7 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onSyste
             )
             ButtonGroup(buttons.map { it.first }, gap = com.brumeh.pocketbolts.ui.theme.Dimens.gap) {
                 buttons.forEach { (label, to) ->
-                    AppButton(label, { if (to == null) onSystems() else onOpen(to) }, Modifier.weight(1f), enabled = idle, primary = to in next)
+                    AppButton(label, { if (to == null) onSystems() else onOpen(to) }, Modifier.weight(1f).then(if (to == null) Modifier.focusRequester(systemsFocus) else Modifier), enabled = idle, primary = to in next)
                 }
             }
         }

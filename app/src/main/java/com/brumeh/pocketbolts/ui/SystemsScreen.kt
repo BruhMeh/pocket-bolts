@@ -1,5 +1,6 @@
 package com.brumeh.pocketbolts.ui
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,7 +55,7 @@ import com.brumeh.pocketbolts.ui.theme.WarnColor
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit) {
+fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, startOn: String? = null) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     // Picks live in preferences: [changes] reads them again after each one.
     var changes by remember { mutableIntStateOf(0) }
@@ -65,12 +66,18 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit) 
     val idle = ui.busy == null
     val systems = picks.systems()
     // Index into [systems]; POWER is the device power's tile above them.
-    var open by rememberSaveable { mutableIntStateOf(0) }
+    // Opened from "Our picks changed" › Review: on the first changed system.
+    var open by rememberSaveable(startOn) { mutableIntStateOf(startOn?.let { systems.indexOf(it) }?.takeIf { it >= 0 } ?: 0) }
     val system = systems.getOrNull(open)
     val tiles = remember(systems.size) { List(systems.size) { FocusRequester() } }
     val powerTile = remember { FocusRequester() }
     val firstOption = remember { FocusRequester() }
     var jump by remember { mutableStateOf(false) }
+    LaunchedEffect(startOn) {
+        if (startOn == null) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { tiles.getOrNull(open)?.requestFocus() }
+    }
     LaunchedEffect(open, jump) {
         if (jump) {
             androidx.compose.runtime.withFrameNanos { }
@@ -87,7 +94,8 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit) 
         side = {
             @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
             Column(
-                Modifier.focusProperties { enter = { if (open == POWER) powerTile else tiles.getOrNull(open) ?: FocusRequester.Default } },
+                // A focus group, or the enter rule does not apply: Left from the pane lands on the open system.
+                Modifier.focusProperties { enter = { if (open == POWER) powerTile else tiles.getOrNull(open) ?: FocusRequester.Default } }.focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(Dimens.gap),
             ) {
                 // The page's one action, its progress and result under it.
@@ -126,8 +134,12 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit) 
         },
         sideFrom = 420.dp,
     ) {
-        if (open == POWER || system == null) item { PowerPane(picks, firstOption) { t -> edit { choosePower(t) } } }
-        else item { SystemPane(picks, system, name(system), news[system]?.let { pickName(it.was) }, firstOption, edit) }
+        // Right from the list lands on the chosen option, wherever it sits in the grid.
+        @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+        val pane = Modifier.focusProperties { enter = { firstOption } }.focusGroup()
+        if (open == POWER || system == null) item { androidx.compose.foundation.layout.Box(pane) { PowerPane(picks, firstOption) { t -> edit { choosePower(t) } } } }
+        // After "Back to our picks" its button goes: focus moves to the chosen option, in this system.
+        else item { androidx.compose.foundation.layout.Box(pane) { SystemPane(picks, system, name(system), news[system]?.let { pickName(it.was) }, firstOption, edit) { jump = true } } }
     }
 }
 
@@ -184,7 +196,7 @@ private fun <T> Options(items: List<T>, selected: (T) -> Boolean, focus: FocusRe
 private fun SectionTitle(text: String) = Text(text, style = MaterialTheme.typography.titleSmall)
 
 @Composable
-private fun SystemPane(picks: Picks, system: String, name: String, was: String?, first: FocusRequester, edit: (Picks.() -> Unit) -> Unit) {
+private fun SystemPane(picks: Picks, system: String, name: String, was: String?, first: FocusRequester, edit: (Picks.() -> Unit) -> Unit, onReset: () -> Unit) {
     val raSystem = Catalog.systems.firstOrNull { it.id == system }
     val on = picks.enabled(system)
     val changed = picks.changed(system)
@@ -226,6 +238,8 @@ private fun SystemPane(picks: Picks, system: String, name: String, was: String?,
         Row(
             Modifier.focusRing(12, inset = true).fillMaxWidth().heightIn(min = Dimens.control)
                 .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { edit { setEnabled(system, it) } }
+                // Room inside the inset ring for the text (PAM: the title sat on it, the last word under it).
+                .padding(horizontal = 12.dp, vertical = 6.dp)
                 .then(if (raSystem == null && picks.emulators(system).size <= 1) Modifier.focusRequester(first) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -235,7 +249,7 @@ private fun SystemPane(picks: Picks, system: String, name: String, was: String?,
             }
             Switch(on, null)
         }
-        if (changed) AppButton(stringResource(R.string.systems_reset), { edit { reset(system) } }, Modifier.fillMaxWidth())
+        if (changed) AppButton(stringResource(R.string.systems_reset), { edit { reset(system) }; onReset() }, Modifier.fillMaxWidth())
     }
 }
 

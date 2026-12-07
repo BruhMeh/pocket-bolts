@@ -679,4 +679,5 @@
     <string name="about_licences">Licencias</string>
     <string name="about_licence_app">Pocket Bolts es software libre, bajo la GNU General Public License 3.0.</string>
     <string name="about_licence_downloaded">RetroArch, sus cores, los shaders y los emuladores se descargan de sus propias fuentes y conservan sus propias licencias.</string>
+    <string name="curation_settings_only">Ajustes nuevos para %1$s.</string>
 </resources>
