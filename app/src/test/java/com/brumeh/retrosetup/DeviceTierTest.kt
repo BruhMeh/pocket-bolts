@@ -14,6 +14,14 @@ class DeviceTierTest {
         assertEquals(Tier.LOW, DeviceTier.of(listOf("MT8781")))              // Micro Classic
     }
 
+    @Test fun chipsAddedToTheTable() {
+        assertEquals(Tier.MID, DeviceTier.of(listOf("msmnile")))           // SD 855
+        assertEquals(Tier.MID, DeviceTier.of(listOf("SM8475", "cape")))    // 8+ Gen 1
+        assertEquals(Tier.HIGH, DeviceTier.of(listOf("SM8635", "cliffs"))) // 8s Gen 3
+        assertEquals(Tier.HIGH, DeviceTier.of(listOf("MT6985")))           // Dimensity 9200
+        assertEquals(Tier.HIGH, DeviceTier.of(listOf("MT6993")))           // Dimensity 9500
+    }
+
     @Test fun shortNamesDoNotMatchInsideOthers() {
         // "sun" (SM8750) must not match a board merely containing those letters.
         assertEquals(Tier.LOW, DeviceTier.of(listOf("sunrise_board")))
