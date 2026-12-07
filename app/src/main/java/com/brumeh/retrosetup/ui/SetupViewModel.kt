@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.ui
 
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +12,8 @@ import com.brumeh.retrosetup.device.DeviceTier
 import com.brumeh.retrosetup.folders.Folders
 import com.brumeh.retrosetup.folders.Volume
 import com.brumeh.retrosetup.retroarch.BaseProfile
+import com.brumeh.retrosetup.retroarch.Tier
+import com.brumeh.retrosetup.systems.picks
 import com.brumeh.retrosetup.retroarch.Catalog
 import com.brumeh.retrosetup.retroarch.RetroArchState
 import com.brumeh.retrosetup.shell.BackendsStatus
@@ -56,10 +60,14 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private val emulators = com.brumeh.retrosetup.emulators.EmulatorSetup(app, shell, retroArch)
     private val prefs = app.getSharedPreferences("setup", 0)
 
-    val tier = DeviceTier.current()
+    /** The user's picks over our curation, read fresh: the Systems page changes them. */
+    fun systemPicks() = getApplication<Application>().picks { emulators.version(it) != null }
 
-    /** The usual cores of every system (this device's pick first), each downloaded once. */
-    val cores = Catalog.systems.flatMap { it.cores(tier) }.distinctBy { it.lib }
+    /** The device power in use: the chip's, or the one the user chose. */
+    val tier get() = systemPicks().power
+
+    /** The cores of every system that is set up (its picked core first), each downloaded once. */
+    val cores get() = systemPicks().cores()
 
     /** [cores] plus any core ES-DE on this device was set to launch for a system. */
     private fun coresToInstall(): List<Core> {
@@ -71,7 +79,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                 com.brumeh.retrosetup.retroarch.FrontendCores.cores(com.brumeh.retrosetup.retroarch.FrontendCores.esdeChoices(dir), labels).values
             }
         }.getOrDefault(emptyList())
-        return cores + chosen.filter { lib -> cores.none { it.lib == lib } }.distinct().map { Core(it, it, "") }
+        return cores + chosen.filter { lib -> cores.none { it.lib == lib } }.distinct().map { Core(it, it) }
     }
 
     private val _ui = MutableStateFlow(SetupUi())
@@ -82,6 +90,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() {
+        // Set up before the picks existed: that setup used today's picks.
+        if (prefs.getString(KEY_PICKS, null) == null && prefs.getBoolean(KEY_PROFILE, false)) prefs.edit().putString(KEY_PICKS, signature(systemPicks())).apply()
         viewModelScope.launch {
             val access = shell.refresh()
             _ui.update {
@@ -154,6 +164,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun applyProfileNow() {
         retroArch.applyConfig(BaseProfile.forTier(tier))
         retroArch.writeOverrides(com.brumeh.retrosetup.retroarch.CoreTuning.files(cores, tier))
+
         prefs.edit().putBoolean(KEY_PROFILE, true).apply()
     }
 
@@ -166,7 +177,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun applyFoldersNow() {
         val f = _ui.value.folders ?: return
-        retroArch.createFolders(f.toCreate())
+        val p = systemPicks()
+        retroArch.createFolders(f.toCreate(p.systems().filter(p::enabled)))
         retroArch.applyConfig(f.retroArchKeys())
         prefs.edit().putString("roms", f.roms).putString("bios", f.bios).putString("saves", f.saves)
             .putString("states", f.states).putBoolean(KEY_FOLDERS, true).apply()
@@ -188,7 +200,67 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * so the "We picked" card sends them there after. [shaders] and [looks] come from the extras
      * screen, which owns those choices.
      */
-    fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
+    fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) { setUp(shaders, looks) }
+
+    /**
+     * Makes ES-DE open each system's picked core where it would open another: when ES-DE has no
+     * choice for it and our pick is not its default, or when the user picked the core here. A
+     * choice made in ES-DE itself stays; labels this app wrote are remembered so they can change.
+     * Standalones are left alone (their ES-DE labels are not in the table).
+     */
+    private suspend fun writeEsdeLabels() {
+        val app = getApplication<Application>()
+        runCatching { retroArch.grantOwnStorage() }.onFailure { return }
+        val labels = app.assets.open("esde_cores.json").bufferedReader().use { it.readText() }
+        val p = systemPicks()
+        val volumes = Folders.volumes(app).map { it.path }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            for (dir in com.brumeh.retrosetup.retroarch.FrontendCores.esdeFolders(volumes)) {
+                val choices = com.brumeh.retrosetup.retroarch.FrontendCores.esdeChoices(dir)
+                for (s in Catalog.systems) {
+                    if (!p.enabled(s.id) || p.emulator(s.id) != com.brumeh.retrosetup.emulators.RETROARCH) continue
+                    val lib = p.core(s).lib
+                    val label = com.brumeh.retrosetup.retroarch.FrontendCores.label(s.id, lib, labels) ?: continue
+                    val theirs = choices[s.id]?.takeIf { it != prefs.getString(KEY_ESDE + s.id, null) }
+                    val skip = choices[s.id] == label || if (theirs != null) !p.coreChanged(s)
+                        else choices[s.id] == null && com.brumeh.retrosetup.retroarch.FrontendCores.isDefault(s.id, lib, labels)
+                    if (skip) continue
+                    val f = java.io.File(dir, "gamelists/${s.id}/gamelist.xml")
+                    runCatching {
+                        f.parentFile!!.mkdirs()
+                        f.writeText(com.brumeh.retrosetup.retroarch.FrontendCores.withLabel(f.takeIf { it.isFile }?.readText(), label))
+                        prefs.edit().putString(KEY_ESDE + s.id, label).apply()
+                    }.onFailure { android.util.Log.w("Bolts", "ES-DE label for ${s.id}", it) }
+                }
+            }
+        }
+    }
+
+    /** What the picks were at the last setup: "Apply changes" shows only when they differ. */
+    private fun signature(p: com.brumeh.retrosetup.systems.Picks) = buildString {
+        append(p.power)
+        p.systems().forEach { s ->
+            append('|').append(s).append(':').append(p.emulator(s)).append(',').append(p.enabled(s))
+            Catalog.systems.firstOrNull { it.id == s }?.let { append(',').append(p.core(it).lib) }
+        }
+    }
+
+    /** The picks changed since the last setup or apply. */
+    fun picksPending() = prefs.getString(KEY_PICKS, null) != signature(systemPicks())
+
+    /**
+     * Sets up what the Systems page changed: the setup runs again, with the profile and per-core
+     * tuning rewritten and, when the power changed, the filters and looks too.
+     */
+    fun applyPicks(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
+        val powerChanged = prefs.getString(KEY_PICKS, null)?.substringBefore('|') != systemPicks().power.name
+        prefs.edit().putBoolean(KEY_PROFILE, false).apply {
+            if (powerChanged) putBoolean("shaders_applied", false).putBoolean("looks_applied", false)
+        }.apply()
+        setUp(shaders, looks)
+    }
+
+    private suspend fun setUp(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) {
         if (!_ui.value.access.hasShell) throw com.brumeh.retrosetup.Told(str(R.string.recommended_needs_access))
         fun step(label: String, p: Float? = null) = _ui.update { it.copy(busy = label, progress = p) }
         var ra = retroArch.probe()
@@ -198,11 +270,37 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (!ra.firstRunDone) { step(str(R.string.busy_first_run)); retroArch.firstRun() }
         if (missingCores().isNotEmpty()) installCoresNow()
+        writeEsdeLabels()
         if (!prefs.getBoolean(KEY_FOLDERS, false)) { step(str(R.string.busy_creating_folders)); applyFoldersNow() }
         if (!prefs.getBoolean(KEY_PROFILE, false)) { step(str(R.string.busy_recommended_settings)); applyProfileNow() }
         if (!prefs.getBoolean("shaders_applied", false)) shaders { label, p -> step(label, p) }
         if (!prefs.getBoolean("looks_applied", false)) { step(str(R.string.busy_applying_looks)); looks() }
+        // The standalones we (or the user) picked: installed, and set up where this app can write
+        // their settings. Store-only apps and guided first setups stay on Emulators.
+        for (e in systemPicks().standalones()) {
+            if (e.source is com.brumeh.retrosetup.emulators.Source.Store) continue
+            if (emulators.version(e) == null) {
+                step(str(R.string.emu_installing, e.label))
+                emulators.install(e) { p -> step(str(R.string.emu_installing, e.label), p) }
+            }
+            if (emulators.version(e) != null && emulators.canConfigure(e)) { step(str(R.string.busy_applying)); emulators.applyRecommended(e, tier.standalone) }
+        }
+        prefs.edit().putString(KEY_PICKS, signature(systemPicks())).putString(KEY_CURATION, kotlinx.serialization.json.Json.encodeToString(curationNow(systemPicks()))).apply()
     }
+
+    /** What our curation changed since the last setup, for systems the user left on our picks; none before the first setup. */
+    fun curationChanges(): List<com.brumeh.retrosetup.systems.CurationChange> {
+        if (!prefs.getBoolean(KEY_PROFILE, false) && prefs.getString(KEY_PICKS, null) == null) return emptyList()
+        val p = systemPicks()
+        val old = prefs.getString(KEY_CURATION, null)?.let { runCatching { kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(it) }.getOrNull() }
+            // Set up before this was kept: that setup had today's curation.
+            ?: return emptyList<com.brumeh.retrosetup.systems.CurationChange>().also { prefs.edit().putString(KEY_CURATION, kotlinx.serialization.json.Json.encodeToString(curationNow(p))).apply() }
+        // Another power was chosen since: the page's "Apply changes" covers that, not this notice.
+        if (old[POWER_KEY] != p.power.name) return emptyList()
+        return com.brumeh.retrosetup.systems.Picks.curationChanges(old - POWER_KEY, p.curation(), p::changed)
+    }
+
+    private fun curationNow(p: com.brumeh.retrosetup.systems.Picks) = p.curation() + (POWER_KEY to p.power.name)
 
     private fun picks(): List<String> =
         listOfNotNull(
@@ -234,7 +332,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun restoreConfig() = run(str(R.string.busy_restoring)) {
         retroArch.restoreConfig()
-        retroArch.removeOverrides(com.brumeh.retrosetup.retroarch.CoreTuning.files(cores, tier).keys)
+        retroArch.removeOverrides(com.brumeh.retrosetup.retroarch.CoreTuning.files(Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }, tier).keys)
         // The folders and controls lived in that config: their steps are open again.
         prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
     }
@@ -274,6 +372,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_FOLDERS = "folders_applied"
         const val KEY_PROFILE = "profile_applied"
         const val KEY_MANUAL = "setup_manual"
+        const val KEY_PICKS = "picks_applied"
+        const val KEY_ESDE = "esde_label_"
+        const val KEY_CURATION = "curation_applied"
+        const val POWER_KEY = "_power"
     }
 }
 

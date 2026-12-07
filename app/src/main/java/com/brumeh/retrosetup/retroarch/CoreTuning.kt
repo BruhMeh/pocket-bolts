@@ -25,10 +25,13 @@ object CoreTuning {
         BASIC,
     }
 
-    /** One tier's values for one class. [rewind]: granularity (frames per step) to buffer size in MB, or off. */
+    /** One tier's values for one class. [rewind]: granularity (frames per step) to buffer size in MiB, or off. */
     data class Tuning(val runAhead: Boolean, val rewind: Pair<Int, Int>?, val frameDelayAuto: Boolean = false)
 
     private val off = Tuning(runAhead = false, rewind = null)
+
+    /** RetroArch keeps rewind_buffer_size in bytes (its menu shows MB): 20 MiB is "20971520". */
+    private const val MIB = 1_048_576L
 
     /** Per class, one entry per [Tier] in order. */
     val table: Map<CoreClass, List<Tuning>> = mapOf(
@@ -60,7 +63,7 @@ object CoreTuning {
         "run_ahead_enabled" to t.runAhead.toString(),
         "run_ahead_frames" to "1",
         "rewind_enable" to (t.rewind != null).toString(),
-    ) + (t.rewind?.let { (step, mb) -> mapOf("rewind_granularity" to step.toString(), "rewind_buffer_size" to mb.toString()) } ?: emptyMap()) +
+    ) + (t.rewind?.let { (step, mb) -> mapOf("rewind_granularity" to step.toString(), "rewind_buffer_size" to (mb * MIB).toString()) } ?: emptyMap()) +
         ("video_frame_delay_auto" to t.frameDelayAuto.toString())
 
     /** Override files for [cores], path under RetroArch's config folder (`<core>/<core>.cfg`) to text. */

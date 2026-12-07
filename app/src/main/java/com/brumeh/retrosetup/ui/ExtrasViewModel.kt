@@ -1,5 +1,6 @@
 package com.brumeh.retrosetup.ui
 
+import com.brumeh.retrosetup.systems.picks
 import com.brumeh.retrosetup.R
 import android.app.Application
 import android.os.Environment
@@ -67,7 +68,8 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("setup", 0)
     private val shell = (app as RetroSetupApp).shell
 
-    val tier = DeviceTier.current()
+    /** The device power in use (the chip's, or the one the user chose). */
+    val tier get() = getApplication<Application>().picks().power
 
     /** Retro Crisis masks are tuned per resolution: the short side of the screen. */
     val screenHeight: Int = app.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds

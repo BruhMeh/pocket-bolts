@@ -39,7 +39,7 @@ class CoreTuningTest {
         val (_, text) = file("mesen", Tier.HIGH)
         assertEquals(
             "# Made by RetroSetup\nrun_ahead_enabled = \"true\"\nrun_ahead_frames = \"1\"\nrewind_enable = \"true\"\n" +
-                "rewind_granularity = \"8\"\nrewind_buffer_size = \"32\"\nvideo_frame_delay_auto = \"true\"\n",
+                "rewind_granularity = \"8\"\nrewind_buffer_size = \"33554432\"\nvideo_frame_delay_auto = \"true\"\n",
             text,
         )
         // Beetle PSX HW draws the hidden frames too: no run-ahead on high.
@@ -55,6 +55,13 @@ class CoreTuningTest {
         assertEquals(CoreTuning.Tuning(false, 15 to 32), CoreTuning.tuning("mednafen_psx_hw", Tier.MAX))
         assertEquals(CoreTuning.Tuning(false, null), CoreTuning.tuning("flycast", Tier.MAX))
         assertEquals("64", BaseProfile.forTier(Tier.MAX)["audio_latency"])
+    }
+
+    @Test fun rewindBufferIsWrittenInBytes() {
+        // RetroArch's own retroarch.cfg holds the 20 MB default as "20971520".
+        assertEquals("20971520", CoreTuning.keys(CoreTuning.tuning("mesen", Tier.LOW))["rewind_buffer_size"])
+        assertEquals("33554432", CoreTuning.keys(CoreTuning.tuning("mesen", Tier.HIGH))["rewind_buffer_size"])
+        assertEquals(null, CoreTuning.keys(CoreTuning.tuning("swanstation", Tier.HIGH))["rewind_buffer_size"])
     }
 
     @Test fun baseProfileLeavesRunAheadAndRewindToTheCores() {

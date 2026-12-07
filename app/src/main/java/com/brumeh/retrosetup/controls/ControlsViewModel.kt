@@ -1,5 +1,6 @@
 package com.brumeh.retrosetup.controls
 
+import com.brumeh.retrosetup.systems.picks
 import com.brumeh.retrosetup.R
 import android.app.Application
 import android.view.InputDevice
@@ -165,7 +166,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(busy = true, message = null, failure = null) }
         viewModelScope.launch {
             val failure = com.brumeh.retrosetup.attempt(getApplication(), "Controls") {
-                val remaps = retroArch.writeRemaps(Remaps.files(pad.leftStick, com.brumeh.retrosetup.device.DeviceTier.current()))
+                val remaps = retroArch.writeRemaps(Remaps.files(pad.leftStick, getApplication<Application>().picks().power))
                 // A physical pad is mapped: no touch overlay over the game.
                 retroArch.applyConfig(retroArch.installAutoconfig(mapping) + remaps + mapOf("input_overlay_enable" to "false"))
             }

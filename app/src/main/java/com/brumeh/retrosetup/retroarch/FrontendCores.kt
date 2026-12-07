@@ -29,6 +29,27 @@ object FrontendCores {
         }.toMap()
     }
 
+    /** ES-DE's label for core [lib] in [system], null when ES-DE has none for it. */
+    fun label(system: String, lib: String, labelsJson: String): String? =
+        Json.parseToJsonElement(labelsJson).jsonObject[system]?.jsonObject?.entries?.firstOrNull { it.value.jsonPrimitive.content == lib }?.key
+
+    /** ES-DE launches its first label when nothing was chosen. */
+    fun isDefault(system: String, lib: String, labelsJson: String): Boolean =
+        Json.parseToJsonElement(labelsJson).jsonObject[system]?.jsonObject?.values?.firstOrNull()?.jsonPrimitive?.content == lib
+
+    /**
+     * [xml] (a system's gamelist.xml, null when ES-DE has none yet) with [label] as its chosen
+     * emulator, as ES-DE writes it: an `<alternativeEmulator>` block before the `<gameList>`.
+     */
+    fun withLabel(xml: String?, label: String): String {
+        val block = "<alternativeEmulator>\n\t<label>${label.replace("&", "&amp;")}</label>\n</alternativeEmulator>"
+        if (xml == null) return "<?xml version=\"1.0\"?>\n$block\n<gameList />\n"
+        val old = Regex("""<alternativeEmulator>.*?</alternativeEmulator>""", RegexOption.DOT_MATCHES_ALL)
+        if (old.containsMatchIn(xml)) return old.replace(xml, Regex.escapeReplacement(block))
+        val decl = Regex("""^\s*<\?xml[^>]*\?>""").find(xml) ?: return "$block\n$xml"
+        return xml.substring(0, decl.range.last + 1) + "\n" + block + xml.substring(decl.range.last + 1)
+    }
+
     /** ES-DE data folders on these volumes: a folder holding gamelists/ and settings/. */
     fun esdeFolders(volumes: List<String>): List<File> =
         volumes.flatMap { v -> File(v).listFiles().orEmpty().toList() }
