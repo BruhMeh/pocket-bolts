@@ -9,7 +9,7 @@ import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.brumeh.pocketbolts.RetroSetupApp
+import com.brumeh.pocketbolts.PocketBoltsApp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,7 +62,7 @@ data class ControlsUi(
  * live and writes a RetroArch profile plus hotkeys.
  */
 class ControlsViewModel(app: Application) : AndroidViewModel(app) {
-    private val retroArch = (app as RetroSetupApp).retroArch
+    private val retroArch = (app as PocketBoltsApp).retroArch
     private val prefs = app.getSharedPreferences("setup", 0)
 
     private val _ui = MutableStateFlow(ControlsUi(saved = prefs.getBoolean(KEY_SAVED, false)))

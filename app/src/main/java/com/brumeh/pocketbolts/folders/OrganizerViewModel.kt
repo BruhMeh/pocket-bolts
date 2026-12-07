@@ -4,7 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.pocketbolts.R
-import com.brumeh.pocketbolts.RetroSetupApp
+import com.brumeh.pocketbolts.PocketBoltsApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +33,7 @@ data class OrganizerUi(
 
 /** Finds games lying around (Download, an old folder) and moves them into ROMs/<system>. */
 class OrganizerViewModel(app: Application) : AndroidViewModel(app) {
-    private val retroArch = (app as RetroSetupApp).retroArch
+    private val retroArch = (app as PocketBoltsApp).retroArch
     private val mover = RomMover(File(app.filesDir, "organizer-log.json"))
 
     private val _ui = MutableStateFlow(OrganizerUi(canUndo = mover.canUndo()))

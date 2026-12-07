@@ -7,7 +7,7 @@ import android.os.Environment
 import android.view.WindowManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.brumeh.pocketbolts.RetroSetupApp
+import com.brumeh.pocketbolts.PocketBoltsApp
 import com.brumeh.pocketbolts.bios.Bios
 import com.brumeh.pocketbolts.bios.BiosScanner
 import com.brumeh.pocketbolts.bios.BiosState
@@ -62,11 +62,11 @@ data class ExtrasUi(
 
 /** Shaders and BIOS: both read and write shared storage with the app's own all-files access. */
 class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
-    private val retroArch = (app as RetroSetupApp).retroArch
+    private val retroArch = (app as PocketBoltsApp).retroArch
     private val installer = ShaderInstaller(app, retroArch)
     private val scanner = BiosScanner(File(app.cacheDir, "bios"))
     private val prefs = app.getSharedPreferences("setup", 0)
-    private val shell = (app as RetroSetupApp).shell
+    private val shell = (app as PocketBoltsApp).shell
 
     /** The device power in use (the chip's, or the one the user chose). */
     val tier get() = getApplication<Application>().picks().power

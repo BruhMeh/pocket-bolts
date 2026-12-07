@@ -33,7 +33,7 @@ object DeviceReport {
         appendLine("== storage ==")
         Folders.volumes(context).forEach { appendLine("${it.label} removable=${it.removable}") }
         appendLine("== retroarch ==")
-        val ra = (context.applicationContext as com.brumeh.pocketbolts.RetroSetupApp).retroArch.state()
+        val ra = (context.applicationContext as com.brumeh.pocketbolts.PocketBoltsApp).retroArch.state()
         appendLine("version=${ra.version ?: "none"} play_store=${ra.playStoreBuild} sideload=${ra.canSideload}")
         appendLine("== last error ==")
         appendLine(com.brumeh.pocketbolts.Failure.last(context) ?: "none")

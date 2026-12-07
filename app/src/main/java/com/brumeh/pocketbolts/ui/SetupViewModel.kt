@@ -7,7 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.pocketbolts.R
 import com.brumeh.pocketbolts.retroarch.Core
-import com.brumeh.pocketbolts.RetroSetupApp
+import com.brumeh.pocketbolts.PocketBoltsApp
 import com.brumeh.pocketbolts.device.DeviceTier
 import com.brumeh.pocketbolts.folders.Folders
 import com.brumeh.pocketbolts.folders.Volume
@@ -57,8 +57,8 @@ data class SetupUi(
  * first unfinished row.
  */
 class SetupViewModel(app: Application) : AndroidViewModel(app) {
-    private val shell = (app as RetroSetupApp).shell
-    private val retroArch = (app as RetroSetupApp).retroArch
+    private val shell = (app as PocketBoltsApp).shell
+    private val retroArch = (app as PocketBoltsApp).retroArch
     private val emulators = com.brumeh.pocketbolts.emulators.EmulatorSetup(app, shell, retroArch)
     private val prefs = app.getSharedPreferences("setup", 0)
 
@@ -128,7 +128,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun installRetroArch(nightly: Boolean = false) = run(getApplication<Application>().getString(R.string.busy_dl_retroarch)) {
         retroArch.installStable(nightly) { p ->
-            _ui.update { it.copy(progress = p, busy = if (p == null) getApplication<RetroSetupApp>().getString(R.string.retroarch_installing) else str(R.string.busy_dl_retroarch)) }
+            _ui.update { it.copy(progress = p, busy = if (p == null) getApplication<PocketBoltsApp>().getString(R.string.retroarch_installing) else str(R.string.busy_dl_retroarch)) }
         }
     }
 
@@ -137,7 +137,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     fun installCores() = run(str(R.string.busy_installing_cores)) { installCoresNow() }
 
     private suspend fun installCoresNow() {
-        val app = getApplication<RetroSetupApp>()
+        val app = getApplication<PocketBoltsApp>()
         // The sideload brings RetroArch up once per core: a cover hides it. Its overlay permission
         // comes through the shell; without it the cover stays hidden and nothing else changes.
         if (!android.provider.Settings.canDrawOverlays(app)) {
@@ -275,7 +275,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         fun step(label: String, p: Float? = null) = _ui.update { it.copy(busy = label, progress = p) }
         var ra = retroArch.probe()
         if (ra.version == null) {
-            retroArch.installStable { p -> step(if (p == null) getApplication<RetroSetupApp>().getString(R.string.retroarch_installing) else str(R.string.busy_dl_retroarch), p) }
+            retroArch.installStable { p -> step(if (p == null) getApplication<PocketBoltsApp>().getString(R.string.retroarch_installing) else str(R.string.busy_dl_retroarch), p) }
             ra = retroArch.probe()
         }
         if (!ra.firstRunDone) { step(str(R.string.busy_first_run)); retroArch.firstRun() }
@@ -325,7 +325,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun picks(): List<String> =
         listOfNotNull(
-            getApplication<RetroSetupApp>().resources.getQuantityString(R.plurals.picks_cores, cores.size, cores.size, str(tierLabel(tier))),
+            getApplication<PocketBoltsApp>().resources.getQuantityString(R.plurals.picks_cores, cores.size, cores.size, str(tierLabel(tier))),
             prefs.getString("roms", null)?.let { str(R.string.picks_games, it) },
             prefs.getString("shader_style", null)?.let { st ->
                 // Best falls back to Light on weak chips (ShaderPlan.pick).
@@ -349,7 +349,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         )
 
 
-    private fun str(id: Int, vararg args: Any): String = getApplication<RetroSetupApp>().getString(id, *args)
+    private fun str(id: Int, vararg args: Any): String = getApplication<PocketBoltsApp>().getString(id, *args)
 
     fun restoreConfig() = run(str(R.string.busy_restoring)) {
         retroArch.restoreConfig()
@@ -358,10 +358,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
     }
 
-    fun installShizuku() = viewModelScope.launch { (getApplication<RetroSetupApp>()).shizukuInstaller.installLatest() }
+    fun installShizuku() = viewModelScope.launch { (getApplication<PocketBoltsApp>()).shizukuInstaller.installLatest() }
 
     /** Shizuku's download and install, for the Access step. */
-    val shizukuSetup get() = getApplication<RetroSetupApp>().shizukuInstaller.state
+    val shizukuSetup get() = getApplication<PocketBoltsApp>().shizukuInstaller.state
 
     /** Only the access backends: the Access step looks again every second and a half. */
     fun refreshAccess() {
@@ -369,10 +369,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Writes the one-line starter AYANEO's Root Script runs to start Shizuku as root; its path, or null. */
-    fun saveRootStarter(): String? = getApplication<RetroSetupApp>().shizukuInstaller.starterCommand()
+    fun saveRootStarter(): String? = getApplication<PocketBoltsApp>().shizukuInstaller.starterCommand()
         ?.let { com.brumeh.pocketbolts.shell.RootStarter.saveToDownloads(getApplication(), it) }
 
-    fun openShizuku() = getApplication<RetroSetupApp>().shizukuInstaller.openShizuku()
+    fun openShizuku() = getApplication<PocketBoltsApp>().shizukuInstaller.openShizuku()
 
     fun requestShizukuPermission() = shell.shizuku.requestPermission()
 

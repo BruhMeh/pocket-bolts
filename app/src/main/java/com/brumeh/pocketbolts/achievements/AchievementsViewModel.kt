@@ -6,7 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.pocketbolts.BuildConfig
 import com.brumeh.pocketbolts.R
-import com.brumeh.pocketbolts.RetroSetupApp
+import com.brumeh.pocketbolts.PocketBoltsApp
 import com.brumeh.pocketbolts.emulators.EmulatorSetup
 import com.brumeh.pocketbolts.emulators.Standalone
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +53,7 @@ data class AchievementsUi(
  * token, which is kept sealed here and written to each emulator that takes a token.
  */
 class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
-    private val bolts = app as RetroSetupApp
+    private val bolts = app as PocketBoltsApp
     private val setup = EmulatorSetup(app, bolts.shell, bolts.retroArch)
     private val store = TokenStore(app)
     private val prefs = app.getSharedPreferences("achievements_applied", 0)

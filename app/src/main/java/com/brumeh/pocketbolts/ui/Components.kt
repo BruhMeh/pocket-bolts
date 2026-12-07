@@ -429,7 +429,7 @@ enum class Need { SHELL, FILES, RA_CFG, RETROARCH }
  */
 @Composable
 fun missing(vararg needs: Need): String? {
-    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.pocketbolts.RetroSetupApp
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.pocketbolts.PocketBoltsApp
     val status by app.shell.status.collectAsStateWithLifecycle()
     val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val resumed = lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
@@ -468,7 +468,7 @@ fun missing(vararg needs: Need): String? {
 fun gated(vararg needs: Need): Boolean {
     val reason = missing(*needs) ?: return false
     androidx.compose.material3.Text(reason, color = com.brumeh.pocketbolts.ui.theme.WarnColor)
-    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.pocketbolts.RetroSetupApp
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.pocketbolts.PocketBoltsApp
     val status by app.shell.status.collectAsStateWithLifecycle()
     val granted by app.retroArch.folder.granted.collectAsStateWithLifecycle()
     if (Need.RA_CFG in needs && Need.SHELL !in needs && !status.hasShell && !granted) {

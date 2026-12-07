@@ -135,7 +135,7 @@ class ShizukuInstaller(
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 return
             }
-            val app = context.applicationContext as? com.brumeh.pocketbolts.RetroSetupApp ?: return
+            val app = context.applicationContext as? com.brumeh.pocketbolts.PocketBoltsApp ?: return
             val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
             app.shizukuInstaller.onSessionResult(status, message)
         }

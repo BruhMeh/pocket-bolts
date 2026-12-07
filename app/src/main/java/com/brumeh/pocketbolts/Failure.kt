@@ -102,7 +102,7 @@ data class Failure(@StringRes val title: Int, @StringRes val hint: Int? = null, 
             Log.w("Bolts", Secrets.mask("$screen failed\n" + Log.getStackTraceString(t)))
             val line = "${java.time.LocalDateTime.now().withNano(0)} $screen ${t.javaClass.name}: ${Secrets.mask(t.message.orEmpty()).take(300)}"
             context.getSharedPreferences(LAST_ERROR, 0).edit().putString(LAST_ERROR, line).apply()
-            val app = context.applicationContext as RetroSetupApp
+            val app = context.applicationContext as PocketBoltsApp
             return of(t, shellStopped = hadShell && !app.shell.status.value.hasShell)
         }
 
@@ -115,7 +115,7 @@ data class Failure(@StringRes val title: Int, @StringRes val hint: Int? = null, 
 
 /** Runs [block] for [screen]; a failure comes back as its texts, already logged and kept for the device report. */
 suspend fun attempt(context: Context, screen: String, block: suspend () -> Unit): Failure? {
-    val hadShell = (context.applicationContext as RetroSetupApp).shell.status.value.hasShell
+    val hadShell = (context.applicationContext as PocketBoltsApp).shell.status.value.hasShell
     return try {
         block()
         null

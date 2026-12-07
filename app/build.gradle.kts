@@ -23,7 +23,7 @@ android {
         minSdk = 30
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.9.0"
         // Every supported handheld is 64-bit ARM.
         ndk { abiFilters += "arm64-v8a" }
     }
