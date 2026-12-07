@@ -49,6 +49,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
@@ -315,16 +317,45 @@ fun CycleRow(label: String, value: String, onClick: () -> Unit, enabled: Boolean
     }
 }
 
-/** A dark panel holding one group of controls. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/**
+ * A dark panel holding one group of controls. Down from its last control while its end is still
+ * cut off by the screen first scrolls that end (text under the last control) into view, focus
+ * staying; the next Down leaves the panel. Without it such text could only be read by touch.
+ */
+@OptIn(
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class,
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+)
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
     actions: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val reveal = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    // More than the panel's own padding hidden: a last button just brought into view leaves a few dp under the edge.
+    val slack = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
     Column(
-        modifier.clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer).padding(Dimens.group),
+        modifier
+            .bringIntoViewRequester(reveal)
+            .onGloballyPositioned { placed[0] = it }
+            .focusProperties {
+                exit = { dir ->
+                    val c = placed[0]?.takeIf { it.isAttached }
+                    // Bounds in the window are clipped by the scrolling parent: a shorter bottom means the end is hidden.
+                    val hidden = c != null && c.boundsInWindow().bottom < c.localToWindow(androidx.compose.ui.geometry.Offset(0f, c.size.height.toFloat())).y - slack
+                    if (dir == androidx.compose.ui.focus.FocusDirection.Down && hidden) {
+                        val h = c!!.size.height.toFloat()
+                        scope.launch { reveal.bringIntoView(androidx.compose.ui.geometry.Rect(0f, h - 1f, c.size.width.toFloat(), h)) }
+                        androidx.compose.ui.focus.FocusRequester.Cancel
+                    } else androidx.compose.ui.focus.FocusRequester.Default
+                }
+            }
+            .focusGroup()
+            .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer).padding(Dimens.group),
         verticalArrangement = Arrangement.spacedBy(Dimens.gap),
     ) {
         content()
