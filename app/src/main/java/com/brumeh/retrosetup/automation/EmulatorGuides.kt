@@ -15,7 +15,8 @@ internal fun launch(context: Context, pkg: String) {
 
 /**
  * Dolphin's first open: its usage statistics question answered No (Bolts never opts the user in),
- * then each game folder added with "Add Games" (button_add_directory) through the system picker.
+ * then each game folder added with "Add Games" (button_add_directory) through the system picker,
+ * closing the notice an empty folder brings up.
  * Read by view ids, so the device language does not matter.
  */
 class DolphinGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
@@ -28,17 +29,23 @@ class DolphinGuide(private val context: Context, private val screen: Screen, pri
         delay(2_500)
         for (folder in folders) {
             onStep("games")
-            val add = screen.wait(10_000) { answerQuestion() ?: screen.findId(ADD) } ?: throw GuidedSetupStopped("no 'Add Games' in Dolphin")
+            val add = screen.wait(10_000) { closeDialog() ?: screen.findId(ADD) } ?: throw GuidedSetupStopped("no 'Add Games' in Dolphin")
             screen.click(add)
             picker.pick(folder)
             // Dolphin scans the folder it was given before it shows the button again.
             delay(1_500)
         }
+        // An empty last folder leaves its notice up: close it too.
+        screen.wait(5_000) { closeDialog() ?: screen.findId(ADD) }
     }
 
-    /** Its usage statistics question, when it is up: No. Null so a wait goes on. */
-    private fun answerQuestion(): android.view.accessibility.AccessibilityNodeInfo? {
-        if (screen.findId("alertTitle") != null) screen.findId("button2")?.let(screen::click)
+    /**
+     * A dialog over the library, when it is up: the usage statistics question (Yes/No) answered
+     * No, and a notice with only OK closed, such as "No compatible files were found" after an
+     * empty games folder (the folder is added all the same). Null so a wait goes on.
+     */
+    private fun closeDialog(): android.view.accessibility.AccessibilityNodeInfo? {
+        (screen.findId("button2") ?: screen.findId("button1"))?.let(screen::click)
         return null
     }
 
