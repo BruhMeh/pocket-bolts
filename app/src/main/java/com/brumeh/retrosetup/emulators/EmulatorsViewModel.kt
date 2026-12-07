@@ -138,20 +138,20 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             var failure: com.brumeh.retrosetup.Failure? = null
             val rows = updateRows(Standalone.entries.associateWith(setup::version)).filter { !it.store }
-            for (r in rows) {
-                val f = com.brumeh.retrosetup.attempt(getApplication(), "Updates") {
-                    val latest = withContext(Dispatchers.IO) {
-                        if (r.app == null) retroSetup.retroArch.latestVersion()?.let { Latest(it, null) } else setup.latest(r.app)
-                    }
-                    if (latest != null) cache.edit().putString("v_${r.id}", latest.version).putLong("p_${r.id}", latest.published ?: 0).apply()
-                }
-                failure = failure ?: f
-            }
+            for (r in rows) failure = failure ?: checkLatest(r.app)
             cache.edit().putLong("checked", System.currentTimeMillis()).apply()
             checking = false
             _ui.update { it.copy(checkError = failure) }
             refresh()
         }
+    }
+
+    /** Asks [app]'s source (null: RetroArch) for its newest version and caches it; a failure comes back. */
+    private suspend fun checkLatest(app: Standalone?) = com.brumeh.retrosetup.attempt(getApplication(), "Updates") {
+        val latest = withContext(Dispatchers.IO) {
+            if (app == null) retroSetup.retroArch.latestVersion()?.let { Latest(it, null) } else setup.latest(app)
+        }
+        if (latest != null) cache.edit().putString("v_${app?.name ?: RETROARCH}", latest.version).putLong("p_${app?.name ?: RETROARCH}", latest.published ?: 0).apply()
     }
 
     /**
@@ -213,6 +213,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun install(e: Standalone) = run(str(R.string.emu_installing, e.label)) {
         setup.install(e) { p -> _ui.update { it.copy(progress = p) } }
+        // Its Updates row gets a latest version now, not at the next hourly check. A failed check is not a failed install.
+        if (e.source !is Source.Store) checkLatest(e)
     }
 
     fun open(e: Standalone) = setup.open(e)
