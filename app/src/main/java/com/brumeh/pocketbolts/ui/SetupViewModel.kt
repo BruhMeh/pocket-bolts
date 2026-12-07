@@ -213,10 +213,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) { setUp(shaders, looks) }
 
     /**
-     * Makes ES-DE open each system's picked core where it would open another: when ES-DE has no
-     * choice for it and our pick is not its default, or when the user picked the core here. A
-     * choice made in ES-DE itself stays; labels this app wrote are remembered so they can change.
-     * Standalones are left alone (their ES-DE labels are not in the table).
+     * Makes ES-DE open each system's picked core where it would open another (FrontendCores.esdeChoice):
+     * when ES-DE has no choice for it and our pick is not its default, or when the user picked the
+     * system here. A choice made in ES-DE itself stays otherwise. The label this app wrote and the
+     * one before it are remembered, so a system that leaves RetroArch gets its earlier label back.
      */
     private suspend fun writeEsdeLabels() {
         val app = getApplication<Application>()
@@ -228,18 +228,28 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             for (dir in com.brumeh.pocketbolts.retroarch.FrontendCores.esdeFolders(volumes)) {
                 val choices = com.brumeh.pocketbolts.retroarch.FrontendCores.esdeChoices(dir)
                 for (s in Catalog.systems) {
-                    if (!p.enabled(s.id) || p.emulator(s.id) != com.brumeh.pocketbolts.emulators.RETROARCH) continue
+                    val fc = com.brumeh.pocketbolts.retroarch.FrontendCores
                     val lib = p.core(s).lib
-                    val label = com.brumeh.pocketbolts.retroarch.FrontendCores.label(s.id, lib, labels) ?: continue
-                    val theirs = choices[s.id]?.takeIf { it != prefs.getString(KEY_ESDE + s.id, null) }
-                    val skip = choices[s.id] == label || if (theirs != null) !p.coreChanged(s)
-                        else choices[s.id] == null && com.brumeh.pocketbolts.retroarch.FrontendCores.isDefault(s.id, lib, labels)
-                    if (skip) continue
+                    val onRetroArch = p.enabled(s.id) && p.emulator(s.id) == com.brumeh.pocketbolts.emulators.RETROARCH
+                    val step = fc.esdeChoice(
+                        current = choices[s.id],
+                        written = prefs.getString(KEY_ESDE + s.id, null),
+                        before = prefs.getString(KEY_ESDE_BEFORE + s.id, null),
+                        wanted = fc.label(s.id, lib, labels).takeIf { onRetroArch },
+                        wantedIsDefault = fc.isDefault(s.id, lib, labels),
+                        userPick = p.changed(s.id),
+                    )
                     val f = java.io.File(dir, "gamelists/${s.id}/gamelist.xml")
                     runCatching {
-                        f.parentFile!!.mkdirs()
-                        f.writeText(com.brumeh.pocketbolts.retroarch.FrontendCores.withLabel(f.takeIf { it.isFile }?.readText(), label))
-                        prefs.edit().putString(KEY_ESDE + s.id, label).apply()
+                        when (step.label) {
+                            null -> {}
+                            "" -> if (f.isFile) f.writeText(fc.withoutLabel(f.readText()))
+                            else -> { f.parentFile!!.mkdirs(); f.writeText(fc.withLabel(f.takeIf { it.isFile }?.readText(), step.label)) }
+                        }
+                        prefs.edit().apply {
+                            if (step.written == null) remove(KEY_ESDE + s.id) else putString(KEY_ESDE + s.id, step.written)
+                            if (step.before == null) remove(KEY_ESDE_BEFORE + s.id) else putString(KEY_ESDE_BEFORE + s.id, step.before)
+                        }.apply()
                     }.onFailure { android.util.Log.w("Bolts", "ES-DE label for ${s.id}", it) }
                 }
             }
@@ -395,6 +405,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_MANUAL = "setup_manual"
         const val KEY_PICKS = "picks_applied"
         const val KEY_ESDE = "esde_label_"
+        const val KEY_ESDE_BEFORE = "esde_before_"
         const val KEY_STANDALONE_TODO = "standalones_todo"
         const val KEY_CURATION = "curation_applied"
         const val POWER_KEY = "_power"
