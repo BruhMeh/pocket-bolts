@@ -32,6 +32,12 @@
         <package android:name="com.rfandango.haku_x" />
         <package android:name="xendroid.compose" />
         <package android:name="com.raofflineproxy" />
+        <!-- The system file picker: guided setups read its button texts in the device language. -->
+        <package android:name="com.android.documentsui" />
+        <package android:name="com.google.android.documentsui" />
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT_TREE" />
+        </intent>
     </queries>
 
     <application

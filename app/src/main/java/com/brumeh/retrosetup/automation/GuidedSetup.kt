@@ -14,6 +14,13 @@ class GuidedSetupStopped(step: String) : Exception(step)
  * roots drawer, pick the volume, walk the folders, "Use this folder", "Allow".
  */
 class FolderPicker(private val context: Context, private val screen: Screen) {
+    // Its buttons in the device language.
+    private val tx = AppTexts.picker(context)
+    private val showRoots = tx.t("drawer_open", "Show roots")
+    private val useFolder = tx.t("open_tree_button", "Use this folder")
+    private val allow = tx.t("allow", "Allow")
+    private val save = tx.t("menu_save", "Save")
+
     /** Names the picker may show for the volume holding [path] (best first), and the folders below it. */
     fun target(path: String): Pair<List<String>, List<String>> {
         val volume = context.getSystemService(StorageManager::class.java).storageVolumes
@@ -34,36 +41,36 @@ class FolderPicker(private val context: Context, private val screen: Screen) {
 
     /** A folder for the app that opened the picker: walks to [path], "Use this folder", "Allow". */
     suspend fun pick(path: String) {
-        screen.wait { screen.find("Use this folder") ?: screen.find("Show roots") } ?: throw GuidedSetupStopped("folder picker did not open")
+        screen.wait { screen.find(useFolder) ?: screen.find(showRoots) } ?: throw GuidedSetupStopped("folder picker did not open")
         walk(path)
-        screen.wait(8_000) { screen.find("Use this folder") }?.let(screen::click) ?: throw GuidedSetupStopped("no 'Use this folder'")
-        screen.wait(8_000) { screen.find("Allow") }?.let(screen::click) ?: throw GuidedSetupStopped("no 'Allow'")
-        screen.wait(8_000) { if (screen.has("Use this folder")) null else Unit }
+        screen.wait(8_000) { screen.find(useFolder) }?.let(screen::click) ?: throw GuidedSetupStopped("no 'Use this folder'")
+        screen.wait(8_000) { screen.find(allow) }?.let(screen::click) ?: throw GuidedSetupStopped("no 'Allow'")
+        screen.wait(8_000) { if (screen.has(useFolder)) null else Unit }
         delay(800)
     }
 
     /** A new file (ACTION_CREATE_DOCUMENT) saved in the folder [dir] under the name the app proposed. */
     suspend fun save(dir: String) {
-        screen.wait { screen.find("Show roots") } ?: throw GuidedSetupStopped("save picker did not open")
+        screen.wait { screen.find(showRoots) } ?: throw GuidedSetupStopped("save picker did not open")
         walk(dir)
-        if (!screen.click("Save")) throw GuidedSetupStopped("no 'Save'")
-        screen.wait(8_000) { if (screen.has("Show roots")) null else Unit }
+        if (!screen.click(save)) throw GuidedSetupStopped("no 'Save'")
+        screen.wait(8_000) { if (screen.has(showRoots)) null else Unit }
     }
 
     /** An existing file (ACTION_OPEN_DOCUMENT) at [path]. */
     suspend fun open(path: String) {
-        screen.wait { screen.find("Show roots") } ?: throw GuidedSetupStopped("file picker did not open")
+        screen.wait { screen.find(showRoots) } ?: throw GuidedSetupStopped("file picker did not open")
         walk(path.substringBeforeLast('/'))
         val name = path.substringAfterLast('/')
         val node = screen.findInScrolling("dir_list", name) ?: throw GuidedSetupStopped("no file '$name'")
         screen.click(node)
-        screen.wait(8_000) { if (screen.has("Show roots")) null else Unit }
+        screen.wait(8_000) { if (screen.has(showRoots)) null else Unit }
     }
 
     /** From the roots drawer to the volume holding [path], then folder by folder down to it. */
     private suspend fun walk(path: String) {
         val (roots, folders) = target(path)
-        screen.click("Show roots")
+        screen.click(showRoots)
         delay(600)
         // Exactly one of the names, or a shown name the device name ends with ("AYANEO Pocket AIR Mini").
         // Only in the drawer's list (roots_list): the path bar may show the same volume name.
@@ -94,14 +101,18 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
     private val picker = FolderPicker(context, screen)
 
     suspend fun run(pkg: String, folder: String, edit: (String) -> String) {
+        val tx = AppTexts.armsx(context, pkg)
+        val saved = tx.pattern("app.backup.exported", "Backup saved: %s.")
+        val failed = tx.pattern("app.backup.failed", "Backup failed: %s")
+        val restored = tx.pattern("app.backup.imported", "Restored %s. Restarting…")
         val dir = java.io.File(folder)
         val before = dir.listFiles().orEmpty().map { it.name }.toSet()
-        settings(pkg)
-        val export = screen.findScrolling("Back up app data", tries = 15) ?: throw GuidedSetupStopped("no 'Back up app data'")
+        settings(pkg, tx)
+        val export = screen.findScrolling(tx.t("app.backup.export", "Back up app data"), tries = 15) ?: throw GuidedSetupStopped("no 'Back up app data'")
         screen.click(export)
         picker.save(folder)
         // The zip is written in the background: wait for its "Backup saved" status.
-        screen.wait(60_000) { screen.find("Backup saved", prefix = true) ?: screen.find("Backup failed", prefix = true) }
+        screen.wait(60_000) { screen.findWhere(saved::matches) ?: screen.findWhere(failed::matches) }
         val backup = dir.listFiles().orEmpty().filter { it.name !in before && it.name.endsWith(".zip") }.maxByOrNull { it.lastModified() }
             ?: throw GuidedSetupStopped("the backup was not saved")
         val ours = java.io.File(dir, "Bolts-$pkg.zip")
@@ -113,12 +124,12 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
                 z.write(edit(prefs).toByteArray())
                 z.closeEntry()
             }
-            val restore = screen.findScrolling("Restore app data", tries = 15) ?: throw GuidedSetupStopped("no 'Restore app data'")
+            val restore = screen.findScrolling(tx.t("app.backup.import", "Restore app data"), tries = 15) ?: throw GuidedSetupStopped("no 'Restore app data'")
             screen.click(restore)
             picker.open(ours.path)
             // "Restored … Restarting": the app comes back with the new prefs.
-            screen.wait(30_000) { screen.find("Restored", prefix = true) ?: screen.find("Backup failed", prefix = true) }
-            if (screen.has("Backup failed", prefix = true)) throw GuidedSetupStopped("the restore failed")
+            screen.wait(30_000) { screen.findWhere(restored::matches) ?: screen.findWhere(failed::matches) }
+            if (screen.findWhere(failed::matches) != null) throw GuidedSetupStopped("the restore failed")
             delay(4_000)
         } finally {
             backup.delete()
@@ -127,13 +138,13 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
     }
 
     /** The app's Settings, App tab (where the backup rows are). */
-    private suspend fun settings(pkg: String) {
+    private suspend fun settings(pkg: String, tx: AppTexts) {
         val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: throw GuidedSetupStopped("$pkg is not installed")
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        val nav = screen.wait(20_000) { screen.find("Open navigation") } ?: throw GuidedSetupStopped("no navigation menu")
+        val nav = screen.wait(20_000) { screen.find(tx.t("games.overflow.openNavigation", "Open navigation")) } ?: throw GuidedSetupStopped("no navigation menu")
         screen.click(nav)
         delay(800)
-        if (!screen.click("Settings")) throw GuidedSetupStopped("no 'Settings'")
+        if (!screen.click(tx.t("action.settings", "Settings"))) throw GuidedSetupStopped("no 'Settings'")
         delay(1_200)
     }
 
@@ -145,9 +156,9 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
 /**
  * The first setup of ARMSX1, ARMSX2 or ARMSX3 (one shared frontend), done for the user: data in
  * [data] (its "Custom folder"; null keeps Internal), the BIOS from the folder [bios], ARMSX3's
- * firmware from the file [firmware], games from [games], the GPU driver it offers. Texts are the
- * apps' English ones (their I18n.kt); a page that does not look as expected stops the run with
- * [GuidedSetupStopped].
+ * firmware from the file [firmware], games from [games], the GPU driver it offers. Pages are read by
+ * the app's own texts in the device language ([AppTexts.armsx], keys from its I18n.kt); a page that
+ * does not look as expected stops the run with [GuidedSetupStopped].
  */
 class ArmsxGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
@@ -155,83 +166,102 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
     suspend fun run(pkg: String, games: String, data: String? = null, bios: String? = null, firmware: String? = null) {
         val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: throw GuidedSetupStopped("$pkg is not installed")
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        screen.wait(20_000) { screen.find("Next") ?: screen.find("Let's Go") } ?: throw GuidedSetupStopped("the setup did not show (already set up?)")
+        val tx = AppTexts.armsx(context, pkg)
+        val next = tx.t("setup.button.next", "Next")
+        val letsGo = tx.t("setup.button.letsGo", "Let's Go")
+        val ok = tx.t("action.ok", "OK")
+        // "Welcome to ARMSX1 setup!": the part before the app's name (English lives in its code).
+        val welcome = tx.t("setup.welcome.heading", "Welcome to").substringBefore("ARMSX").trim().ifEmpty { "Welcome to" }
+        val appData = tx.t("setup.step.appData.title", "App Data Folder")
+        val biosPage = tx.t("setup.page.bios.title", "Select your BIOS")
+        val biosSelected = tx.t("setup.status.biosSelected", "BIOS selected")
+        val useBios = tx.t("setup.bios.useSelected", "Use Selected BIOS")
+        val firmwarePage = tx.t("setup.page.bios.title", "Install PS3 firmware")
+        val firmwareDone = tx.t("setup.status.installed", "Firmware installed")
+        val romsPage = tx.t("setup.page.roms.title", "Select ROMs folder")
+        val driverPage = tx.t("setup.page.driver.title", "GPU driver")
+        val driverDone = listOf(tx.t("setup.driver.installed", "Installed."), tx.t("setup.driver.failed", "The download didn't"), "Couldn't")
+        val biosErrors = BIOS_ERRORS + tx.t("setup.bios.error.noneFound", "No valid PS2 BIOS")
+        screen.wait(20_000) { screen.find(next) ?: screen.find(letsGo) } ?: throw GuidedSetupStopped("the setup did not show (already set up?)")
         var dataDone = false
         var biosDone = false
         var gamesDone = false
-        var driverDone = false
+        var driverSet = false
         // Seconds in a row with no page we know: the setup is gone (a page changing, a driver
         // installing, a slow device, all show nothing for a moment).
         var idle = 0
         repeat(80) {
             delay(900)
             // An error dialog (a folder or file it could not use): stop, the user takes over.
-            screen.findWhere { l -> BIOS_ERRORS.any { l.startsWith(it) } }?.let { screen.click("OK"); throw GuidedSetupStopped("no usable BIOS in $bios") }
-            screen.findWhere { l -> "could not be installed" in l || l.startsWith("The emulator core did not load") }?.let { screen.click("OK"); throw GuidedSetupStopped("the firmware did not install") }
+            screen.findWhere { l -> biosErrors.any { l.startsWith(it) } }?.let { screen.click(ok); throw GuidedSetupStopped("no usable BIOS in $bios") }
+            screen.findWhere { l -> "could not be installed" in l || l.startsWith("The emulator core did not load") }?.let { screen.click(ok); throw GuidedSetupStopped("the firmware did not install") }
             when {
-                screen.has("Restart now") -> screen.click("Restart now")
+                screen.has(tx.t("setup.restart.now", "Restart now")) -> screen.click(tx.t("setup.restart.now", "Restart now"))
                 // The welcome page lists the steps by name ("App Data Folder"...): just go on.
-                screen.has("Welcome to", prefix = true) -> screen.click("Next")
-                screen.has("Let's Go") -> {
+                screen.findWhere { it.startsWith(welcome) } != null -> screen.click(next)
+                screen.has(letsGo) -> {
                     onStep("finish")
-                    screen.click("Let's Go")
-                    screen.wait(20_000) { if (screen.has("Let's Go") || screen.has("Next")) null else Unit }
+                    screen.click(letsGo)
+                    screen.wait(20_000) { if (screen.has(letsGo) || screen.has(next)) null else Unit }
                     return
                 }
-                screen.has("App Data Folder") && !dataDone -> {
+                screen.has(appData) && !dataDone -> {
                     if (data != null) {
                         onStep("data")
-                        val custom = screen.findScrolling("Custom folder") ?: throw GuidedSetupStopped("no 'Custom folder'")
+                        val custom = screen.findScrolling(tx.t("setup.storageChooser.customShort", "Custom folder")) ?: throw GuidedSetupStopped("no 'Custom folder'")
                         screen.click(custom)
                         picker.pick(data)
                     }
                     dataDone = true
-                    screen.click("Next")
+                    screen.click(next)
                 }
-                screen.has("Select your BIOS") && bios != null && !biosDone -> {
+                screen.has(biosPage) && bios != null && !biosDone -> {
                     onStep("bios")
-                    if (!screen.has("BIOS selected")) {
-                        (screen.find("Select BIOS") ?: screen.find("Pick BIOS Folder"))?.let(screen::click) ?: throw GuidedSetupStopped("no BIOS button")
+                    if (!screen.has(biosSelected)) {
+                        (screen.find(tx.t("setup.bios.selectTitle", "Select BIOS")) ?: screen.find(tx.t("setup.button.pickBiosFolder", "Pick BIOS Folder")))?.let(screen::click)
+                            ?: throw GuidedSetupStopped("no BIOS button")
                         picker.pick(bios)
-                        screen.wait(15_000) { screen.find("Use Selected BIOS") ?: screen.find("BIOS selected") ?: screen.find("BIOS files ready", prefix = true) }
+                        val several = tx.t("setup.bios.multipleFound", "BIOS files ready")
+                        screen.wait(15_000) { screen.find(useBios) ?: screen.find(biosSelected) ?: screen.findWhere { several in it } }
                         // ARMSX2 asks to confirm the one it suggests; ARMSX1 just takes it.
-                        screen.click("Use Selected BIOS")
+                        screen.click(useBios)
                     }
                     biosDone = true
                     delay(600)
-                    screen.click("Next")
+                    screen.click(next)
                 }
-                screen.has("Install PS3 firmware") && firmware != null && !biosDone -> {
+                firmware != null && screen.has(firmwarePage) && !biosDone -> {
                     onStep("firmware")
-                    if (!screen.has("Firmware installed")) {
+                    if (!screen.has(firmwareDone)) {
                         // The page title says the same: press the card that can be pressed.
-                        if (!screen.click("Install PS3 firmware")) throw GuidedSetupStopped("no firmware button")
+                        if (!screen.click(tx.t("setup.bios.selectTitle", "Install PS3 firmware"))) throw GuidedSetupStopped("no firmware button")
                         browseTo(firmware)
                         // Unpacking the PUP and compiling the system modules takes minutes.
-                        screen.wait(15 * 60_000L) { screen.find("Firmware installed") ?: screen.findWhere { "could not be installed" in it } }
-                        if (!screen.has("Firmware installed")) throw GuidedSetupStopped("the firmware did not install")
+                        screen.wait(15 * 60_000L) { screen.find(firmwareDone) ?: screen.findWhere { "could not be installed" in it } }
+                        if (!screen.has(firmwareDone)) throw GuidedSetupStopped("the firmware did not install")
                     }
                     biosDone = true
-                    screen.click("Next")
+                    screen.click(next)
                 }
-                screen.has("Select ROMs folder") && !gamesDone -> {
+                screen.has(romsPage) && !gamesDone -> {
                     onStep("games")
-                    (screen.find("Add Folder") ?: screen.find("Pick ROMs Folder") ?: screen.find("Select Folder"))?.let(screen::click) ?: throw GuidedSetupStopped("no games folder button")
+                    listOf(tx.t("setup.button.addFolder", "Add Folder"), tx.t("setup.button.pickRomsFolder", "Pick ROMs Folder"), tx.t("setup.button.selectFolder", "Select Folder"))
+                        .firstNotNullOfOrNull { screen.find(it) }?.let(screen::click) ?: throw GuidedSetupStopped("no games folder button")
                     picker.pick(games)
                     gamesDone = true
                     delay(800)
-                    screen.click("Next")
+                    screen.click(next)
                 }
-                screen.has("GPU driver") && !driverDone -> {
+                screen.has(driverPage) && !driverSet -> {
                     onStep("driver")
-                    if (screen.click("Download and install")) {
+                    if (screen.click(tx.t("setup.driver.download", "Download and install"))) {
                         // Installed, or it could not be fetched: either way setup goes on.
-                        screen.wait(180_000) { screen.find("Installed.", prefix = true) ?: screen.find("Couldn't", prefix = true) ?: screen.find("The download didn't", prefix = true) }
+                        screen.wait(180_000) { screen.findWhere { l -> driverDone.any { l.startsWith(it) } } }
                     }
-                    driverDone = true
-                    screen.click("Next")
+                    driverSet = true
+                    screen.click(next)
                 }
-                screen.has("Next") -> screen.click("Next")
+                screen.has(next) -> screen.click(next)
                 else -> if (++idle >= 6) return else return@repeat
             }
             idle = 0
