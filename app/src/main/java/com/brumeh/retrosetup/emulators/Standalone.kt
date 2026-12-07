@@ -186,6 +186,13 @@ object WatermelonDs {
     }
 
     fun apply(xml: String, values: Map<String, String>) = values.entries.fold(xml) { x, (k, v) -> SharedPrefsXml.putString(x, k, v) }
+
+    /** Its settings mirror, read back from the ROM folder (melonDualDS.opts; SettingsBackupManager). */
+    const val MIRROR = "melonDualDS.opts"
+
+    /** [values] as a settings mirror: restoring it sets only these keys. */
+    fun mirror(values: Map<String, String>): String =
+        JsonObject(mapOf("version" to JsonPrimitive(1), "settings" to JsonObject(values.mapValues { JsonPrimitive(it.value) }))).toString()
 }
 
 /**

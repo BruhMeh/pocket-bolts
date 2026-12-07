@@ -145,7 +145,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                         com.brumeh.retrosetup.automation.PadPress.press(shell, setup.eastButton())
                     }
                 Standalone.CEMU -> com.brumeh.retrosetup.automation.CemuGuide(app, screen, onStep).run(games)
-                Standalone.WATERMELONDS -> com.brumeh.retrosetup.automation.WatermelonGuide(app, screen, onStep).run(games)
+                // Without root its settings come in through its settings mirror.
+                Standalone.WATERMELONDS -> com.brumeh.retrosetup.automation.WatermelonGuide(app, screen, onStep)
+                    .run(games, if (setup.canConfigure(e)) null else ({ setup.writeWatermelonMirror(games, tier) }))
                 Standalone.SEEDLESSDS -> com.brumeh.retrosetup.automation.SeedlessGuide(app, screen, onStep).run(games)
                 Standalone.HAKUX -> com.brumeh.retrosetup.automation.HakuxGuide(app, screen, onStep).run(games)
                 Standalone.XENDROID -> com.brumeh.retrosetup.automation.XenDroidGuide(app, screen, onStep).run(games)

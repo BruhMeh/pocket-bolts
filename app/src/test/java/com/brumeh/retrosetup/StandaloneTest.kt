@@ -116,4 +116,9 @@ class StandaloneTest {
             out,
         )
     }
+
+    @Test fun watermelonMirrorHoldsOnlyOurSettings() {
+        val json = com.brumeh.retrosetup.emulators.WatermelonDs.mirror(mapOf("video_renderer" to "opengl", "video_internal_resolution" to "4"))
+        assertEquals("{\"version\":1,\"settings\":{\"video_renderer\":\"opengl\",\"video_internal_resolution\":\"4\"}}", json)
+    }
 }

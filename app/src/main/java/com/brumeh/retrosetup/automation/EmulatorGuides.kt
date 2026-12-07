@@ -198,17 +198,51 @@ class EdenGuide(private val context: Context, private val screen: Screen, privat
     }
 }
 
-/** WatermelonDS (melonDS): "Set ROM directory" (buttonAction) on its empty library, then the picker. */
+/**
+ * WatermelonDS (melonDS): "Set ROM directory" (buttonAction) on its empty library, then the picker.
+ * With [writeMirror] (no root) its settings come in through its settings mirror: Bolts writes
+ * melonDualDS.opts into the ROM folder, then Settings, System, "Save internal config as a file"
+ * finds it and asks to restore it: Restore. Texts from its own resources.
+ */
 class WatermelonGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
 
-    suspend fun run(games: String) {
-        launch(context, "me.magnum.melondualds")
+    suspend fun run(games: String, writeMirror: (suspend () -> Unit)?) {
+        launch(context, PKG)
         val set = screen.wait(20_000) { screen.findId("buttonAction") } ?: throw GuidedSetupStopped("WatermelonDS has its ROM folder already (or did not open)")
         onStep("games")
         screen.click(set)
         picker.pick(games)
         delay(1_000)
+        if (writeMirror != null) restoreMirror(writeMirror)
+    }
+
+    private suspend fun restoreMirror(writeMirror: suspend () -> Unit) {
+        onStep("finish")
+        writeMirror()
+        val tx = AppTexts.resources(context, PKG, listOf("settings", "category_system", "save_internal_config_as_file", "abc_action_menu_overflow_description"))
+        // Settings sits in the toolbar, or under its overflow menu.
+        val settings = screen.wait(10_000) {
+            screen.findId("action_settings") ?: screen.find(tx.t("settings", "Settings")) ?: run {
+                screen.find(tx.t("abc_action_menu_overflow_description", "More options"))?.let(screen::click)
+                null
+            }
+        } ?: throw GuidedSetupStopped("no Settings in WatermelonDS")
+        screen.click(settings)
+        val system = screen.wait(8_000) { screen.find(tx.t("category_system", "System")) } ?: throw GuidedSetupStopped("no System in WatermelonDS")
+        screen.click(system)
+        val mirror = screen.wait(8_000) { screen.find(tx.t("save_internal_config_as_file", "Save internal config as a file")) }
+            ?: screen.findScrolling(tx.t("save_internal_config_as_file", "Save internal config as a file"), tries = 10)
+            ?: throw GuidedSetupStopped("no 'Save internal config as a file' in WatermelonDS")
+        screen.click(mirror)
+        // "Previous settings detected": Restore (the positive button).
+        val restore = screen.wait(8_000) { screen.findId("button1") } ?: throw GuidedSetupStopped("WatermelonDS did not offer the settings")
+        screen.click(restore)
+        delay(1_000)
+    }
+
+    private companion object {
+        const val PKG = "me.magnum.melondualds"
     }
 }
 

@@ -164,6 +164,19 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         return true
     }
 
+    /**
+     * WatermelonDS without root: its recommended settings as the settings mirror in its ROM folder
+     * [games], for the guided setup to restore (turning on "Save internal config as a file" offers it).
+     */
+    suspend fun writeWatermelonMirror(games: String, tier: Tier) {
+        val tmp = retroArch.stagingFile(WatermelonDs.MIRROR)
+        withContext(Dispatchers.IO) { tmp.writeText(WatermelonDs.mirror(WatermelonDs.recommended(tier, dualScreen()))) }
+        val path = "$games/${WatermelonDs.MIRROR}"
+        val r = shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(path)}")
+        tmp.delete()
+        check(r.ok) { r.output.takeLast(200) }
+    }
+
     private fun dualScreen() = runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(context)?.form == "dual" }.getOrDefault(false)
 
     /** Our controller profile for the pad in use (or the only one we have), from the Controls step. */
