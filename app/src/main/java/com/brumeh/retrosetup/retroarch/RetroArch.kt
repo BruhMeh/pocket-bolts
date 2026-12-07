@@ -259,12 +259,18 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
             zip.delete()
             all.forEach { (name, text) -> File(dir, name).writeText(text) }
         }
-        val r = shell.exec(
+        // Shared storage: with all-files access this app writes it itself, so no shell is needed.
+        val copied = android.os.Environment.isExternalStorageManager() && withContext(Dispatchers.IO) {
+            val target = File(AUTOCONFIG_DIR, "android")
+            target.deleteRecursively()
+            dir.copyRecursively(target, overwrite = true)
+        }
+        val r = if (copied) null else shell.exec(
             Privilege.SHELL,
             "rm -rf $AUTOCONFIG_DIR/android && mkdir -p $AUTOCONFIG_DIR && cp -r ${sq(dir.path)} $AUTOCONFIG_DIR/",
         )
         dir.parentFile!!.deleteRecursively()
-        check(r.ok) { r.output.takeLast(200) }
+        check(r == null || r.ok) { r!!.output.takeLast(200) }
         return mapOf("joypad_autoconfig_dir" to AUTOCONFIG_DIR)
     }
 
