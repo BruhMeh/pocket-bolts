@@ -41,14 +41,31 @@ class MainActivity : ComponentActivity() {
     private val achievements: com.brumeh.retrosetup.achievements.AchievementsViewModel by viewModels()
     private val emulators: com.brumeh.retrosetup.emulators.EmulatorsViewModel by viewModels()
     private var screen by mutableStateOf(Screen.SETUP)
+    /** The first-launch flow (Welcome, Access, Ready), or only its Access step from Setup's first row. */
+    private var onboarding by mutableStateOf(false)
+    private var accessOnly by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         hideBars()
+        onboarding = !com.brumeh.retrosetup.ui.onboardingDone(this)
         setContent {
             RetroSetupTheme {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    if (onboarding) {
+                        com.brumeh.retrosetup.ui.OnboardingScreen(
+                            setup, accessOnly,
+                            onRecommended = { setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() } },
+                            onDone = {
+                                onboarding = false
+                                accessOnly = false
+                                screen = Screen.SETUP
+                                setup.refresh()
+                            },
+                        )
+                        return@Surface
+                    }
                     BackHandler(screen != Screen.SETUP) { go(Screen.SETUP) }
                     // Landscape: an icon rail that opens over the page on focus. Portrait and
                     // vertical screens: tabs on top.
@@ -103,6 +120,9 @@ class MainActivity : ComponentActivity() {
         when (screen) {
             Screen.SETUP -> SetupScreen(setup, onOpen = ::go, onRecommended = {
                 setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() }
+            }, onAccess = {
+                accessOnly = true
+                onboarding = true
             })
             Screen.EMULATORS -> com.brumeh.retrosetup.emulators.EmulatorsScreen(emulators)
             Screen.FOLDERS -> FoldersScreen(setup, organizer)
@@ -127,6 +147,7 @@ class MainActivity : ComponentActivity() {
 
     // The controls screen reads the pad itself: while it asks for a button, every press is its.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (onboarding) return super.dispatchKeyEvent(event)
         if (screen == Screen.CONTROLS) return controls.onKey(event) || super.dispatchKeyEvent(event)
         // L1/R1 walk the sections (not on Controls, where every button belongs to the test).
         val step = when (event.keyCode) {

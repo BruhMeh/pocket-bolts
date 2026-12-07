@@ -22,8 +22,8 @@ sealed interface ShizukuSetupState {
     data object Installing : ShizukuSetupState
     data object WaitingForUser : ShizukuSetupState
     data object Starting : ShizukuSetupState
-    /** [offline]: the download could not reach GitHub (no internet), so the UI can say that plainly. */
-    data class Failed(val reason: String, val offline: Boolean = false) : ShizukuSetupState
+    /** What went wrong, in the user's words (no internet, server, install refused…). */
+    data class Failed(val failure: com.brumeh.retrosetup.Failure) : ShizukuSetupState
 }
 
 /**
@@ -55,17 +55,16 @@ class ShizukuInstaller(
             if (status.hasRoot) {
                 // Root can install directly; the file is in our cache, readable by root.
                 val r = shell.exec(Privilege.ROOT, "pm install -r ${sq(apkFile.absolutePath)}", 120_000)
-                check(r.ok && r.output.contains("Success")) { r.output.ifBlank { "pm install failed" } }
+                if (!r.ok || !r.output.contains("Success")) throw com.brumeh.retrosetup.InstallFailed(r.output.ifBlank { "pm install failed" })
                 _state.value = ShizukuSetupState.Idle
             } else {
                 Apk.installWithSession(context, apkFile, TARGET)
                 _state.value = ShizukuSetupState.WaitingForUser
             }
-        } catch (e: java.io.IOException) {
-            // UnknownHost, no route, timeouts: on a handheld this is nearly always Wi-Fi being off.
-            _state.value = ShizukuSetupState.Failed(e.message ?: e.toString(), offline = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            _state.value = ShizukuSetupState.Failed(e.message ?: e.toString())
+            _state.value = ShizukuSetupState.Failed(com.brumeh.retrosetup.Failure.report(context, "Shizuku", e, shell.status.value.hasShell))
         }
     }
 
@@ -94,7 +93,7 @@ class ShizukuInstaller(
         if (!shell.status.value.hasRoot) return false
         _state.value = ShizukuSetupState.Starting
         val r = shell.exec(Privilege.ROOT, starter, 60_000)
-        _state.value = if (r.ok) ShizukuSetupState.Idle else ShizukuSetupState.Failed(r.output.takeLast(200))
+        _state.value = if (r.ok) ShizukuSetupState.Idle else ShizukuSetupState.Failed(com.brumeh.retrosetup.Failure(com.brumeh.retrosetup.R.string.err_other, com.brumeh.retrosetup.R.string.err_other_hint))
         return r.ok
     }
 
@@ -120,7 +119,7 @@ class ShizukuInstaller(
     internal fun onSessionResult(status: Int, message: String?) {
         _state.value = when (status) {
             PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> ShizukuSetupState.Idle
-            else -> ShizukuSetupState.Failed(message ?: "install failed ($status)")
+            else -> ShizukuSetupState.Failed(com.brumeh.retrosetup.Failure(com.brumeh.retrosetup.R.string.err_install, com.brumeh.retrosetup.R.string.err_install_hint))
         }
         // The Home screen listens to Shizuku's state and refreshes itself.
         shell.shizuku.refreshState()

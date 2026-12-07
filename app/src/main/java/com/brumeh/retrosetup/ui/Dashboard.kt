@@ -194,13 +194,7 @@ fun AboutScreen() {
                             stringResource(if (known != null) R.string.report_detail_known else R.string.report_detail_unknown),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(onClick = {
-                        val report = DeviceReport.build(context)
-                        runCatching { DeviceReport.saveToDownloads(context, report) }.onSuccess {
-                            android.widget.Toast.makeText(context, context.getString(R.string.report_saved, it), android.widget.Toast.LENGTH_LONG).show()
-                        }
-                        runCatching { context.startActivity(DeviceReport.shareIntent(report)) }
-                    }, modifier = Modifier.focusRing()) { Text(stringResource(R.string.report_share)) }
+                    Button(onClick = { DeviceReport.saveAndShare(context) }, modifier = Modifier.focusRing()) { Text(stringResource(R.string.report_share)) }
                 }
                 Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                     Text(stringResource(R.string.about_made_with), style = MaterialTheme.typography.titleMedium)

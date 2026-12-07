@@ -35,13 +35,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.retrosetup.R
 import com.brumeh.retrosetup.Screen
-import com.brumeh.retrosetup.shell.ShizukuState
 import com.brumeh.retrosetup.ui.theme.OkColor
 import com.brumeh.retrosetup.ui.theme.WarnColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () -> Unit) {
+fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val ra = ui.retroArch
     val access = ui.access.hasShell
@@ -107,12 +106,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                     },
                     done = access,
                 ) {
-                    if (!access) when (ui.access.shizuku) {
-                        ShizukuState.NOT_INSTALLED -> Action(R.string.shizuku_install, idle, vm::installShizuku)
-                        ShizukuState.NOT_RUNNING -> Action(R.string.shizuku_open, idle, vm::openShizuku)
-                        ShizukuState.NO_PERMISSION -> Action(R.string.shizuku_grant, idle, vm::requestShizukuPermission)
-                        ShizukuState.READY -> Unit
-                    }
+                    // One place teaches the steps: the Access step, at the first one not done yet.
+                    if (!access) Action(R.string.setup_access_go, idle, onAccess)
                 }
             }
             item {
