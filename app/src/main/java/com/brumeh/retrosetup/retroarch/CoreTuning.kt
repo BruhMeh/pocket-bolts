@@ -74,12 +74,16 @@ object CoreTuning {
 
     /**
      * Settings one core needs whatever the tier. Flycast under the base profile's Vulkan driver ran
-     * at 1.6 fps on an Adreno 650 (MICRO 2) and at 60 with GL; GL is set on every device, as a core
-     * override cannot tell GPUs apart and GL held 60 with no slow frames.
+     * at 1.6 fps on an Adreno 650 (MICRO 2) and at 60 with GL, set on every device as a core
+     * override cannot tell GPUs apart. Not the plain "gl" driver: it reads only .glslp presets, so
+     * the .slangp CRT was ignored; "glcore" is OpenGL too and takes slang presets.
      */
     val coreKeys: Map<String, Map<String, String>> = mapOf(
-        "flycast" to mapOf("video_driver" to "gl"),
+        "flycast" to mapOf("video_driver" to FLYCAST_DRIVER),
     )
+
+    /** Flycast's video driver; "gl" is the fallback (full speed, no filter) if glcore is slow somewhere. */
+    const val FLYCAST_DRIVER = "glcore"
 
     /**
      * Cores that render on the GPU (by default, with upscaling): heavy multi-pass filters sized from
