@@ -53,38 +53,49 @@ fun BackupScreen(vm: BackupViewModel) {
     ) {
         if (preview == null) {
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
-                    Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
-                        Text(stringResource(R.string.backup_save), style = MaterialTheme.typography.titleMedium)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AppChip(!ui.full, { vm.setFull(false) }, stringResource(R.string.backup_settings_only), Modifier.weight(1f))
-                            AppChip(ui.full, { vm.setFull(true) }, stringResource(R.string.backup_full), Modifier.weight(1f))
-                            if (ui.full) AppChip(ui.signIns, { vm.setSignIns(!ui.signIns) }, stringResource(R.string.backup_include_signins))
+                // Save and Load side by side when the pane is wide enough, equal heights, buttons on the bottom line.
+                androidx.compose.foundation.layout.BoxWithConstraints {
+                    com.brumeh.retrosetup.ui.CardGrid(listOf(true, false), if (maxWidth >= 576.dp) 2 else 1) { isSave, m ->
+                        if (isSave) {
+                            val saveNeeds = arrayOf(com.brumeh.retrosetup.ui.Need.RA_CFG, com.brumeh.retrosetup.ui.Need.FILES, com.brumeh.retrosetup.ui.Need.RETROARCH)
+                            val saveBlocked = com.brumeh.retrosetup.ui.missing(*saveNeeds) != null
+                            Panel(m, actions = {
+                                Button(
+                                    onClick = { save.launch("PocketBolts-${Backup.thisDeviceName(context).replace(' ', '-')}-${LocalDate.now()}.zip") },
+                                    enabled = idle && !saveBlocked,
+                                    modifier = Modifier.focusRing().keepsFocus(idle && !saveBlocked),
+                                ) { Text(stringResource(R.string.backup_save_file)) }
+                            }) {
+                                Text(stringResource(R.string.backup_save), style = MaterialTheme.typography.titleMedium)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AppChip(!ui.full, { vm.setFull(false) }, stringResource(R.string.backup_settings_only), Modifier.weight(1f))
+                                    AppChip(ui.full, { vm.setFull(true) }, stringResource(R.string.backup_full), Modifier.weight(1f))
+                                    if (ui.full) AppChip(ui.signIns, { vm.setSignIns(!ui.signIns) }, stringResource(R.string.backup_include_signins))
+                                }
+                                Text(
+                                    if (ui.full) stringResource(R.string.backup_full_detail) else stringResource(R.string.backup_settings_detail),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (ui.signIns) Text(stringResource(R.string.backup_signins_warning), color = WarnColor)
+                                // The reason, and the folder grant where it can stand in for the shell.
+                                com.brumeh.retrosetup.ui.gated(*saveNeeds)
+                                if (ui.inSave) Status(ui, gated = saveBlocked)
+                            }
+                        } else {
+                            val loadBlocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL, com.brumeh.retrosetup.ui.Need.RETROARCH)
+                            Panel(m, actions = {
+                                OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null)) {
+                                    Text(stringResource(R.string.backup_load_file))
+                                }
+                                if (ui.canUndo) AppButton(stringResource(R.string.backup_undo), vm::undo, enabled = idle && loadBlocked == null)
+                            }) {
+                                Text(stringResource(R.string.ui_backup_load), style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.ui_backup_load_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                loadBlocked?.let { Text(it, color = WarnColor) }
+                                if (!ui.inSave) Status(ui, gated = loadBlocked != null)
+                            }
                         }
-                        Text(
-                            if (ui.full) stringResource(R.string.backup_full_detail) else stringResource(R.string.backup_settings_detail),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (ui.signIns) Text(stringResource(R.string.backup_signins_warning), color = WarnColor)
-                        val saveBlocked = com.brumeh.retrosetup.ui.gated(com.brumeh.retrosetup.ui.Need.RA_CFG, com.brumeh.retrosetup.ui.Need.FILES, com.brumeh.retrosetup.ui.Need.RETROARCH)
-                        if (ui.inSave) Status(ui)
-                        Button(
-                            onClick = { save.launch("PocketBolts-${Backup.thisDeviceName(context).replace(' ', '-')}-${LocalDate.now()}.zip") },
-                            enabled = idle && !saveBlocked,
-                            modifier = Modifier.focusRing().keepsFocus(idle && !saveBlocked),
-                        ) { Text(stringResource(R.string.backup_save_file)) }
-                    }
-                    Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
-                        Text(stringResource(R.string.ui_backup_load), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.ui_backup_load_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        val loadBlocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL, com.brumeh.retrosetup.ui.Need.RETROARCH)
-                        loadBlocked?.let { Text(it, color = WarnColor) }
-                        if (!ui.inSave) Status(ui)
-                        OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null)) {
-                            Text(stringResource(R.string.backup_load_file))
-                        }
-                        if (ui.canUndo) AppButton(stringResource(R.string.backup_undo), vm::undo, enabled = idle && loadBlocked == null)
                     }
                 }
             }
@@ -120,7 +131,7 @@ fun BackupScreen(vm: BackupViewModel) {
 
 /** The running action, its failure or what it did, in the card of that action. */
 @Composable
-private fun Status(ui: BackupUi) {
-    Busy(ui.busy, ui.progress, ui.error)
+private fun Status(ui: BackupUi, gated: Boolean = false) {
+    Busy(ui.busy, ui.progress, ui.error, gated)
     ui.done?.let { Text(it, color = OkColor) }
 }

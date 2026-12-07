@@ -46,13 +46,15 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
     val access = ui.access.hasShell
     val idle = ui.busy == null
     // Step by step, the list reopens on the first unfinished row (item 0 is the card).
-    val list = rememberLazyGridState()
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val columnsNow = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(2) }
     // Steps that know their own state, in grid order (BIOS and Share have none, so the ring skips them).
     val states = listOf(access, ra.version != null, ra.firstRunDone, ui.coresDone, ui.foldersApplied, ui.controlsSaved, ui.shadersApplied, ui.looksApplied, true, ui.profileApplied)
     androidx.compose.runtime.LaunchedEffect(ui.loaded) {
         if (!ui.loaded || !ui.manual) return@LaunchedEffect
         val open = states.indexOfFirst { !it }
-        if (open >= 0) list.scrollToItem(open + 1)
+        // Item 0 is the card; then one item per row of steps.
+        if (open >= 0) list.scrollToItem(1 + open / columnsNow.intValue)
     }
     val done = states.count { it } - 1
     val total = states.size - 1
@@ -81,23 +83,17 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
             ErrorNote(it)
         }
         Spacer(Modifier.size(8.dp))
-        // 3 columns on 16:9 and 3:2, 2 on 4:3 and near-square screens; padding leaves room for the focus ring.
-        LazyVerticalGrid(
-            GridCells.Adaptive(200.dp),
-            state = list,
-            contentPadding = PaddingValues(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                when {
-                    ui.autoDone -> Picked(ui, idle, onOpen)
-                    !ui.manual -> Recommended(access, idle, onRecommended, vm::chooseManually)
-                }
-            }
-            item {
+        // Cells of at least 200 dp: 3 columns on 16:9 and 3:2, 2 on 4:3 and near-square screens.
+        // Every card of a row is as tall as the tallest, its buttons on the bottom line.
+        val accessName = stringResource(R.string.step_access)
+        val raName = stringResource(R.string.step_retroarch)
+        val firstRunName = stringResource(R.string.step_first_run)
+        // The first earlier step a step's button waits for (none while something runs).
+        fun first(vararg needs: Pair<Boolean, String>): String? = if (!idle) null else needs.firstOrNull { !it.first }?.second
+        val steps: List<@Composable (Modifier) -> Unit> = listOf(
+            { m ->
                 Step(
+                    m,
                     stringResource(R.string.step_access),
                     when {
                         ui.access.hasRoot -> stringResource(R.string.access_root)
@@ -105,13 +101,13 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                         else -> stringResource(R.string.shizuku_status, stringResource(ui.access.shizuku.labelRes))
                     },
                     done = access,
-                ) {
                     // One place teaches the steps: the Access step, at the first one not done yet.
-                    if (!access) Action(R.string.setup_access_go, idle, onAccess)
-                }
-            }
-            item {
+                    actions = if (access) null else ({ Action(R.string.setup_access_go, idle, onAccess) }),
+                )
+            },
+            { m ->
                 Step(
+                    m,
                     stringResource(R.string.step_retroarch),
                     when {
                         ra.version != null && !ra.canSideload -> stringResource(R.string.retroarch_no_sideload, ra.version)
@@ -120,9 +116,9 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                         else -> stringResource(R.string.retroarch_missing)
                     },
                     done = ra.version != null,
+                    first = if (ra.version == null) first(access to accessName) else null,
                     warn = ra.version == null,
-                ) {
-                    if (ra.version == null) {
+                    actions = if (ra.version != null) null else ({
                         Action(R.string.retroarch_install, idle && access) { vm.installRetroArch() }
                         // The nightly takes cores only through root.
                         if (ui.access.hasRoot) {
@@ -130,23 +126,26 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                                 Text(stringResource(R.string.retroarch_nightly))
                             }
                         }
-                    }
-                }
-            }
-            item {
+                    }),
+                )
+            },
+            { m ->
                 Step(
+                    m,
                     stringResource(R.string.step_first_run),
                     stringResource(if (ra.firstRunDone) R.string.first_run_done else R.string.first_run_todo),
                     done = ra.firstRunDone,
-                ) {
-                    if (!ra.firstRunDone) Action(R.string.first_run_action, idle && access && ra.version != null, vm::firstRun)
-                }
-            }
-            item {
+                    first = if (!ra.firstRunDone) first(access to accessName, (ra.version != null) to raName) else null,
+                    actions = if (ra.firstRunDone) null else ({ Action(R.string.first_run_action, idle && access && ra.version != null, vm::firstRun) }),
+                )
+            },
+            { m ->
                 Step(
+                    m,
                     stringResource(R.string.step_cores),
                     stringResource(R.string.cores_detail, vm.cores.size, vm.cores.joinToString { it.name }),
                     done = ui.coresDone,
+                    first = first(access to accessName, ra.firstRunDone to firstRunName),
                 ) {
                     Action(
                         if (ui.coresDone) R.string.cores_reinstall else R.string.cores_install,
@@ -154,57 +153,69 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                         vm::installCores,
                     )
                 }
-            }
-            item {
+            },
+            { m ->
                 Step(
+                    m,
                     stringResource(R.string.step_folders),
                     ui.folders?.let { stringResource(R.string.folders_detail, it.roms.substringBeforeLast('/')) } ?: "",
                     done = ui.foldersApplied,
+                    first = first(access to accessName),
                 ) {
                     Action(R.string.open, idle && access, { onOpen(Screen.FOLDERS) })
                 }
-            }
-            item {
+            },
+            { m ->
                 Step(
+                    m,
                     stringResource(R.string.step_controls),
                     stringResource(if (ui.controlsSaved) R.string.controls_done else R.string.controls_todo),
                     done = ui.controlsSaved,
+                    first = first(access to accessName, ra.firstRunDone to firstRunName),
                 ) {
                     Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.CONTROLS) })
                 }
-            }
-            item {
+            },
+            { m ->
                 Step(
+                    m,
                     stringResource(R.string.step_shaders),
                     stringResource(R.string.shaders_detail),
                     done = ui.shadersApplied,
+                    first = first(access to accessName, ra.firstRunDone to firstRunName),
                 ) {
                     Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.SHADERS) })
                 }
-            }
-            item {
+            },
+            { m ->
                 Step(
+                    m,
                     stringResource(R.string.step_looks),
                     stringResource(R.string.looks_detail),
                     done = ui.looksApplied,
+                    first = first(access to accessName, ra.firstRunDone to firstRunName),
                 ) {
                     Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.LOOKS) })
                 }
-            }
-            item {
+            },
+            { m ->
                 Step(
+                    m,
                     stringResource(R.string.step_bios),
                     stringResource(R.string.bios_detail),
                     done = false,
+                    first = first(access to accessName),
                 ) {
                     Action(R.string.open, idle && access, { onOpen(Screen.BIOS) })
                 }
-            }
-            item {
+            },
+            { m ->
                 Step(
+                    m,
                     stringResource(R.string.step_profile),
                     stringResource(if (ui.profileApplied) R.string.profile_applied else R.string.profile_todo),
                     done = ui.profileApplied,
+                    first = first(access to accessName, ra.firstRunDone to firstRunName),
                 ) {
                     Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
                     if (ra.hasBackup) {
@@ -213,11 +224,29 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                         }
                     }
                 }
-            }
-            item {
-                Step(stringResource(R.string.step_backup), stringResource(R.string.backup_detail), done = false) {
+            },
+            { m ->
+                Step(m, stringResource(R.string.step_backup), stringResource(R.string.backup_detail), done = false, first = first(access to accessName, ra.firstRunDone to firstRunName)) {
                     Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.BACKUP) })
                 }
+            },
+        )
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
+            val columns = com.brumeh.retrosetup.ui.columnsFor(maxWidth - 16.dp, 200.dp)
+            columnsNow.intValue = columns
+            androidx.compose.foundation.lazy.LazyColumn(
+                state = list,
+                contentPadding = PaddingValues(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                item {
+                    when {
+                        ui.autoDone -> Picked(ui, idle, onOpen)
+                        !ui.manual -> Recommended(access, idle, onRecommended, vm::chooseManually)
+                    }
+                }
+                cardRows(steps, columns) { step, m -> step(m) }
             }
         }
         HintBar(stringResource(R.string.hint_bar), Modifier.padding(top = 4.dp))
@@ -271,27 +300,24 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit) {
 /** One step as a tile: state at the top, then what it is, then its buttons. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Step(title: String, detail: String, done: Boolean, warn: Boolean = false, actions: @Composable () -> Unit) {
+private fun Step(modifier: Modifier, title: String, detail: String, done: Boolean, warn: Boolean = false, first: String? = null, actions: (@Composable () -> Unit)?) {
     val tint = when {
         done -> OkColor
         warn -> WarnColor
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (done) Icons.Filled.CheckCircle else Icons.Outlined.Circle, contentDescription = null, tint = tint)
-                Spacer(Modifier.weight(1f))
-                Text(stringResource(if (done) R.string.ui_ready else R.string.ui_to_do), style = MaterialTheme.typography.labelMedium, color = tint)
-            }
+    Panel(modifier, actions = actions) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (done) Icons.Filled.CheckCircle else Icons.Outlined.Circle, contentDescription = null, tint = tint)
+            Spacer(Modifier.weight(1f))
+            Text(stringResource(if (done) R.string.ui_ready else R.string.ui_to_do), style = MaterialTheme.typography.labelMedium, color = tint)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.tight)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            androidx.compose.foundation.layout.FlowRow(
-                Modifier.padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) { actions() }
         }
+        // A step waiting for an earlier one says which, muted: in a checklist that is the normal order.
+        first?.let { Text(stringResource(R.string.setup_first, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
