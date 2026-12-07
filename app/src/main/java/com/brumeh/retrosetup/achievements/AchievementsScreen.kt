@@ -51,6 +51,7 @@ import com.brumeh.retrosetup.ui.Busy
 import com.brumeh.retrosetup.ui.Panel
 import com.brumeh.retrosetup.ui.ScreenFrame
 import com.brumeh.retrosetup.ui.focusRing
+import com.brumeh.retrosetup.ui.keepsFocus
 import com.brumeh.retrosetup.ui.theme.OkColor
 import com.brumeh.retrosetup.ui.theme.WarnColor
 
@@ -80,7 +81,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                         Text(stringResource(R.string.ach_hardcore))
                         Text(stringResource(R.string.ach_hardcore_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(ui.hardcore, vm::setHardcore, Modifier.focusRing(), enabled = ui.busy == null)
+                    Switch(ui.hardcore, vm::setHardcore, Modifier.focusRing().keepsFocus(ui.busy == null), enabled = ui.busy == null)
                 }
                 if (!ui.inGames) Busy(ui.busy, null, ui.error)
             }

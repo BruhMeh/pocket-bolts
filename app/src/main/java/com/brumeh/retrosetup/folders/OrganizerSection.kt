@@ -30,6 +30,7 @@ import com.brumeh.retrosetup.retroarch.Catalog
 import com.brumeh.retrosetup.ui.Busy
 import com.brumeh.retrosetup.ui.Panel
 import com.brumeh.retrosetup.ui.focusRing
+import com.brumeh.retrosetup.ui.keepsFocus
 import com.brumeh.retrosetup.ui.theme.OkColor
 import com.brumeh.retrosetup.ui.theme.WarnColor
 
@@ -99,7 +100,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
         }
     }
     item {
-        Button(onClick = { vm.run(folders) }, enabled = ui.busy == null && plan.steps.isNotEmpty(), modifier = Modifier.focusRing()) {
+        Button(onClick = { vm.run(folders) }, enabled = ui.busy == null && plan.steps.isNotEmpty(), modifier = Modifier.focusRing().keepsFocus(ui.busy == null && plan.steps.isNotEmpty())) {
             Text(stringResource(if (ui.copy) R.string.organizer_copy_n else R.string.organizer_move_n, known.size))
         }
     }

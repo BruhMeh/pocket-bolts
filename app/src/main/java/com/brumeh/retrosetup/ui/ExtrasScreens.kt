@@ -80,7 +80,7 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             val blocked = missing(Need.SHELL, Need.RETROARCH)
             blocked?.let { Text(it, color = WarnColor) }
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS })
-            Button(onClick = vm::applyShaders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRing()) {
+            Button(onClick = vm::applyShaders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && blocked == null)) {
                 Text(if (ui.packsInstalled) stringResource(R.string.shaders_apply) else stringResource(R.string.shaders_download))
             }
             if (!ui.packsInstalled) Text(stringResource(R.string.shaders_size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

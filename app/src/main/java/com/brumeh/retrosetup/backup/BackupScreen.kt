@@ -30,6 +30,7 @@ import com.brumeh.retrosetup.ui.Busy
 import com.brumeh.retrosetup.ui.Panel
 import com.brumeh.retrosetup.ui.ScreenFrame
 import com.brumeh.retrosetup.ui.focusRing
+import com.brumeh.retrosetup.ui.keepsFocus
 import com.brumeh.retrosetup.ui.theme.OkColor
 import com.brumeh.retrosetup.ui.theme.WarnColor
 import java.time.LocalDate
@@ -72,7 +73,7 @@ fun BackupScreen(vm: BackupViewModel) {
                         Button(
                             onClick = { save.launch("PocketBolts-${Backup.thisDeviceName(context).replace(' ', '-')}-${LocalDate.now()}.zip") },
                             enabled = idle && saveBlocked == null,
-                            modifier = Modifier.focusRing(),
+                            modifier = Modifier.focusRing().keepsFocus(idle && saveBlocked == null),
                         ) { Text(stringResource(R.string.backup_save_file)) }
                     }
                     Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
@@ -81,7 +82,7 @@ fun BackupScreen(vm: BackupViewModel) {
                         val loadBlocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL, com.brumeh.retrosetup.ui.Need.RETROARCH)
                         loadBlocked?.let { Text(it, color = WarnColor) }
                         if (!ui.inSave) Status(ui)
-                        OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing()) {
+                        OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null)) {
                             Text(stringResource(R.string.backup_load_file))
                         }
                         if (ui.canUndo) AppButton(stringResource(R.string.backup_undo), vm::undo, enabled = idle && loadBlocked == null)

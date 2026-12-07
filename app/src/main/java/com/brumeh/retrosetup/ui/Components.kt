@@ -156,7 +156,7 @@ fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, sty
  */
 @Composable
 fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true) {
-    val m = Modifier.focusRing().then(modifier).heightIn(min = Dimens.control)
+    val m = Modifier.focusRing().keepsFocus(enabled).then(modifier).heightIn(min = Dimens.control)
     val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     // A long label on a narrow button wraps to a second line instead of losing its end.
     val label: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
