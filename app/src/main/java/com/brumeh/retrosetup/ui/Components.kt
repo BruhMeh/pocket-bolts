@@ -131,6 +131,19 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
 }
 
 /**
+ * How many [ChoiceTile]s (at most [max]) fit side by side in [maxWidth] so the longest word of
+ * [labels], set in [style], fits on one line: a label wraps at its spaces, never inside a word.
+ */
+@Composable
+fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, style: androidx.compose.ui.text.TextStyle, max: Int): Int {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val word = labels.flatMap { it.split(' ') }.maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width } ?: return max
+    // The tile's 16 dp padding on each side, plus a little for rounding.
+    val need = with(androidx.compose.ui.platform.LocalDensity.current) { word.toDp() } + 34.dp
+    return (max downTo 2).firstOrNull { n -> (maxWidth - 8.dp * (n - 1)) / n >= need } ?: 1
+}
+
+/**
  * Every button: 48 dp high, one line. [primary] is filled; a card has at most one, the rest are
  * outlined. In a group, give each `Modifier.weight(1f)` in a FlowRow of two for equal widths.
  */
