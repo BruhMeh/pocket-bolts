@@ -25,6 +25,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -114,7 +117,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.myGamesItems(vm: Achi
             if (!ui.hasWebKey) {
                 var key by rememberSaveable { mutableStateOf("") }
                 Text(stringResource(R.string.ach_web_key_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth().focusRing().keyboardOnlyOnPress(), label = { Text(stringResource(R.string.ach_web_key)) }, singleLine = true, keyboardOptions = NoKeyboardOnFocus)
+                PadTextField { m -> OutlinedTextField(key, { key = it }, m, label = { Text(stringResource(R.string.ach_web_key)) }, singleLine = true) }
                 AppButton(stringResource(R.string.ach_save_key), { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, primary = true)
             } else {
                 Text(stringResource(R.string.ach_scan_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -185,25 +188,56 @@ private fun AchievementRow(a: RaAchievement) {
     }
 }
 
-/** The keyboard opens on A or a tap, not when the D-pad merely moves onto a field. */
-private val NoKeyboardOnFocus = KeyboardOptions(showKeyboardOnFocus = false)
-
 /**
- * The value-based text fields ignore [NoKeyboardOnFocus] (Compose 1.7 honours it only for
- * state-based ones), so the keyboard is put away again as the D-pad lands on a field; A still opens it.
+ * A text field the D-pad can land on without opening the keyboard: focus stops on a box around
+ * it, and only A (or a touch) lets the field itself take focus, which opens the keyboard. When the
+ * field loses focus it is locked again. Hiding the keyboard after the field got focus lost the
+ * race on Android 13 with Gboard (Pocket Micro Classic).
  */
 @Composable
-private fun Modifier.keyboardOnlyOnPress(): Modifier {
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    var focused by androidx.compose.runtime.remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(focused) {
-        if (focused) { kotlinx.coroutines.delay(50); keyboard?.hide() }
+private fun PadTextField(modifier: Modifier = Modifier, field: @Composable (Modifier) -> Unit) {
+    var typing by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var had by androidx.compose.runtime.remember { mutableStateOf(false) }
+    val input = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val box = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(typing) { if (typing) input.requestFocus() }
+    androidx.compose.foundation.layout.Box(
+        modifier.fillMaxWidth().focusRequester(box).focusRing()
+            .pointerInput(Unit) {
+                // Before the field sees the touch, so its own tap can focus it.
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press) typing = true
+                    }
+                }
+            }
+            .clickable(interactionSource = null, indication = null) { typing = true },
+    ) {
+        field(
+            Modifier.fillMaxWidth().focusRequester(input)
+                .focusProperties { canFocus = typing }
+                // A single-line field keeps Up/Down for its cursor: leave it for its box, then move on.
+                .onPreviewKeyEvent { e ->
+                    val dir = when (e.key) {
+                        Key.DirectionDown -> androidx.compose.ui.focus.FocusDirection.Down
+                        Key.DirectionUp -> androidx.compose.ui.focus.FocusDirection.Up
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    if (e.type == KeyEventType.KeyDown) {
+                        box.requestFocus()
+                        scope.launch { androidx.compose.runtime.withFrameNanos { }; focus.moveFocus(dir) }
+                    }
+                    true
+                }
+                .onFocusChanged {
+                    if (it.isFocused) had = true
+                    else if (had) { had = false; typing = false }
+                },
+        )
     }
-    return this.then(androidx.compose.ui.Modifier.onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { e ->
-        val press = e.key == Key.ButtonA || e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
-        if (press && e.type == KeyEventType.KeyUp) keyboard?.show()
-        press
-    })
 }
 
 @Composable
@@ -216,13 +250,15 @@ private fun SignInForm(initialUser: String, enabled: Boolean, failed: com.brumeh
     // Not saveable: the password never outlives this screen.
     var secret by androidx.compose.runtime.remember { mutableStateOf("") }
     Text(stringResource(R.string.ach_sign_in_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    OutlinedTextField(user, { user = it }, Modifier.fillMaxWidth().focusRing().keyboardOnlyOnPress(), label = { Text(stringResource(R.string.ach_user)) }, singleLine = true, keyboardOptions = NoKeyboardOnFocus)
-    OutlinedTextField(
-        secret, { secret = it }, Modifier.fillMaxWidth().focusRing().keyboardOnlyOnPress().focusRequester(password),
-        label = { Text(stringResource(R.string.ach_password)) }, singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = NoKeyboardOnFocus.copy(keyboardType = KeyboardType.Password),
-    )
+    PadTextField { m -> OutlinedTextField(user, { user = it }, m, label = { Text(stringResource(R.string.ach_user)) }, singleLine = true) }
+    PadTextField(Modifier.focusRequester(password)) { m ->
+        OutlinedTextField(
+            secret, { secret = it }, m,
+            label = { Text(stringResource(R.string.ach_password)) }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        )
+    }
     Button(
         onClick = { onSignIn(user, secret); secret = "" },
         enabled = enabled && user.isNotBlank() && secret.isNotEmpty(),

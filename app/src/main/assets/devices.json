@@ -170,7 +170,8 @@
         ]
       },
       "form": "square",
-      "sticks": 0
+      "sticks": 0,
+      "rootScript": true
     },
     {
       "id": "konkr_pocket_fit",
