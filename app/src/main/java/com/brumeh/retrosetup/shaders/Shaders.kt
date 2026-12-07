@@ -114,7 +114,7 @@ object ShaderPlan {
         // Every installed core of the system gets it: a frontend may launch any of them.
         for (system in Catalog.systems) for (core in system.cores(tier)) {
             val dir = core.configDir
-            val preset = forCore(core.lib, choice[system.id]?.preset)
+            val preset = forCore(core.lib, choice[system.id]?.preset, tier)
             corePresets.putIfAbsent("$dir/$dir.slangp", preset)
             dirPresets["$dir/${system.id}.slangp"] = preset
         }
@@ -135,17 +135,34 @@ object ShaderPlan {
      * a 1440p screen asked the GPU for 9.4 GB in 5 s and got RetroArch killed. Those cores get the
      * one-pass CRT, sized to the screen, instead.
      */
-    fun forCore(lib: String, preset: String?): String? =
-        if (preset != null && preset.startsWith(RC_DIR) && lib in com.brumeh.retrosetup.retroarch.CoreTuning.hwRendered) LIGHT_CRT else preset
+    fun forCore(lib: String, preset: String?, tier: Tier): String? {
+        if (preset == null || lib !in com.brumeh.retrosetup.retroarch.CoreTuning.hwRendered) return preset
+        val tooHeavy = preset.startsWith(RC_DIR) || (lib in PSX_HW && preset in NEVER_ON_PSX_HW)
+        return if (tooHeavy) hwCrt(tier) else preset
+    }
+
+    /**
+     * The CRT GPU-rendered cores get in place of a heavy one. Measured with Beetle PSX HW on the
+     * Pocket S and S2 Pro: crt-easymode ~450 MB at full speed, as zfast, with a fuller CRT; weaker
+     * chips keep the one-pass zfast.
+     */
+    fun hwCrt(tier: Tier) = if (tier >= Tier.HIGH) "shaders_slang/crt/crt-easymode.slangp" else LIGHT_CRT
+
+    /** PS1 cores that render on the GPU. */
+    private val PSX_HW = setOf("mednafen_psx_hw", "swanstation")
+
+    /** Fine on N64, but with Beetle PSX HW they asked the GPU for 3.7 and 5.8 GB: never paired with PSX_HW. */
+    val NEVER_ON_PSX_HW = setOf("shaders_slang/crt/crt-guest-advanced-fast.slangp", "shaders_slang/crt/crt-geom-deluxe.slangp")
 
     /**
      * Raised when the presets this plan writes change for the same choices: filters written by an
-     * older plan are applied again (2: no Retro Crisis on GPU-rendered cores).
+     * older plan are applied again (2: no Retro Crisis on GPU-rendered cores; 3: crt-easymode for them on
+     * strong chips).
      */
-    const val PLAN = 2
+    const val PLAN = 3
     const val KEY_PLAN = "shader_plan"
 
-    /** The light CRT that stands in for Retro Crisis on GPU-rendered cores. */
+    /** The one-pass CRT that stands in for Retro Crisis on GPU-rendered cores of weaker chips. */
     const val LIGHT_CRT = "shaders_slang/crt/zfast-crt.slangp"
     private const val RC_DIR = "shaders_slang/retro crisis/"
 
