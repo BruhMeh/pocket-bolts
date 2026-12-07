@@ -73,7 +73,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     /** Last versions the sources gave (v_<id>, p_<id> = published ms) and when they were asked. */
     private val cache = app.getSharedPreferences("updates", 0)
     private var checking = false
-    val tier = DeviceTier.current()
+    val tier = DeviceTier.current().standalone
 
     private val _ui = MutableStateFlow(EmulatorsUi())
     val ui: StateFlow<EmulatorsUi> = _ui.asStateFlow()

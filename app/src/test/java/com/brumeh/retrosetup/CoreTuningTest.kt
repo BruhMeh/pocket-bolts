@@ -18,7 +18,7 @@ class CoreTuningTest {
     @Test fun everyCatalogCoreHasAClassAndEveryClassATuningPerTier() {
         val libs = Tier.entries.flatMap { t -> Catalog.systems.flatMap { it.cores(t) } }.map { it.lib }.toSet()
         assertEquals(emptySet<String>(), libs - CoreTuning.classes.keys)
-        CoreTuning.table.values.forEach { assertTrue(it.size >= Tier.entries.size) }
+        CoreTuning.table.values.forEach { assertEquals(Tier.entries.size, it.size) }
     }
 
     @Test fun weakChipsGetNoRunAheadOrRewindOnHeavyCores() {
@@ -47,6 +47,14 @@ class CoreTuningTest {
         assertFalse(CoreTuning.tuning("mednafen_psx_hw", Tier.HIGH).runAhead)
         // A core this app does not know gets nothing.
         assertEquals(CoreTuning.Tuning(false, null), CoreTuning.tuning("unknown_core", Tier.HIGH))
+    }
+
+    @Test fun maxTakesRewindOnTheHeaviestCores() {
+        assertEquals(CoreTuning.Tuning(true, 4 to 32, true), CoreTuning.tuning("mesen", Tier.MAX))
+        assertEquals(CoreTuning.Tuning(false, 15 to 32), CoreTuning.tuning("mupen64plus_next_gles3", Tier.MAX))
+        assertEquals(CoreTuning.Tuning(false, 15 to 32), CoreTuning.tuning("mednafen_psx_hw", Tier.MAX))
+        assertEquals(CoreTuning.Tuning(false, null), CoreTuning.tuning("flycast", Tier.MAX))
+        assertEquals("64", BaseProfile.forTier(Tier.MAX)["audio_latency"])
     }
 
     @Test fun baseProfileLeavesRunAheadAndRewindToTheCores() {

@@ -30,9 +30,9 @@ object Eden {
     fun recommended(tier: Tier): Map<String, Map<String, String>> = mapOf(
         "Renderer" to qt(
             "backend" to "1",
-            "resolution_setup" to when (tier) { Tier.HIGH -> "3"; Tier.MID -> "2"; Tier.LOW -> "1" },
+            "resolution_setup" to when (tier) { Tier.HIGH, Tier.MAX -> "3"; Tier.MID -> "2"; Tier.LOW -> "1" },
         ),
-        "System" to qt("use_docked_mode" to if (tier == Tier.HIGH) "1" else "0"),
+        "System" to qt("use_docked_mode" to if (tier >= Tier.HIGH) "1" else "0"),
         "Overlay" to qt("show_input_overlay" to "false"),
     )
 

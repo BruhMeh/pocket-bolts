@@ -223,7 +223,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                 str(R.string.picks_menu, menu, str(aspect).lowercase())
             },
             // Emulators a system keeps as its default because they were already installed.
-            com.brumeh.retrosetup.emulators.Standalone.kept(tier, { s -> prefs.getString("preferred_$s", null) }) { e -> emulators.version(e) != null }
+            com.brumeh.retrosetup.emulators.Standalone.kept(tier.standalone, { s -> prefs.getString("preferred_$s", null) }) { e -> emulators.version(e) != null }
                 .takeIf { it.isNotEmpty() }
                 ?.joinToString(", ") { (g, e) -> str(R.string.picks_kept_item, e.label, g.joinToString(" / ") { id -> Catalog.systems.firstOrNull { it.id == id }?.name ?: com.brumeh.retrosetup.emulators.Standalone.SYSTEM_NAMES[id] ?: id }) }
                 ?.let { str(R.string.picks_kept, it) },
@@ -282,4 +282,5 @@ fun tierLabel(t: com.brumeh.retrosetup.retroarch.Tier) = when (t) {
     com.brumeh.retrosetup.retroarch.Tier.LOW -> R.string.tier_low
     com.brumeh.retrosetup.retroarch.Tier.MID -> R.string.tier_mid
     com.brumeh.retrosetup.retroarch.Tier.HIGH -> R.string.tier_high
+    com.brumeh.retrosetup.retroarch.Tier.MAX -> R.string.tier_max
 }

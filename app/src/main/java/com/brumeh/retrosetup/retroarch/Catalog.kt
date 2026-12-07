@@ -1,7 +1,12 @@
 package com.brumeh.retrosetup.retroarch
 
-/** 1 = Helio G / weak Mali, 2 = SD865 / Dimensity 1200 class, 3 = SD 8 Gen 2 and up. */
-enum class Tier { LOW, MID, HIGH }
+/** Helio G / weak Mali; SD 855 to 8+ Gen 1, Dimensity 1200 to 9000; SD 8 Gen 2, 8s Gen 3, Dimensity 9200; SD 8 Gen 3 and up, Dimensity 9300 and up. */
+enum class Tier {
+    LOW, MID, HIGH, MAX;
+
+    /** Standalone emulators have no values of their own for MAX yet: they take HIGH's until measured. */
+    val standalone: Tier get() = if (this == MAX) HIGH else this
+}
 
 /**
  * A libretro core as the buildbot names it: `<lib>_libretro_android.so.zip`. [configDir] is the
@@ -24,7 +29,7 @@ data class GameSystem(
     val others: List<Core> = emptyList(),
 ) {
     fun coreFor(tier: Tier): Core = when {
-        tier == Tier.HIGH && heavy != null -> heavy
+        tier >= Tier.HIGH && heavy != null -> heavy
         tier == Tier.LOW && light != null -> light
         else -> core
     }

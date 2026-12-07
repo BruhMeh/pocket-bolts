@@ -34,7 +34,7 @@ object Dolphin {
         "Dolphin.ini" to mapOf("Core" to mapOf("GFXBackend" to "Vulkan"), "Android" to mapOf("ShowInputOverlay" to "False")),
         "GFX.ini" to mapOf(
             "Settings" to mapOf(
-                "InternalResolution" to if (tier == Tier.HIGH) "2" else "1",
+                "InternalResolution" to if (tier >= Tier.HIGH) "2" else "1",
                 "ShaderCompilationMode" to if (tier == Tier.LOW) "3" else "2",
                 "WaitForShadersBeforeStarting" to "True",
             ),

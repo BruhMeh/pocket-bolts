@@ -33,7 +33,7 @@ object Ppsspp {
     fun recommended(tier: Tier): Map<String, Map<String, String>> = mapOf(
         "Graphics" to mapOf(
             "GraphicsBackend" to "3 (VULKAN)",
-            "InternalResolution" to when (tier) { Tier.HIGH -> "4"; Tier.MID -> "3"; Tier.LOW -> "2" },
+            "InternalResolution" to when (tier) { Tier.HIGH, Tier.MAX -> "4"; Tier.MID -> "3"; Tier.LOW -> "2" },
         ),
         "Control" to mapOf("ShowTouchControls" to "False"),
     )

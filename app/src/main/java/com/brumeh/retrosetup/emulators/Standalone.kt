@@ -120,7 +120,7 @@ object Armsx1 {
      * shortcut: MID and LOW are not measured yet; tune them when tested on those chips.
      */
     fun recommended(tier: Tier): Map<String, String> = when (tier) {
-        Tier.HIGH -> mapOf("gpu_backend" to "\"vulkan\"", "renderer" to "\"hardware\"", "internal_scale" to "4", "pgxp" to "true")
+        Tier.HIGH, Tier.MAX -> mapOf("gpu_backend" to "\"vulkan\"", "renderer" to "\"hardware\"", "internal_scale" to "4", "pgxp" to "true")
         Tier.MID -> mapOf("gpu_backend" to "\"vulkan\"", "renderer" to "\"hardware\"", "internal_scale" to "2", "pgxp" to "true")
         Tier.LOW -> mapOf("gpu_backend" to "\"software\"", "renderer" to "\"software\"", "internal_scale" to "1", "pgxp" to "false")
     }
@@ -170,7 +170,7 @@ object Armsx2 {
      * (1280x448). shortcut: MID and LOW keep ARMSX2's own defaults until measured.
      */
     fun recommended(tier: Tier): Map<String, JsonPrimitive> = when (tier) {
-        Tier.HIGH -> mapOf("renderer" to JsonPrimitive("vulkan"), "upscaleFloat" to JsonPrimitive(2))
+        Tier.HIGH, Tier.MAX -> mapOf("renderer" to JsonPrimitive("vulkan"), "upscaleFloat" to JsonPrimitive(2))
         Tier.MID, Tier.LOW -> mapOf("renderer" to JsonPrimitive("auto"), "upscaleFloat" to JsonPrimitive(1))
     }
 
@@ -204,7 +204,7 @@ object WatermelonDs {
     fun recommended(tier: Tier, dualScreen: Boolean): Map<String, String> = buildMap {
         put("soft_input_behaviour", "always_invisible")
         put("video_renderer", if (tier == Tier.LOW) "software" else "opengl")
-        put("video_internal_resolution", when (tier) { Tier.HIGH -> "4"; Tier.MID -> "2"; Tier.LOW -> "1" })
+        put("video_internal_resolution", when (tier) { Tier.HIGH, Tier.MAX -> "4"; Tier.MID -> "2"; Tier.LOW -> "1" })
         if (dualScreen) put("dual_screen_preset", "internal_top_external_bottom")
     }
 
@@ -245,7 +245,7 @@ object Azahar {
             mapOf(
                 "graphics_api" to "2",
                 "async_shader_compilation" to "true",
-                "resolution_factor" to when (tier) { Tier.HIGH -> "4"; Tier.MID -> "2"; Tier.LOW -> "1" },
+                "resolution_factor" to when (tier) { Tier.HIGH, Tier.MAX -> "4"; Tier.MID -> "2"; Tier.LOW -> "1" },
                 "disable_right_eye_render" to "true",
             ),
         )

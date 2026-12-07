@@ -276,6 +276,7 @@
     <string name="tier_low">baja</string>
     <string name="tier_mid">media</string>
     <string name="tier_high">alta</string>
+    <string name="tier_max">máxima</string>
     <string name="nav_emulators">Emuladores</string>
     <string name="emu_intro">Emuladores standalone para los sistemas en que funcionan mejor que RetroArch. RetroArch sigue configurado para todos los sistemas.</string>
     <string name="emu_used_for">Emulador para estos juegos:</string>
