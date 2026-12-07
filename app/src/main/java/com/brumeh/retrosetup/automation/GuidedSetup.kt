@@ -137,14 +137,39 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
         }
     }
 
+    /**
+     * For an app with no backup rows (ARMSX3 1.7): picks the pad profile [profile], already in its
+     * inputprofiles folder, under Settings › Controls › Mapping Profiles; picking one applies it.
+     */
+    suspend fun loadProfile(pkg: String, profile: String) {
+        val tx = AppTexts.armsx(context, pkg)
+        settings(pkg, tx)
+        val tab = screen.wait(10_000) { screen.find(tx.t("tab.controls", "Controls")) } ?: throw GuidedSetupStopped("no 'Controls'")
+        screen.click(tab)
+        delay(1_000)
+        val section = screen.findScrolling(tx.t("pad.section.padProfiles", "Mapping Profiles"), tries = 15) ?: throw GuidedSetupStopped("no 'Mapping Profiles'")
+        screen.click(section)
+        delay(800)
+        val row = screen.findScrolling(profile, tries = 10) ?: throw GuidedSetupStopped("no '$profile' profile")
+        screen.click(row)
+        delay(1_000)
+    }
+
     /** The app's Settings, App tab (where the backup rows are). */
     private suspend fun settings(pkg: String, tx: AppTexts) {
         val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: throw GuidedSetupStopped("$pkg is not installed")
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        val nav = screen.wait(20_000) { screen.find(tx.t("games.overflow.openNavigation", "Open navigation")) } ?: throw GuidedSetupStopped("no navigation menu")
-        screen.click(nav)
-        delay(800)
-        if (!screen.click(tx.t("action.settings", "Settings"))) throw GuidedSetupStopped("no 'Settings'")
+        val navLabel = tx.t("games.overflow.openNavigation", "Open navigation")
+        // ARMSX1/2 call it "Settings", ARMSX3 "App Settings".
+        val names = listOf(tx.t("action.settings", "Settings"), tx.t("action.appSettings", "App Settings"))
+        fun entry() = names.firstNotNullOfOrNull { screen.find(it) }
+        screen.wait(20_000) { screen.find(navLabel) } ?: throw GuidedSetupStopped("no navigation menu")
+        // Right after its first setup the app may still be busy (library scan) and miss the first tap.
+        for (attempt in 1..3) {
+            screen.find(navLabel)?.let(screen::click)
+            if (screen.wait(5_000) { entry() } != null) break
+        }
+        if (!(entry()?.let(screen::click) ?: false)) throw GuidedSetupStopped("no 'Settings'")
         delay(1_200)
     }
 
@@ -182,7 +207,18 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
         val driverPage = tx.t("setup.page.driver.title", "GPU driver")
         val driverDone = listOf(tx.t("setup.driver.installed", "Installed."), tx.t("setup.driver.failed", "The download didn't"), "Couldn't")
         val biosErrors = BIOS_ERRORS + tx.t("setup.bios.error.noneFound", "No valid PS2 BIOS")
-        screen.wait(20_000) { screen.find(next) ?: screen.find(letsGo) } ?: throw GuidedSetupStopped("the setup did not show (already set up?)")
+        val library = tx.t("games.overflow.openNavigation", "Open navigation")
+        screen.wait(20_000) { screen.find(next) ?: screen.find(letsGo) ?: screen.find(library) } ?: throw GuidedSetupStopped("the setup did not show")
+        if (screen.find(next) == null && screen.find(letsGo) == null) {
+            // Set up before but with no games folder: its "Setup" button opens the same pages again.
+            if (screen.has(tx.t("games.empty.noFolders.title", "No ROMs folders configured"))) {
+                screen.click(tx.t("games.toolbar.setup", "Setup"))
+                screen.wait(10_000) { screen.find(next) ?: screen.find(letsGo) } ?: throw GuidedSetupStopped("the setup did not show")
+            } else {
+                // Set up before (by the user or an earlier run): only its settings are left to apply.
+                trace("$pkg already set up"); return
+            }
+        }
         var dataDone = false
         var biosDone = false
         var gamesDone = false
@@ -245,9 +281,15 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
                 }
                 screen.has(romsPage) && !gamesDone -> {
                     onStep("games")
-                    listOf(tx.t("setup.button.addFolder", "Add Folder"), tx.t("setup.button.pickRomsFolder", "Pick ROMs Folder"), tx.t("setup.button.selectFolder", "Select Folder"))
-                        .firstNotNullOfOrNull { screen.find(it) }?.let(screen::click) ?: throw GuidedSetupStopped("no games folder button")
-                    picker.pick(games)
+                    // Listed already ("disk / ROMs/ps3") from an earlier run: nothing to add.
+                    // shortcut: matches the folder's last two path parts, enough for Bolts' ROMs/<system>.
+                    val listed = games.trimEnd('/').split('/').takeLast(2).joinToString("/")
+                    if (screen.findWhere { it.endsWith(" / $listed") } == null) {
+                        listOf(tx.t("setup.button.addFolder", "Add Folder"), tx.t("setup.button.pickRomsFolder", "Pick ROMs Folder"),
+                            tx.t("setup.button.selectFolder", "Select Folder"), tx.t("setup.button.addAnotherFolder", "Add Another Folder"))
+                            .firstNotNullOfOrNull { screen.find(it) }?.let(screen::click) ?: throw GuidedSetupStopped("no games folder button")
+                        picker.pick(games)
+                    }
                     gamesDone = true
                     delay(800)
                     screen.click(next)

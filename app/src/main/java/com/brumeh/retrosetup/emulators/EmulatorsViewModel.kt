@@ -174,7 +174,11 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             toFront(app)
             kotlinx.coroutines.delay(2_000)
             if (setup.canConfigure(e)) setup.applyRecommended(e, tier)
-            // ARMSX without root: through the app's own backup and restore.
+            // ARMSX3 without root has no backup screen: only the pad, as a profile it loads.
+            else if (e == Standalone.ARMSX3) {
+                if (setup.dropPadProfile(e)) com.brumeh.retrosetup.automation.ArmsxPrefsRoute(app, screen).loadProfile(e.pkg, ArmsxPad.PROFILE)
+            }
+            // ARMSX1/2 without root: through the app's own backup and restore.
             else if (e in ARMSX) com.brumeh.retrosetup.automation.ArmsxPrefsRoute(app, screen).run(e.pkg, DOWNLOADS, setup.armsxPrefs(e, tier))
             _ui.update { it.copy(done = if (e == Standalone.ARMSX3) str(R.string.emu_guided_done_ps3) else str(R.string.emu_guided_done, e.label)) }
         } catch (stop: com.brumeh.retrosetup.automation.GuidedSetupStopped) {

@@ -219,14 +219,15 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     /**
      * Drops the Controls pad as a "Bolts" profile in [e]'s inputprofiles folder (its Custom folder
      * when it uses one): ARMSX lists it under its Pad tab's profiles. Without root this is the
-     * only way in, as the live mapping is in its private prefs.
+     * only way in, as the live mapping is in its private prefs. False when there is no Controls pad.
      */
-    suspend fun dropPadProfile(e: Standalone, profile: String? = null) {
-        val autoconfig = profile ?: ownProfile() ?: return
+    suspend fun dropPadProfile(e: Standalone, profile: String? = null): Boolean {
+        val autoconfig = profile ?: ownProfile() ?: return false
         val custom = when (e) { Standalone.ARMSX1 -> Armsx1.DATA; Standalone.ARMSX2 -> Armsx2.DATA; else -> null }
         val root = custom?.takeIf { shell.exec(Privilege.SHELL, "[ -d ${sq(it)} ]").ok } ?: com.brumeh.retrosetup.bios.EmulatorFiles.dataDir(e)
         shell.exec(Privilege.SHELL, "mkdir -p ${sq("$root/inputprofiles")}")
         rewriteShared(e, "$root/inputprofiles/${ArmsxPad.PROFILE}.pad.json") { ArmsxPad.profile(ArmsxPad.PROFILE, autoconfig) }
+        return true
     }
 
     /** Same as [rewriteAsRoot] for a file uid shell may write (an emulator's Android/data, mode 660). */
