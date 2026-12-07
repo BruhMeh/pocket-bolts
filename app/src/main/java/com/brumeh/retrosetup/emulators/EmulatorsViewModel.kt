@@ -19,6 +19,8 @@ data class EmulatorsUi(
     val versions: Map<Standalone, String?> = emptyMap(),
     /** Emulator used per system: a [Standalone] name or [RETROARCH]. */
     val preferred: Map<String, String> = emptyMap(),
+    /** Installed emulators that are the default instead of the main pick (no choice saved). */
+    val kept: Set<Standalone> = emptySet(),
     val configurable: Set<Standalone> = emptySet(),
     val biosDir: String? = null,
     val romsDir: String? = null,
@@ -49,10 +51,14 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() = _ui.update {
+        val versions = Standalone.entries.associateWith(setup::version)
+        val installed = { e: Standalone -> versions[e] != null }
+        val saved = { s: String -> prefs.getString("preferred_$s", null) }
         it.copy(
-            versions = Standalone.entries.associateWith(setup::version),
-            // The main pick unless the user chose otherwise (RetroArch stays set up either way).
-            preferred = Standalone.systems.associateWith { s -> prefs.getString("preferred_$s", null) ?: Standalone.forSystem(s, tier).firstOrNull()?.name ?: RETROARCH },
+            versions = versions,
+            // The user's choice, else what is installed, else the main pick (RetroArch stays set up either way).
+            preferred = Standalone.systems.associateWith { s -> saved(s) ?: Standalone.defaultFor(s, tier, installed) },
+            kept = Standalone.kept(tier, saved, installed).map { k -> k.second }.toSet(),
             configurable = Standalone.entries.filter(setup::canConfigure).toSet(),
             hasShell = retroSetup.shell.status.value.hasShell,
             biosDir = prefs.getString("bios", null),

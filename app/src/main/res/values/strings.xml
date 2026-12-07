@@ -273,6 +273,8 @@
     <string name="picks_filters_light">Screen filters: light (best for this chip)</string>
     <string name="picks_filters">Screen filters: %1$s</string>
     <string name="picks_menu">Menu: %1$s · Screen shape: %2$s</string>
+    <string name="picks_kept">Kept your emulators: %1$s. Change them in Emulators.</string>
+    <string name="picks_kept_item">%1$s (%2$s)</string>
     <string name="tier_low">low</string>
     <string name="tier_mid">mid</string>
     <string name="tier_high">high</string>
@@ -282,6 +284,7 @@
     <string name="emu_main">Main pick</string>
     <string name="emu_alternative">Alternative</string>
     <string name="emu_installed">Version %1$s</string>
+    <string name="emu_yours">you already had it</string>
     <string name="emu_not_installed">Not installed</string>
     <string name="emu_install">Install</string>
     <string name="emu_update">Update</string>

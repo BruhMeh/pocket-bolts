@@ -161,7 +161,8 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
             }
             if (ui.doneFor == e) ui.done?.let { Text(it, color = OkColor) }
             Text(
-                if (version != null) stringResource(R.string.emu_installed, version) else stringResource(R.string.emu_not_installed),
+                if (version == null) stringResource(R.string.emu_not_installed)
+                else stringResource(R.string.emu_installed, version) + if (e in ui.kept) " · " + stringResource(R.string.emu_yours) else "",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             // Above the buttons: a disabled button takes no D-pad focus, so its reason must be in view.
