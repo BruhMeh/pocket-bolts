@@ -630,4 +630,23 @@
         <item quantity="many">%1$d sistemas cambiados por ti</item>
         <item quantity="other">%1$d sistemas cambiados por ti</item>
     </plurals>
+    <string name="curation_title">Lo sugerido cambió</string>
+    <string name="curation_item">%1$s: %2$s (antes %3$s)</string>
+    <string name="curation_app">la app %1$s</string>
+    <string name="curation_more">y %1$d más</string>
+    <string name="curation_settings">También ajustes nuevos para %1$s.</string>
+    <string name="curation_apply">Aplicar lo sugerido</string>
+    <string name="curation_review">Revisar</string>
+    <string name="systems_new">Nuevo</string>
+    <string name="systems_new_detail">Lo sugerido cambió: antes era %1$s.</string>
+    <plurals name="curation_intro">
+        <item quantity="one">Esta versión sugiere otra opción para 1 sistema que dejaste en lo sugerido:</item>
+        <item quantity="many">Esta versión sugiere otra opción para %1$d sistemas que dejaste en lo sugerido:</item>
+        <item quantity="other">Esta versión sugiere otra opción para %1$d sistemas que dejaste en lo sugerido:</item>
+    </plurals>
+    <plurals name="curation_yours">
+        <item quantity="one">El sistema que cambiaste se queda como está.</item>
+        <item quantity="many">Los %1$d sistemas que cambiaste se quedan como están.</item>
+        <item quantity="other">Los %1$d sistemas que cambiaste se quedan como están.</item>
+    </plurals>
 </resources>

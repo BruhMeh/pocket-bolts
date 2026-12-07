@@ -1,5 +1,6 @@
 package com.brumeh.retrosetup.ui
 
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
@@ -42,7 +43,7 @@ import com.brumeh.retrosetup.ui.theme.WarnColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: () -> Unit) {
+fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: () -> Unit, onApplyNew: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val ra = ui.retroArch
     val access = ui.access.hasShell
@@ -246,6 +247,12 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item {
+                    // An update moved our picks for systems the user left alone: never applied silently.
+                    val news = androidx.compose.runtime.remember(ui) { vm.curationChanges() }
+                    if (news.isNotEmpty()) {
+                        CurationNotice(news, vm.systemPicks().changedCount(), idle, onApplyNew, onSystems)
+                        Spacer(Modifier.size(8.dp))
+                    }
                     when {
                         ui.autoDone -> Picked(ui, idle, onOpen, onSystems)
                         !ui.manual -> Recommended(access, idle, onRecommended, onSystems, vm.systemPicks().changedCount())
@@ -277,6 +284,42 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppButton(stringResource(R.string.recommended_go), onRecommended, enabled = idle && access, primary = true)
                 AppButton(stringResource(R.string.recommended_choose), onChoose, enabled = idle)
+            }
+        }
+    }
+}
+
+/** A display name for a pick: "the X app" for a standalone, else the core's name. */
+@Composable
+fun pickName(id: String): String = com.brumeh.retrosetup.emulators.Standalone.entries.firstOrNull { it.name == id }?.let { stringResource(R.string.curation_app, it.label) }
+    ?: com.brumeh.retrosetup.retroarch.Catalog.systems.flatMap { s -> com.brumeh.retrosetup.retroarch.Tier.entries.flatMap(s::cores) }.firstOrNull { it.lib == id }?.name ?: id
+
+fun systemName(id: String) = com.brumeh.retrosetup.retroarch.Catalog.systems.firstOrNull { it.id == id }?.name ?: com.brumeh.retrosetup.emulators.Standalone.SYSTEM_NAMES[id] ?: id
+
+/** Our picks changed in an update: what moved (at most three by name), and the two ways on. */
+@Composable
+private fun CurationNotice(changes: List<com.brumeh.retrosetup.systems.CurationChange>, yours: Int, idle: Boolean, onApply: () -> Unit, onReview: () -> Unit) {
+    val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Card(
+        shape = MaterialTheme.shapes.large,
+        border = androidx.compose.foundation.BorderStroke(2.dp, OkColor),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(com.brumeh.retrosetup.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.tight)) {
+            Text(stringResource(R.string.curation_title), style = MaterialTheme.typography.titleMedium)
+            val moved = changes.filterNot { it.settingsOnly }
+            val settings = changes.filter { it.settingsOnly }
+            if (moved.isNotEmpty()) {
+                Text(androidx.compose.ui.res.pluralStringResource(R.plurals.curation_intro, moved.size, moved.size))
+                moved.take(3).forEach { Text(stringResource(R.string.curation_item, systemName(it.system), pickName(it.now), pickName(it.was)), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (moved.size > 3) Text(stringResource(R.string.curation_more, moved.size - 3), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (settings.isNotEmpty()) Text(stringResource(R.string.curation_settings, settings.joinToString(", ") { systemName(it.system) }))
+            if (yours > 0) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.curation_yours, yours, yours), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppButton(stringResource(R.string.curation_apply), onApply, Modifier.focusRequester(focus), enabled = idle, primary = true)
+                AppButton(stringResource(R.string.curation_review), onReview, enabled = idle)
             }
         }
     }

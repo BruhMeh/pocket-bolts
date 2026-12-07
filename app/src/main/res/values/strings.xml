@@ -630,4 +630,21 @@
         <item quantity="one">1 system changed by you</item>
         <item quantity="other">%1$d systems changed by you</item>
     </plurals>
+    <string name="curation_title">Our picks changed</string>
+    <string name="curation_item">%1$s: %2$s (was %3$s)</string>
+    <string name="curation_app">the %1$s app</string>
+    <string name="curation_more">and %1$d more</string>
+    <string name="curation_settings">New settings for %1$s too.</string>
+    <string name="curation_apply">Apply new picks</string>
+    <string name="curation_review">Review</string>
+    <string name="systems_new">New</string>
+    <string name="systems_new_detail">Our pick changed: was %1$s.</string>
+    <plurals name="curation_intro">
+        <item quantity="one">This version picks differently for 1 system you left on our picks:</item>
+        <item quantity="other">This version picks differently for %1$d systems you left on our picks:</item>
+    </plurals>
+    <plurals name="curation_yours">
+        <item quantity="one">The system you changed stays as it is.</item>
+        <item quantity="other">The %1$d systems you changed stay as they are.</item>
+    </plurals>
 </resources>

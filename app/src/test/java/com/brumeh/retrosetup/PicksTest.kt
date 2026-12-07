@@ -78,4 +78,16 @@ class PicksTest {
         low.choosePower(Tier.LOW)
         assertEquals(null, store.map["power"])
     }
+
+    @Test fun curationChangesListOnlyUntouchedSystems() {
+        val old = mapOf("snes" to "RETROARCH|snes9x|t1", "psx" to "ARMSX1|pcsx_rearmed|t2", "n64" to "RETROARCH|mupen64plus_next_gles3|t3", "gba" to "RETROARCH|mgba|t4")
+        val new = mapOf("snes" to "RETROARCH|bsnes|t1", "psx" to "DUCKSTATION|pcsx_rearmed|t2", "n64" to "RETROARCH|mupen64plus_next_gles3|t9", "gba" to "RETROARCH|mgba|t4", "nes" to "RETROARCH|mesen|t5")
+        val changes = Picks.curationChanges(old, new) { it == "psx" }
+        assertEquals(listOf("snes", "n64"), changes.map { it.system })
+        assertEquals("snes9x" to "bsnes", changes[0].was to changes[0].now)
+        assertTrue(changes[1].settingsOnly)
+        // Same picks, same curation: nothing to tell.
+        assertEquals(emptyList<Any>(), Picks.curationChanges(new, new) { false })
+        assertEquals(Picks(Tier.HIGH, MapStore()).curation(), Picks(Tier.HIGH, MapStore()).curation())
+    }
 }

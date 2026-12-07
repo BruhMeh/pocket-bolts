@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
@@ -57,6 +59,8 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit) 
     // Picks live in preferences: [changes] reads them again after each one.
     var changes by remember { mutableIntStateOf(0) }
     val picks = remember(changes) { vm.systemPicks() }
+    // Systems whose pick an update moved and that are not applied yet.
+    val news = remember(changes, ui) { vm.curationChanges().filterNot { it.settingsOnly }.associateBy { it.system } }
     val edit: (Picks.() -> Unit) -> Unit = { block -> picks.block(); changes++ }
     val idle = ui.busy == null
     val systems = picks.systems()
@@ -113,7 +117,7 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit) 
                         picks.emulator(s) != RETROARCH -> Standalone.valueOf(picks.emulator(s)).label
                         else -> Catalog.systems.first { it.id == s }.let { picks.core(it).name }
                     }
-                    SystemTile(i == open, name(s), plays, picks.changed(s), Modifier.focusRequester(tiles[i])) { open = i; jump = true }
+                    SystemTile(i == open, name(s), plays, picks.changed(s), Modifier.focusRequester(tiles[i]), isNew = s in news) { open = i; jump = true }
                 }
                 picks.tooHeavy().takeIf { it.isNotEmpty() }?.let { heavy ->
                     Text(stringResource(R.string.systems_too_heavy, heavy.joinToString(", ") { name(it) }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -123,7 +127,7 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit) 
         sideFrom = 420.dp,
     ) {
         if (open == POWER || system == null) item { PowerPane(picks, firstOption) { t -> edit { choosePower(t) } } }
-        else item { SystemPane(picks, system, name(system), firstOption, edit) }
+        else item { SystemPane(picks, system, name(system), news[system]?.let { pickName(it.was) }, firstOption, edit) }
     }
 }
 
@@ -131,10 +135,17 @@ private const val POWER = -1
 
 /** A system in the side list: its name, then what plays it; violet with a pencil when the user changed it. */
 @Composable
-private fun SystemTile(selected: Boolean, title: String, line: String, changed: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun SystemTile(selected: Boolean, title: String, line: String, changed: Boolean, modifier: Modifier, isNew: Boolean = false, onClick: () -> Unit) {
     ChoiceTile(selected, onClick, modifier) {
         Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (isNew) {
+                Text(
+                    stringResource(R.string.systems_new), style = MaterialTheme.typography.labelSmall, color = com.brumeh.retrosetup.ui.theme.OkColor,
+                    modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(com.brumeh.retrosetup.ui.theme.OkColor.copy(alpha = 0.18f)).padding(horizontal = 6.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
             if (changed) {
                 Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.systems_changed), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
@@ -173,7 +184,7 @@ private fun <T> Options(items: List<T>, selected: (T) -> Boolean, focus: FocusRe
 private fun SectionTitle(text: String) = Text(text, style = MaterialTheme.typography.titleSmall)
 
 @Composable
-private fun SystemPane(picks: Picks, system: String, name: String, first: FocusRequester, edit: (Picks.() -> Unit) -> Unit) {
+private fun SystemPane(picks: Picks, system: String, name: String, was: String?, first: FocusRequester, edit: (Picks.() -> Unit) -> Unit) {
     val raSystem = Catalog.systems.firstOrNull { it.id == system }
     val on = picks.enabled(system)
     val changed = picks.changed(system)
@@ -183,6 +194,7 @@ private fun SystemPane(picks: Picks, system: String, name: String, first: FocusR
             Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (changed) Text(stringResource(R.string.systems_changed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
+        was?.let { Text(stringResource(R.string.systems_new_detail, it), color = com.brumeh.retrosetup.ui.theme.OkColor) }
         if (!on) Text(stringResource(R.string.systems_skipped), color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Dimmed while skipped; still choosable, so switching back on keeps them.
         Column(Modifier.then(if (on) Modifier else Modifier.alpha(0.5f)), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {

@@ -108,10 +108,36 @@ class Picks(val chip: Tier, private val store: PickStore, private val installed:
     fun standalones(): List<Standalone> = systems().filter(::enabled)
         .mapNotNull { s -> emulator(s).takeIf { it != RETROARCH }?.let { Standalone.valueOf(it) } }.distinct()
 
+    /**
+     * Our curation per system as one comparable line: our emulator, our core and that core's tuning
+     * at the power in use. Kept at each setup, it shows what a new version changed.
+     */
+    fun curation(): Map<String, String> = systems().associateWith { s ->
+        val core = Catalog.systems.firstOrNull { it.id == s }?.let(::ourCore)
+        listOf(ourEmulator(s), core?.lib.orEmpty(), core?.let { com.brumeh.retrosetup.retroarch.CoreTuning.tuning(it.lib, power).toString() }.orEmpty()).joinToString("|")
+    }
+
     companion object {
+        /**
+         * What changed between curations [old] and [new] for systems the user left on our picks:
+         * the pick (a standalone's name, else the core) before and after, or only its settings.
+         */
+        fun curationChanges(old: Map<String, String>, new: Map<String, String>, changed: (String) -> Boolean): List<CurationChange> =
+            new.mapNotNull { (s, now) ->
+                val was = old[s] ?: return@mapNotNull null
+                if (was == now || changed(s)) return@mapNotNull null
+                fun pick(line: String) = line.split('|').let { (emu, core) -> if (emu != RETROARCH) emu else core }
+                CurationChange(s, pick(was), pick(now))
+            }
+
         const val POWER = "power"
         const val EMULATOR = "preferred_"
         const val CORE = "core_"
         const val SKIP = "skip_"
     }
+}
+
+/** Our pick for [system] moved from [was] to [now] (a Standalone name or a core's lib); equal when only its settings changed. */
+data class CurationChange(val system: String, val was: String, val now: String) {
+    val settingsOnly get() = was == now
 }

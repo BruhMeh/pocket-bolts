@@ -79,7 +79,9 @@ class MainActivity : ComponentActivity() {
                     // vertical screens: tabs on top.
                     // A violet dot on Emulators when an installed app has a newer version.
                     val emuUi by emulators.ui.collectAsStateWithLifecycle()
-                    val dots = if (emuUi.newerCount > 0) setOf(Screen.EMULATORS) else emptySet()
+                    val setupUi by setup.ui.collectAsStateWithLifecycle()
+                    val news = androidx.compose.runtime.remember(setupUi) { setup.curationChanges().isNotEmpty() }
+                    val dots = setOfNotNull(Screen.EMULATORS.takeIf { emuUi.newerCount > 0 }, Screen.SETUP.takeIf { news })
                     androidx.compose.foundation.layout.BoxWithConstraints {
                         val wide = maxWidth > maxHeight
                         if (wide) {
@@ -181,7 +183,7 @@ class MainActivity : ComponentActivity() {
             }, onAccess = {
                 accessOnly = true
                 onboarding = true
-            }, onSystems = { systemsFrom = Screen.SETUP })
+            }, onSystems = { systemsFrom = Screen.SETUP }, onApplyNew = { setup.applyPicks(extras::applyShadersNow) { extras.applyLooksNow() } })
             Screen.EMULATORS -> com.brumeh.retrosetup.emulators.EmulatorsScreen(emulators) { systemsFrom = Screen.EMULATORS }
             Screen.FOLDERS -> FoldersScreen(setup, organizer)
             Screen.CONTROLS -> ControlsScreen(controls)

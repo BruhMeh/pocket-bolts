@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.ui
 
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -283,8 +285,22 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (emulators.version(e) != null && emulators.canConfigure(e)) { step(str(R.string.busy_applying)); emulators.applyRecommended(e, tier.standalone) }
         }
-        prefs.edit().putString(KEY_PICKS, signature(systemPicks())).apply()
+        prefs.edit().putString(KEY_PICKS, signature(systemPicks())).putString(KEY_CURATION, kotlinx.serialization.json.Json.encodeToString(curationNow(systemPicks()))).apply()
     }
+
+    /** What our curation changed since the last setup, for systems the user left on our picks; none before the first setup. */
+    fun curationChanges(): List<com.brumeh.retrosetup.systems.CurationChange> {
+        if (!prefs.getBoolean(KEY_PROFILE, false) && prefs.getString(KEY_PICKS, null) == null) return emptyList()
+        val p = systemPicks()
+        val old = prefs.getString(KEY_CURATION, null)?.let { runCatching { kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(it) }.getOrNull() }
+            // Set up before this was kept: that setup had today's curation.
+            ?: return emptyList<com.brumeh.retrosetup.systems.CurationChange>().also { prefs.edit().putString(KEY_CURATION, kotlinx.serialization.json.Json.encodeToString(curationNow(p))).apply() }
+        // Another power was chosen since: the page's "Apply changes" covers that, not this notice.
+        if (old[POWER_KEY] != p.power.name) return emptyList()
+        return com.brumeh.retrosetup.systems.Picks.curationChanges(old - POWER_KEY, p.curation(), p::changed)
+    }
+
+    private fun curationNow(p: com.brumeh.retrosetup.systems.Picks) = p.curation() + (POWER_KEY to p.power.name)
 
     private fun picks(): List<String> =
         listOfNotNull(
@@ -358,6 +374,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_MANUAL = "setup_manual"
         const val KEY_PICKS = "picks_applied"
         const val KEY_ESDE = "esde_label_"
+        const val KEY_CURATION = "curation_applied"
+        const val POWER_KEY = "_power"
     }
 }
 
