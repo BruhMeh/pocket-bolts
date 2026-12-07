@@ -48,6 +48,10 @@ class MainActivity : ComponentActivity() {
     private var accessOnly by mutableStateOf(false)
     /** The Systems and cores page, open over the section it came from (Setup or Emulators); null when closed. */
     private var systemsFrom by mutableStateOf<Screen?>(null)
+    /** The system the Systems page opens on (Review from "Our picks changed"), null for its first. */
+    private var systemsStart by mutableStateOf<String?>(null)
+    /** B just closed the Systems page opened from Setup: its button there takes focus. */
+    private var backFromSystems by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     }
                     BackHandler(screen != Screen.SETUP) { go(Screen.SETUP) }
                     BackHandler(systemsFrom != null) {
+                        backFromSystems = systemsFrom == Screen.SETUP
                         systemsFrom = null
                         setup.refresh()
                     }
@@ -174,7 +179,7 @@ class MainActivity : ComponentActivity() {
                 systemsFrom = null
                 screen = Screen.SETUP
                 setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() }
-            }, onApply = { setup.applyPicks(extras::applyShadersNow) { extras.applyLooksNow() } })
+            }, onApply = { setup.applyPicks(extras::applyShadersNow) { extras.applyLooksNow() } }, startOn = systemsStart)
             return
         }
         when (screen) {
@@ -183,8 +188,15 @@ class MainActivity : ComponentActivity() {
             }, onAccess = {
                 accessOnly = true
                 onboarding = true
-            }, onSystems = { systemsFrom = Screen.SETUP }, onApplyNew = { setup.applyPicks(extras::applyShadersNow) { extras.applyLooksNow() } })
-            Screen.EMULATORS -> com.brumeh.pocketbolts.emulators.EmulatorsScreen(emulators) { systemsFrom = Screen.EMULATORS }
+            }, onSystems = { s ->
+                systemsStart = s
+                systemsFrom = Screen.SETUP
+            }, onApplyNew = { setup.applyPicks(extras::applyShadersNow) { extras.applyLooksNow() } },
+                backFromSystems = backFromSystems, onBackHandled = { backFromSystems = false })
+            Screen.EMULATORS -> com.brumeh.pocketbolts.emulators.EmulatorsScreen(emulators) {
+                systemsStart = null
+                systemsFrom = Screen.EMULATORS
+            }
             Screen.FOLDERS -> FoldersScreen(setup, organizer)
             Screen.CONTROLS -> ControlsScreen(controls)
             Screen.SHADERS -> com.brumeh.pocketbolts.ui.ShadersScreen(extras)
