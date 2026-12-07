@@ -56,6 +56,7 @@
     <string name="bios_detail">Check which BIOS files you have and put them where the cores look.</string>
     <string name="recommended_title">Recommended for this device</string>
     <string name="recommended_detail">Installs RetroArch and the cores that suit this chip, makes your game folders (on the SD card when there is one), and turns on the settings, screen filters and looks we recommend. You can change any of it after.</string>
+    <string name="recommended_detail_short">Sets up RetroArch, cores, folders and our recommended settings in one go.</string>
     <string name="recommended_needs_access">Give system access first (first row below).</string>
     <string name="recommended_go">Set up everything</string>
     <string name="recommended_manual">I\'ll choose each step</string>
@@ -419,6 +420,8 @@
     <string name="ach_proxy_installing">Installing RAOfflineProxy…</string>
     <string name="emu_for_games">Emulator for %1$s games</string>
     <string name="emu_not_installed_short">not installed</string>
+    <string name="emu_state_installed">Installed</string>
+    <string name="emu_state_not_installed">Not installed</string>
     <string name="automation_service_description">Lets Pocket Bolts fill in an emulator’s first setup for you (folders, BIOS, driver). It is on only while that setup runs.</string>
     <string name="emu_guided">Set it up for me</string>
     <string name="emu_guided_running">Setting up %1$s for you…</string>

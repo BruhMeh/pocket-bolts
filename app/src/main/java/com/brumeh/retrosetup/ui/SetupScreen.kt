@@ -234,10 +234,9 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.recommended_title), style = MaterialTheme.typography.titleMedium)
-            // Short screens (DMG, VERT, Air Mini) keep the first sentence, so more step tiles show.
-            val detail = stringResource(R.string.recommended_detail)
+            // Short screens (DMG, VERT, Air Mini) get one short line, so more step tiles show.
             val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 520
-            Text(if (short) detail.substringBefore(". ").let { if (it == detail) it else "$it." } else detail, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(if (short) R.string.recommended_detail_short else R.string.recommended_detail), style = MaterialTheme.typography.bodyMedium)
             if (!access) Text(stringResource(R.string.recommended_needs_access), color = WarnColor)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppButton(stringResource(R.string.recommended_go), onRecommended, enabled = idle && access, primary = true)

@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -87,12 +91,20 @@ fun EmulatorsScreen(vm: EmulatorsViewModel) {
                     val pick = Standalone.entries.firstOrNull { it.name == chosen }
                     ChoiceTile(i == open, { open = i; jump = true }, Modifier.focusRequester(tiles[i])) {
                         Text(title(g), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            // The version is on the card; here it only cut the line.
-                            if (pick == null) "RetroArch"
-                            else pick.label + (if (ui.versions[pick] == null) " · " + stringResource(R.string.emu_not_installed_short) else ""),
-                            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
+                        // The version is on the card; here the state is an icon, as on the Setup steps and BIOS tiles.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (pick != null) {
+                                val installed = ui.versions[pick] != null
+                                androidx.compose.material3.Icon(
+                                    if (installed) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                                    contentDescription = stringResource(if (installed) R.string.emu_state_installed else R.string.emu_state_not_installed),
+                                    tint = if (installed) OkColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                            }
+                            Text(pick?.label ?: "RetroArch", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 if (shortPage) Text(stringResource(R.string.emu_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

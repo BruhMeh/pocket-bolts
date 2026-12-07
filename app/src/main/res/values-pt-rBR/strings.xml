@@ -54,6 +54,7 @@
     <string name="bios_detail">Veja quais BIOS você tem e coloque-as onde os cores procuram.</string>
     <string name="recommended_title">Recomendado para este aparelho</string>
     <string name="recommended_detail">Instala o RetroArch e os cores que combinam com este chip, cria as pastas dos jogos (no cartão SD, se houver) e liga as configurações, os filtros de tela e o visual que recomendamos. Você pode mudar qualquer coisa depois.</string>
+    <string name="recommended_detail_short">Configura o RetroArch, os cores, as pastas e as configurações recomendadas de uma vez.</string>
     <string name="recommended_needs_access">Dê acesso ao sistema primeiro (primeira linha abaixo).</string>
     <string name="recommended_go">Configurar tudo</string>
     <string name="recommended_manual">Vou escolher cada passo</string>
@@ -417,6 +418,8 @@
     <string name="ach_proxy_installing">Instalando o RAOfflineProxy…</string>
     <string name="emu_for_games">Emulador para jogos de %1$s</string>
     <string name="emu_not_installed_short">não instalado</string>
+    <string name="emu_state_installed">Instalado</string>
+    <string name="emu_state_not_installed">Não instalado</string>
     <string name="automation_service_description">Permite ao Pocket Bolts preencher a configuração inicial de um emulador por você (pastas, BIOS, driver). Fica ligado só enquanto essa configuração roda.</string>
     <string name="emu_guided">Configurar para mim</string>
     <string name="emu_guided_running">Configurando o %1$s para você…</string>
