@@ -114,8 +114,8 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     suspend fun installCore(core: Core) {
         val so = withContext(Dispatchers.IO) { downloadCore(core.lib) }
         try {
-            // Some "root" cannot enter another app's data dir (Pocket Block's ytsu: euid 0, no
-            // capabilities), so a failed copy falls back to the sideload.
+            // A root that still cannot enter another app's data dir (a stricter SELinux policy)
+            // falls back to the sideload.
             val copied = shell.status.value.hasRoot && runCatching { copyAsRoot(so) }.isSuccess
             if (!copied) sideload(so)
         } finally {

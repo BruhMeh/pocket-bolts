@@ -45,10 +45,7 @@ class ShizukuShell(private val context: Context) : PrivilegedShell {
 
     init {
         Shizuku.addBinderReceivedListenerSticky { refreshState() }
-        Shizuku.addBinderDeadListener {
-            ytsuRoot = null
-            refreshState()
-        }
+        Shizuku.addBinderDeadListener { refreshState() }
         Shizuku.addRequestPermissionResultListener { _, _ -> refreshState() }
     }
 
@@ -81,30 +78,18 @@ class ShizukuShell(private val context: Context) : PrivilegedShell {
     }
 
     /**
-     * Shizuku's commands run as root: the server was started as root (AYANEO's "start Shizuku as
-     * root"), or the firmware ships `ytsu` (Konkr Pocket Block), AOSP's su renamed, which only lets
-     * uid shell and root switch to root.
+     * Shizuku's server runs as root (AYANEO's "start Shizuku as root"). The `ytsu` some firmwares
+     * ship (Konkr Pocket Block, Pocket Micro Classic) does not count: its euid 0 has no
+     * capabilities, so it cannot enter other apps' private data, the only thing this app needs
+     * root for. Those devices take the rootless routes.
      */
-    suspend fun isRoot(): Boolean {
-        if (runCatching { Shizuku.pingBinder() && Shizuku.getUid() == 0 }.getOrDefault(false)) return true
-        return hasYtsu()
-    }
-
-    @Volatile private var ytsuRoot: Boolean? = null
-
-    private suspend fun hasYtsu(): Boolean {
-        ytsuRoot?.let { return it }
-        if (!java.io.File(YTSU).exists() || !isReady()) return false
-        val uid = run(arrayOf(YTSU, "0", "id", "-u"), 5_000).output.trim()
-        return (uid == "0").also { ytsuRoot = it }
-    }
+    suspend fun isRoot(): Boolean = runCatching { Shizuku.pingBinder() && Shizuku.getUid() == 0 }.getOrDefault(false)
 
     override suspend fun exec(command: String, timeoutMs: Long): ShellResult {
         if (!isReady()) throw NoBackendException(Privilege.SHELL)
         val marker = CommandWrapper.newMarker()
         val wrapped = CommandWrapper.wrap(command, marker)
-        val argv = if (hasYtsu()) arrayOf(YTSU, "0", "sh", "-c", wrapped) else arrayOf("sh", "-c", wrapped)
-        val raw = run(argv, timeoutMs)
+        val raw = run(arrayOf("sh", "-c", wrapped), timeoutMs)
         return if (raw.exitCode == -1) raw else CommandWrapper.result(raw.output, marker, raw.timedOut)
     }
 
@@ -127,7 +112,6 @@ class ShizukuShell(private val context: Context) : PrivilegedShell {
 
     companion object {
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
-        private const val YTSU = "/system/bin/ytsu"
         private const val PERMISSION_REQUEST_CODE = 4210
     }
 }
