@@ -1,0 +1,115 @@
+package com.brumeh.retrosetup.automation
+
+import android.content.Context
+import android.content.Intent
+import kotlinx.coroutines.delay
+
+/** Opens [pkg] from its launcher entry. */
+internal fun launch(context: Context, pkg: String) {
+    val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: throw GuidedSetupStopped("$pkg is not installed")
+    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+/**
+ * Dolphin's first open: its usage statistics question answered No (Bolts never opts the user in),
+ * then each game folder added with "Add Games" (button_add_directory) through the system picker.
+ * Read by view ids, so the device language does not matter.
+ */
+class DolphinGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(folders: List<String>) {
+        launch(context, PKG)
+        screen.wait(20_000) { screen.findId(ADD) ?: screen.findId("alertTitle") } ?: throw GuidedSetupStopped("Dolphin did not open")
+        if (screen.findId("alertTitle") != null) {
+            screen.findId("button2")?.let(screen::click) ?: throw GuidedSetupStopped("no answer to Dolphin's question")
+            delay(1_000)
+        }
+        for (folder in folders) {
+            onStep("games")
+            val add = screen.wait(10_000) { screen.findId(ADD) } ?: throw GuidedSetupStopped("no 'Add Games' in Dolphin")
+            screen.click(add)
+            picker.pick(folder)
+            // Dolphin scans the folder it was given before it shows the button again.
+            delay(1_500)
+        }
+    }
+
+    private companion object {
+        const val PKG = "org.dolphinemu.dolphinemu"
+        const val ADD = "button_add_directory"
+    }
+}
+
+/**
+ * Azahar's setup wizard: Get started, the permissions page passed (Bolts grants file and
+ * notification access beforehand, so no warning asks to skip them), then the data folders page:
+ * the user folder (required) and the games folder through the system picker, then on to the end.
+ * Its buttons are named after their strings ("<pkg>:string/games"), so the language does not matter.
+ */
+class AzaharGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(user: String, games: String?) {
+        launch(context, PKG)
+        screen.wait(20_000) { screen.findId("get_started") ?: screen.findId("button_next") } ?: throw GuidedSetupStopped("Azahar's setup did not show (already set up?)")
+        var userDone = false
+        var gamesDone = games == null
+        var idle = 0
+        repeat(30) {
+            delay(900)
+            when {
+                screen.findId("get_started") != null -> screen.findId("get_started")?.let(screen::click)
+                !userDone && screen.findId("select_citra_user_folder") != null -> {
+                    onStep("data")
+                    screen.click(screen.findId("select_citra_user_folder")!!)
+                    picker.pick(user)
+                    userDone = true
+                }
+                !gamesDone && screen.findId("games") != null && screen.findId("select_citra_user_folder") != null -> {
+                    onStep("games")
+                    screen.click(screen.findId("games")!!)
+                    picker.pick(games!!)
+                    gamesDone = true
+                }
+                // A warning about something it could not get (a permission): go on without it.
+                screen.findId("alertTitle") != null -> screen.findId("button1")?.let(screen::click)
+                screen.findId("button_next") != null -> screen.findId("button_next")?.let(screen::click)
+                // The last page ("Done") has Continue instead of Next.
+                screen.findId("text_continue") != null -> screen.findId("text_continue")?.let(screen::click)
+                screen.findId("setup_root") == null -> if (++idle >= 4) return else return@repeat
+            }
+            idle = 0
+        }
+        throw GuidedSetupStopped("Azahar's setup did not finish")
+    }
+
+    private companion object {
+        const val PKG = "org.azahar_emu.azahar"
+    }
+}
+
+/**
+ * Cemu's games folder: ⋮ (its only Button on the library screen), Settings, General settings,
+ * Add game path, + (the last Button on Game paths), then the system picker. Cemu writes the path when it leaves the screen. Its menu
+ * texts are English in its code (no translations), so they are matched as they are.
+ */
+class CemuGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(games: String) {
+        launch(context, "info.cemu.cemu")
+        screen.wait(20_000) { screen.find("Search games") } ?: throw GuidedSetupStopped("Cemu did not open")
+        onStep("games")
+        screen.findClass("android.widget.Button")?.let(screen::click) ?: throw GuidedSetupStopped("no menu in Cemu")
+        for (item in listOf("Settings", "General settings", "Add game path")) {
+            val node = screen.wait(8_000) { screen.find(item) } ?: throw GuidedSetupStopped("no '$item' in Cemu")
+            screen.click(node)
+            delay(900)
+        }
+        screen.wait(8_000) { screen.find("Game paths") } ?: throw GuidedSetupStopped("no 'Game paths' in Cemu")
+        screen.findClass("android.widget.Button", last = true)?.let(screen::click) ?: throw GuidedSetupStopped("no + in Cemu")
+        picker.pick(games)
+        delay(1_000)
+    }
+}

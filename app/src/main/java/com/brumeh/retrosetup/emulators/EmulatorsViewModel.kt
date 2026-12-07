@@ -103,6 +103,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         when (e) {
             Standalone.ARMSX1, Standalone.ARMSX2 -> setup.prepareArmsx(e)
             Standalone.ARMSX3 -> shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
+            // Granted up front so its wizard asks nothing; the user folder is the one its steps name.
+            Standalone.AZAHAR -> shell.exec(com.brumeh.retrosetup.shell.Privilege.SHELL,
+                "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow; pm grant ${e.pkg} android.permission.POST_NOTIFICATIONS; mkdir -p ${AZAHAR_USER}")
             else -> {}
         }
         if (!android.provider.Settings.canDrawOverlays(app)) {
@@ -115,7 +118,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             val service = com.brumeh.retrosetup.automation.SetupAutomation.instance ?: error(str(R.string.emu_guided_no_service))
             cover.show()
             cover.update(step++, str(R.string.emu_guided_step_start, e.label))
-            com.brumeh.retrosetup.automation.ArmsxGuide(app, com.brumeh.retrosetup.automation.Screen(service)) { s ->
+            val screen = com.brumeh.retrosetup.automation.Screen(service)
+            val onStep: (String) -> Unit = { s ->
                 cover.update(step++, str(when (s) {
                     "data" -> R.string.emu_guided_step_data
                     "bios" -> R.string.emu_guided_step_bios
@@ -124,32 +128,48 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                     "driver" -> R.string.emu_guided_step_driver
                     else -> R.string.emu_guided_step_finish
                 }))
-            }.run(
-                e.pkg, games,
-                // Saves in a shared folder survive reinstalls (and ARMSX2's settings can be applied without root).
-                data = when (e) { Standalone.ARMSX1 -> Armsx1.DATA; Standalone.ARMSX2 -> Armsx2.DATA; else -> null },
-                bios = when (e) {
-                    Standalone.ARMSX2 -> "$biosDir/" + com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR.trimEnd('/')
-                    Standalone.ARMSX1 -> biosDir
-                    else -> null
-                },
-                firmware = firmware,
-            )
-            // Then everything Bolts can set: with root the settings, pad and hotkeys; else the pad profile.
+            }
+            val roms = u.romsDir!!
+            when (e) {
+                Standalone.AZAHAR -> com.brumeh.retrosetup.automation.AzaharGuide(app, screen, onStep)
+                    .run(AZAHAR_USER, "$roms/n3ds".takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } })
+                Standalone.CEMU -> com.brumeh.retrosetup.automation.CemuGuide(app, screen, onStep).run(games)
+                Standalone.DOLPHIN -> com.brumeh.retrosetup.automation.DolphinGuide(app, screen, onStep)
+                    .run(withContext(Dispatchers.IO) { e.systems.map { "$roms/$it" }.filter { java.io.File(it).isDirectory } })
+                else -> com.brumeh.retrosetup.automation.ArmsxGuide(app, screen, onStep).run(
+                    e.pkg, games,
+                    // Saves in a shared folder survive reinstalls (and ARMSX2's settings can be applied without root).
+                    data = when (e) { Standalone.ARMSX1 -> Armsx1.DATA; Standalone.ARMSX2 -> Armsx2.DATA; else -> null },
+                    bios = when (e) {
+                        Standalone.ARMSX2 -> "$biosDir/" + com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR.trimEnd('/')
+                        Standalone.ARMSX1 -> biosDir
+                        else -> null
+                    },
+                    firmware = firmware,
+                )
+            }
+            // Then everything Bolts can set: its settings, pad and hotkeys. Leave the emulator first:
+            // some write what was picked only when they stop (Cemu's game paths), and applying
+            // the settings force-stops it.
             cover.update(step++, str(R.string.emu_guided_step_finish))
+            toFront(app)
+            kotlinx.coroutines.delay(2_000)
             if (setup.canConfigure(e)) setup.applyRecommended(e, tier)
-            // Without root, through the app's own backup and restore.
-            else com.brumeh.retrosetup.automation.ArmsxPrefsRoute(app, com.brumeh.retrosetup.automation.Screen(service))
-                .run(e.pkg, DOWNLOADS, setup.armsxPrefs(e, tier))
+            // ARMSX without root: through the app's own backup and restore.
+            else if (e in ARMSX) com.brumeh.retrosetup.automation.ArmsxPrefsRoute(app, screen).run(e.pkg, DOWNLOADS, setup.armsxPrefs(e, tier))
             _ui.update { it.copy(done = if (e == Standalone.ARMSX3) str(R.string.emu_guided_done_ps3) else str(R.string.emu_guided_done, e.label)) }
         } catch (stop: com.brumeh.retrosetup.automation.GuidedSetupStopped) {
             error(str(R.string.emu_guided_stopped, stop.message ?: ""))
         } finally {
             cover.hide()
             com.brumeh.retrosetup.automation.SetupAutomation.disable(shell, before)
-            app.packageManager.getLaunchIntentForPackage(app.packageName)?.let {
-                app.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-            }
+            toFront(app)
+        }
+    }
+
+    private fun toFront(app: Application) {
+        app.packageManager.getLaunchIntentForPackage(app.packageName)?.let {
+            app.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         }
     }
 
@@ -166,8 +186,14 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
-        /** Emulators whose first setup [guidedSetup] can do: the ARMSX apps share one setup frontend. */
-        val GUIDED = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3)
+        /** The ARMSX apps share one setup frontend. */
+        private val ARMSX = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3)
+
+        /** Emulators whose first setup [guidedSetup] can do. */
+        val GUIDED = ARMSX + Standalone.DOLPHIN + Standalone.AZAHAR + Standalone.CEMU
+
+        /** Azahar's user folder, made when it is installed and named in its steps. */
+        const val AZAHAR_USER = "/storage/emulated/0/Azahar"
 
         /** Where the no-root route leaves the app's backup for a moment (Bolts reads and deletes it). */
         const val DOWNLOADS = "/storage/emulated/0/Download"

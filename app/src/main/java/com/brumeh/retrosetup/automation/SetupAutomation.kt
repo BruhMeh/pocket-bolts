@@ -75,6 +75,18 @@ class Screen(private val service: SetupAutomation) {
 
     fun has(text: String, prefix: Boolean = false) = find(text, prefix) != null
 
+    /** The first (or [last]) node of class [className]: an unlabelled icon button, say. */
+    fun findClass(className: String, last: Boolean = false): AccessibilityNodeInfo? =
+        all().filter { it.className?.toString() == className }.let { if (last) it.lastOrNull() else it.firstOrNull() }
+
+    /**
+     * A node by its resource name ("button_add_directory" matches "<pkg>:id/button_add_directory";
+     * Azahar names its buttons after their strings, "<pkg>:string/games"): language-proof.
+     */
+    fun findId(id: String): AccessibilityNodeInfo? = all().firstOrNull { n ->
+        n.viewIdResourceName?.let { it.endsWith(":id/$id") || it.endsWith(":string/$id") } == true
+    }
+
     /**
      * A node labelled exactly [text] (case kept) inside the view whose id ends with [container]:
      * a folder in the picker's list, not the same name in its path bar.
