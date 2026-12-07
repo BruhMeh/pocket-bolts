@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.ui
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -118,7 +120,7 @@ fun ScreenFrame(
                 val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                 val sideState = rememberScrollState()
                 val list: @Composable (Modifier) -> Unit = { m ->
-                    LazyColumn(m.dpadScroll(listState), state = listState, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
+                    LazyColumn((if (wide) m.pane() else m).dpadScroll(listState), state = listState, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
                         introItem()
                         if (side != null && !wide) item { Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) { side() } }
                         content()
@@ -127,7 +129,7 @@ fun ScreenFrame(
                 if (wide) {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(
-                            Modifier.width(sideWidth).fillMaxHeight().dpadScroll(sideState).verticalScroll(sideState).padding(8.dp),
+                            Modifier.width(sideWidth).fillMaxHeight().pane().dpadScroll(sideState).verticalScroll(sideState).padding(8.dp),
                             verticalArrangement = Arrangement.spacedBy(Dimens.gap),
                         ) { side!!() }
                         list(Modifier.weight(1f))
@@ -140,12 +142,26 @@ fun ScreenFrame(
 }
 
 /**
+ * One of two side-by-side panes: Up and Down never leave it, only Left and Right cross to the other,
+ * so at its end Down keeps focus and [dpadScroll] scrolls it instead of jumping across.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+fun Modifier.pane(): Modifier = this
+    .focusProperties {
+        exit = { d ->
+            if (d == androidx.compose.ui.focus.FocusDirection.Up || d == androidx.compose.ui.focus.FocusDirection.Down) androidx.compose.ui.focus.FocusRequester.Cancel
+            else androidx.compose.ui.focus.FocusRequester.Default
+        }
+    }
+    .focusGroup()
+
+/**
  * D-pad Down/Up with nothing focusable further that way scrolls this pane by two thirds of its
  * height, focus staying where it is, so text and disabled actions below the last control can be
  * read. A on a focused control scrolled out of view brings it back instead of pressing it.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun Modifier.dpadScroll(state: ScrollableState): Modifier = composed {
+fun Modifier.dpadScroll(state: ScrollableState): Modifier = composed {
     val scope = rememberCoroutineScope()
     val margin = with(LocalDensity.current) { 16.dp.toPx() }
     val seen = remember { DpadScrollState() }
