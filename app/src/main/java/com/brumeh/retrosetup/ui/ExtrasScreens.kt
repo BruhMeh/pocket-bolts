@@ -179,7 +179,7 @@ private fun EmuFileRow(f: EmuFile) {
                     EmuFileState.READY -> stringResource(R.string.emufile_ready, f.source.orEmpty())
                     EmuFileState.OPEN_FIRST -> stringResource(R.string.emufile_open_first, f.emulator.label)
                     EmuFileState.NOT_INSTALLED -> stringResource(R.string.emufile_not_installed, f.emulator.label)
-                    EmuFileState.MISSING -> stringResource(R.string.emufile_missing)
+                    EmuFileState.MISSING -> stringResource(if (f.kind == com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE) R.string.emufile_ps3_get_here else R.string.emufile_missing)
                     EmuFileState.STEPS -> stringResource(R.string.emufile_fw_steps, f.emulator.label, f.source.orEmpty())
                 },
                 style = MaterialTheme.typography.bodySmall,

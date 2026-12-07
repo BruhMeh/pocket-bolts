@@ -389,6 +389,14 @@
     <string name="emufile_open_first">Encontrado. Abre %1$s una vez antes y busca de nuevo.</string>
     <string name="emufile_not_installed">Encontrado. Instala %1$s antes.</string>
     <string name="emufile_missing">No encontrado. Pon el archivo en Download y busca de nuevo.</string>
+    <string name="ps3fw_switch">Descargar el firmware de PS3 de Sony (unos 200 MB)</string>
+    <string name="ps3fw_switch_detail">Se guarda como PS3UPDAT.PUP en el almacenamiento interno.</string>
+    <string name="ps3fw_get">Descargar firmware de PS3 (%1$s)</string>
+    <string name="ps3fw_progress">Descargando el firmware de PS3…</string>
+    <string name="ps3fw_need_off">Primero necesita el firmware de PS3: activa la descarga de arriba o pon PS3UPDAT.PUP en el almacenamiento interno.</string>
+    <string name="ps3fw_space">Necesita unos %1$s libres en el almacenamiento interno.</string>
+    <string name="ps3fw_ready">Firmware de PS3 listo</string>
+    <string name="emufile_ps3_get_here">No encontrado. Descárgalo de Sony en Emuladores › PlayStation 3 o ponlo en el almacenamiento interno.</string>
     <string name="emufile_fw_steps">%1$s lo instala solo: en su configuración inicial o en ajustes, elige Instalar firmware y selecciona %2$s</string>
     <string name="nav_achievements">Logros</string>
     <string name="picked_achievements">RetroAchievements (opcional)</string>
@@ -447,7 +455,6 @@
     <string name="emu_guided_step_firmware">Instalando el firmware de PS3 (tarda unos minutos)…</string>
     <string name="emu_guided_need_ps2_bios">Primero pon la BIOS de PS2 en BIOS/ps2 (pantalla de BIOS).</string>
     <string name="emu_guided_need_keys">Primero pon tu prod.keys de Switch en el dispositivo (pantalla de BIOS).</string>
-    <string name="emu_guided_need_pup">Primero pon en el dispositivo el PS3UPDAT.PUP del sitio de Sony (pantalla de BIOS).</string>
     <string name="emu_guided_step_games">Eligiendo la carpeta de juegos…</string>
     <string name="emu_guided_step_driver">Instalando su driver de GPU…</string>
     <string name="emu_guided_step_controls">Mapeando tu mando…</string>

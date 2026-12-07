@@ -43,9 +43,25 @@ data class EmulatorsUi(
     val rowErrors: Map<String, com.brumeh.retrosetup.Failure> = emptyMap(),
     /** "2 updated, 1 failed" after Update all. */
     val updateSummary: String? = null,
+    val ps3: Ps3Fw = Ps3Fw(),
 ) {
     /** Rows with a newer version: the count on the Updates tile and the rail dot. */
     val newerCount get() = if (checkError != null) 0 else updates.count { it.newer }
+}
+
+/**
+ * ARMSX3's firmware: [found] where the guided setup looks; [wanted] is the opt-in download switch,
+ * [size] Sony's answer, [free] bytes free in internal storage.
+ */
+data class Ps3Fw(
+    val found: Boolean = true,
+    val wanted: Boolean = false,
+    val size: Long? = null,
+    val free: Long = Long.MAX_VALUE,
+    val downloading: Boolean = false,
+    val error: com.brumeh.retrosetup.Failure? = null,
+) {
+    val noSpace get() = free < Ps3Firmware.needs(size)
 }
 
 const val RETROARCH = "RETROARCH"
@@ -156,6 +172,37 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
+    /** Looks for the PS3 firmware and, with the download on, asks Sony for its size. */
+    fun checkPs3() = viewModelScope.launch {
+        val app = getApplication<Application>()
+        val found = withContext(Dispatchers.IO) {
+            com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })[com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE] != null
+        }
+        val free = runCatching { android.os.StatFs(com.brumeh.retrosetup.bios.EmulatorFiles.INTERNAL).availableBytes }.getOrDefault(Long.MAX_VALUE)
+        val wanted = prefs.getBoolean(KEY_PS3_DOWNLOAD, false)
+        _ui.update { it.copy(ps3 = it.ps3.copy(found = found, wanted = wanted, free = free)) }
+        if (!found && wanted && _ui.value.ps3.size == null) {
+            val size = withContext(Dispatchers.IO) { runCatching { Ps3Firmware.size() }.getOrNull() }
+            _ui.update { it.copy(ps3 = it.ps3.copy(size = size)) }
+        }
+    }
+
+    /** The opt-in for Sony's download; turning it off deletes nothing. */
+    fun setPs3Download(on: Boolean) {
+        prefs.edit().putBoolean(KEY_PS3_DOWNLOAD, on).apply()
+        _ui.update { it.copy(ps3 = it.ps3.copy(wanted = on, error = null)) }
+        checkPs3()
+    }
+
+    fun getPs3Firmware() = run(str(R.string.ps3fw_progress)) {
+        _ui.update { it.copy(ps3 = it.ps3.copy(downloading = true, error = null)) }
+        val failure = com.brumeh.retrosetup.attempt(getApplication(), "Emulators") { fetchPs3() }
+        _ui.update { it.copy(ps3 = it.ps3.copy(downloading = false, error = failure)) }
+        checkPs3().join()
+    }
+
+    private suspend fun fetchPs3() = Ps3Firmware.fetch(getApplication(), retroSetup.shell) { p -> _ui.update { it.copy(progress = p) } }
+
     fun install(e: Standalone) = run(str(R.string.emu_installing, e.label)) {
         setup.install(e) { p -> _ui.update { it.copy(progress = p) } }
     }
@@ -195,10 +242,16 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val games = (u.romsDir ?: throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_need_folders))) + "/" + e.systems.first()
         // ARMSX2's setup scans BIOS/ps2, which the BIOS screen fills.
         if (e == Standalone.ARMSX2 && withContext(Dispatchers.IO) { java.io.File(biosDir, com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR).listFiles().isNullOrEmpty() }) throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_need_ps2_bios))
-        // ARMSX3 reads PS3UPDAT.PUP through its own file browser, from wherever it is on the device.
-        val firmware = if (e != Standalone.ARMSX3) null else withContext(Dispatchers.IO) {
-            com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })[com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE]
-        } ?: throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_need_pup))
+        // ARMSX3 reads PS3UPDAT.PUP through its own file browser, from wherever it is on the device;
+        // with the download switched on, a missing one comes from Sony first.
+        val firmware = if (e != Standalone.ARMSX3) null else {
+            withContext(Dispatchers.IO) {
+                com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })[com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE]
+            } ?: if (!prefs.getBoolean(KEY_PS3_DOWNLOAD, false)) throw com.brumeh.retrosetup.Told(str(R.string.ps3fw_need_off)) else {
+                _ui.update { it.copy(busy = str(R.string.ps3fw_progress)) }
+                fetchPs3().also { _ui.update { it.copy(busy = str(R.string.emu_guided_running, e.label), progress = null) } }
+            }
+        }
         // Eden takes the keys and the firmware zip from wherever they are on the device.
         val switchFiles = if (e != Standalone.EDEN) emptyMap() else withContext(Dispatchers.IO) {
             com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })
@@ -328,5 +381,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
         const val HOUR_MS = 3_600_000L
         const val DAY_MS = 24 * HOUR_MS
+        /** The user opted in to fetching the PS3 firmware from Sony (off by default). */
+        const val KEY_PS3_DOWNLOAD = "ps3_firmware_download"
     }
 }

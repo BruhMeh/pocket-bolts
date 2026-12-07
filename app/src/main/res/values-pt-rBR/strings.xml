@@ -389,6 +389,14 @@
     <string name="emufile_open_first">Encontrado. Abra o %1$s uma vez antes e procure de novo.</string>
     <string name="emufile_not_installed">Encontrado. Instale o %1$s antes.</string>
     <string name="emufile_missing">Não encontrado. Coloque o arquivo em Download e procure de novo.</string>
+    <string name="ps3fw_switch">Baixar o firmware do PS3 da Sony (cerca de 200 MB)</string>
+    <string name="ps3fw_switch_detail">Salvo como PS3UPDAT.PUP na memória interna.</string>
+    <string name="ps3fw_get">Baixar firmware do PS3 (%1$s)</string>
+    <string name="ps3fw_progress">Baixando o firmware do PS3…</string>
+    <string name="ps3fw_need_off">Precisa do firmware do PS3 antes: ligue o download acima ou coloque o PS3UPDAT.PUP na memória interna.</string>
+    <string name="ps3fw_space">Precisa de cerca de %1$s livres na memória interna.</string>
+    <string name="ps3fw_ready">Firmware do PS3 pronto</string>
+    <string name="emufile_ps3_get_here">Não encontrado. Baixe da Sony em Emuladores › PlayStation 3 ou coloque na memória interna.</string>
     <string name="emufile_fw_steps">O %1$s instala sozinho: na configuração inicial ou nos ajustes, escolha Instalar firmware e selecione %2$s</string>
     <string name="nav_achievements">Conquistas</string>
     <string name="picked_achievements">RetroAchievements (opcional)</string>
@@ -447,7 +455,6 @@
     <string name="emu_guided_step_firmware">Instalando o firmware do PS3 (leva alguns minutos)…</string>
     <string name="emu_guided_need_ps2_bios">Coloque antes a BIOS de PS2 em BIOS/ps2 (tela de BIOS).</string>
     <string name="emu_guided_need_keys">Coloque antes o seu prod.keys do Switch no aparelho (tela de BIOS).</string>
-    <string name="emu_guided_need_pup">Coloque antes o PS3UPDAT.PUP do site da Sony no aparelho (tela de BIOS).</string>
     <string name="emu_guided_step_games">Escolhendo a pasta de jogos…</string>
     <string name="emu_guided_step_driver">Instalando o driver de GPU…</string>
     <string name="emu_guided_step_controls">Mapeando o seu controle…</string>
