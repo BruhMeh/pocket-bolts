@@ -34,6 +34,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.retrosetup.ui.HintBar
+import com.brumeh.retrosetup.ui.dpadScroll
+import com.brumeh.retrosetup.ui.pane
 import com.brumeh.retrosetup.ui.focusRing
 import com.brumeh.retrosetup.ui.theme.OkColor
 
@@ -78,8 +80,9 @@ fun ControlsScreen(vm: ControlsViewModel) {
     }
     val layout: @Composable (@Composable (Modifier) -> Unit) -> Unit = { options ->
         if (side) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            drawing(Modifier.weight(0.42f).fillMaxHeight())
-            options(Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()))
+            drawing(Modifier.weight(0.42f).fillMaxHeight().pane())
+            val scroll = rememberScrollState()
+            options(Modifier.weight(0.58f).fillMaxHeight().pane().dpadScroll(scroll).verticalScroll(scroll))
         }
         // Stacked: one scrolling column, so the options can never be squeezed out by the drawing.
         else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -147,19 +150,15 @@ fun ControlsScreen(vm: ControlsViewModel) {
                             AppButton(stringResource(R.string.hotkey_select), vm::useSelectAsHotkey)
                         }
                     }
-                    // One tile per combo: the translated list is " · "-separated in every language.
+                    // One line per combo in two columns, plain text: nothing here takes focus, so nothing
+                    // looks pressable. The translated list is " · "-separated in every language.
                     androidx.compose.foundation.layout.FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         maxItemsInEachRow = 2,
                     ) {
                         stringResource(R.string.controls_hotkeys_list).split(" · ").forEach {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f).clip(MaterialTheme.shapes.small)
-                                    .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 10.dp, vertical = 6.dp),
-                            )
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         }
                     }
                     if (ui.binds.isNotEmpty()) {

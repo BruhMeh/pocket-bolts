@@ -285,6 +285,18 @@
     <string name="emu_alternative">Alternative</string>
     <string name="emu_installed">Version %1$s</string>
     <string name="emu_yours">you already had it</string>
+    <string name="upd_tile">Updates</string>
+    <string name="upd_tile_count">%1$d newer versions</string>
+    <string name="upd_tile_none">All up to date</string>
+    <string name="upd_not_checked">Not checked yet</string>
+    <string name="upd_checked">Checked %1$s</string>
+    <string name="upd_all">Update all (%1$d)</string>
+    <string name="upd_row_newer">%1$s → %2$s</string>
+    <string name="upd_row_current">%1$s, up to date</string>
+    <string name="upd_row_store">Updates come from the Play Store</string>
+    <string name="upd_running">Updating %1$d of %2$d: %3$s…</string>
+    <string name="upd_row_done">Updated to %1$s</string>
+    <string name="upd_summary">%1$d updated, %2$d failed</string>
     <string name="emu_not_installed">Not installed</string>
     <string name="emu_install">Install</string>
     <string name="emu_update">Update</string>
@@ -379,6 +391,14 @@
     <string name="emufile_open_first">Found. Open %1$s once first, then look again.</string>
     <string name="emufile_not_installed">Found. Install %1$s first.</string>
     <string name="emufile_missing">Not found. Put the file in Download and look again.</string>
+    <string name="ps3fw_switch">Download PS3 firmware from Sony (about 200 MB)</string>
+    <string name="ps3fw_switch_detail">Saved as PS3UPDAT.PUP in internal storage.</string>
+    <string name="ps3fw_get">Get PS3 firmware (%1$s)</string>
+    <string name="ps3fw_progress">Downloading PS3 firmware…</string>
+    <string name="ps3fw_need_off">Needs the PS3 firmware first: turn on the download above, or put PS3UPDAT.PUP in internal storage yourself.</string>
+    <string name="ps3fw_space">Needs about %1$s free in internal storage.</string>
+    <string name="ps3fw_ready">PS3 firmware ready</string>
+    <string name="emufile_ps3_get_here">Not found. Get it from Sony in Emulators › PlayStation 3, or put it in internal storage.</string>
     <string name="emufile_fw_steps">%1$s installs it itself: in its setup or settings, pick Install firmware and choose %2$s</string>
     <string name="nav_achievements">Achievements</string>
     <string name="picked_achievements">RetroAchievements (optional)</string>
@@ -437,7 +457,6 @@
     <string name="emu_guided_step_firmware">Installing the PS3 firmware (takes a few minutes)…</string>
     <string name="emu_guided_need_ps2_bios">Put the PS2 BIOS in BIOS/ps2 first (BIOS screen).</string>
     <string name="emu_guided_need_keys">Put your Switch prod.keys on the device first (BIOS screen).</string>
-    <string name="emu_guided_need_pup">Put PS3UPDAT.PUP from Sony’s site on the device first (BIOS screen).</string>
     <string name="emu_guided_step_games">Choosing the games folder…</string>
     <string name="emu_guided_step_driver">Installing its GPU driver…</string>
     <string name="emu_guided_step_controls">Mapping your controller…</string>
@@ -478,6 +497,9 @@
     <string name="err_timeout_hint">Try again. If it happens again, restart Shizuku in Setup.</string>
     <string name="err_other">That didn\'t work.</string>
     <string name="err_other_hint">Try again. If it keeps failing, share a report from About.</string>
+    <string name="ra_folder_allow">Allow access to RetroArch\'s folder</string>
+    <string name="ra_folder_wrong">That isn\'t RetroArch\'s folder.</string>
+    <string name="ra_folder_wrong_hint">Pick Android › data › com.retroarch.aarch64 › files, or start Shizuku in Setup (first row).</string>
     <string name="ob_hint">Ⓐ Select    Ⓑ Back</string>
     <string name="setup_access_go">Set up access</string>
     <string name="ob_found">We found your device</string>
@@ -532,6 +554,7 @@
     <string name="ob_rootsz_sub">Shizuku can run as root on this model. Pocket Bolts then also writes the settings emulators keep to themselves: ARMSX\'s recommended settings and hotkeys without the backup step, PS1 games starting in analog mode, Azahar\'s touch controls and screen swap. Cores are copied directly. It uses AYANEO\'s own Root Script, no PC needed.</string>
     <string name="ob_rootsz_save">Save root script</string>
     <string name="ob_rootsz_need">Install Shizuku first (step 1).</string>
-    <string name="ob_rootsz_steps">Saved to %1$s. Open AyaSettings or Handheld Settings, go to Device and Root Script, and pick that file. Shizuku then runs as root. Come back and allow Pocket Bolts.</string>
+    <string name="ob_rootsz_again">Save again</string>
+    <string name="ob_rootsz_steps">Saved to %1$s. In AyaSettings or Handheld Settings, go to Device › Root Script and run \"Start Shizuku in root mode\" if it is listed; if not, add that file with + and run it. Shizuku then runs as root. Come back and allow Pocket Bolts.</string>
     <string name="setup_first">First: %1$s</string>
 </resources>

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.brumeh.retrosetup.ui
 
 import android.content.Context
@@ -5,6 +7,7 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -96,12 +99,13 @@ fun OnboardingScreen(vm: SetupViewModel, accessOnly: Boolean, onRecommended: () 
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        if (!accessOnly) StepDots(step.ordinal)
         // Measured outside the scroll, where the height is the page's: two columns from
         // width ≥ 0.85 × height (PAM, DMG, VERT, Pocket S), stacked below that.
         BoxWithConstraints(Modifier.weight(1f)) {
             val wide = maxWidth >= maxHeight * 0.85f
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // With the content, above the title: only the hint bar stays fixed.
+                if (!accessOnly) StepDots(step.ordinal)
                 when (step) {
                     Step.WELCOME -> Welcome(wide) { step = Step.ACCESS }
                     Step.ACCESS -> Access(vm, ui.access, wide) { if (accessOnly) onDone() else step = Step.READY }
@@ -243,7 +247,7 @@ private fun Access(vm: SetupViewModel, b: com.brumeh.retrosetup.shell.BackendsSt
             Text(stringResource(titles[current]), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(hows[current]), style = MaterialTheme.typography.bodyMedium)
             if (current == 0) InstallProgress(setup)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonGroup(listOf(stringResource(dos[current]), stringResource(R.string.ob_skip))) {
                 AppButton(
                     stringResource(dos[current]),
                     {
@@ -276,25 +280,31 @@ private fun Access(vm: SetupViewModel, b: com.brumeh.retrosetup.shell.BackendsSt
  * `rootScript`): what root adds here is writing the settings emulators keep to themselves.
  * Hidden where it would not work (SELinux Enforcing) or where root is already there.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun RootCard(vm: SetupViewModel, b: com.brumeh.retrosetup.shell.BackendsStatus) {
     val context = LocalContext.current
     val profile = remember { runCatching { com.brumeh.retrosetup.device.DeviceCatalog.thisDevice(context) }.getOrNull() }
     if (profile?.rootScript != true || b.hasRoot) return
     var saved by remember { mutableStateOf<String?>(null) }
+    val card = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    // After saving, the card (steps and button) comes into view; the button stays, with focus.
+    LaunchedEffect(saved) { if (saved != null) card.bringIntoView() }
     Column(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.large).padding(16.dp),
+        Modifier.fillMaxWidth().bringIntoViewRequester(card)
+            .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.large).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(stringResource(R.string.ob_rootsz_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.ob_rootsz_sub), style = MaterialTheme.typography.bodySmall)
-        val path = saved
-        if (path == null) {
-            if (b.shizuku == ShizukuState.NOT_INSTALLED) Text(stringResource(R.string.ob_rootsz_need), color = WarnColor, style = MaterialTheme.typography.bodySmall)
-            AppButton(stringResource(R.string.ob_rootsz_save), { saved = vm.saveRootStarter() }, enabled = b.shizuku != ShizukuState.NOT_INSTALLED)
-        } else {
-            Text(stringResource(R.string.ob_rootsz_steps, path), style = MaterialTheme.typography.bodyMedium)
-        }
+        // The state line before the action, so it is never under the hint bar.
+        saved?.let { Text(stringResource(R.string.ob_rootsz_steps, it), style = MaterialTheme.typography.bodyMedium) }
+        if (b.shizuku == ShizukuState.NOT_INSTALLED) Text(stringResource(R.string.ob_rootsz_need), color = WarnColor, style = MaterialTheme.typography.bodySmall)
+        AppButton(
+            stringResource(if (saved == null) R.string.ob_rootsz_save else R.string.ob_rootsz_again),
+            { saved = vm.saveRootStarter() ?: saved },
+            enabled = b.shizuku != ShizukuState.NOT_INSTALLED,
+        )
     }
 }
 
@@ -375,7 +385,7 @@ private fun Ready(b: com.brumeh.retrosetup.shell.BackendsStatus, onRecommended: 
         ) {
             Text(stringResource(R.string.ob_next_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.ob_next_sub), style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ButtonGroup(listOf(stringResource(R.string.ob_everything), stringResource(R.string.ob_each_part))) {
                 AppButton(stringResource(R.string.ob_everything), onRecommended, Modifier.weight(1f).focusRequester(first), primary = true)
                 AppButton(stringResource(R.string.ob_each_part), onManual, Modifier.weight(1f))
             }

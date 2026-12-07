@@ -4,6 +4,7 @@ import android.content.Context
 import com.brumeh.retrosetup.controls.PadMapping
 import com.brumeh.retrosetup.controls.sameDevice
 import com.brumeh.retrosetup.shell.Apk
+import com.brumeh.retrosetup.shell.NoBackendException
 import com.brumeh.retrosetup.shell.Privilege
 import com.brumeh.retrosetup.shell.ShellManager
 import com.brumeh.retrosetup.shell.sq
@@ -46,13 +47,27 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         return RetroArchState(version = info?.versionName, playStoreBuild = play, canSideload = canSideload)
     }
 
-    /** Fills in what only a shell can see (files in RetroArch's Android/data folder). */
+    /** RetroArch's files folder through a folder grant, when there is no shell. */
+    val folder = RaFolder(context)
+
+    private fun cfgRoute() = route(shell.status.value.hasShell, folder.refresh())
+
+    /** Fills in what only a shell (or the folder grant) can see: files in RetroArch's Android/data folder. */
     suspend fun probe(): RetroArchState {
         val s = state()
-        if (s.version == null || !shell.status.value.hasShell) return s
-        val r = shell.exec(Privilege.SHELL, "[ -f ${sq(CFG)} ] && echo cfg; [ -f ${sq(BACKUP)} ] && echo bak")
-        return s.copy(firstRunDone = "cfg" in r.output, hasBackup = "bak" in r.output)
+        if (s.version == null) return s
+        return when (cfgRoute()) {
+            CfgRoute.SHELL -> {
+                val r = shell.exec(Privilege.SHELL, "[ -f ${sq(CFG)} ] && echo cfg; [ -f ${sq(BACKUP)} ] && echo bak")
+                s.copy(firstRunDone = "cfg" in r.output, hasBackup = "bak" in r.output)
+            }
+            CfgRoute.GRANT -> s.copy(firstRunDone = folder.exists(CFG_NAME), hasBackup = folder.exists(BACKUP_NAME))
+            CfgRoute.NONE -> s
+        }
     }
+
+    /** The newest stable version on the buildbot. Blocking: call off the main thread. */
+    fun latestVersion(): String? = latestStable(Apk.get(STABLE_INDEX))
 
     /**
      * Downloads the newest stable APK from the buildbot and installs it; [nightly] takes the
@@ -127,7 +142,13 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** Merges [values] into retroarch.cfg; the first change keeps the original as [BACKUP]. */
     suspend fun applyConfig(values: Map<String, String>) {
         stop()
-        val merged = RetroArchCfg.merge(readConfig(), values)
+        val current = readConfig()
+        val merged = RetroArchCfg.merge(current, values)
+        if (cfgRoute() == CfgRoute.GRANT) {
+            if (!folder.exists(BACKUP_NAME)) folder.write(BACKUP_NAME, current)
+            if (!folder.write(CFG_NAME, merged)) throw NoBackendException(Privilege.SHELL)
+            return
+        }
         val tmp = File(staging, "retroarch.cfg")
         withContext(Dispatchers.IO) { tmp.writeText(merged) }
         val r = shell.exec(Privilege.SHELL, "[ -f ${sq(BACKUP)} ] || cp ${sq(CFG)} ${sq(BACKUP)}; cp ${sq(tmp.path)} ${sq(CFG)}")
@@ -142,6 +163,11 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
      */
     suspend fun applyAccount(values: Map<String, String>) {
         applyConfig(values)
+        if (cfgRoute() == CfgRoute.GRANT) {
+            val keychain = folder.read(KEYCHAIN_NAME) ?: return
+            if (!folder.write(KEYCHAIN_NAME, RetroArchCfg.merge(keychain, values.filterKeys { it in SENSITIVE }))) throw NoBackendException(Privilege.SHELL)
+            return
+        }
         val read = shell.exec(Privilege.SHELL, "cat ${sq(KEYCHAIN)}")
         if (!read.ok) return
         val tmp = File(staging, "retroarch-keychain.cfg")
@@ -153,6 +179,10 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
 
     /** The sign-in keys as RetroArch reads them (the keychain after retroarch.cfg); null without retroarch.cfg. */
     suspend fun readAccount(): Map<String, String>? {
+        if (cfgRoute() == CfgRoute.GRANT) {
+            val cfg = folder.read(CFG_NAME) ?: return null
+            return RetroArchCfg.parse(cfg) + folder.read(KEYCHAIN_NAME)?.let(RetroArchCfg::parse).orEmpty()
+        }
         val cfg = shell.exec(Privilege.SHELL, "cat ${sq(CFG)}").takeIf { it.ok } ?: return null
         val keychain = shell.exec(Privilege.SHELL, "cat ${sq(KEYCHAIN)}").takeIf { it.ok }
         return RetroArchCfg.parse(cfg.output) + keychain?.output?.let(RetroArchCfg::parse).orEmpty()
@@ -179,8 +209,13 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     suspend fun cfgPath(key: String): String? =
         RetroArchCfg.parse(runCatching { readConfig() }.getOrDefault(""))[key]?.takeIf { it.startsWith("/") }
 
-    /** retroarch.cfg as text, through the shell. */
+    /** retroarch.cfg as text, through the shell, else the folder grant; neither is the access gate. */
     suspend fun readConfig(): String {
+        when (cfgRoute()) {
+            CfgRoute.GRANT -> return folder.read(CFG_NAME) ?: throw com.brumeh.retrosetup.RetroArchNotOpened("no $CFG_NAME in the granted folder")
+            CfgRoute.NONE -> throw NoBackendException(Privilege.SHELL)
+            CfgRoute.SHELL -> Unit
+        }
         val r = shell.exec(Privilege.SHELL, "cat ${sq(CFG)}")
         if (!r.ok) throw com.brumeh.retrosetup.RetroArchNotOpened(r.output.takeLast(200))
         return r.output
@@ -273,9 +308,13 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         check(r.ok) { "no copy of retroarch.cfg from before the import" }
     }
 
-    /** RetroArch rewrites retroarch.cfg on exit, so it must not run while we edit it. */
+    /**
+     * RetroArch rewrites retroarch.cfg on exit, so it must not run while we edit it. Without a
+     * shell, Android may still end it in the background (it is behind this app then).
+     */
     suspend fun stop() {
-        shell.exec(Privilege.SHELL, "am force-stop $PKG")
+        if (shell.status.value.hasShell) shell.exec(Privilege.SHELL, "am force-stop $PKG")
+        else context.getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(PKG)
     }
 
     private fun downloadCore(lib: String): File {
@@ -334,6 +373,16 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         private val SENSITIVE = setOf("cheevos_username", "cheevos_password", "cheevos_token")
         const val CFG = "/storage/emulated/0/Android/data/$PKG/files/retroarch.cfg"
         const val KEYCHAIN = "/storage/emulated/0/Android/data/$PKG/files/retroarch-keychain.cfg"
+        private const val CFG_NAME = "retroarch.cfg"
+        private const val KEYCHAIN_NAME = "retroarch-keychain.cfg"
+        private const val BACKUP_NAME = "retroarch.cfg.before-retrosetup"
+
+        /** How retroarch.cfg is reached: the shell first, then the folder grant, else not at all. */
+        fun route(hasShell: Boolean, granted: Boolean) = when {
+            hasShell -> CfgRoute.SHELL
+            granted -> CfgRoute.GRANT
+            else -> CfgRoute.NONE
+        }
         const val BACKUP = "$CFG.before-retrosetup"
         private const val SNAPSHOT = "$CFG.before-import"
         private const val TMP = "/data/local/tmp"
@@ -353,3 +402,5 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
                 ?.joinToString(".")
     }
 }
+
+enum class CfgRoute { SHELL, GRANT, NONE }

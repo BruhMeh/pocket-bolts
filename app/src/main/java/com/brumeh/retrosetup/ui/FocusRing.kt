@@ -27,6 +27,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.launch
 
 /**
  * An accent ring 3 dp outside the control with a soft halo, and the control grows a little. These
@@ -37,13 +38,24 @@ import androidx.compose.ui.zIndex
  * tight lists like the section rail, a thinner ring sits 2 dp inside the bounds, with no halo or
  * growth, so it never reaches a neighbour.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     // Follows the system animator scale, so "Remove animations" leaves only the ring.
     val grow by animateFloatAsState(if (focused && !inset) 1f else 0f, tween(120), label = "focus")
     val accent = MaterialTheme.colorScheme.primary
+    // The focus move scrolls a list just enough for the control's own bounds; the ring, its halo
+    // and the growth reach past them, so also ask for the control plus that margin.
+    val view = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var bounds by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val margin = with(androidx.compose.ui.platform.LocalDensity.current) { (if (inset) 2.dp else 12.dp).toPx() }
+    androidx.compose.runtime.LaunchedEffect(focused) {
+        if (focused) view.bringIntoView(androidx.compose.ui.geometry.Rect(-margin, -margin, bounds.width + margin, bounds.height + margin))
+    }
     this
         .zIndex(if (focused) 1f else 0f)
+        .bringIntoViewRequester(view)
+        .onSizeChanged { bounds = it }
         .onFocusChanged { focused = it.hasFocus }
         // At most 4 % and at most 4 dp a side: a wide tile must not outgrow the list's padding.
         .graphicsLayer { val s = 1f + minOf(0.04f, 8.dp.toPx() / maxOf(1f, size.width)) * grow; scaleX = s; scaleY = s }
@@ -90,7 +102,8 @@ fun Modifier.dpadSlider(
 /**
  * Gives focus back to a control that lost it by being disabled (busy while its action ran) once
  * it is enabled again, and scrolls it into view with [around] above and below it, where the busy
- * line and the error note sit. Without it nothing keeps focus and the D-pad does nothing.
+ * line and the error note sit. Removed instead (its card replaced), it hands focus to the page.
+ * Without it nothing keeps focus and the D-pad does nothing.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 112.dp): Modifier = composed {
@@ -99,6 +112,10 @@ fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 
     val isEnabled by androidx.compose.runtime.rememberUpdatedState(enabled)
     var focused by remember { mutableStateOf(false) }
     var lost by remember { mutableStateOf(false) }
+    // When A (or Enter) was last pressed on it: a control disabled right after is running its action.
+    var pressedAt by remember { mutableStateOf(0L) }
+    val refocusPage = LocalRefocusPage.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var height by remember { mutableStateOf(0) }
     var width by remember { mutableStateOf(0) }
     val extra = with(androidx.compose.ui.platform.LocalDensity.current) { around.toPx() }
@@ -111,12 +128,34 @@ fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 
         view.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -extra, width.toFloat(), height + extra))
         lost = false
     }
+    // Removed while it held focus or waited for it (a card replaced when its run ends): nothing on
+    // the page has focus, so the page takes it once the new content is laid out.
+    val host = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { if (focused || lost) host.postOnAnimation { host.post { refocusPage() } } }
+    }
     this
         .focusRequester(requester)
+        .onPreviewKeyEvent { e ->
+            val confirm = e.key == Key.ButtonA || e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+            if (confirm && e.type == KeyEventType.KeyDown) pressedAt = android.os.SystemClock.uptimeMillis()
+            false
+        }
         .onFocusChanged { f ->
-            if (focused && !f.hasFocus && !isEnabled) lost = true
+            if (focused && !f.hasFocus && !isEnabled) {
+                // Its own action runs: focus comes back when it ends. Disabled from outside (system
+                // access lost while the page is open): nothing would hold focus, so the page takes it.
+                if (android.os.SystemClock.uptimeMillis() - pressedAt < 1_500) lost = true
+                else scope.launch { androidx.compose.runtime.withFrameNanos { }; refocusPage() }
+            }
             focused = f.hasFocus
         }
         .bringIntoViewRequester(view)
         .onSizeChanged { width = it.width; height = it.height }
 }
+
+/**
+ * Puts focus back on the page (its first enabled control) when nothing on it holds focus any more.
+ * The app provides it around each section; the default does nothing.
+ */
+val LocalRefocusPage = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }

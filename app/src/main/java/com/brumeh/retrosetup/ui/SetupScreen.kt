@@ -278,17 +278,20 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit) {
         Column(Modifier.fillMaxWidth().padding(com.brumeh.retrosetup.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.retrosetup.ui.theme.Dimens.gap)) {
             Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
             Text(ui.picks.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
-            // Equal widths, two a row; the optional sign-in takes the last row.
-            val gap = com.brumeh.retrosetup.ui.theme.Dimens.gap
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap), maxItemsInEachRow = 2) {
-                val w = Modifier.weight(1f)
-                if (!ui.controlsSaved) AppButton(stringResource(R.string.picked_controls), { onOpen(Screen.CONTROLS) }, w, enabled = idle, primary = true)
-                AppButton(stringResource(R.string.step_folders), { onOpen(Screen.FOLDERS) }, w, enabled = idle)
-                AppButton(stringResource(R.string.step_shaders), { onOpen(Screen.SHADERS) }, w, enabled = idle)
-                AppButton(stringResource(R.string.step_looks), { onOpen(Screen.LOOKS) }, w, enabled = idle)
-                AppButton(stringResource(R.string.step_bios), { onOpen(Screen.BIOS) }, w, enabled = idle)
+            // Equal widths, two a row (one when a word would not fit); the optional sign-in takes the last row.
+            val buttons = listOfNotNull(
+                (R.string.picked_controls to Screen.CONTROLS).takeIf { !ui.controlsSaved },
+                R.string.step_folders to Screen.FOLDERS,
+                R.string.step_shaders to Screen.SHADERS,
+                R.string.step_looks to Screen.LOOKS,
+                R.string.step_bios to Screen.BIOS,
                 // Optional: a sign-in cannot be part of the automatic setup.
-                AppButton(stringResource(R.string.picked_achievements), { onOpen(Screen.ACHIEVEMENTS) }, w, enabled = idle)
+                R.string.picked_achievements to Screen.ACHIEVEMENTS,
+            ).map { (label, to) -> stringResource(label) to to }
+            ButtonGroup(buttons.map { it.first }, gap = com.brumeh.retrosetup.ui.theme.Dimens.gap) {
+                buttons.forEach { (label, to) ->
+                    AppButton(label, { onOpen(to) }, Modifier.weight(1f), enabled = idle, primary = to == Screen.CONTROLS)
+                }
             }
         }
     }

@@ -32,7 +32,37 @@ data class EmulatorsUi(
     val doneFor: Standalone? = null,
     /** Shizuku or root is up: the guided setup needs it. */
     val hasShell: Boolean = false,
-)
+    /** RetroArch and the installed emulators, with the last checked versions. */
+    val updates: List<UpdateRow> = emptyList(),
+    /** When the sources were last asked (epoch ms, 0 = never). */
+    val checkedAt: Long = 0,
+    /** The last check failed (offline, rate limit): the cached versions stay, no dot. */
+    val checkError: com.brumeh.retrosetup.Failure? = null,
+    /** Rows updated, and rows that failed, in the last update run. */
+    val updated: Set<String> = emptySet(),
+    val rowErrors: Map<String, com.brumeh.retrosetup.Failure> = emptyMap(),
+    /** "2 updated, 1 failed" after Update all. */
+    val updateSummary: String? = null,
+    val ps3: Ps3Fw = Ps3Fw(),
+) {
+    /** Rows with a newer version: the count on the Updates tile and the rail dot. */
+    val newerCount get() = if (checkError != null) 0 else updates.count { it.newer }
+}
+
+/**
+ * ARMSX3's firmware: [found] where the guided setup looks; [wanted] is the opt-in download switch,
+ * [size] Sony's answer, [free] bytes free in internal storage.
+ */
+data class Ps3Fw(
+    val found: Boolean = true,
+    val wanted: Boolean = false,
+    val size: Long? = null,
+    val free: Long = Long.MAX_VALUE,
+    val downloading: Boolean = false,
+    val error: com.brumeh.retrosetup.Failure? = null,
+) {
+    val noSpace get() = free < Ps3Firmware.needs(size)
+}
 
 const val RETROARCH = "RETROARCH"
 
@@ -40,6 +70,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     private val retroSetup = app as RetroSetupApp
     private val setup = EmulatorSetup(app, retroSetup.shell, retroSetup.retroArch)
     private val prefs = app.getSharedPreferences("setup", 0)
+    /** Last versions the sources gave (v_<id>, p_<id> = published ms) and when they were asked. */
+    private val cache = app.getSharedPreferences("updates", 0)
+    private var checking = false
     val tier = DeviceTier.current()
 
     private val _ui = MutableStateFlow(EmulatorsUi())
@@ -48,6 +81,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Root shows up after the first access check: what can be configured follows it.
         viewModelScope.launch { retroSetup.shell.status.collect { refresh() } }
+        checkUpdates(DAY_MS)
     }
 
     fun refresh() = _ui.update {
@@ -63,13 +97,111 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             hasShell = retroSetup.shell.status.value.hasShell,
             biosDir = prefs.getString("bios", null),
             romsDir = prefs.getString("roms", null),
+            updates = updateRows(versions),
+            checkedAt = cache.getLong("checked", 0),
         )
+    }
+
+    private fun updateRows(versions: Map<Standalone, String?>): List<UpdateRow> {
+        fun row(app: Standalone?, label: String, installed: String, installedAt: Long): UpdateRow {
+            val id = app?.name ?: RETROARCH
+            val latest = cache.getString("v_$id", null)?.let { Latest(it, cache.getLong("p_$id", 0).takeIf { p -> p > 0 }) }
+            return UpdateRow(app, label, installed, latest?.version, latest != null && Updates.newer(installed, latest, installedAt), store = false)
+        }
+        val ra = retroSetup.retroArch.state()
+        val raRow = when {
+            ra.version != null -> row(null, "RetroArch", ra.version, 0)
+            ra.playStoreBuild -> UpdateRow(null, "RetroArch", "", null, newer = false, store = true)
+            else -> null
+        }
+        return listOfNotNull(raRow) + Standalone.entries.mapNotNull { e ->
+            val v = versions[e] ?: return@mapNotNull null
+            if (e.source is Source.Store) UpdateRow(e, e.label, v, null, newer = false, store = true) else row(e, e.label, v, setup.installedAt(e))
+        }
+    }
+
+    /**
+     * Asks each installed app's source for its newest version when the last check is older than
+     * [maxAge]. Cached: GitHub allows 60 unauthenticated requests an hour and a check costs ~10.
+     */
+    fun checkUpdates(maxAge: Long) {
+        if (checking || System.currentTimeMillis() - cache.getLong("checked", 0) < maxAge) return
+        checking = true
+        viewModelScope.launch {
+            var failure: com.brumeh.retrosetup.Failure? = null
+            val rows = updateRows(Standalone.entries.associateWith(setup::version)).filter { !it.store }
+            for (r in rows) {
+                val f = com.brumeh.retrosetup.attempt(getApplication(), "Updates") {
+                    val latest = withContext(Dispatchers.IO) {
+                        if (r.app == null) retroSetup.retroArch.latestVersion()?.let { Latest(it, null) } else setup.latest(r.app)
+                    }
+                    if (latest != null) cache.edit().putString("v_${r.id}", latest.version).putLong("p_${r.id}", latest.published ?: 0).apply()
+                }
+                failure = failure ?: f
+            }
+            cache.edit().putLong("checked", System.currentTimeMillis()).apply()
+            checking = false
+            _ui.update { it.copy(checkError = failure) }
+            refresh()
+        }
+    }
+
+    /**
+     * Updates [rows] one at a time, as each card's Update does (RetroArch as Setup installs it).
+     * A failure stays on its row and the queue goes on.
+     */
+    fun updateRows(rows: List<UpdateRow>) = run(str(R.string.upd_running, 1, rows.size, rows.first().label)) {
+        val done = mutableSetOf<String>()
+        val failed = mutableMapOf<String, com.brumeh.retrosetup.Failure>()
+        _ui.update { it.copy(updated = emptySet(), rowErrors = emptyMap(), updateSummary = null) }
+        rows.forEachIndexed { i, r ->
+            _ui.update { it.copy(busy = str(R.string.upd_running, i + 1, rows.size, r.label), progress = null) }
+            val onProgress = { p: Float? -> _ui.update { it.copy(progress = p) } }
+            val f = com.brumeh.retrosetup.attempt(getApplication(), "Updates") {
+                if (r.app == null) retroSetup.retroArch.installStable(onProgress = onProgress) else setup.install(r.app, onProgress)
+            }
+            if (f == null) done += r.id else failed[r.id] = f
+            refresh()
+            _ui.update { it.copy(updated = done.toSet(), rowErrors = failed.toMap()) }
+        }
+        if (rows.size > 1) _ui.update { it.copy(updateSummary = str(R.string.upd_summary, done.size, failed.size)) }
     }
 
     fun setPreferred(system: String, emulator: String) {
         prefs.edit().putString("preferred_$system", emulator).apply()
         refresh()
     }
+
+    /** Looks for the PS3 firmware and, with the download on, asks Sony for its size. */
+    fun checkPs3() = viewModelScope.launch {
+        val app = getApplication<Application>()
+        val found = withContext(Dispatchers.IO) {
+            com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })[com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE] != null
+        }
+        val free = runCatching { android.os.StatFs(com.brumeh.retrosetup.bios.EmulatorFiles.INTERNAL).availableBytes }.getOrDefault(Long.MAX_VALUE)
+        val wanted = prefs.getBoolean(KEY_PS3_DOWNLOAD, false)
+        _ui.update { it.copy(ps3 = it.ps3.copy(found = found, wanted = wanted, free = free)) }
+        if (!found && wanted && _ui.value.ps3.size == null) {
+            val size = withContext(Dispatchers.IO) { runCatching { Ps3Firmware.size() }.getOrNull() }
+            _ui.update { it.copy(ps3 = it.ps3.copy(size = size)) }
+        }
+    }
+
+    /** The opt-in for Sony's download; turning it off deletes nothing. */
+    fun setPs3Download(on: Boolean) {
+        prefs.edit().putBoolean(KEY_PS3_DOWNLOAD, on).apply()
+        _ui.update { it.copy(ps3 = it.ps3.copy(wanted = on, error = null)) }
+        checkPs3()
+    }
+
+    fun getPs3Firmware() = run(str(R.string.ps3fw_progress)) {
+        _ui.update { it.copy(ps3 = it.ps3.copy(downloading = true, error = null)) }
+        val failure = com.brumeh.retrosetup.attempt(getApplication(), "Emulators") { fetchPs3() }
+        _ui.update { it.copy(ps3 = it.ps3.copy(downloading = false, error = failure)) }
+        checkPs3().join()
+    }
+
+    private suspend fun fetchPs3() = Ps3Firmware.fetch(getApplication(), retroSetup.shell) { p -> _ui.update { it.copy(progress = p) } }
 
     fun install(e: Standalone) = run(str(R.string.emu_installing, e.label)) {
         setup.install(e) { p -> _ui.update { it.copy(progress = p) } }
@@ -110,10 +242,16 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val games = (u.romsDir ?: throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_need_folders))) + "/" + e.systems.first()
         // ARMSX2's setup scans BIOS/ps2, which the BIOS screen fills.
         if (e == Standalone.ARMSX2 && withContext(Dispatchers.IO) { java.io.File(biosDir, com.brumeh.retrosetup.bios.Bios.PS2_BIOS_DIR).listFiles().isNullOrEmpty() }) throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_need_ps2_bios))
-        // ARMSX3 reads PS3UPDAT.PUP through its own file browser, from wherever it is on the device.
-        val firmware = if (e != Standalone.ARMSX3) null else withContext(Dispatchers.IO) {
-            com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })[com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE]
-        } ?: throw com.brumeh.retrosetup.Told(str(R.string.emu_guided_need_pup))
+        // ARMSX3 reads PS3UPDAT.PUP through its own file browser, from wherever it is on the device;
+        // with the download switched on, a missing one comes from Sony first.
+        val firmware = if (e != Standalone.ARMSX3) null else {
+            withContext(Dispatchers.IO) {
+                com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })[com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE]
+            } ?: if (!prefs.getBoolean(KEY_PS3_DOWNLOAD, false)) throw com.brumeh.retrosetup.Told(str(R.string.ps3fw_need_off)) else {
+                _ui.update { it.copy(busy = str(R.string.ps3fw_progress)) }
+                fetchPs3().also { _ui.update { it.copy(busy = str(R.string.emu_guided_running, e.label), progress = null) } }
+            }
+        }
         // Eden takes the keys and the firmware zip from wherever they are on the device.
         val switchFiles = if (e != Standalone.EDEN) emptyMap() else withContext(Dispatchers.IO) {
             com.brumeh.retrosetup.bios.EmulatorFiles.find(com.brumeh.retrosetup.folders.Folders.volumes(app).map { it.path })
@@ -240,5 +378,10 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Where the no-root route leaves the app's backup for a moment (Bolts reads and deletes it). */
         const val DOWNLOADS = "/storage/emulated/0/Download"
+
+        const val HOUR_MS = 3_600_000L
+        const val DAY_MS = 24 * HOUR_MS
+        /** The user opted in to fetching the PS3 firmware from Sony (off by default). */
+        const val KEY_PS3_DOWNLOAD = "ps3_firmware_download"
     }
 }

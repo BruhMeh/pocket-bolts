@@ -1,5 +1,7 @@
 package com.brumeh.retrosetup.ui
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -120,7 +122,7 @@ fun ScreenFrame(
                 val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                 val sideState = rememberScrollState()
                 val list: @Composable (Modifier) -> Unit = { m ->
-                    LazyColumn(m.dpadScroll(listState), state = listState, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
+                    LazyColumn((if (wide) m.pane() else m).dpadScroll(listState), state = listState, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
                         introItem()
                         if (side != null && !wide) item { Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) { side() } }
                         content()
@@ -129,7 +131,7 @@ fun ScreenFrame(
                 if (wide) {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(
-                            Modifier.width(sideWidth).fillMaxHeight().dpadScroll(sideState).verticalScroll(sideState).padding(8.dp),
+                            Modifier.width(sideWidth).fillMaxHeight().pane().dpadScroll(sideState).verticalScroll(sideState).padding(8.dp),
                             verticalArrangement = Arrangement.spacedBy(Dimens.gap),
                         ) { side!!() }
                         list(Modifier.weight(1f))
@@ -142,12 +144,26 @@ fun ScreenFrame(
 }
 
 /**
+ * One of two side-by-side panes: Up and Down never leave it, only Left and Right cross to the other,
+ * so at its end Down keeps focus and [dpadScroll] scrolls it instead of jumping across.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+fun Modifier.pane(): Modifier = this
+    .focusProperties {
+        exit = { d ->
+            if (d == androidx.compose.ui.focus.FocusDirection.Up || d == androidx.compose.ui.focus.FocusDirection.Down) androidx.compose.ui.focus.FocusRequester.Cancel
+            else androidx.compose.ui.focus.FocusRequester.Default
+        }
+    }
+    .focusGroup()
+
+/**
  * D-pad Down/Up with nothing focusable further that way scrolls this pane by two thirds of its
  * height, focus staying where it is, so text and disabled actions below the last control can be
  * read. A on a focused control scrolled out of view brings it back instead of pressing it.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun Modifier.dpadScroll(state: ScrollableState): Modifier = composed {
+fun Modifier.dpadScroll(state: ScrollableState): Modifier = composed {
     val scope = rememberCoroutineScope()
     val margin = with(LocalDensity.current) { 16.dp.toPx() }
     val seen = remember { DpadScrollState() }
@@ -229,12 +245,31 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
  * [labels], set in [style], fits on one line: a label wraps at its spaces, never inside a word.
  */
 @Composable
-fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, style: androidx.compose.ui.text.TextStyle, max: Int): Int {
+fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, style: androidx.compose.ui.text.TextStyle, max: Int, gap: androidx.compose.ui.unit.Dp = 8.dp): Int {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val word = labels.flatMap { it.split(' ') }.maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width } ?: return max
     // The tile's 16 dp padding on each side, plus a little for rounding.
     val need = with(androidx.compose.ui.platform.LocalDensity.current) { word.toDp() } + 34.dp
-    return (max downTo 2).firstOrNull { n -> (maxWidth - 8.dp * (n - 1)) / n >= need } ?: 1
+    return (max downTo 2).firstOrNull { n -> (maxWidth - gap * (n - 1)) / n >= need } ?: 1
+}
+
+/**
+ * Buttons of equal width side by side, at most [max] a row and fewer when the longest word of
+ * [labels] would not fit on one line (the same measure as [tilesPerRow]: AppButton's 16 dp padding
+ * on each side), so a label wraps at its spaces, never inside a word. Give each button
+ * `Modifier.weight(1f)`.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun ButtonGroup(labels: List<String>, max: Int = 2, gap: androidx.compose.ui.unit.Dp = 8.dp, content: @Composable androidx.compose.foundation.layout.FlowRowScope.() -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints {
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(gap),
+            maxItemsInEachRow = tilesPerRow(maxWidth, labels, MaterialTheme.typography.labelLarge, max, gap),
+            content = content,
+        )
+    }
 }
 
 /**
@@ -350,7 +385,11 @@ fun HintBar(text: String, modifier: Modifier = Modifier) {
 }
 
 /** What an action needs at the moment it runs. FILES: all-files access, or a shell to grant it. */
-enum class Need { SHELL, FILES, RETROARCH }
+/**
+ * What an action needs at the moment it runs. FILES: all-files access, or a shell to grant it.
+ * RA_CFG: RetroArch's retroarch.cfg, through the shell or the folder grant.
+ */
+enum class Need { SHELL, FILES, RA_CFG, RETROARCH }
 
 /**
  * Why an action that needs [needs] cannot run now, or null: the first missing one in the order
@@ -364,11 +403,14 @@ fun missing(vararg needs: Need): String? {
     val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val resumed = lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     val wantsRa = Need.RETROARCH in needs
+    val granted by app.retroArch.folder.granted.collectAsStateWithLifecycle()
+    // A grant can be revoked in Android's settings while the app is away.
+    LaunchedEffect(resumed) { if (resumed) app.retroArch.folder.refresh() }
     var raOpened by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(status.hasShell, resumed) {
+    LaunchedEffect(status.hasShell, granted, resumed) {
         if (!wantsRa || !resumed) return@LaunchedEffect
-        // Only a shell can see RetroArch's config; unknown is not a reason to block.
-        raOpened = if (!status.hasShell) null else try {
+        // Only a shell or the folder grant can see RetroArch's config; unknown is not a reason to block.
+        raOpened = if (!status.hasShell && !granted) null else try {
             app.retroArch.probe().firstRunDone
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -379,8 +421,33 @@ fun missing(vararg needs: Need): String? {
     val files = remember(status, resumed) { android.os.Environment.isExternalStorageManager() }
     return when {
         Need.SHELL in needs && !status.hasShell -> stringResource(com.brumeh.retrosetup.R.string.emu_needs_access)
+        Need.RA_CFG in needs && !status.hasShell && !granted -> stringResource(com.brumeh.retrosetup.R.string.emu_needs_access)
         Need.FILES in needs && !files && !status.hasShell -> stringResource(com.brumeh.retrosetup.R.string.emu_needs_access)
         wantsRa && raOpened == false -> stringResource(com.brumeh.retrosetup.R.string.folders_needs_ra)
         else -> null
     }
+}
+
+/**
+ * The gate for an action that needs [needs]: the reason in amber, as [missing] gives it, and when
+ * the action only lacks retroarch.cfg (no shell, no folder grant) the offer to allow RetroArch's
+ * folder instead of starting Shizuku. True while the action must stay disabled.
+ */
+@Composable
+fun gated(vararg needs: Need): Boolean {
+    val reason = missing(*needs) ?: return false
+    androidx.compose.material3.Text(reason, color = com.brumeh.retrosetup.ui.theme.WarnColor)
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.retrosetup.RetroSetupApp
+    val status by app.shell.status.collectAsStateWithLifecycle()
+    val granted by app.retroArch.folder.granted.collectAsStateWithLifecycle()
+    if (Need.RA_CFG in needs && Need.SHELL !in needs && !status.hasShell && !granted) {
+        var wrong by remember { mutableStateOf(false) }
+        val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { tree ->
+            // Cancelled, or the picker would not allow the folder: the Shizuku reason stays.
+            if (tree != null) wrong = !app.retroArch.folder.take(tree)
+        }
+        AppButton(stringResource(com.brumeh.retrosetup.R.string.ra_folder_allow), { pick.launch(com.brumeh.retrosetup.retroarch.RaFolder.initialUri()) })
+        if (wrong) ErrorNote(com.brumeh.retrosetup.Failure(com.brumeh.retrosetup.R.string.ra_folder_wrong, com.brumeh.retrosetup.R.string.ra_folder_wrong_hint))
+    }
+    return true
 }

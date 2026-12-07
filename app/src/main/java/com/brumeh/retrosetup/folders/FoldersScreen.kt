@@ -90,7 +90,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
                     Button(onClick = vm::applyFolders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && blocked == null)) {
                         Text(stringResource(R.string.folders_apply))
                     }
-                    if (ui.foldersApplied) Text(stringResource(R.string.folders_done), color = OkColor)
+                    if (ui.foldersApplied) com.brumeh.retrosetup.ui.ResultLine(stringResource(R.string.folders_done), ui.busy, ui.error)
                     ui.busy?.let { Text(it) }
                     ui.error?.let { com.brumeh.retrosetup.ui.ErrorNote(it) }
                 }

@@ -77,14 +77,14 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             GamePreview("forty", grid = gbc != null && gbc.preset != null)
         }) {
             Text(stringResource(R.string.shaders_gbc_preview, stringResource(gbc?.label ?: R.string.style_off)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val blocked = missing(Need.SHELL, Need.RETROARCH)
-            blocked?.let { Text(it, color = WarnColor) }
-            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS }, gated = blocked != null)
-            Button(onClick = vm::applyShaders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && blocked == null)) {
+            // retroarch.cfg through the shell or RetroArch's folder grant; presets need file access.
+            val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
+            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS }, gated = blocked)
+            Button(onClick = vm::applyShaders, enabled = ui.busy == null && !blocked, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && !blocked)) {
                 Text(if (ui.packsInstalled) stringResource(R.string.shaders_apply) else stringResource(R.string.shaders_download))
             }
             if (!ui.packsInstalled) Text(stringResource(R.string.shaders_size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (ui.shadersApplied && ui.busy == null) Text(stringResource(R.string.shaders_done), color = OkColor)
+            if (ui.shadersApplied) ResultLine(stringResource(R.string.shaders_done), ui.busy, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS })
         } },
     ) {
         item {
@@ -172,7 +172,7 @@ private fun EmuFileRow(f: EmuFile) {
                     EmuFileState.READY -> stringResource(R.string.emufile_ready, f.source.orEmpty())
                     EmuFileState.OPEN_FIRST -> stringResource(R.string.emufile_open_first, f.emulator.label)
                     EmuFileState.NOT_INSTALLED -> stringResource(R.string.emufile_not_installed, f.emulator.label)
-                    EmuFileState.MISSING -> stringResource(R.string.emufile_missing)
+                    EmuFileState.MISSING -> stringResource(if (f.kind == com.brumeh.retrosetup.bios.EmuFileKind.PS3_FIRMWARE) R.string.emufile_ps3_get_here else R.string.emufile_missing)
                     EmuFileState.STEPS -> stringResource(R.string.emufile_fw_steps, f.emulator.label, f.source.orEmpty())
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -245,6 +245,15 @@ fun Busy(busy: String?, progress: Float?, error: com.brumeh.retrosetup.Failure?,
 private val ACCESS_TITLES = setOf(R.string.emu_needs_access, R.string.err_shizuku_stopped)
 
 /**
+ * What an action did ("Done…"), in green: only while nothing runs and the last attempt did not
+ * fail, so a new attempt never shows an old success next to its own failure.
+ */
+@Composable
+fun ResultLine(text: String, busy: String?, error: com.brumeh.retrosetup.Failure?) {
+    if (busy == null && error == null) Text(text, color = OkColor)
+}
+
+/**
  * A failed action, in its place above its button: what failed (error colour, with an icon so it
  * is not told by colour alone) and what to do. It takes no focus, so A on the button retries, and
  * scrolls itself into view.
@@ -283,11 +292,10 @@ fun LooksScreen(vm: ExtrasViewModel) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            val blocked = missing(Need.SHELL, Need.RETROARCH)
-            blocked?.let { Text(it, color = WarnColor) }
-            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS }, gated = blocked != null)
-            AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null && blocked == null, primary = true)
-            if (ui.looksApplied && ui.busy == null) Text(stringResource(R.string.done_short), color = OkColor)
+            val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
+            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS }, gated = blocked)
+            AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null && !blocked, primary = true)
+            if (ui.looksApplied) ResultLine(stringResource(R.string.done_short), ui.busy, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS })
         } },
     ) {
         item {

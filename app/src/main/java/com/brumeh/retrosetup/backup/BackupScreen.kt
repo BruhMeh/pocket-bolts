@@ -57,12 +57,13 @@ fun BackupScreen(vm: BackupViewModel) {
                 androidx.compose.foundation.layout.BoxWithConstraints {
                     com.brumeh.retrosetup.ui.CardGrid(listOf(true, false), if (maxWidth >= 576.dp) 2 else 1) { isSave, m ->
                         if (isSave) {
-                            val saveBlocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL, com.brumeh.retrosetup.ui.Need.RETROARCH)
+                            val saveNeeds = arrayOf(com.brumeh.retrosetup.ui.Need.RA_CFG, com.brumeh.retrosetup.ui.Need.FILES, com.brumeh.retrosetup.ui.Need.RETROARCH)
+                            val saveBlocked = com.brumeh.retrosetup.ui.missing(*saveNeeds) != null
                             Panel(m, actions = {
                                 Button(
                                     onClick = { save.launch("PocketBolts-${Backup.thisDeviceName(context).replace(' ', '-')}-${LocalDate.now()}.zip") },
-                                    enabled = idle && saveBlocked == null,
-                                    modifier = Modifier.focusRing().keepsFocus(idle && saveBlocked == null),
+                                    enabled = idle && !saveBlocked,
+                                    modifier = Modifier.focusRing().keepsFocus(idle && !saveBlocked),
                                 ) { Text(stringResource(R.string.backup_save_file)) }
                             }) {
                                 Text(stringResource(R.string.backup_save), style = MaterialTheme.typography.titleMedium)
@@ -77,8 +78,9 @@ fun BackupScreen(vm: BackupViewModel) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 if (ui.signIns) Text(stringResource(R.string.backup_signins_warning), color = WarnColor)
-                                saveBlocked?.let { Text(it, color = WarnColor) }
-                                if (ui.inSave) Status(ui, gated = saveBlocked != null)
+                                // The reason, and the folder grant where it can stand in for the shell.
+                                com.brumeh.retrosetup.ui.gated(*saveNeeds)
+                                if (ui.inSave) Status(ui, gated = saveBlocked)
                             }
                         } else {
                             val loadBlocked = com.brumeh.retrosetup.ui.missing(com.brumeh.retrosetup.ui.Need.SHELL, com.brumeh.retrosetup.ui.Need.RETROARCH)
