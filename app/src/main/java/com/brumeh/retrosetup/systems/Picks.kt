@@ -1,0 +1,110 @@
+package com.brumeh.retrosetup.systems
+
+import android.content.SharedPreferences
+import com.brumeh.retrosetup.emulators.RETROARCH
+import com.brumeh.retrosetup.emulators.Standalone
+import com.brumeh.retrosetup.retroarch.Catalog
+import com.brumeh.retrosetup.retroarch.Core
+import com.brumeh.retrosetup.retroarch.GameSystem
+import com.brumeh.retrosetup.retroarch.Tier
+
+/** Where the user's picks are kept: the app's "setup" preferences, a map in tests. */
+interface PickStore {
+    fun get(key: String): String?
+    fun set(key: String, value: String?)
+}
+
+fun SharedPreferences.pickStore() = object : PickStore {
+    override fun get(key: String) = getString(key, null)
+    override fun set(key: String, value: String?) = edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+}
+
+/**
+ * What each system is set up with: our curation for the device power in use, and on top only what
+ * the user changed. A value equal to our pick is never stored, so an untouched system follows our
+ * curation when a new version changes it. [chip] is the chip's own power; [installed] tells which
+ * standalone emulators are on the device (one installed by the user counts as their pick).
+ */
+class Picks(val chip: Tier, private val store: PickStore, private val installed: (Standalone) -> Boolean = { false }) {
+    /** The power the user chose, null while it is the chip's. */
+    val chosen: Tier? get() = store.get(POWER)?.let { runCatching { Tier.valueOf(it) }.getOrNull() }?.takeIf { it != chip }
+
+    /** The power whose curation and tuning apply. */
+    val power: Tier get() = chosen ?: chip
+
+    fun choosePower(t: Tier) = store.set(POWER, t.name.takeIf { t != chip })
+
+    /** Systems only standalone emulators run, that one of them runs at the chip's or the chosen power. */
+    fun standaloneOnly(): List<String> = Standalone.systems.filter { s -> Catalog.systems.none { it.id == s } && emulators(s).isNotEmpty() }
+
+    /** Systems only standalones run that no emulator runs at either power. */
+    fun tooHeavy(): List<String> = Standalone.systems.filter { s -> Catalog.systems.none { it.id == s } && emulators(s).isEmpty() }
+
+    /**
+     * The standalones offered for [system], ours first: offered at the higher of the two powers, so
+     * choosing a lower one takes nothing away.
+     */
+    fun emulators(system: String): List<Standalone> {
+        val all = Standalone.forSystem(system, maxOf(chip, power).standalone)
+        val ours = ourEmulator(system)
+        return all.sortedByDescending { it.name == ours }
+    }
+
+    /** Our emulator for [system]: the main standalone at the power in use (else at the chip's), else RetroArch. */
+    fun ourEmulator(system: String): String =
+        (Standalone.forSystem(system, power.standalone).firstOrNull() ?: Standalone.forSystem(system, chip.standalone).firstOrNull())?.name ?: RETROARCH
+
+    /** An installed standalone that is not our pick: the user's own choice, unless they picked something. */
+    private fun kept(system: String): String? {
+        val ours = ourEmulator(system)
+        return emulators(system).firstOrNull(installed)?.name?.takeIf { it != ours }
+    }
+
+    /** The emulator [system] plays in: a [Standalone] name or [RETROARCH]. */
+    fun emulator(system: String): String = store.get(EMULATOR + system) ?: kept(system) ?: ourEmulator(system)
+
+    /** Ours is stored only to hold it over an installed standalone, which would otherwise count as the user's pick. */
+    fun setEmulator(system: String, emulator: String) =
+        store.set(EMULATOR + system, emulator.takeIf { it != ourEmulator(system) || kept(system) != null })
+
+    fun ourCore(system: GameSystem): Core = system.coreFor(power)
+
+    /** The core ES-DE and RetroArch open for [system]; every core of it is installed either way. */
+    fun core(system: GameSystem): Core =
+        store.get(CORE + system.id)?.let { lib -> system.cores(power).firstOrNull { it.lib == lib } } ?: ourCore(system)
+
+    fun setCore(system: GameSystem, lib: String) = store.set(CORE + system.id, lib.takeIf { it != ourCore(system).lib })
+
+    /** Off: no cores, emulator or games folder for it; what is installed stays. */
+    fun enabled(system: String) = store.get(SKIP + system) == null
+
+    fun setEnabled(system: String, on: Boolean) = store.set(SKIP + system, if (on) null else "1")
+
+    fun changed(system: String) = emulator(system) != ourEmulator(system) || listOf(CORE, SKIP).any { store.get(it + system) != null }
+
+    /** Back to our picks for [system]. */
+    fun reset(system: String) {
+        listOf(CORE, SKIP).forEach { store.set(it + system, null) }
+        setEmulator(system, ourEmulator(system))
+    }
+
+    /** Every system on the page: RetroArch's, then those only standalones run. */
+    fun systems(): List<String> = Catalog.systems.map { it.id } + standaloneOnly()
+
+    fun changedCount() = systems().count(::changed)
+
+    /** The cores to install: every core of each system that is set up, the picked one first. */
+    fun cores(): List<Core> = Catalog.systems.filter { enabled(it.id) }
+        .flatMap { s -> listOf(core(s)) + s.cores(power) }.distinctBy { it.lib }
+
+    /** Standalones to install: our or the user's pick of each set-up system that plays in its own app. */
+    fun standalones(): List<Standalone> = systems().filter(::enabled)
+        .mapNotNull { s -> emulator(s).takeIf { it != RETROARCH }?.let { Standalone.valueOf(it) } }.distinct()
+
+    companion object {
+        const val POWER = "power"
+        const val EMULATOR = "preferred_"
+        const val CORE = "core_"
+        const val SKIP = "skip_"
+    }
+}

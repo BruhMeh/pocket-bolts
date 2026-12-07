@@ -274,7 +274,7 @@
     <string name="picks_kept">Kept your emulators: %1$s. Change them in Emulators.</string>
     <string name="picks_kept_item">%1$s (%2$s)</string>
     <string name="tier_low">low</string>
-    <string name="tier_mid">mid</string>
+    <string name="tier_mid">medium</string>
     <string name="tier_high">high</string>
     <string name="tier_max">max</string>
     <string name="nav_emulators">Emulators</string>
@@ -564,4 +564,27 @@
     <string name="ui_tool">Tool</string>
     <string name="setup_done_heading">Done</string>
     <string name="setup_all_set">All set. Play, or come back for BIOS and backups.</string>
+    <string name="trait_most_accurate">Most accurate</string>
+    <string name="trait_lightest">Lightest</string>
+    <string name="trait_accurate">Accurate</string>
+    <string name="trait_fast_standard">Fast, the standard</string>
+    <string name="trait_most_accurate_heavy">Most accurate, heavy</string>
+    <string name="trait_lighter">Lighter</string>
+    <string name="trait_accurate_fast">Accurate and fast</string>
+    <string name="trait_light">Light</string>
+    <string name="trait_accurate_light">Accurate and light</string>
+    <string name="trait_32x">The 32X core</string>
+    <string name="trait_fast_accurate">Fast and accurate</string>
+    <string name="trait_cd_supergrafx">CD and SuperGrafx too</string>
+    <string name="trait_fast_arm">Fast, made for ARM</string>
+    <string name="trait_accurate_upscaling">Accurate, upscaling</string>
+    <string name="trait_accurate_software">Accurate, software</string>
+    <string name="trait_fast_upscaling">Fast, upscaling</string>
+    <string name="trait_standard">The standard</string>
+    <string name="trait_alternative">Alternative</string>
+    <string name="trait_light_mame">Light MAME</string>
+    <string name="trait_current_mame">Current MAME</string>
+    <string name="power_title">Device power</string>
+    <string name="power_using">using %1$s</string>
+    <string name="setup_tier_override">Device power: %1$s · using %2$s</string>
 </resources>

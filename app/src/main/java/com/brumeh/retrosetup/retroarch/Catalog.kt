@@ -12,7 +12,7 @@ enum class Tier {
  * A libretro core as the buildbot names it: `<lib>_libretro_android.so.zip`. [configDir] is the
  * core's library_name, the folder RetroArch reads its per-core presets and options from.
  */
-data class Core(val lib: String, val name: String, val trait: String, val configDir: String = name)
+data class Core(val lib: String, val name: String, @androidx.annotation.StringRes val trait: Int = 0, val configDir: String = name)
 
 /**
  * One system with the core we recommend. [heavy]/[light] are the accuracy or performance
@@ -42,45 +42,45 @@ data class GameSystem(
 }
 
 object Catalog {
-    private val gpgx = Core("genesis_plus_gx", "Genesis Plus GX", "Accurate and light")
-    private val pico = Core("picodrive", "PicoDrive", "Light")
-    private val sameboy = Core("sameboy", "SameBoy", "Most accurate")
-    private val gambatte = Core("gambatte", "Gambatte", "Lighter")
-    private val mgba = Core("mgba", "mGBA", "Accurate and fast")
+    private val gpgx = Core("genesis_plus_gx", "Genesis Plus GX", com.brumeh.retrosetup.R.string.trait_accurate_light)
+    private val pico = Core("picodrive", "PicoDrive", com.brumeh.retrosetup.R.string.trait_light)
+    private val sameboy = Core("sameboy", "SameBoy", com.brumeh.retrosetup.R.string.trait_most_accurate)
+    private val gambatte = Core("gambatte", "Gambatte", com.brumeh.retrosetup.R.string.trait_lighter)
+    private val mgba = Core("mgba", "mGBA", com.brumeh.retrosetup.R.string.trait_accurate_fast)
 
     val systems = listOf(
-        GameSystem("nes", "NES", Core("mesen", "Mesen", "Most accurate"), light = Core("fceumm", "FCEUmm", "Lightest"),
-            others = listOf(Core("nestopia", "Nestopia", "Accurate"))),
-        GameSystem("snes", "Super Nintendo", Core("snes9x", "Snes9x", "Fast, the standard"), heavy = Core("bsnes", "bsnes", "Cycle accurate, needs a strong chip"),
-            others = listOf(Core("snes9x2010", "Snes9x 2010", "Lighter"))),
+        GameSystem("nes", "NES", Core("mesen", "Mesen", com.brumeh.retrosetup.R.string.trait_most_accurate), light = Core("fceumm", "FCEUmm", com.brumeh.retrosetup.R.string.trait_lightest),
+            others = listOf(Core("nestopia", "Nestopia", com.brumeh.retrosetup.R.string.trait_accurate))),
+        GameSystem("snes", "Super Nintendo", Core("snes9x", "Snes9x", com.brumeh.retrosetup.R.string.trait_fast_standard), heavy = Core("bsnes", "bsnes", com.brumeh.retrosetup.R.string.trait_most_accurate_heavy),
+            others = listOf(Core("snes9x2010", "Snes9x 2010", com.brumeh.retrosetup.R.string.trait_lighter))),
         GameSystem("gb", "Game Boy", sameboy, light = gambatte, others = listOf(mgba)),
         GameSystem("gbc", "Game Boy Color", sameboy, light = gambatte, others = listOf(mgba)),
         GameSystem("gba", "Game Boy Advance", mgba,
-            others = listOf(Core("gpsp", "gpSP", "Lightest"), Core("vba_next", "VBA Next", "Light"))),
+            others = listOf(Core("gpsp", "gpSP", com.brumeh.retrosetup.R.string.trait_lightest), Core("vba_next", "VBA Next", com.brumeh.retrosetup.R.string.trait_light))),
         GameSystem("megadrive", "Mega Drive / Genesis", gpgx, others = listOf(pico)),
         GameSystem("mastersystem", "Master System", gpgx, others = listOf(pico)),
         GameSystem("gamegear", "Game Gear", gpgx, others = listOf(pico)),
         GameSystem("segacd", "Sega CD", gpgx, others = listOf(pico)),
-        GameSystem("sega32x", "32X", Core("picodrive", "PicoDrive", "The 32X core")),
-        GameSystem("pcengine", "PC Engine / TurboGrafx-16", Core("mednafen_pce_fast", "Beetle PCE Fast", "Fast and accurate"),
-            others = listOf(Core("mednafen_pce", "Beetle PCE", "Accurate, CD and SuperGrafx"))),
-        GameSystem("psx", "PlayStation", Core("pcsx_rearmed", "PCSX ReARMed", "Fast, made for ARM", "PCSX-ReARMed"), heavy = Core("mednafen_psx_hw", "Beetle PSX HW", "Accurate, upscaling"),
-            others = listOf(Core("mednafen_psx", "Beetle PSX", "Accurate, software"), Core("swanstation", "SwanStation", "Fast, upscaling"))),
-        GameSystem("n64", "Nintendo 64", Core("mupen64plus_next_gles3", "Mupen64Plus-Next", "The standard"),
-            others = listOf(Core("parallel_n64", "ParaLLEl N64", "Alternative"))),
-        GameSystem("nds", "Nintendo DS", Core("melondsds", "melonDS DS", "Accurate"),
-            others = listOf(Core("desmume", "DeSmuME", "Alternative"))),
-        GameSystem("arcade", "Arcade", Core("fbneo", "FinalBurn Neo", "The standard"),
-            others = listOf(Core("mame2003_plus", "MAME 2003-Plus", "Light MAME"), Core("mamearcade", "MAME", "Current MAME"))),
-        GameSystem("dreamcast", "Dreamcast", Core("flycast", "Flycast", "The standard")),
-        GameSystem("psp", "PSP", Core("ppsspp", "PPSSPP", "The standard")),
-        GameSystem("atari2600", "Atari 2600", Core("stella", "Stella", "The standard")),
-        GameSystem("atarilynx", "Atari Lynx", Core("handy", "Handy", "The standard"),
-            others = listOf(Core("mednafen_lynx", "Beetle Lynx", "Alternative"))),
-        GameSystem("ngp", "Neo Geo Pocket", Core("mednafen_ngp", "Beetle NeoPop", "The standard"),
-            others = listOf(Core("race", "RACE", "Light"))),
-        GameSystem("wonderswan", "WonderSwan", Core("mednafen_wswan", "Beetle Cygne", "The standard", "Beetle WonderSwan")),
-        GameSystem("virtualboy", "Virtual Boy", Core("mednafen_vb", "Beetle VB", "The standard")),
+        GameSystem("sega32x", "32X", Core("picodrive", "PicoDrive", com.brumeh.retrosetup.R.string.trait_32x)),
+        GameSystem("pcengine", "PC Engine / TurboGrafx-16", Core("mednafen_pce_fast", "Beetle PCE Fast", com.brumeh.retrosetup.R.string.trait_fast_accurate),
+            others = listOf(Core("mednafen_pce", "Beetle PCE", com.brumeh.retrosetup.R.string.trait_cd_supergrafx))),
+        GameSystem("psx", "PlayStation", Core("pcsx_rearmed", "PCSX ReARMed", com.brumeh.retrosetup.R.string.trait_fast_arm, "PCSX-ReARMed"), heavy = Core("mednafen_psx_hw", "Beetle PSX HW", com.brumeh.retrosetup.R.string.trait_accurate_upscaling),
+            others = listOf(Core("mednafen_psx", "Beetle PSX", com.brumeh.retrosetup.R.string.trait_accurate_software), Core("swanstation", "SwanStation", com.brumeh.retrosetup.R.string.trait_fast_upscaling))),
+        GameSystem("n64", "Nintendo 64", Core("mupen64plus_next_gles3", "Mupen64Plus-Next", com.brumeh.retrosetup.R.string.trait_standard),
+            others = listOf(Core("parallel_n64", "ParaLLEl N64", com.brumeh.retrosetup.R.string.trait_alternative))),
+        GameSystem("nds", "Nintendo DS", Core("melondsds", "melonDS DS", com.brumeh.retrosetup.R.string.trait_accurate),
+            others = listOf(Core("desmume", "DeSmuME", com.brumeh.retrosetup.R.string.trait_alternative))),
+        GameSystem("arcade", "Arcade", Core("fbneo", "FinalBurn Neo", com.brumeh.retrosetup.R.string.trait_standard),
+            others = listOf(Core("mame2003_plus", "MAME 2003-Plus", com.brumeh.retrosetup.R.string.trait_light_mame), Core("mamearcade", "MAME", com.brumeh.retrosetup.R.string.trait_current_mame))),
+        GameSystem("dreamcast", "Dreamcast", Core("flycast", "Flycast", com.brumeh.retrosetup.R.string.trait_standard)),
+        GameSystem("psp", "PSP", Core("ppsspp", "PPSSPP", com.brumeh.retrosetup.R.string.trait_standard)),
+        GameSystem("atari2600", "Atari 2600", Core("stella", "Stella", com.brumeh.retrosetup.R.string.trait_standard)),
+        GameSystem("atarilynx", "Atari Lynx", Core("handy", "Handy", com.brumeh.retrosetup.R.string.trait_standard),
+            others = listOf(Core("mednafen_lynx", "Beetle Lynx", com.brumeh.retrosetup.R.string.trait_alternative))),
+        GameSystem("ngp", "Neo Geo Pocket", Core("mednafen_ngp", "Beetle NeoPop", com.brumeh.retrosetup.R.string.trait_standard),
+            others = listOf(Core("race", "RACE", com.brumeh.retrosetup.R.string.trait_light))),
+        GameSystem("wonderswan", "WonderSwan", Core("mednafen_wswan", "Beetle Cygne", com.brumeh.retrosetup.R.string.trait_standard, "Beetle WonderSwan")),
+        GameSystem("virtualboy", "Virtual Boy", Core("mednafen_vb", "Beetle VB", com.brumeh.retrosetup.R.string.trait_standard)),
     )
 
     fun coreUrl(lib: String) = "https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/${lib}_libretro_android.so.zip"

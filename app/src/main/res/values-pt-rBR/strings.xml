@@ -562,4 +562,27 @@
     <string name="ui_tool">Ferramenta</string>
     <string name="setup_done_heading">Prontos</string>
     <string name="setup_all_set">Tudo pronto. Jogue, ou volte para BIOS e backups.</string>
+    <string name="trait_most_accurate">O mais preciso</string>
+    <string name="trait_lightest">O mais leve</string>
+    <string name="trait_accurate">Preciso</string>
+    <string name="trait_fast_standard">Rápido, o padrão</string>
+    <string name="trait_most_accurate_heavy">O mais preciso, pesado</string>
+    <string name="trait_lighter">Mais leve</string>
+    <string name="trait_accurate_fast">Preciso e rápido</string>
+    <string name="trait_light">Leve</string>
+    <string name="trait_accurate_light">Preciso e leve</string>
+    <string name="trait_32x">O core do 32X</string>
+    <string name="trait_fast_accurate">Rápido e preciso</string>
+    <string name="trait_cd_supergrafx">Também CD e SuperGrafx</string>
+    <string name="trait_fast_arm">Rápido, feito para ARM</string>
+    <string name="trait_accurate_upscaling">Preciso, com upscaling</string>
+    <string name="trait_accurate_software">Preciso, por software</string>
+    <string name="trait_fast_upscaling">Rápido, com upscaling</string>
+    <string name="trait_standard">O padrão</string>
+    <string name="trait_alternative">Alternativa</string>
+    <string name="trait_light_mame">MAME leve</string>
+    <string name="trait_current_mame">MAME atual</string>
+    <string name="power_title">Potência do aparelho</string>
+    <string name="power_using">usando %1$s</string>
+    <string name="setup_tier_override">Potência do aparelho: %1$s · usando %2$s</string>
 </resources>

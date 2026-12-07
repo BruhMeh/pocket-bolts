@@ -1,0 +1,81 @@
+package com.brumeh.retrosetup
+
+import com.brumeh.retrosetup.emulators.RETROARCH
+import com.brumeh.retrosetup.emulators.Standalone
+import com.brumeh.retrosetup.retroarch.Catalog
+import com.brumeh.retrosetup.retroarch.Tier
+import com.brumeh.retrosetup.systems.PickStore
+import com.brumeh.retrosetup.systems.Picks
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PicksTest {
+    private class MapStore : PickStore {
+        val map = mutableMapOf<String, String>()
+        override fun get(key: String) = map[key]
+        override fun set(key: String, value: String?) { if (value == null) map.remove(key) else map[key] = value }
+    }
+
+    private fun sys(id: String) = Catalog.systems.first { it.id == id }
+
+    @Test fun onlyWhatDiffersFromOurPickIsStored() {
+        val store = MapStore()
+        val p = Picks(Tier.HIGH, store)
+        assertEquals("bsnes", p.core(sys("snes")).lib) // high: the heavy core
+        p.setCore(sys("snes"), "snes9x")
+        assertEquals(mapOf("core_snes" to "snes9x"), store.map)
+        assertTrue(p.changed("snes"))
+        p.setCore(sys("snes"), "bsnes")
+        assertEquals(emptyMap<String, String>(), store.map)
+        assertFalse(p.changed("snes"))
+        assertEquals(0, p.changedCount())
+    }
+
+    @Test fun skippedSystemsInstallNothingButSharedCoresStay() {
+        val p = Picks(Tier.MID, MapStore())
+        p.setEnabled("megadrive", false)
+        val libs = p.cores().map { it.lib }
+        assertTrue("genesis_plus_gx" in libs) // still Master System's
+        p.setEnabled("psx", false)
+        assertFalse("pcsx_rearmed" in p.cores().map { it.lib })
+        assertTrue(p.changed("psx"))
+        p.reset("psx")
+        assertFalse(p.changed("psx"))
+    }
+
+    @Test fun anInstalledEmulatorIsTheUsersPickUntilTheyPickOurs() {
+        val store = MapStore()
+        val p = Picks(Tier.HIGH, store) { it == Standalone.DUCKSTATION }
+        assertEquals("ARMSX1", p.ourEmulator("psx"))
+        assertEquals("DUCKSTATION", p.emulator("psx"))
+        assertTrue(p.changed("psx"))
+        p.reset("psx")
+        assertEquals("ARMSX1", p.emulator("psx"))
+        assertFalse(p.changed("psx"))
+        p.setEmulator("psx", RETROARCH)
+        assertEquals(RETROARCH, p.emulator("psx"))
+        assertEquals(listOf(Standalone.ARMSX2), Picks(Tier.HIGH, MapStore()).standalones().filter { it == Standalone.ARMSX2 })
+    }
+
+    @Test fun aChosenPowerChangesOurPicksAndNeverTakesASystemAway() {
+        val store = MapStore()
+        val low = Picks(Tier.LOW, store)
+        assertFalse("switch" in low.systems())
+        assertTrue("switch" in low.tooHeavy() && "wiiu" in low.tooHeavy())
+        low.choosePower(Tier.MAX)
+        assertEquals(Tier.MAX, low.power)
+        assertTrue("switch" in low.systems())
+        assertEquals("EDEN", low.emulator("switch"))
+        assertEquals("bsnes", low.core(sys("snes")).lib)
+        // Back down: the max chip keeps Switch, with the chip's pick where low has none.
+        val max = Picks(Tier.MAX, MapStore()).apply { choosePower(Tier.LOW) }
+        assertTrue("switch" in max.systems())
+        assertEquals("EDEN", max.emulator("switch"))
+        assertEquals("SEEDLESSDS", max.ourEmulator("nds"))
+        // The chip's own power is never stored.
+        low.choosePower(Tier.LOW)
+        assertEquals(null, store.map["power"])
+    }
+}

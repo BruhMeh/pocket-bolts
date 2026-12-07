@@ -71,7 +71,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                 com.brumeh.retrosetup.retroarch.FrontendCores.cores(com.brumeh.retrosetup.retroarch.FrontendCores.esdeChoices(dir), labels).values
             }
         }.getOrDefault(emptyList())
-        return cores + chosen.filter { lib -> cores.none { it.lib == lib } }.distinct().map { Core(it, it, "") }
+        return cores + chosen.filter { lib -> cores.none { it.lib == lib } }.distinct().map { Core(it, it) }
     }
 
     private val _ui = MutableStateFlow(SetupUi())
