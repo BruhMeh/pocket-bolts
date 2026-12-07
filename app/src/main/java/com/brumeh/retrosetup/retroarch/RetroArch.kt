@@ -59,7 +59,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
      * nightly build instead, which no longer accepts cores without root (no CoreSideloadActivity).
      */
     suspend fun installStable(nightly: Boolean = false, onProgress: (Float?) -> Unit) = withContext(Dispatchers.IO) {
-        val version = if (nightly) null else latestStable(Apk.get(STABLE_INDEX)) ?: error("no stable version on the buildbot")
+        val version = if (nightly) null else latestStable(Apk.get(STABLE_INDEX)) ?: throw com.brumeh.retrosetup.DownloadFailed()
         val apk = File(staging, "RetroArch_aarch64.apk")
         Apk.download(version?.let { "https://buildbot.libretro.com/stable/$it/android/RetroArch_aarch64.apk" } ?: NIGHTLY_APK, apk, onProgress)
         onProgress(null)
@@ -79,10 +79,11 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
             Privilege.SHELL,
             "cp ${sq(apk.path)} $TMP/install.apk && pm install -r $TMP/install.apk; rm -f $TMP/install.apk",
             INSTALL_TIMEOUT_MS,
+            timeoutOk = true,
         )
         apk.delete()
-        check(r.output.contains("Success") || installed()) {
-            if (r.timedOut) "the install was not confirmed in time" else r.output.ifBlank { "pm install failed" }.takeLast(300)
+        if (!r.output.contains("Success") && !installed()) {
+            throw com.brumeh.retrosetup.InstallFailed(if (r.timedOut) "the install was not confirmed in time" else r.output.ifBlank { "pm install failed" }.takeLast(300))
         }
     }
 
@@ -107,7 +108,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
                 return
             }
         }
-        error("RetroArch did not create its config")
+        throw com.brumeh.retrosetup.FirstRunTimeout()
     }
 
     /** Downloads [core] from the buildbot and puts it into RetroArch's private cores folder. */
@@ -165,7 +166,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     suspend fun grantOwnStorage() {
         if (android.os.Environment.isExternalStorageManager()) return
         val r = shell.exec(Privilege.SHELL, "appops set --uid ${context.packageName} MANAGE_EXTERNAL_STORAGE allow")
-        check(r.ok && android.os.Environment.isExternalStorageManager()) { "could not get storage access: ${r.output.takeLast(200)}" }
+        if (!r.ok || !android.os.Environment.isExternalStorageManager()) throw com.brumeh.retrosetup.NoFileAccess(r.output.takeLast(200))
     }
 
     /**
@@ -181,7 +182,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** retroarch.cfg as text, through the shell. */
     suspend fun readConfig(): String {
         val r = shell.exec(Privilege.SHELL, "cat ${sq(CFG)}")
-        check(r.ok) { "cannot read retroarch.cfg: ${r.output.takeLast(200)}" }
+        if (!r.ok) throw com.brumeh.retrosetup.RetroArchNotOpened(r.output.takeLast(200))
         return r.output
     }
 

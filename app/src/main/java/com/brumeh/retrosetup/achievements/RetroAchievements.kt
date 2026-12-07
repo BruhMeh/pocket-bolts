@@ -36,8 +36,10 @@ object RaApi {
             setRequestProperty("User-Agent", userAgent)
             setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
         }
-        conn.outputStream.use { it.write(body.toByteArray()) }
-        val text = (if (conn.responseCode < 400) conn.inputStream else conn.errorStream).bufferedReader().use { it.readText() }
+        val text = com.brumeh.retrosetup.download {
+            conn.outputStream.use { it.write(body.toByteArray()) }
+            (if (conn.responseCode < 400) conn.inputStream else conn.errorStream).bufferedReader().use { it.readText() }
+        }
         parse(text).getOrThrow()
     }
 

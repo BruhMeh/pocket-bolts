@@ -47,14 +47,14 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun export(uri: Uri) = run(getApplication<Application>().getString(R.string.busy_saving_settings)) {
         val u = _ui.value
-        val out = withContext(Dispatchers.IO) { resolver.openOutputStream(uri, "wt") } ?: error("cannot write that file")
+        val out = withContext(Dispatchers.IO) { readable { resolver.openOutputStream(uri, "wt") } }
         files.export(out, u.full, u.signIns)
         _ui.update { it.copy(done = getApplication<Application>().getString(R.string.backup_saved_done)) }
     }
 
     fun open(uri: Uri) = run(getApplication<Application>().getString(R.string.busy_reading_file)) {
         withContext(Dispatchers.IO) {
-            val input = resolver.openInputStream(uri) ?: error("cannot read that file")
+            val input = readable { resolver.openInputStream(uri) }
             input.use { i -> incoming.outputStream().use { i.copyTo(it) } }
         }
         val preview = files.open(incoming)
@@ -81,6 +81,11 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun closePreview() = _ui.update { it.copy(preview = null) }
+
+    /** A picked file's stream; a picker URI that is gone (or a removed card) is [com.brumeh.retrosetup.FileUnreadable]. */
+    private fun <T> readable(open: () -> T?): T =
+        try { open() } catch (e: java.io.IOException) { throw com.brumeh.retrosetup.FileUnreadable(e) } catch (e: SecurityException) { throw com.brumeh.retrosetup.FileUnreadable(e) }
+            ?: throw com.brumeh.retrosetup.FileUnreadable()
 
     private fun run(label: String, block: suspend () -> Unit) {
         if (_ui.value.busy != null) return

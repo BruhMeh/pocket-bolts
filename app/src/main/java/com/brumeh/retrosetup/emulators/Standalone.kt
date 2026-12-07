@@ -154,7 +154,7 @@ object Armsx2 {
     /** Sets [values] inside the `config.global` JSON of ARMSX2's shared_prefs XML; the rest stays. */
     fun applyToPrefs(xml: String, values: Map<String, JsonPrimitive>): String {
         val m = Regex("""(<string name="config\.global">)(.*?)(</string>)""", RegexOption.DOT_MATCHES_ALL).find(xml)
-            ?: error("ARMSX2 has no settings yet: open it once and finish its setup")
+            ?: throw com.brumeh.retrosetup.NeverOpened("ARMSX2")
         val json = Json.parseToJsonElement(unescape(m.groupValues[2])).jsonObject
         val merged = JsonObject(json + values)
         return xml.replaceRange(m.range, m.groupValues[1] + escape(merged.toString()) + m.groupValues[3])

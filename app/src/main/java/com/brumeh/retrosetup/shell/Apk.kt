@@ -14,16 +14,16 @@ import java.security.MessageDigest
 
 /** Downloads, checks and installs APKs from GitHub releases (Shizuku). */
 internal object Apk {
-    fun get(url: String): String {
+    fun get(url: String): String = com.brumeh.retrosetup.download {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             setRequestProperty("Accept", "application/vnd.github+json")
             connectTimeout = 15_000
             readTimeout = 15_000
         }
-        return conn.inputStream.bufferedReader().use { it.readText() }
+        conn.inputStream.bufferedReader().use { it.readText() }
     }
 
-    fun download(url: String, target: File, onProgress: (Float?) -> Unit) {
+    fun download(url: String, target: File, onProgress: (Float?) -> Unit) = com.brumeh.retrosetup.download {
         target.parentFile?.mkdirs()
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = true

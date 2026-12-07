@@ -187,7 +187,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * screen, which owns those choices.
      */
     fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
-        check(_ui.value.access.hasShell) { str(R.string.recommended_needs_access) }
+        if (!_ui.value.access.hasShell) throw com.brumeh.retrosetup.Told(str(R.string.recommended_needs_access))
         fun step(label: String, p: Float? = null) = _ui.update { it.copy(busy = label, progress = p) }
         var ra = retroArch.probe()
         if (ra.version == null) {

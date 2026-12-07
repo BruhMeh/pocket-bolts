@@ -72,10 +72,12 @@ class ShellManager(context: Context) {
         return null
     }
 
+    /** Runs [command]; a timeout throws [com.brumeh.retrosetup.ShellTimedOut] unless [timeoutOk] (the caller checks the outcome itself). */
     suspend fun exec(
         privilege: Privilege,
         command: String,
         timeoutMs: Long = PrivilegedShell.DEFAULT_TIMEOUT_MS,
+        timeoutOk: Boolean = false,
     ): ShellResult {
         val shell = shellFor(privilege) ?: throw NoBackendException(privilege)
         val result = shell.exec(command, timeoutMs)
@@ -86,6 +88,7 @@ class ShellManager(context: Context) {
                     "cmd=${command.take(120).replace('\n', ' ')} out=${result.output.take(500)}",
             )
         }
+        if (result.timedOut && !timeoutOk) throw com.brumeh.retrosetup.ShellTimedOut(command.take(60))
         return result
     }
 

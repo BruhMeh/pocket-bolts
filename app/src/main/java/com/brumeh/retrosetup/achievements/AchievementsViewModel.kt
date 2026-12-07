@@ -109,7 +109,7 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
     fun installProxy() = work(R.string.ach_proxy_installing) {
         withContext(Dispatchers.IO) {
             val release = com.brumeh.retrosetup.shell.Github.newest(PROXY_REPO)
-            val asset = release.assets.firstOrNull { it.name.endsWith(".apk", true) } ?: error("no APK in $PROXY_REPO ${release.tag_name}")
+            val asset = release.assets.firstOrNull { it.name.endsWith(".apk", true) } ?: throw com.brumeh.retrosetup.DownloadFailed()
             val apk = bolts.retroArch.stagingFile("raofflineproxy.apk")
             com.brumeh.retrosetup.shell.Apk.download(asset.browser_download_url, apk) {}
             bolts.retroArch.installApk(apk) { has(PROXY) }
@@ -135,7 +135,7 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
         val login = _ui.value.login ?: return@work
         val key = store.webKey ?: return@work
         val roms = getApplication<Application>().getSharedPreferences("setup", 0).getString("roms", null)
-            ?: error(getApplication<Application>().getString(R.string.ach_no_roms))
+            ?: throw com.brumeh.retrosetup.Told(getApplication<Application>().getString(R.string.ach_no_roms))
         bolts.retroArch.grantOwnStorage()
         val api = RaWebApi(key, userAgent, cacheDir)
         val mine = withContext(Dispatchers.IO) {

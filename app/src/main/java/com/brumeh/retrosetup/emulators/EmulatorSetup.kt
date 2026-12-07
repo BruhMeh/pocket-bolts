@@ -30,10 +30,10 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             val url = when (val src = e.source) {
                 is Source.GitHub -> {
                     val release = if (e == Standalone.CEMU && dualScreen()) Github.tagged(src.repo, Cemu.DUAL_SCREEN_RELEASE) else Github.latest(src.repo)
-                    val name = src.pick(release.assets.map { it.name }) ?: error("no APK for this device in ${src.repo} ${release.tag_name}")
+                    val name = src.pick(release.assets.map { it.name }) ?: throw com.brumeh.retrosetup.DownloadFailed()
                     release.assets.first { it.name == name }.browser_download_url
                 }
-                is Source.Feed -> src.pick(Apk.get(src.url)) ?: error("no Android build in ${src.url}")
+                is Source.Feed -> src.pick(Apk.get(src.url)) ?: throw com.brumeh.retrosetup.DownloadFailed()
                 is Source.Store -> error("${e.label} installs from its store page")
             }
             val apk = retroArch.stagingFile("${e.name.lowercase()}.apk")
@@ -94,7 +94,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             }
             Standalone.WATERMELONDS -> rewriteAsRoot(e, "$data/${WatermelonDs.PREFS}") { WatermelonDs.apply(it, WatermelonDs.recommended(tier, dualScreen())) }
             Standalone.CEMU -> {
-                check(shell.exec(Privilege.SHELL, "[ -d ${Cemu.FILES}/controllerProfiles ]").ok) { "open ${e.label} once first" }
+                if (!shell.exec(Privilege.SHELL, "[ -d ${Cemu.FILES}/controllerProfiles ]").ok) throw com.brumeh.retrosetup.NeverOpened(e.label)
                 val profile = ownProfile()
                 val pad = com.brumeh.retrosetup.controls.connectedPads().firstOrNull()
                 val descriptor = pad?.let { android.view.InputDevice.getDevice(it.id)?.descriptor }
@@ -113,12 +113,12 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             }
             Standalone.PPSSPP -> {
                 val config = shell.exec(Privilege.SHELL, Ppsspp.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("ppsspp.ini") }
-                    ?: error("open ${e.label} once and choose its PSP folder first")
+                    ?: throw com.brumeh.retrosetup.NeverOpened(e.label)
                 rewriteShared(e, config) { Ini.merge(it, Ppsspp.recommended(tier)) }
             }
             Standalone.AZAHAR -> {
                 val config = shell.exec(Privilege.SHELL, Azahar.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("config.ini") }
-                    ?: error("open ${e.label} once and finish its setup first")
+                    ?: throw com.brumeh.retrosetup.NeverOpened(e.label)
                 rewriteShared(e, config) { Ini.merge(it, Azahar.recommended(tier, dualScreen())) }
                 // The touch overlay and swap switches are in its private prefs: only with root.
                 if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Azahar.PREFS}", change = Azahar::prefs)
@@ -145,7 +145,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             Standalone.DOLPHIN -> rewriteShared(e, DOLPHIN_RA) { Ini.merge(it, RaConfig.dolphin(login, hardcore)) }
             Standalone.ARMSX2 -> rewriteShared(e, armsx2Ra()) { Ini.merge(it, RaConfig.armsx2(login)) }
             Standalone.PPSSPP -> {
-                val config = ppssppConfig() ?: error("open ${e.label} once and choose its PSP folder first")
+                val config = ppssppConfig() ?: throw com.brumeh.retrosetup.NeverOpened(e.label)
                 rewriteShared(e, config) { Ini.merge(it, RaConfig.ppsspp(login, hardcore)) }
                 // The token file is read whole: no newline after it.
                 val path = ppssppToken(config)
@@ -257,7 +257,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
 
     /** Same as [rewriteAsRoot] for a file uid shell may write (an emulator's Android/data, mode 660). */
     private suspend fun rewriteShared(e: Standalone, path: String, change: (String) -> String) {
-        check(shell.exec(Privilege.SHELL, "[ -d ${sq(path.substringBeforeLast('/'))} ]").ok) { "open ${e.label} once first" }
+        if (!shell.exec(Privilege.SHELL, "[ -d ${sq(path.substringBeforeLast('/'))} ]").ok) throw com.brumeh.retrosetup.NeverOpened(e.label)
         val read = shell.exec(Privilege.SHELL, "cat ${sq(path)}")
         val tmp = retroArch.stagingFile(path.substringAfterLast('/'))
         withContext(Dispatchers.IO) { tmp.writeText(change(if (read.ok) read.output else "")) }
@@ -274,7 +274,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
      */
     private suspend fun rewriteAsRoot(e: Standalone, path: String, create: Boolean = false, change: (String) -> String) {
         val read = shell.exec(Privilege.ROOT, "cat ${sq(path)}")
-        check(create || (read.ok && read.output.isNotBlank())) { "open ${e.label} once and finish its setup first" }
+        if (!create && !(read.ok && read.output.isNotBlank())) throw com.brumeh.retrosetup.NeverOpened(e.label)
         val tmp = retroArch.stagingFile(path.substringAfterLast('/'))
         withContext(Dispatchers.IO) { tmp.writeText(change(if (read.ok) read.output else "")) }
         // restorecon can leave out the app's MLS categories (seen on the Pocket DS): copy the folder's label.
