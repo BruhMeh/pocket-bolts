@@ -84,10 +84,13 @@ fun ShadersScreen(vm: ExtrasViewModel) {
         } },
     ) {
         item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
-                ShaderStyle.entries.forEach { s ->
-                    ChoiceTile(ui.style == s, { vm.setStyle(s) }, Modifier.weight(1f)) {
-                        Text(stringResource(s.label), style = MaterialTheme.typography.titleMedium)
+            val labels = ShaderStyle.entries.map { stringResource(it.label) }
+            androidx.compose.foundation.layout.BoxWithConstraints {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = tilesPerRow(maxWidth, labels, MaterialTheme.typography.titleMedium, 2)) {
+                    ShaderStyle.entries.forEachIndexed { i, s ->
+                        ChoiceTile(ui.style == s, { vm.setStyle(s) }, Modifier.weight(1f)) {
+                            Text(labels[i], style = MaterialTheme.typography.titleMedium)
+                        }
                     }
                 }
             }
@@ -258,24 +261,32 @@ fun LooksScreen(vm: ExtrasViewModel) {
     ) {
         item {
             Text(stringResource(R.string.looks_shape), style = MaterialTheme.typography.titleMedium)
-            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
-                com.brumeh.retrosetup.looks.Aspect.entries.forEach { a ->
-                    ChoiceTile(ui.aspect == a, { vm.setAspect(a) }, Modifier.weight(1f)) {
-                        Text(stringResource(a.label), style = MaterialTheme.typography.titleSmall)
-                        Text(stringResource(a.detail), style = MaterialTheme.typography.bodySmall)
+            val aspects = com.brumeh.retrosetup.looks.Aspect.entries
+            val labels = aspects.map { stringResource(it.label) }
+            androidx.compose.foundation.layout.BoxWithConstraints {
+                FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = tilesPerRow(maxWidth, labels, MaterialTheme.typography.titleSmall, 2)) {
+                    aspects.forEachIndexed { i, a ->
+                        ChoiceTile(ui.aspect == a, { vm.setAspect(a) }, Modifier.weight(1f)) {
+                            Text(labels[i], style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(a.detail), style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
         }
         item {
             Text(stringResource(R.string.looks_gb), style = MaterialTheme.typography.titleMedium)
-            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 3) {
-                com.brumeh.retrosetup.looks.GbPalette.entries.forEach { p ->
-                    ChoiceTile(ui.palette == p, { vm.setPalette(p) }, Modifier.weight(1f)) {
-                        Row(Modifier.padding(vertical = 2.dp)) {
-                            p.preview.forEach { c -> Spacer(Modifier.size(12.dp, 22.dp).background(Color(c))) }
+            val palettes = com.brumeh.retrosetup.looks.GbPalette.entries
+            val labels = palettes.map { stringResource(it.label) }
+            androidx.compose.foundation.layout.BoxWithConstraints {
+                FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = tilesPerRow(maxWidth, labels, MaterialTheme.typography.bodySmall, 3)) {
+                    palettes.forEachIndexed { i, p ->
+                        ChoiceTile(ui.palette == p, { vm.setPalette(p) }, Modifier.weight(1f)) {
+                            Row(Modifier.padding(vertical = 2.dp)) {
+                                p.preview.forEach { c -> Spacer(Modifier.size(12.dp, 22.dp).background(Color(c))) }
+                            }
+                            Text(labels[i], style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
                         }
-                        Text(stringResource(p.label), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }

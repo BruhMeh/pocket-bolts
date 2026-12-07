@@ -57,11 +57,14 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
 
     ScreenFrame(stringResource(R.string.step_folders), stringResource(R.string.folders_intro), stringResource(R.string.hint_bar)) {
         item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
-                for (v in ui.volumes) {
-                    ChoiceTile(folders?.roms == Folders.under(v.path).roms, { vm.chooseVolume(v) }, Modifier.weight(1f)) {
-                        Text(if (v.removable) stringResource(R.string.folders_sd, v.label) else stringResource(R.string.folders_internal), style = MaterialTheme.typography.titleMedium)
-                        Text(v.path, style = MaterialTheme.typography.bodySmall)
+            val labels = ui.volumes.map { v -> if (v.removable) stringResource(R.string.folders_sd, v.label) else stringResource(R.string.folders_internal) }
+            androidx.compose.foundation.layout.BoxWithConstraints {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = com.brumeh.retrosetup.ui.tilesPerRow(maxWidth, labels, MaterialTheme.typography.titleMedium, 2)) {
+                    ui.volumes.forEachIndexed { i, v ->
+                        ChoiceTile(folders?.roms == Folders.under(v.path).roms, { vm.chooseVolume(v) }, Modifier.weight(1f)) {
+                            Text(labels[i], style = MaterialTheme.typography.titleMedium)
+                            Text(v.path, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
