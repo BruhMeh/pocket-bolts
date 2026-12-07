@@ -16,6 +16,18 @@ class UpdatesTest {
         assertEquals(false, Updates.same("1.2.1", "1.2"))
     }
 
+    @Test fun versionsCompareAsVersionsWhateverTheInstallDate() {
+        // WatermelonDS 0.7.0.rc5 installed by hand after 0.8.0 came out: still offered.
+        assertEquals(true, Updates.newer("0.7.0.rc5", Latest("v0.8.0", 1_000), installedAt = 2_000))
+        assertEquals(true, Updates.newer("0.8.0.rc1", Latest("0.8.0", 1_000), installedAt = 2_000))
+        assertEquals(true, Updates.newer("1.9", Latest("1.10", 1_000), installedAt = 2_000))
+        // A newer build than the source's latest is not "behind".
+        assertEquals(false, Updates.newer("0.9.0", Latest("0.8.0", 3_000), installedAt = 2_000))
+        assertEquals(false, Updates.newer("1.20.4.1", Latest("1.20.4", 3_000), installedAt = 2_000))
+        assertEquals(null, Updates.parse("XenDroid-0b11201"))
+        assertEquals(null, Updates.parse("2412"))
+    }
+
     @Test fun newerOnlyWhenReleasedAfterTheInstall() {
         assertEquals(true, Updates.newer("3.0.2", Latest("3.0.3", 2_000), installedAt = 1_000))
         // A tag that never matches the versionName, released before this install: not newer.
