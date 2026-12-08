@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import com.brumeh.pocketbolts.emulators.ArmsxFolders
 import com.brumeh.pocketbolts.emulators.PickTags
+import com.brumeh.pocketbolts.emulators.EmulatorsUi
 import org.junit.Test
 
 class StandaloneTest {
@@ -192,5 +193,19 @@ class StandaloneTest {
         // RetroArch chosen: no card is in use.
         assertEquals(false to true, PickTags.of("ARMSX1", "RETROARCH", "ARMSX1"))
         assertEquals(false to false, PickTags.of("DUCKSTATION", "RETROARCH", "ARMSX1"))
+    }
+
+    @Test fun aNewChoiceClearsTheLastResultLine() {
+        val before = EmulatorsUi(
+            preferred = mapOf("nds" to "WATERMELONDS"),
+            error = Failure(R.string.emu_guided_stopped, arg = "x"),
+            done = "WatermelonDS was already set up.", doneFor = Standalone.WATERMELONDS,
+        )
+        val after = before.cleared()
+        assertEquals(null, after.error)
+        assertEquals(null, after.done)
+        assertEquals(null, after.doneFor)
+        // Only the result lines go: what is installed and picked stays.
+        assertEquals(before.preferred, after.preferred)
     }
 }

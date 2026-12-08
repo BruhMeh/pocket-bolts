@@ -214,14 +214,21 @@ class EdenGuide(private val context: Context, private val screen: Screen, privat
 class WatermelonGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
 
-    suspend fun run(games: String, writeMirror: (suspend () -> Unit)?) {
+    /** False when WatermelonDS opened with its ROM folder already set: nothing to pick. */
+    suspend fun run(games: String, writeMirror: (suspend () -> Unit)?): Boolean {
         launch(context, PKG)
-        val set = screen.wait(20_000) { screen.findId("buttonAction") } ?: throw GuidedSetupStopped("WatermelonDS has its ROM folder already (or did not open)")
-        onStep("games")
-        screen.click(set)
-        picker.pick(games)
-        delay(1_000)
+        val set = screen.wait(20_000) { screen.findId("buttonAction") }
+        if (set == null) {
+            if (PKG !in screen.packages()) throw GuidedSetupStopped("WatermelonDS did not open")
+            trace("WatermelonDS has its ROM folder already")
+        } else {
+            onStep("games")
+            screen.click(set)
+            picker.pick(games)
+            delay(1_000)
+        }
         if (writeMirror != null) restoreMirror(writeMirror)
+        return set != null
     }
 
     private suspend fun restoreMirror(writeMirror: suspend () -> Unit) {
@@ -288,11 +295,13 @@ class HakuxGuide(private val context: Context, private val screen: Screen, priva
  * else up or down folder by folder by the path it shows, then Use this folder. English-only texts.
  */
 class XenDroidGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
-    suspend fun run(games: String) {
+    /** False when XenDroid opened with a game folder already set: nothing to pick. */
+    suspend fun run(games: String): Boolean {
         launch(context, "xendroid.compose")
         val set = screen.wait(20_000) {
             screen.find("No updates available")?.let { screen.click("OK"); null } ?: screen.find("Set game folder")
-        } ?: throw GuidedSetupStopped("XenDroid has a game folder already (or did not open)")
+        } ?: if ("xendroid.compose" in screen.packages()) { trace("XenDroid has a game folder already"); return false }
+            else throw GuidedSetupStopped("XenDroid did not open")
         onStep("games")
         screen.click(set)
         val volume = java.io.File(games).let { f -> generateSequence(f) { it.parentFile }.firstOrNull { it.parent == "/storage" || it.path == INTERNAL } }
@@ -317,7 +326,7 @@ class XenDroidGuide(private val context: Context, private val screen: Screen, pr
                 here == games -> {
                     if (!screen.click("Use this folder")) throw GuidedSetupStopped("no 'Use this folder' in XenDroid")
                     delay(1_500)
-                    return
+                    return true
                 }
                 games.startsWith("$here/") -> {
                     val next = games.removePrefix("$here/").substringBefore('/')

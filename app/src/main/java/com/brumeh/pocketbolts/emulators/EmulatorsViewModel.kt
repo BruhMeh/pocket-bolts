@@ -48,6 +48,9 @@ data class EmulatorsUi(
     val updateSummary: String? = null,
     val ps3: Ps3Fw = Ps3Fw(),
 ) {
+    /** Without the last action's result: a new action or choice starts clean. */
+    fun cleared() = copy(error = null, done = null, doneFor = null)
+
     /** Rows with a newer version: the count on the Updates tile and the rail dot. */
     val newerCount get() = if (checkError != null) 0 else updates.count { it.newer }
 }
@@ -184,6 +187,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setPreferred(system: String, emulator: String) {
         picks().setEmulator(system, emulator)
+        // A new choice: the last guide's or action's result line is about something else now.
+        _ui.update { it.cleared() }
         refresh()
     }
 
@@ -320,6 +325,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                     else -> R.string.emu_guided_step_finish
                 }))
             }
+            // The emulator was already as the guide would leave it: said in green, not as a stop.
+            var already = false
             when (e) {
                 Standalone.AZAHAR -> com.brumeh.pocketbolts.automation.AzaharGuide(app, screen, onStep)
                     .run(AZAHAR_USER, "$roms/n3ds".takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } }) {
@@ -327,16 +334,16 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 Standalone.CEMU -> com.brumeh.pocketbolts.automation.CemuGuide(app, screen, onStep).run(games)
                 // Without root its settings come in through its settings mirror.
-                Standalone.WATERMELONDS -> com.brumeh.pocketbolts.automation.WatermelonGuide(app, screen, onStep)
+                Standalone.WATERMELONDS -> already = !com.brumeh.pocketbolts.automation.WatermelonGuide(app, screen, onStep)
                     .run(games, if (setup.canConfigure(e)) null else ({ setup.writeWatermelonMirror(games, tier) }))
                 Standalone.SEEDLESSDS -> com.brumeh.pocketbolts.automation.SeedlessGuide(app, screen, onStep).run(games)
                 Standalone.HAKUX -> com.brumeh.pocketbolts.automation.HakuxGuide(app, screen, onStep).run(games)
-                Standalone.XENDROID -> com.brumeh.pocketbolts.automation.XenDroidGuide(app, screen, onStep).run(games)
+                Standalone.XENDROID -> already = !com.brumeh.pocketbolts.automation.XenDroidGuide(app, screen, onStep).run(games)
                 Standalone.EDEN -> com.brumeh.pocketbolts.automation.EdenGuide(app, screen, onStep)
                     .run(keys!!, switchFiles[com.brumeh.pocketbolts.bios.EmuFileKind.SWITCH_FIRMWARE], games.takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } })
                 Standalone.DOLPHIN -> com.brumeh.pocketbolts.automation.DolphinGuide(app, screen, onStep)
                     .run(withContext(Dispatchers.IO) { e.systems.map { "$roms/$it" }.filter { java.io.File(it).isDirectory } })
-                else -> com.brumeh.pocketbolts.automation.ArmsxGuide(app, screen, onStep).run(
+                else -> already = !com.brumeh.pocketbolts.automation.ArmsxGuide(app, screen, onStep).run(
                     e.pkg, games,
                     // Saves in a shared folder survive reinstalls (and ARMSX2's settings can be applied without root).
                     data = when (e) { Standalone.ARMSX1 -> Armsx1.DATA; Standalone.ARMSX2 -> Armsx2.DATA; else -> null },
@@ -368,7 +375,11 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 store.load()?.let { login -> runCatching { setup.setAchievements(e, login, store.hardcore) } }
             }
             setUpDone(e)
-            _ui.update { it.copy(done = if (e == Standalone.ARMSX3) str(R.string.emu_guided_done_ps3) else str(R.string.emu_guided_done, e.label), doneFor = e) }
+            _ui.update { it.copy(done = when {
+                already -> str(R.string.emu_guided_already, e.label)
+                e == Standalone.ARMSX3 -> str(R.string.emu_guided_done_ps3)
+                else -> str(R.string.emu_guided_done, e.label)
+            }, doneFor = e) }
         } catch (stop: com.brumeh.pocketbolts.automation.AlreadySetUp) {
             throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_add_games, e.label, if (e == Standalone.AZAHAR) "$roms/n3ds" else games))
         } catch (stop: com.brumeh.pocketbolts.automation.GuidedSetupStopped) {
@@ -390,7 +401,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun run(label: String, block: suspend () -> Unit) {
         if (_ui.value.busy != null) return
-        _ui.update { it.copy(busy = label, progress = null, error = null, done = null, doneFor = null) }
+        _ui.update { it.cleared().copy(busy = label, progress = null) }
         viewModelScope.launch {
             val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Emulators", block)
             _ui.update { it.copy(busy = null, progress = null, error = failure) }

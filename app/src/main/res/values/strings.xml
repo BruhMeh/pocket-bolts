@@ -471,6 +471,7 @@
     <string name="emu_guided_step_controls">Mapping your controller…</string>
     <string name="emu_guided_step_finish">Finishing…</string>
     <string name="emu_guided_done">%1$s is set up.</string>
+    <string name="emu_guided_already">%1$s was already set up.</string>
     <string name="emu_guided_done_ps3">ARMSX3 is set up. Open it once and let it compile the firmware (a few minutes, only the first time).</string>
     <string name="emu_guided_stopped">The guided setup stopped (%1$s). Finish it with the steps below.</string>
     <string name="emu_guided_add_games">%1$s was set up before. For ES-DE, add %2$s as a games folder in %1$s.</string>
