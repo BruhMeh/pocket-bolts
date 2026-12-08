@@ -2,6 +2,7 @@ package com.brumeh.pocketbolts.ui
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -279,7 +280,7 @@ fun ButtonGroup(labels: List<String>, max: Int = 2, gap: androidx.compose.ui.uni
  * outlined. In a group, give each `Modifier.weight(1f)` in a FlowRow of two for equal widths.
  */
 @Composable
-fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true) {
+fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true, danger: Boolean = false) {
     val m = Modifier.focusRing().keepsFocus(enabled).then(modifier).heightIn(min = Dimens.control)
     val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     // A long label on a narrow button wraps to a second line instead of losing its end.
@@ -287,7 +288,58 @@ fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
         Text(text, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
     if (primary) androidx.compose.material3.Button(onClick, m, enabled, contentPadding = pad, content = label)
-    else androidx.compose.material3.OutlinedButton(onClick, m, enabled, contentPadding = pad, content = label)
+    else androidx.compose.material3.OutlinedButton(
+        onClick, m, enabled, contentPadding = pad, content = label,
+        colors = if (danger) androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+        else androidx.compose.material3.ButtonDefaults.outlinedButtonColors(),
+    )
+}
+
+/**
+ * One in-place confirm for a button that loses something with no way back: the button only opens
+ * it ([ask]); the action runs from [ConfirmBlock]'s own button. The card shows the block instead
+ * of its button row while [open]. Kept in `remember`, so leaving the section closes it.
+ */
+class Confirm {
+    var open by mutableStateOf(false)
+        private set
+    /** Focus goes back to the button that asked once the block closes without acting. */
+    internal var refocus = false
+    val origin = androidx.compose.ui.focus.FocusRequester()
+    fun ask() { open = true }
+    fun cancel() { open = false; refocus = true }
+    fun confirm(action: () -> Unit) { open = false; action() }
+}
+
+@Composable
+fun rememberConfirm() = remember { Confirm() }
+
+/** The button that opens [c]'s confirm; it never runs the action itself. */
+@Composable
+fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifier = Modifier) {
+    AppButton(text, c::ask, modifier.focusRequester(c.origin), enabled = enabled)
+    LaunchedEffect(Unit) { if (c.refocus) { c.refocus = false; runCatching { c.origin.requestFocus() } } }
+}
+
+/**
+ * The question (amber), what is lost (at most [detailLines]), then Cancel, focused, and the action
+ * in the error colour; side by side when both fit, else stacked. B cancels.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit, detailLines: Int = 3) {
+    androidx.activity.compose.BackHandler { c.cancel() }
+    val cancel = remember { androidx.compose.ui.focus.FocusRequester() }
+    val cancelText = stringResource(R.string.cancel)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(ask, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = com.brumeh.pocketbolts.ui.theme.WarnColor)
+        Text(detail, style = MaterialTheme.typography.bodyMedium, maxLines = detailLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        ButtonGroup(listOf(cancelText, action)) {
+            AppButton(cancelText, c::cancel, Modifier.weight(1f).focusRequester(cancel))
+            AppButton(action, { c.confirm(onConfirm) }, Modifier.weight(1f), danger = true)
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
 }
 
 /** Every chip: 48 dp, stadium, centred label. One-choice groups give each `weight(1f)` in a Row. */

@@ -84,11 +84,15 @@ fun BackupScreen(vm: BackupViewModel) {
                             }
                         } else {
                             val loadBlocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH)
+                            val undoImport = com.brumeh.pocketbolts.ui.rememberConfirm()
                             Panel(m, actions = {
-                                OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null)) {
-                                    Text(stringResource(R.string.backup_load_file))
+                                if (undoImport.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoImport, stringResource(R.string.confirm_undo_import_ask), stringResource(R.string.confirm_undo_import_detail), stringResource(R.string.confirm_undo), vm::undo)
+                                else {
+                                    OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null)) {
+                                        Text(stringResource(R.string.backup_load_file))
+                                    }
+                                    if (ui.canUndo) com.brumeh.pocketbolts.ui.ConfirmTrigger(undoImport, stringResource(R.string.backup_undo), enabled = idle && loadBlocked == null)
                                 }
-                                if (ui.canUndo) AppButton(stringResource(R.string.backup_undo), vm::undo, enabled = idle && loadBlocked == null)
                             }) {
                                 Text(stringResource(R.string.ui_backup_load), style = MaterialTheme.typography.titleMedium)
                                 Text(stringResource(R.string.ui_backup_load_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

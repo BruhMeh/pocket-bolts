@@ -75,9 +75,11 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     Text(stringResource(R.string.ach_signed_in, login.user, login.score, login.softcore), style = MaterialTheme.typography.titleMedium)
                     // RetroArch's row needs only its cfg (shell or folder grant); a standalone's row shows its own reason.
                     val blocked = com.brumeh.pocketbolts.ui.gated(com.brumeh.pocketbolts.ui.Need.RA_CFG)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val signOut = com.brumeh.pocketbolts.ui.rememberConfirm()
+                    if (signOut.open) com.brumeh.pocketbolts.ui.ConfirmBlock(signOut, stringResource(R.string.confirm_sign_out_ask), stringResource(R.string.confirm_sign_out_detail), stringResource(R.string.ach_sign_out), vm::signOut)
+                    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(stringResource(R.string.ach_apply_again), vm::applyAgain, enabled = ui.busy == null && !blocked)
-                        AppButton(stringResource(R.string.ach_sign_out), vm::signOut, enabled = ui.busy == null)
+                        com.brumeh.pocketbolts.ui.ConfirmTrigger(signOut, stringResource(R.string.ach_sign_out), enabled = ui.busy == null)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {

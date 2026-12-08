@@ -96,12 +96,13 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
         // The first earlier step a step's button waits for (none while something runs).
         fun first(vararg needs: Pair<Boolean, String>): String? = if (!idle) null else needs.firstOrNull { !it.first }?.second
         // Each card with its state: true done, false to do, null a tool (no done state).
+        val restore = rememberConfirm()
         val profileActions: @Composable () -> Unit = {
-            if (!ui.profileApplied) Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
-            if (ra.hasBackup) {
-                OutlinedButton(onClick = vm::restoreConfig, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
-                    Text(stringResource(R.string.profile_restore))
-                }
+            // Setup cards hold two lines of detail.
+            if (restore.open) ConfirmBlock(restore, stringResource(R.string.confirm_restore_ask), stringResource(R.string.confirm_restore_detail), stringResource(R.string.confirm_restore), vm::restoreConfig, detailLines = 2)
+            else {
+                if (!ui.profileApplied) Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
+                if (ra.hasBackup) ConfirmTrigger(restore, stringResource(R.string.profile_restore), enabled = idle)
             }
         }
         val steps: List<Pair<Boolean?, @Composable (Modifier) -> Unit>> = listOf(
