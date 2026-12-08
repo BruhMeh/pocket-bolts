@@ -26,6 +26,18 @@ object ShaderPlan {
     const val SLANG_ZIP = "https://buildbot.libretro.com/assets/frontend/shaders_slang.zip"
     const val RC_REPO = "RetroCrisis/Retro-Crisis-GDV-NTSC"
     const val GB_PRESET = "pocketbolts/gb-lcd-transparency.slangp"
+
+    /**
+     * Removes `retrosetup/` from the shaders folder [root]: this app's own folder under its old
+     * name, superseded by `pocketbolts/`. Only when every file in it carries this app's marker
+     * (old or new), so a folder a user filled is left alone.
+     */
+    fun removeOldOwnFolder(root: java.io.File) {
+        val old = java.io.File(root, "retrosetup")
+        if (!old.isDirectory) return
+        val files = old.walkTopDown().filter { it.isFile }.toList()
+        if (files.all { com.brumeh.pocketbolts.retroarch.Marks.ours(it.readText()) }) old.deleteRecursively()
+    }
     /** Marks files we wrote, so Off removes ours and never the user's. */
     const val MARK = com.brumeh.pocketbolts.retroarch.Marks.MARK
 
