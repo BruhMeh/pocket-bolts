@@ -77,8 +77,10 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             GamePreview("forty", grid = gbc != null && gbc.preset != null)
         }) {
             Text(stringResource(R.string.shaders_gbc_preview, stringResource(gbc?.label ?: R.string.style_off)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // Retro Crisis picked where a GPU-rendered core plays: that core gets the light CRT (ShaderPlan.forCore).
-            if (listOf("psx", "n64", "dreamcast").any { ui.choice[it]?.preset?.contains("retro crisis") == true }) {
+            // Retro Crisis is for strong chips; where it is picked, GPU-rendered cores get crt-easymode (ShaderPlan.forCore).
+            if (vm.tier < com.brumeh.pocketbolts.retroarch.Tier.HIGH) {
+                Text(stringResource(R.string.shaders_rc_strong_only), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (listOf("psx", "n64", "dreamcast").any { ui.choice[it]?.preset?.contains("retro crisis") == true }) {
                 Text(stringResource(R.string.shaders_hw_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // retroarch.cfg through the shell or RetroArch's folder grant; presets need file access.

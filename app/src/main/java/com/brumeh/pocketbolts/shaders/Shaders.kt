@@ -60,7 +60,11 @@ object ShaderPlan {
     }
 
     /** Every filter that makes sense for [system]. */
-    fun options(system: GameSystem, screenHeight: Int): List<ShaderOption> = buildList {
+    /**
+     * Every filter that makes sense for [system] on a [tier] chip. Retro Crisis only on high and max:
+     * on an Adreno 650 (MICRO 2, medium) its presets ran software cores at 1.5-6 fps.
+     */
+    fun options(system: GameSystem, screenHeight: Int, tier: Tier): List<ShaderOption> = buildList {
         add(OFF)
         when (system.id) {
             "nds", "psp" -> return@buildList // 3D and high-res output: grids and CRTs look wrong.
@@ -72,7 +76,7 @@ object ShaderPlan {
             }
             else -> {
                 add(zfast); add(geom)
-                retroCrisis[system.id]?.let { name ->
+                retroCrisis[system.id]?.takeIf { tier >= Tier.HIGH }?.let { name ->
                     add(rc(name, screenHeight, curved = false))
                     add(rc(name, screenHeight, curved = true))
                 }
@@ -88,7 +92,7 @@ object ShaderPlan {
 
     /** The filter a style gives [system]; Best falls back to Light on weak chips. */
     fun pick(style: ShaderStyle, system: GameSystem, tier: Tier, screenHeight: Int): ShaderOption {
-        val opts = options(system, screenHeight)
+        val opts = options(system, screenHeight, tier)
         fun byId(id: String) = opts.firstOrNull { it.id == id }
         val light = byId("lcd3x") ?: byId("zfast-crt") ?: OFF
         return when (style) {
@@ -123,31 +127,14 @@ object ShaderPlan {
             val dir = file.substringBefore('/')
             if (preset == null && corePresets["$dir/$dir.slangp"] != null) dirPresets[file] = NEAREST
         }
-        // Cores forced onto the "gl" driver read only .glslp presets: the same files in GLSL beside them.
-        val glDirs = Catalog.systems.flatMap { it.cores(tier) }.filter { it.lib in com.brumeh.pocketbolts.retroarch.CoreTuning.glCores }.map { it.configDir }.toSet()
-        val glsl = (corePresets + dirPresets).filterKeys { it.substringBefore('/') in glDirs }
-            .entries.associate { (file, preset) -> file.removeSuffix(".slangp") + ".glslp" to glslFor(preset) }
-        return corePresets + dirPresets + glsl
+        // Flycast ran on "gl" with GLSL copies of its presets: ours there are removed (null = remove ours).
+        val glslGone = Catalog.systems.flatMap { sys -> sys.cores(tier).filter { it.lib in FORMER_GL }.flatMap { c ->
+            listOf("${c.configDir}/${c.configDir}.glslp", "${c.configDir}/${sys.id}.glslp") } }.associateWith { null }
+        return corePresets + dirPresets + glslGone
     }
 
-    /**
-     * The GLSL counterpart of a slang preset this plan writes, from libretro's glsl-shaders: the CRTs
-     * GPU-rendered cores get. Anything else has no counterpart here and means no filter on "gl".
-     */
-    fun glslFor(slang: String?): String? = slang?.let { GLSL[it] }
-
-    private val GLSL = mapOf(
-        LIGHT_CRT to "shaders_glsl/crt/zfast-crt.glslp",
-        "shaders_slang/crt/crt-easymode.slangp" to "shaders_glsl/crt/crt-easymode.glslp",
-    )
-
-    /**
-     * The GLSL files those presets need, fetched one by one from libretro/glsl-shaders into
-     * shaders_glsl/ (a whole GLSL pack for two shaders would be most of a download for nothing).
-     * zfast_crt: GPL-2.0-or-later, Greg Hogan (SoltanGris42); crt-easymode: GPL, EasyMode.
-     */
-    const val GLSL_BASE = "https://raw.githubusercontent.com/libretro/glsl-shaders/master/"
-    val GLSL_FILES = listOf("crt/zfast-crt.glslp", "crt/shaders/zfast_crt.glsl", "crt/crt-easymode.glslp", "crt/shaders/crt-easymode.glsl")
+    /** Cores that once ran on the "gl" driver with GLSL presets this app wrote. */
+    private val FORMER_GL = setOf("flycast")
 
     private const val NEAREST = "shaders_slang/nearest.slangp"
 
@@ -159,7 +146,10 @@ object ShaderPlan {
      * one-pass CRT, sized to the screen, instead.
      */
     fun forCore(lib: String, preset: String?, tier: Tier): String? {
-        if (preset == null || lib !in com.brumeh.pocketbolts.retroarch.CoreTuning.hwRendered) return preset
+        if (preset == null) return null
+        // Below high, never Retro Crisis (a choice kept from an older plan included): the one-pass CRT.
+        if (preset.startsWith(RC_DIR) && tier < Tier.HIGH) return LIGHT_CRT
+        if (lib !in com.brumeh.pocketbolts.retroarch.CoreTuning.hwRendered) return preset
         val tooHeavy = preset.startsWith(RC_DIR) || (lib in PSX_HW && preset in NEVER_ON_PSX_HW)
         return if (tooHeavy) hwCrt(tier) else preset
     }
@@ -180,9 +170,9 @@ object ShaderPlan {
     /**
      * Raised when the presets this plan writes change for the same choices: filters written by an
      * older plan are applied again (2: no Retro Crisis on GPU-rendered cores; 3: crt-easymode for them on
-     * strong chips; 4: GLSL presets for cores on the "gl" driver; 5: the Game Boy preset moved to pocketbolts/).
+     * strong chips; 4: GLSL presets for cores on the "gl" driver; 5: the Game Boy preset moved to pocketbolts/; 6: Retro Crisis only on high and max, no GLSL presets).
      */
-    const val PLAN = 5
+    const val PLAN = 6
     const val KEY_PLAN = "shader_plan"
 
     /** The one-pass CRT that stands in for Retro Crisis on GPU-rendered cores of weaker chips. */
