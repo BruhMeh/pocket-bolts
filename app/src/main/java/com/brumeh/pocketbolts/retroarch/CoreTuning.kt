@@ -79,6 +79,15 @@ object CoreTuning {
     val coreKeys: Map<String, Map<String, String>> = emptyMap()
 
     /**
+     * Core options set with the profile (each core's options file, merged): SwanStation's PGXP
+     * geometry correction (less wobbly polygons), which needs its hardware renderer, its default
+     * ("Auto"). Keys from the core's option list.
+     */
+    val coreOptions: Map<String, Map<String, String>> = mapOf(
+        "swanstation" to mapOf("swanstation_GPU_PGXPEnable" to "true"),
+    )
+
+    /**
      * Cores that render on the GPU (by default, with upscaling): heavy multi-pass filters sized from
      * the core's frame are not paired with them (ShaderPlan.forCore).
      */

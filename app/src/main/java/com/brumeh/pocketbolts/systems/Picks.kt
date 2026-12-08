@@ -64,14 +64,43 @@ class Picks(
         return all.sortedByDescending { it.name == ours }
     }
 
-    /** Our emulator for [system]: the main standalone at the power in use (else at the chip's), else RetroArch. */
-    fun ourEmulator(system: String): String =
-        (Standalone.forSystem(system, power.standalone).firstOrNull() ?: Standalone.forSystem(system, chip.standalone).firstOrNull())?.name ?: RETROARCH
+    /**
+     * Our emulator for [system]: the main standalone at the power in use, else RetroArch. A system no
+     * emulator runs at that power (a lower power chosen) keeps the chip's main standalone.
+     */
+    fun ourEmulator(system: String): String {
+        val atPower = Standalone.mainFor(system, power.standalone)
+        val atChip = if (Standalone.forSystem(system, power.standalone).isEmpty()) Standalone.mainFor(system, chip.standalone) else null
+        return (atPower ?: atChip)?.name ?: RETROARCH
+    }
 
-    /** An installed standalone that is not our pick: the user's own choice, unless they picked something. */
+    /**
+     * An installed standalone that is not our pick: the user's own choice, unless they picked
+     * something. Not the one that was our pick when this device was last set up: this app installed
+     * it, so it says nothing about the user (a new version that moves the pick reaches them).
+     */
     private fun kept(system: String): String? {
         val ours = ourEmulator(system)
-        return emulators(system).firstOrNull(installed)?.name?.takeIf { it != ours }
+        return emulators(system).firstOrNull(installed)?.name?.takeIf { it != ours && it != formerOurs(system) }
+    }
+
+    /** Our emulator for [system] in the curation kept at the last setup (see [curation]), if any. */
+    private fun formerOurs(system: String): String? =
+        store.get(CURATION)?.let { runCatching { kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(it) }.getOrNull() }
+            ?.get(system)?.substringBefore('|')
+
+    /**
+     * Before a new curation is kept: where our pick moved off a standalone still installed (this app
+     * installed it as ours), ours is stored, so it holds over that app once [formerOurs] is the new
+     * curation. A system the user set stays as it is.
+     */
+    fun holdOverFormerPicks() {
+        for (s in systems()) {
+            val was = formerOurs(s) ?: continue
+            if (store.get(EMULATOR + s) != null || was == RETROARCH || was == ourEmulator(s)) continue
+            val app = runCatching { Standalone.valueOf(was) }.getOrNull() ?: continue
+            if (installed(app)) store.set(EMULATOR + s, ourEmulator(s))
+        }
     }
 
     /** The emulator [system] plays in: a [Standalone] name or [RETROARCH]. */
@@ -152,6 +181,8 @@ class Picks(
             }
 
         const val POWER = "power"
+        /** Where the setup keeps the curation it last applied (system → "emulator|core|tuning"). */
+        const val CURATION = "curation_applied"
         const val EMULATOR = "preferred_"
         const val CORE = "core_"
         const val SKIP = "skip_"

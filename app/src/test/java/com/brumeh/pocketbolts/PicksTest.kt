@@ -125,4 +125,45 @@ class PicksTest {
     @Test fun ps1BiosIsNeededForOurCores() {
         assertFalse(com.brumeh.pocketbolts.bios.Bios.needs.first { it.system == "psx" }.optional)
     }
+
+    @Test fun ps1PlaysInRetroArchBelowHigh() {
+        for (tier in listOf(Tier.LOW, Tier.MID)) {
+            val p = Picks(tier, MapStore())
+            assertEquals(com.brumeh.pocketbolts.emulators.RETROARCH, p.emulator("psx"))
+            // ARMSX1 and DuckStation stay offered.
+            assertTrue(p.emulators("psx").map { it.name }.containsAll(listOf("ARMSX1", "DUCKSTATION")))
+        }
+        for (tier in listOf(Tier.HIGH, Tier.MAX)) assertEquals("ARMSX1", Picks(tier, MapStore()).emulator("psx"))
+        // A strong chip run at medium power plays PS1 in RetroArch too.
+        assertEquals(com.brumeh.pocketbolts.emulators.RETROARCH, Picks(Tier.HIGH, MapStore().apply { set(Picks.POWER, Tier.MID.name) }).ourEmulator("psx"))
+        // Standalone-only systems keep the chip's pick at a lower power.
+        assertEquals("CEMU", Picks(Tier.HIGH, MapStore().apply { set(Picks.POWER, Tier.LOW.name) }).ourEmulator("wiiu"))
+    }
+
+    @Test fun anArmsx1ThisAppInstalledAsOurOldPickIsNotTheUsersChoice() {
+        val armsx1 = { e: com.brumeh.pocketbolts.emulators.Standalone -> e == com.brumeh.pocketbolts.emulators.Standalone.ARMSX1 }
+        val ra = com.brumeh.pocketbolts.emulators.RETROARCH
+        // Set up by an older version: ARMSX1 was ours and this app installed it.
+        val store = MapStore().apply { set(Picks.CURATION, "{\"psx\":\"ARMSX1|pcsx_rearmed|t\"}") }
+        val p = Picks(Tier.MID, store, installed = armsx1)
+        assertEquals(ra, p.emulator("psx"))
+        assertFalse(p.changed("psx"))
+        // Applying keeps RetroArch over the installed app once the new curation is stored.
+        p.holdOverFormerPicks()
+        store.set(Picks.CURATION, kotlinx.serialization.json.JsonObject(p.curation().mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }).toString())
+        assertEquals(ra, Picks(Tier.MID, store, installed = armsx1).emulator("psx"))
+        // ARMSX1 the user installed themselves (never our pick here) is their choice; so is one they picked.
+        assertEquals("ARMSX1", Picks(Tier.MID, MapStore(), installed = armsx1).emulator("psx"))
+        val picked = MapStore().apply { set(Picks.CURATION, "{\"psx\":\"ARMSX1|pcsx_rearmed|t\"}") }
+        Picks(Tier.MID, picked, installed = armsx1).setEmulator("psx", "ARMSX1")
+        Picks(Tier.MID, picked, installed = armsx1).holdOverFormerPicks()
+        assertEquals("ARMSX1", Picks(Tier.MID, picked, installed = armsx1).emulator("psx"))
+    }
+
+    @Test fun swanStationGetsPgxpAndRestoreTakesItOut() {
+        assertEquals("true", com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions.getValue("swanstation")["swanstation_GPU_PGXPEnable"])
+        val opt = com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge("swanstation_Console_Region = \"Auto\"\n", mapOf("swanstation_GPU_PGXPEnable" to "true"))
+        assertTrue("swanstation_GPU_PGXPEnable = \"true\"" in opt)
+        assertEquals("swanstation_Console_Region = \"Auto\"\n", com.brumeh.pocketbolts.retroarch.RetroArchCfg.without(opt, setOf("swanstation_GPU_PGXPEnable")))
+    }
 }

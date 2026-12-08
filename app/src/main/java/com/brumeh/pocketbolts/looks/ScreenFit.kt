@@ -129,11 +129,8 @@ object ScreenFit {
      * [opt] (a core's options file) without the overscan lines Looks writes for [lib]; null when
      * nothing else is left, so the file can go. The core then uses its own default again.
      */
-    fun withoutCrop(opt: String, lib: String): String? {
-        val keys = crop[lib]?.let { it.first.keys + it.second.keys } ?: return opt
-        val kept = opt.lines().filterNot { it.substringBefore('=').trim() in keys }
-        return kept.joinToString("\n").takeIf { kept.any(String::isNotBlank) }
-    }
+    fun withoutCrop(opt: String, lib: String): String? =
+        com.brumeh.pocketbolts.retroarch.RetroArchCfg.without(opt, crop[lib]?.let { it.first.keys + it.second.keys }.orEmpty())
 
     fun cropOptions(lib: String, on: Boolean): Map<String, String> = crop[lib]?.let { if (on) it.first else it.second }.orEmpty()
 
