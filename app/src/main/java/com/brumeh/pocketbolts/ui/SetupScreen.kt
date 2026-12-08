@@ -256,6 +256,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item {
+                    // A newer Pocket Bolts on GitHub.
+                    UpdateCard(Modifier.padding(bottom = 8.dp))
                     // An update moved our picks for systems the user left alone: never applied silently.
                     val news = androidx.compose.runtime.remember(ui) { vm.curationChanges() }
                     if (news.isNotEmpty()) {
