@@ -317,13 +317,25 @@ fun LooksScreen(vm: ExtrasViewModel) {
                 androidx.compose.foundation.layout.Box(Modifier.padding(top = 6.dp)) {
                     CardGrid(aspects, columns) { a, m ->
                         ChoiceTile(ui.aspect == a, { vm.setAspect(a) }, m) {
-                            // A 4:3 game (SNES) on this panel's outline, as this choice draws it; above the text, which keeps the tile's width.
-                            fit.placement("snes", a, pw, ph, ui.crop)?.let { ShapeSketch(ScreenShape(pw.toFloat() / ph, it), Modifier.padding(bottom = 6.dp).width(48.dp)) }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(a.label), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                                if (a == com.brumeh.pocketbolts.looks.Aspect.FIT) Text(stringResource(R.string.systems_our_pick), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                            // A 4:3 game (SNES) on this panel's outline, as this choice draws it.
+                            val sketch: @Composable (androidx.compose.ui.unit.Dp, Modifier) -> Unit = { w, sm ->
+                                fit.placement("snes", a, pw, ph, ui.crop)?.let { ShapeSketch(ScreenShape(pw.toFloat() / ph, it), w, sm) }
                             }
-                            Text(stringResource(a.detail), style = MaterialTheme.typography.bodySmall)
+                            val text: @Composable () -> Unit = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(a.label), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                    if (a == com.brumeh.pocketbolts.looks.Aspect.FIT) Text(stringResource(R.string.systems_our_pick), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                                }
+                                Text(stringResource(a.detail), style = MaterialTheme.typography.bodySmall)
+                            }
+                            // Three a row: the sketch on top. One a row: on the left, so the tile is as tall as its text.
+                            if (columns == 3) {
+                                sketch(48.dp, Modifier.padding(bottom = 6.dp))
+                                text()
+                            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                sketch(40.dp, Modifier)
+                                androidx.compose.foundation.layout.Column(Modifier.weight(1f)) { text() }
+                            }
                         }
                     }
                 }
