@@ -57,9 +57,11 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             Toggle(stringResource(R.string.organizer_copy), stringResource(R.string.organizer_copy_detail), ui.copy, vm::setCopy)
             val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.FILES)
             blocked?.let { Text(it, color = WarnColor) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val undoRun = com.brumeh.pocketbolts.ui.rememberConfirm()
+            if (undoRun.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoRun, stringResource(R.string.confirm_undo_run_ask), stringResource(R.string.confirm_undo_run_detail), stringResource(R.string.confirm_undo), vm::undo)
+            else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppButton(stringResource(R.string.organizer_scan), { vm.scan(folders) }, enabled = ui.busy == null && blocked == null, primary = true)
-                if (ui.canUndo) AppButton(stringResource(R.string.organizer_undo), vm::undo, enabled = ui.busy == null && blocked == null)
+                if (ui.canUndo) com.brumeh.pocketbolts.ui.ConfirmTrigger(undoRun, stringResource(R.string.organizer_undo), enabled = ui.busy == null && blocked == null)
             }
             Busy(ui.busy, ui.progress, ui.error)
             ui.message?.let { Text(it, color = OkColor) }

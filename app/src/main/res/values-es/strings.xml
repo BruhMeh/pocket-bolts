@@ -682,4 +682,15 @@
     <string name="about_licence_downloaded">RetroArch, sus cores, los shaders y los emuladores se descargan de sus propias fuentes y conservan sus propias licencias.</string>
     <string name="curation_settings_only">Ajustes nuevos para %1$s.</string>
     <string name="shaders_rc_strong_only">Retro Crisis necesita un chip potente: este dispositivo usa el CRT zfast, que mantiene los juegos a toda velocidad.</string>
+    <!-- In-place confirm for actions with no way back. -->
+    <string name="confirm_sign_out_ask">¿Cerrar sesión en todo?</string>
+    <string name="confirm_sign_out_detail">RetroArch y todos los emuladores pierden la sesión y se borra la clave de la Web API. Necesitarás tu contraseña otra vez.</string>
+    <string name="confirm_restore_ask">¿Restaurar la config anterior?</string>
+    <string name="confirm_restore_detail">Se pierden los cambios en RetroArch.</string>
+    <string name="confirm_undo_import_ask">¿Deshacer la importación?</string>
+    <string name="confirm_undo_import_detail">Se borran sus archivos y vuelven los tuyos. Para rehacerlo, impórtalo otra vez.</string>
+    <string name="confirm_undo_run_ask">¿Deshacer la última organización?</string>
+    <string name="confirm_undo_run_detail">Los juegos vuelven a donde estaban; se borran las copias y listas que creó.</string>
+    <string name="confirm_restore">Restaurar</string>
+    <string name="confirm_undo">Deshacer</string>
 </resources>
