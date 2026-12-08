@@ -5,6 +5,9 @@ import com.brumeh.pocketbolts.emulators.Armsx2
 import com.brumeh.pocketbolts.emulators.Standalone
 import com.brumeh.pocketbolts.retroarch.Tier
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import com.brumeh.pocketbolts.emulators.ArmsxFolders
 import org.junit.Test
 
 class StandaloneTest {
@@ -156,5 +159,26 @@ class StandaloneTest {
     @Test fun watermelonMirrorHoldsOnlyOurSettings() {
         val json = com.brumeh.pocketbolts.emulators.WatermelonDs.mirror(mapOf("video_renderer" to "opengl", "video_internal_resolution" to "4"))
         assertEquals("{\"version\":1,\"settings\":{\"video_renderer\":\"opengl\",\"video_internal_resolution\":\"4\"}}", json)
+    }
+
+    @Test fun armsxFoldersMatchTheExactFolder() {
+        val xml = """<map>
+    <string name="romsDirs">[&quot;content://com.android.externalstorage.documents/tree/9848-0049%3AROMs%2Fpsx&quot;,&quot;/storage/emulated/0/Games/ps2&quot;]</string>
+</map>"""
+        assertTrue(ArmsxFolders.listed(xml, "/storage/9848-0049/ROMs/psx"))
+        assertTrue(ArmsxFolders.listed(xml, "/storage/9848-0049/ROMs/psx/"))
+        assertTrue(ArmsxFolders.listed(xml, "/storage/emulated/0/Games/ps2"))
+        // A sibling, a parent or another volume is not the folder ES-DE hands over.
+        assertFalse(ArmsxFolders.listed(xml, "/storage/9848-0049/ROMs/psx2"))
+        assertFalse(ArmsxFolders.listed(xml, "/storage/9848-0049/ROMs"))
+        assertFalse(ArmsxFolders.listed(xml, "/storage/emulated/0/ROMs/psx"))
+        assertFalse(ArmsxFolders.listed("<map />", "/storage/9848-0049/ROMs/psx"))
+        assertTrue(ArmsxFolders.listed(xml.replace("9848-0049%3AROMs%2Fpsx", "primary%3AROMs%2Fpsx"), "/storage/emulated/0/ROMs/psx"))
+    }
+
+    @Test fun treeIdsFollowTheVolume() {
+        assertEquals("primary:ROMs/psx", ArmsxFolders.treeId("/storage/emulated/0/ROMs/psx"))
+        assertEquals("9848-0049:ROMs/psx", ArmsxFolders.treeId("/storage/9848-0049/ROMs/psx"))
+        assertEquals(null, ArmsxFolders.treeId("/data/ROMs"))
     }
 }

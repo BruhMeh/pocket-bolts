@@ -91,7 +91,7 @@ class AzaharGuide(private val context: Context, private val screen: Screen, priv
 
     private suspend fun wizard(user: String, games: String?) {
         launch(context, PKG)
-        screen.wait(20_000) { screen.findId("get_started") ?: screen.findId("button_next") } ?: throw GuidedSetupStopped("Azahar's setup did not show (already set up?)")
+        screen.wait(20_000) { screen.findId("get_started") ?: screen.findId("button_next") } ?: throw AlreadySetUp("Azahar's setup did not show")
         var userDone = false
         var gamesDone = games == null
         var idle = 0
@@ -273,7 +273,7 @@ class HakuxGuide(private val context: Context, private val screen: Screen, priva
 
     suspend fun run(games: String) {
         launch(context, "com.rfandango.haku_x")
-        val choose = screen.wait(20_000) { screen.find("Choose Games Folder") } ?: throw GuidedSetupStopped("hakuX's welcome did not show (already set up?)")
+        val choose = screen.wait(20_000) { screen.find("Choose Games Folder") } ?: throw AlreadySetUp("hakuX's welcome did not show")
         onStep("games")
         screen.click(choose)
         picker.pick(games)

@@ -104,7 +104,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             configurable = Standalone.entries.filter(setup::canConfigure).toSet(),
             hasShell = bolts.shell.status.value.hasShell,
             biosDir = prefs.getString("bios", null),
-            romsDir = prefs.getString("roms", null),
+            // ES-DE hands each emulator a game inside its own games folder: the emulator needs a grant for that one.
+            romsDir = com.brumeh.pocketbolts.retroarch.FrontendCores.esdeRoms(com.brumeh.pocketbolts.folders.Folders.volumes(getApplication()).map { v -> v.path })
+                ?: prefs.getString("roms", null),
             updates = updateRows(versions),
             checkedAt = cache.getLong("checked", 0),
         )
@@ -256,7 +258,12 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val shell = bolts.shell
         val u = _ui.value
         val biosDir = u.biosDir ?: throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders))
-        val games = (u.romsDir ?: throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders))) + "/" + e.systems.first()
+        val roms = u.romsDir ?: throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders))
+        val games = roms + "/" + e.systems.first()
+        // The system picker can only pick a folder that exists.
+        if (e !in OPTIONAL_GAMES) withContext(Dispatchers.IO) { java.io.File(games).mkdirs() }
+        // ARMSX3 gets a plain path from ES-DE (all-files access), ARMSX1/2 a content URI.
+        val addGames = (e == Standalone.ARMSX1 || e == Standalone.ARMSX2) && !setup.armsxHasGames(e, games)
         // ARMSX2's setup scans BIOS/ps2, which the BIOS screen fills.
         if (e == Standalone.ARMSX2 && withContext(Dispatchers.IO) { java.io.File(biosDir, com.brumeh.pocketbolts.bios.Bios.PS2_BIOS_DIR).listFiles().isNullOrEmpty() }) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_ps2_bios))
         // ARMSX3 reads PS3UPDAT.PUP through its own file browser, from wherever it is on the device;
@@ -307,7 +314,6 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                     else -> R.string.emu_guided_step_finish
                 }))
             }
-            val roms = u.romsDir!!
             when (e) {
                 Standalone.AZAHAR -> com.brumeh.pocketbolts.automation.AzaharGuide(app, screen, onStep)
                     .run(AZAHAR_USER, "$roms/n3ds".takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } }) {
@@ -334,6 +340,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                         else -> null
                     },
                     firmware = firmware,
+                    addGames = addGames,
                 )
             }
             // Then everything Bolts can set: its settings, pad and hotkeys. Leave the emulator first:
@@ -356,6 +363,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             }
             setUpDone(e)
             _ui.update { it.copy(done = if (e == Standalone.ARMSX3) str(R.string.emu_guided_done_ps3) else str(R.string.emu_guided_done, e.label), doneFor = e) }
+        } catch (stop: com.brumeh.pocketbolts.automation.AlreadySetUp) {
+            throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_add_games, e.label, if (e == Standalone.AZAHAR) "$roms/n3ds" else games))
         } catch (stop: com.brumeh.pocketbolts.automation.GuidedSetupStopped) {
             throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_stopped, stop.message ?: ""))
         } finally {
@@ -386,6 +395,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         /** The ARMSX apps share one setup frontend. */
         private val ARMSX = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3)
+        /** Guides that skip a missing games folder; the others pick it, so it is created first. */
+        private val OPTIONAL_GAMES = setOf(Standalone.EDEN, Standalone.DOLPHIN, Standalone.AZAHAR)
 
         /** Emulators whose first setup [guidedSetup] can do. */
         val GUIDED = ARMSX + Standalone.DOLPHIN + Standalone.AZAHAR + Standalone.CEMU + Standalone.EDEN +
