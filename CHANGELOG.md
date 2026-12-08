@@ -16,7 +16,7 @@ handhelds (AYANEO and Konkr first), driven entirely with the built-in controller
   "Our picks changed" notice says what moved. The device power (low, medium, high, max) is detected
   from the chip and can be changed, with a warning.
 - **Tuning per core and per device power**: run-ahead, rewind and frame delay set per core,
-  only where the chip keeps full speed. Dreamcast uses OpenGL, where Vulkan was too slow on Adreno.
+  only where the chip keeps full speed.
 - **Controls**: map the controller once by position for every core, with hotkeys; the Xbox-style
   confirm button can be chosen.
 - **Screen filters and looks**: LCD and CRT filters per system (Retro Crisis on strong chips,

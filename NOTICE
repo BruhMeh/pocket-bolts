@@ -64,11 +64,6 @@ libretro slang-shaders pack
   Each shader keeps its own licence (mostly GPL, MIT or public domain).
   https://github.com/libretro/slang-shaders
 
-libretro glsl-shaders: zfast-crt and crt-easymode only
-  zfast_crt.glsl: Copyright (C) 2017 Greg Hogan (SoltanGris42), GPL-2.0-or-later.
-  crt-easymode.glsl: EasyMode, GPL.
-  https://github.com/libretro/glsl-shaders
-
 Retro Crisis GDV-NTSC presets
   Retro Crisis. Presets for crt-guest-advanced (guest(r), GPL-2.0-or-later); the release zip
   states no licence of its own. https://github.com/RetroCrisis/Retro-Crisis-GDV-NTSC

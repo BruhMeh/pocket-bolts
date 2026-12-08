@@ -59,15 +59,9 @@ class CoreTuningTest {
         assertEquals("64", BaseProfile.forTier(Tier.MAX)["audio_latency"])
     }
 
-    @Test fun flycastRunsOnGlEverywhere() {
-        for (tier in Tier.entries) {
-            val (path, text) = file("flycast", tier)
-            assertEquals("Flycast/Flycast.cfg", path)
-            // Plain gl: RetroArch 1.22.2 for Android has no glcore driver; the filter comes as .glslp.
-            assertTrue(text, text.contains("video_driver = " + q("gl")))
-        }
-        // Other cores keep the base profile's driver.
-        assertFalse("video_driver" in file("mesen", Tier.HIGH).value)
+    @Test fun flycastRunsOnTheBaseDriver() {
+        // Its slowdown was the Retro Crisis filter on medium chips, not Vulkan: no driver of its own.
+        for (tier in Tier.entries) assertFalse("video_driver" in file("flycast", tier).value)
     }
 
     @Test fun rewindBufferIsWrittenInBytes() {

@@ -60,23 +60,25 @@ class ShaderPlanTest {
         assertEquals("shaders_slang/crt/crt-geom.slangp", ShaderPlan.forCore("mednafen_psx_hw", "shaders_slang/crt/crt-geom.slangp", Tier.HIGH))
     }
 
-    @Test fun coresOnTheGlDriverGetTheGlslCounterpart() {
-        val choice = Catalog.systems.associate { it.id to ShaderPlan.pick(ShaderStyle.BEST, it, Tier.HIGH, 1440) }
-        val high = ShaderPlan.files(choice, Tier.HIGH)
-        // Flycast runs on "gl": its CRT as GLSL, next to the slang one.
-        assertEquals("shaders_glsl/crt/crt-easymode.glslp", high["Flycast/Flycast.glslp"])
-        assertEquals("shaders_glsl/crt/crt-easymode.glslp", high["Flycast/dreamcast.glslp"])
-        assertEquals("shaders_slang/crt/crt-easymode.slangp", high["Flycast/dreamcast.slangp"])
-        val mid = ShaderPlan.files(Catalog.systems.associate { it.id to ShaderPlan.pick(ShaderStyle.BEST, it, Tier.MID, 1080) }, Tier.MID)
-        assertEquals("shaders_glsl/crt/zfast-crt.glslp", mid["Flycast/dreamcast.glslp"])
-        // Cores on Vulkan get no GLSL presets.
-        assertTrue(high.keys.none { it.endsWith(".glslp") && !it.startsWith("Flycast/") })
-        // A filter with no GLSL counterpart means no filter on gl, never a slang path.
-        assertNull(ShaderPlan.glslFor("shaders_slang/retro crisis/1440p Flat/RC GDV-NTSC - SNES - Clean.slangp"))
-        // Every GLSL preset the mapping names is among the files fetched.
-        for (p in listOf(ShaderPlan.glslFor(ShaderPlan.LIGHT_CRT), ShaderPlan.glslFor("shaders_slang/crt/crt-easymode.slangp"))) {
-            assertTrue(p!!.removePrefix("shaders_glsl/") in ShaderPlan.GLSL_FILES)
+    @Test fun flycastsOldGlslPresetsAreRemoved() {
+        val files = ShaderPlan.files(Catalog.systems.associate { it.id to ShaderPlan.pick(ShaderStyle.BEST, it, Tier.HIGH, 1440) }, Tier.HIGH)
+        // null: our file there is removed; Flycast reads its .slangp on Vulkan again.
+        assertTrue(files.containsKey("Flycast/Flycast.glslp") && files["Flycast/Flycast.glslp"] == null)
+        assertTrue(files.containsKey("Flycast/dreamcast.glslp") && files["Flycast/dreamcast.glslp"] == null)
+        assertEquals("shaders_slang/crt/crt-easymode.slangp", files["Flycast/dreamcast.slangp"])
+        assertTrue(files.keys.none { it.endsWith(".glslp") && !it.startsWith("Flycast/") })
+    }
+
+    @Test fun retroCrisisOnlyOnStrongChips() {
+        val snes = sys("snes")
+        // MICRO 2 (medium, 720p) ran its 720p Retro Crisis presets at 1.5-6 fps: zfast below high.
+        for (tier in listOf(Tier.LOW, Tier.MID)) {
+            assertEquals("shaders_slang/crt/zfast-crt.slangp", ShaderPlan.pick(ShaderStyle.BEST, snes, tier, 720).preset)
+            assertTrue(ShaderPlan.options(snes, 720, tier).none { it.preset?.contains("retro crisis") == true })
         }
+        assertEquals("shaders_slang/retro crisis/1440p Flat/RC GDV-NTSC - SNES - Clean.slangp", ShaderPlan.pick(ShaderStyle.BEST, snes, Tier.HIGH, 1440).preset)
+        // Handheld LCD filters are not Retro Crisis: medium keeps them.
+        assertEquals(ShaderPlan.GB_PRESET, ShaderPlan.pick(ShaderStyle.BEST, sys("gb"), Tier.MID, 720).preset)
     }
 
     @Test fun gpuCoreCrtFollowsTheTier() {
@@ -88,8 +90,8 @@ class ShaderPlanTest {
         for ((tier, crt) in expected) for (lib in listOf("mednafen_psx_hw", "swanstation", "mupen64plus_next_gles3", "flycast")) {
             assertEquals("$lib $tier", crt, ShaderPlan.forCore(lib, rc, tier))
         }
-        // Software cores keep the pick at every tier.
-        for (tier in Tier.entries) assertEquals(rc, ShaderPlan.forCore("pcsx_rearmed", rc, tier))
+        // Software cores keep Retro Crisis on high and max only (a choice from an older plan included).
+        for (tier in Tier.entries) assertEquals(if (tier >= Tier.HIGH) rc else ShaderPlan.LIGHT_CRT, ShaderPlan.forCore("pcsx_rearmed", rc, tier))
         // Never with the PS1 GPU cores (3.7-5.8 GB on the Pocket S); fine on N64.
         for (heavy in ShaderPlan.NEVER_ON_PSX_HW) {
             assertEquals("shaders_slang/crt/crt-easymode.slangp", ShaderPlan.forCore("mednafen_psx_hw", heavy, Tier.HIGH))

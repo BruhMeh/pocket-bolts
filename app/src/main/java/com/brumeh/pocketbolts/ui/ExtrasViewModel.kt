@@ -86,7 +86,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     fun reload() {
         val style = runCatching { ShaderStyle.valueOf(prefs.getString(KEY_STYLE, null)!!) }.getOrDefault(ShaderStyle.BEST)
         val saved = Catalog.systems.associate { s ->
-            s.id to (ShaderPlan.options(s, screenHeight).firstOrNull { it.id == prefs.getString("shader_${s.id}", null) }
+            s.id to (ShaderPlan.options(s, screenHeight, tier).firstOrNull { it.id == prefs.getString("shader_${s.id}", null) }
                 ?: ShaderPlan.pick(style, s, tier, screenHeight))
         }
         _ui.update {
@@ -105,7 +105,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun options(systemId: String) = ShaderPlan.options(Catalog.systems.first { it.id == systemId }, screenHeight)
+    fun options(systemId: String) = ShaderPlan.options(Catalog.systems.first { it.id == systemId }, screenHeight, tier)
 
     fun setStyle(style: ShaderStyle) = _ui.update { u ->
         u.copy(
