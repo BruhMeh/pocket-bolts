@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -67,13 +68,15 @@ fun GamePreview(name: String, palette: GbPalette? = null, grid: Boolean = false,
 data class ScreenShape(val panelAspect: Float, val place: com.brumeh.pocketbolts.looks.ScreenFit.Placement)
 
 /**
- * A small drawing of a screen shape: the panel's outline, and a game at [place] on it.
+ * A small drawing of a screen shape: the panel's outline, [width] wide, and a game at [place] on
+ * it. A fixed size, not aspectRatio: in a row that measures intrinsic heights (CardRow) an
+ * aspect ratio answers for the whole tile's width and makes the tile hundreds of dp tall.
  */
 @Composable
-fun ShapeSketch(shape: ScreenShape, modifier: Modifier = Modifier) {
+fun ShapeSketch(shape: ScreenShape, width: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
     val outline = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
     val game = androidx.compose.material3.MaterialTheme.colorScheme.primary
-    Canvas(modifier.aspectRatio(shape.panelAspect)) {
+    Canvas(modifier.size(width, width / shape.panelAspect)) {
         val w = (size.width * shape.place.width).toFloat()
         val h = (size.height * shape.place.height).toFloat()
         drawRect(game, topLeft = Offset((size.width - w) / 2, (size.height - h) / 2), size = androidx.compose.ui.geometry.Size(w, h))

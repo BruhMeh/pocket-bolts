@@ -70,4 +70,20 @@ class ScreenFitTest {
         assertEquals("disabled", ScreenFit.cropOptions("mednafen_psx_hw", false)["beetle_psx_hw_crop_overscan"])
         assertEquals(emptyMap<String, String>(), ScreenFit.cropOptions("mgba", true))
     }
+
+    /**
+     * With the crop off Fit tests the 240 lines actually drawn: on the DMG ×4 needs 1280 px of
+     * width, so NES goes full height (930 px), a little taller than ×4 with the crop (896 px).
+     * Testing 224 lines would write ×4, which RetroArch drops to ×3 (720 px): smaller, not bigger.
+     */
+    @Test fun nesWithTheCropOffTestsTheDrawnFrame() {
+        val off = ScreenFit.placement("nes", Aspect.FIT, 1240, 1080, crop = false)!!
+        assertEquals(1240.0 / (4.0 / 3) / 1080, off.height, 1e-9)
+        assertEquals(1.0, off.width, 1e-9)
+        val on = ScreenFit.placement("nes", Aspect.FIT, 1240, 1080, crop = true)!!
+        assertEquals(896.0 / 1080, on.height, 1e-9)
+        assertTrue(off.height > on.height)
+        assertFalse(ScreenFit.files(Aspect.FIT, 1240, 1080, crop = false).containsKey("Mesen/nes.cfg"))
+        assertTrue(ScreenFit.files(Aspect.FIT, 1240, 1080, crop = true).containsKey("Mesen/nes.cfg"))
+    }
 }
