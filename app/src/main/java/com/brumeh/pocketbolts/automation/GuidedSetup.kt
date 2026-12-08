@@ -186,7 +186,8 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
  * firmware from the file [firmware], games from [games], the GPU driver it offers. Pages are read by
  * the app's own texts in the device language ([AppTexts.armsx], keys from its I18n.kt); a page that
  * does not look as expected stops the run with [GuidedSetupStopped]. Already set up, it opens the
- * pages again only for [addGames] (the games folder may lack a grant): then just that page acts.
+ * pages again only for [addGames] (the games folder may lack a grant), through ☰ › "Setup / Change
+ * Folders" (or Settings › App, where older builds keep it): then just that page acts.
  */
 class ArmsxGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
@@ -218,8 +219,9 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
             again = !screen.has(tx.t("games.empty.noFolders.title", "No ROMs folders configured"))
             // Set up before (by the user or an earlier run) and the folder is granted: only its settings are left to apply.
             if (again && !addGames) { trace("$pkg already set up"); return }
-            if (!screen.click(tx.t("games.toolbar.setup", "Setup"))) throw GuidedSetupStopped("no 'Setup' button to add $games")
-            screen.wait(10_000) { screen.find(next) ?: screen.find(letsGo) } ?: throw GuidedSetupStopped("the setup did not show")
+            if (again) reopenSetup(tx) else screen.click(tx.t("games.toolbar.setup", "Setup"))
+            // The pages could not be reached: the user adds the folder by hand.
+            screen.wait(10_000) { screen.find(next) ?: screen.find(letsGo) } ?: throw AlreadySetUp("the setup did not show")
         }
         // Pages opened again keep their data folder and driver: only the games folder is added.
         var dataDone = again
@@ -312,6 +314,20 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
             idle = 0
         }
         throw GuidedSetupStopped("setup did not finish")
+    }
+
+    /** With games folders set, the toolbar has no "Setup": the drawer (☰) has it, or Settings › App. */
+    private suspend fun reopenSetup(tx: AppTexts) {
+        val setup = tx.t("games.overflow.setup", "Setup / Change Folders")
+        suspend fun row() = screen.findScrolling(setup) ?: screen.findWhere { setup in it }
+        screen.click(tx.t("games.overflow.openNavigation", "Open navigation"))
+        delay(800)
+        val inDrawer = row()
+        if (inDrawer != null) { screen.click(inDrawer); return }
+        screen.click(tx.t("action.settings", "Settings"))
+        screen.wait(8_000) { screen.find(tx.t("tab.app", "App")) }?.let(screen::click) ?: throw AlreadySetUp("no '$setup' in the menu")
+        delay(800)
+        screen.click(row() ?: throw AlreadySetUp("no '$setup' in Settings"))
     }
 
     /**

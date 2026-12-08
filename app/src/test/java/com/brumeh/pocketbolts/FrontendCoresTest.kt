@@ -9,7 +9,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
@@ -89,14 +88,18 @@ class FrontendCoresTest {
         assertEquals(FrontendCores.EsdeChoice(null, null, null), FrontendCores.esdeChoice("Snes9x 2010", null, null, "bsnes", false, false))
     }
 
-    @Test fun esdeRomDirectoryReadsItsSetting() {
-        val xml = """<?xml version="1.0"?>
+    @Test fun esdeRomDirectoryReadsItsSettingOrItsDefault() {
+        val data = "/storage/6FFF-B826/ES-DE"
+        // ES-DE for Android writes no ROMDirectory: ROMs beside its data folder.
+        val android = """<?xml version="1.0"?>
 <string name="MediaDirectory" value="" />
-<string name="ROMDirectory" value="/storage/9848-0049/ROMs/" />"""
-        assertEquals("/storage/9848-0049/ROMs", FrontendCores.esdeRomDirectory(xml))
-        // Unset or written with a variable: Bolts' own ROMs folder is used instead.
-        assertNull(FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="" />"""))
-        assertNull(FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="%ESPATH%/ROMs" />"""))
-        assertNull(FrontendCores.esdeRomDirectory("<string name=\"Theme\" value=\"x\" />"))
+<string name="ApplicationUpdaterDownloadDirectory" value="" />"""
+        assertEquals("/storage/6FFF-B826/ROMs", FrontendCores.esdeRomDirectory(android, data))
+        assertEquals("/storage/9848-0049/ROMs", FrontendCores.esdeRomDirectory(android, "/storage/9848-0049/ESDE/"))
+        assertEquals("/storage/6FFF-B826/ROMs", FrontendCores.esdeRomDirectory(null, data))
+        // A plain path in the key wins; empty or with a variable, the default.
+        assertEquals("/storage/emulated/0/Games", FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="/storage/emulated/0/Games/" />""", data))
+        assertEquals("/storage/6FFF-B826/ROMs", FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="" />""", data))
+        assertEquals("/storage/6FFF-B826/ROMs", FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="%ESPATH%/ROMs" />""", data))
     }
 }
