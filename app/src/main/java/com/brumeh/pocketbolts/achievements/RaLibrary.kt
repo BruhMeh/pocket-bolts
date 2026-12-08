@@ -131,6 +131,11 @@ object RaMatch {
             .sortedWith(compareByDescending<MyGame> { it.awarded.toFloat() / maxOf(1, it.total) }.thenBy { it.game.Title })
     }
 
+    /** A game's achievements as its page lists them: unlocked first, newest first, then locked in set order. */
+    fun unlockedFirst(list: List<RaAchievement>): Pair<List<RaAchievement>, List<RaAchievement>> =
+        list.filter { it.DateEarned != null }.sortedByDescending { it.DateEarnedHardcore ?: it.DateEarned } to
+            list.filter { it.DateEarned == null }.sortedBy { it.DisplayOrder }
+
     fun sections(games: List<MyGame>): GameSections {
         // The date reads as "yyyy-MM-dd HH:mm:ss": its text order is its time order.
         val recent = compareByDescending<MyGame> { it.lastAwarded.orEmpty() }.thenBy { it.game.Title }

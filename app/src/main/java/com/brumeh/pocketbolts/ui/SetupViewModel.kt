@@ -380,9 +380,22 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         // Before the old retroarch.cfg comes back: the override folder is read from the one Bolts wrote,
         // where its files are (the user's old cfg may name another folder, or none).
         retroArch.removeOverrides(ownOverrides())
+        removeCropOptions()
         retroArch.restoreConfig()
         // The folders and controls lived in that config: their steps are open again.
         prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
+    }
+
+    /** Looks' overscan lines out of each core's options file (the file goes when only they were in it). */
+    private suspend fun removeCropOptions() {
+        val dir = retroArch.configDir()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            for (core in Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
+                val opt = java.io.File(java.io.File(dir, core.configDir), "${core.configDir}.opt").takeIf { it.isFile } ?: continue
+                val rest = com.brumeh.pocketbolts.looks.ScreenFit.withoutCrop(opt.readText(), core.lib)
+                if (rest == null) opt.delete() else opt.writeText(rest)
+            }
+        }
     }
 
     /** Every override file Bolts can write: the per-core tuning and the per-system screen files. */
