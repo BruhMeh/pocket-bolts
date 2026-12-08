@@ -102,4 +102,13 @@ class FrontendCoresTest {
         assertEquals("/storage/6FFF-B826/ROMs", FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="" />""", data))
         assertEquals("/storage/6FFF-B826/ROMs", FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="%ESPATH%/ROMs" />""", data))
     }
+
+    @Test fun biosFolderBesideTheGamesFolder() {
+        val volume = tmp.newFolder("card")
+        val roms = File(volume, "ROMs").apply { mkdirs() }
+        assertEquals(null, FrontendCores.biosBeside(roms.path))
+        val bios = File(volume, "BIOS").apply { mkdirs() }
+        assertEquals(bios.path, FrontendCores.biosBeside(roms.path))
+        assertEquals(bios.path, FrontendCores.biosBeside(roms.path + File.separator))
+    }
 }

@@ -96,6 +96,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val installed = { e: Standalone -> versions[e] != null }
         val saved = { s: String -> prefs.getString("preferred_$s", null) }
         val picks = picks(installed)
+        // ES-DE hands each emulator a game inside its own games folder: the emulator needs a grant for that one.
+        val roms = com.brumeh.pocketbolts.retroarch.FrontendCores.esdeRoms(com.brumeh.pocketbolts.folders.Folders.volumes(getApplication()).map { v -> v.path })
+            ?: prefs.getString("roms", null)
         it.copy(
             versions = versions,
             // The user's choice, else what is installed, else the main pick (RetroArch stays set up either way).
@@ -103,10 +106,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             kept = Standalone.kept(tier, saved, installed).map { k -> k.second }.toSet(),
             configurable = Standalone.entries.filter(setup::canConfigure).toSet(),
             hasShell = bolts.shell.status.value.hasShell,
-            biosDir = prefs.getString("bios", null),
-            // ES-DE hands each emulator a game inside its own games folder: the emulator needs a grant for that one.
-            romsDir = com.brumeh.pocketbolts.retroarch.FrontendCores.esdeRoms(com.brumeh.pocketbolts.folders.Folders.volumes(getApplication()).map { v -> v.path })
-                ?: prefs.getString("roms", null),
+            // Without Bolts' Folders, a BIOS folder beside the games folder (ES-DE's layout) stands in.
+            biosDir = prefs.getString("bios", null) ?: roms?.let(com.brumeh.pocketbolts.retroarch.FrontendCores::biosBeside),
+            romsDir = roms,
             updates = updateRows(versions),
             checkedAt = cache.getLong("checked", 0),
         )
@@ -257,7 +259,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         val shell = bolts.shell
         val u = _ui.value
-        val biosDir = u.biosDir ?: throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders))
+        // Only ARMSX1/2 are handed a BIOS folder; the rest need only the games folder.
+        val biosDir = u.biosDir ?: if (e in NEEDS_BIOS) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders)) else ""
         val roms = u.romsDir ?: throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders))
         val games = roms + "/" + e.systems.first()
         // The system picker can only pick a folder that exists.
@@ -395,6 +398,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         /** The ARMSX apps share one setup frontend. */
         private val ARMSX = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3)
+        /** Guides handed a BIOS folder. */
+        val NEEDS_BIOS = setOf(Standalone.ARMSX1, Standalone.ARMSX2)
         /** Guides that skip a missing games folder; the others pick it, so it is created first. */
         private val OPTIONAL_GAMES = setOf(Standalone.EDEN, Standalone.DOLPHIN, Standalone.AZAHAR)
 
