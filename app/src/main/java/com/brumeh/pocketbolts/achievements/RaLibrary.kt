@@ -99,10 +99,17 @@ class RaLibrary(private val cacheFile: File) {
     }
 }
 
-/** A game on the device that has achievements, with the user's progress in it. */
-data class MyGame(val game: RaGame, val path: String, val awarded: Int, val awardedHardcore: Int) {
+/**
+ * A game on the device that has achievements, with the user's progress in it. [lastAwarded]: the
+ * newest unlock ("2026-12-07 21:14:03", RetroAchievements' MostRecentAwardedDate), null for none.
+ */
+data class MyGame(val game: RaGame, val path: String, val awarded: Int, val awardedHardcore: Int, val lastAwarded: String? = null) {
     val total get() = game.NumAchievements
+    val completed get() = total > 0 && awarded >= total
 }
+
+/** My achievements' sections: games being played and finished (newest unlock first), and the rest by system, A–Z. */
+data class GameSections(val inProgress: List<MyGame>, val completed: List<MyGame>, val notStarted: Map<String, List<MyGame>>)
 
 object RaMatch {
     /**
@@ -111,10 +118,27 @@ object RaMatch {
      */
     fun myGames(hashed: List<HashedGame>, lists: Map<Int, List<RaGame>>, progress: List<RaProgress>): List<MyGame> {
         val byHash = lists.values.flatten().flatMap { g -> g.Hashes.map { it.lowercase() to g } }.toMap()
+        return withProgress(
+            hashed.mapNotNull { h -> h.hash?.let { byHash[it.lowercase()] }?.let { MyGame(it, h.path, 0, 0) } }.distinctBy { it.game.ID },
+            progress,
+        )
+    }
+
+    /** [games] with the progress read now: unlocks happen while playing, so the list is re-read without hashing again. */
+    fun withProgress(games: List<MyGame>, progress: List<RaProgress>): List<MyGame> {
         val done = progress.associateBy { it.GameID }
-        return hashed.mapNotNull { h -> h.hash?.let { byHash[it.lowercase()] }?.let { it to h.path } }
-            .distinctBy { it.first.ID }
-            .map { (g, path) -> MyGame(g, path, done[g.ID]?.NumAwarded ?: 0, done[g.ID]?.NumAwardedHardcore ?: 0) }
+        return games.map { g -> done[g.game.ID].let { p -> g.copy(awarded = p?.NumAwarded ?: 0, awardedHardcore = p?.NumAwardedHardcore ?: 0, lastAwarded = p?.MostRecentAwardedDate) } }
             .sortedWith(compareByDescending<MyGame> { it.awarded.toFloat() / maxOf(1, it.total) }.thenBy { it.game.Title })
+    }
+
+    fun sections(games: List<MyGame>): GameSections {
+        // The date reads as "yyyy-MM-dd HH:mm:ss": its text order is its time order.
+        val recent = compareByDescending<MyGame> { it.lastAwarded.orEmpty() }.thenBy { it.game.Title }
+        return GameSections(
+            inProgress = games.filter { it.awarded > 0 && !it.completed }.sortedWith(recent),
+            completed = games.filter { it.completed }.sortedWith(recent),
+            notStarted = games.filter { it.awarded == 0 }.groupBy { it.game.ConsoleName }.toSortedMap()
+                .mapValues { (_, g) -> g.sortedBy { it.game.Title.lowercase() } },
+        )
     }
 }
