@@ -712,4 +712,17 @@
         <item quantity="one">%1$d game with achievements · %2$d started</item>
         <item quantity="other">%1$d games with achievements · %2$d started</item>
     </plurals>
+    <!-- In-app update -->
+    <string name="update_heading">Updates</string>
+    <string name="update_title">Pocket Bolts %1$s is available</string>
+    <string name="update_desc">You have %1$s. The update installs over this one and keeps your settings.</string>
+    <string name="update_install">Update</string>
+    <string name="update_notes">What’s new</string>
+    <string name="update_downloading">Downloading the update…</string>
+    <string name="update_installing">Installing. Pocket Bolts closes and opens again by itself.</string>
+    <string name="update_failed">Update failed: %1$s</string>
+    <string name="update_rejected">Not installed: the downloaded file is not a newer Pocket Bolts signed like this one.</string>
+    <string name="update_offline">Update failed: no internet connection. Try again when you are online.</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_latest">You have the latest version (%1$s).</string>
 </resources>

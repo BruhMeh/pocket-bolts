@@ -8,6 +8,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
@@ -327,6 +329,7 @@ class MainActivity : ComponentActivity() {
     // Back from Shizuku, Settings or the installer: every step re-reads its state.
     override fun onResume() {
         super.onResume()
+        lifecycleScope.launch { (application as PocketBoltsApp).updater.check() }
         setup.refresh()
         emulators.refresh()
     }

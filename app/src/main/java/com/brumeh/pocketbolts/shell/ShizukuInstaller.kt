@@ -137,7 +137,8 @@ class ShizukuInstaller(
             }
             val app = context.applicationContext as? com.brumeh.pocketbolts.PocketBoltsApp ?: return
             val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-            app.shizukuInstaller.onSessionResult(status, message)
+            if (intent.getStringExtra(Apk.EXTRA_TARGET) == com.brumeh.pocketbolts.update.AppUpdater.TARGET) app.updater.onSessionResult(status, message)
+            else app.shizukuInstaller.onSessionResult(status, message)
         }
     }
 

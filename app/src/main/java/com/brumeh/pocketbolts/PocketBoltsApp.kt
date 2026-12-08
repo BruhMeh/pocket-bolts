@@ -13,11 +13,14 @@ class PocketBoltsApp : Application() {
         private set
     lateinit var retroArch: RetroArch
         private set
+    lateinit var updater: com.brumeh.pocketbolts.update.AppUpdater
+        private set
 
     override fun onCreate() {
         super.onCreate()
         shell = ShellManager(this)
         shizukuInstaller = ShizukuInstaller(this, shell)
         retroArch = RetroArch(this, shell)
+        updater = com.brumeh.pocketbolts.update.AppUpdater(this, shell)
     }
 }

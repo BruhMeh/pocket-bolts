@@ -1,0 +1,94 @@
+package com.brumeh.pocketbolts.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.brumeh.pocketbolts.BuildConfig
+import com.brumeh.pocketbolts.PocketBoltsApp
+import com.brumeh.pocketbolts.R
+import com.brumeh.pocketbolts.ui.theme.Dimens
+import com.brumeh.pocketbolts.ui.theme.WarnColor
+import com.brumeh.pocketbolts.update.UpdateState
+import kotlinx.coroutines.launch
+
+/** A newer Pocket Bolts on GitHub: what it is, Update and What's new; nothing when there is none. */
+@Composable
+fun UpdateCard(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val updater = (context.applicationContext as PocketBoltsApp).updater
+    val state by updater.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val release = when (val s = state) {
+        UpdateState.None -> return
+        is UpdateState.Available -> s.release
+        is UpdateState.Downloading -> s.release
+        is UpdateState.Installing -> s.release
+        is UpdateState.Failed -> s.release
+    }
+    val busy = state is UpdateState.Downloading || state is UpdateState.Installing
+    Card(
+        modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        border = androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(Dimens.group), verticalArrangement = Arrangement.spacedBy(Dimens.tight)) {
+            Text(stringResource(R.string.update_title, release.version), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.update_desc, BuildConfig.VERSION_NAME), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            when (val s = state) {
+                is UpdateState.Downloading -> {
+                    Text(stringResource(R.string.update_downloading))
+                    val p = s.progress
+                    if (p != null) LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+                is UpdateState.Installing -> Text(stringResource(R.string.update_installing))
+                is UpdateState.Failed -> Text(
+                    when {
+                        s.rejected -> stringResource(R.string.update_rejected)
+                        s.offline -> stringResource(R.string.update_offline)
+                        else -> stringResource(R.string.update_failed, s.reason)
+                    },
+                    color = WarnColor,
+                )
+                else -> {}
+            }
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppButton(stringResource(R.string.update_install), { scope.launch { updater.install() } }, enabled = !busy, primary = true)
+                AppButton(stringResource(R.string.update_notes), {
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(release.page)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                })
+            }
+        }
+    }
+}
+
+/** About's updates panel: the update card, or "up to date" after a check, and Check for updates. */
+@Composable
+fun UpdatePanel(modifier: Modifier = Modifier) {
+    val updater = (LocalContext.current.applicationContext as PocketBoltsApp).updater
+    val state by updater.state.collectAsStateWithLifecycle()
+    val checkedAt by updater.checkedAt.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    Panel(modifier) {
+        Text(stringResource(R.string.update_heading), style = MaterialTheme.typography.titleMedium)
+        if (state is UpdateState.None) {
+            if (checkedAt > 0) Text(stringResource(R.string.update_latest, BuildConfig.VERSION_NAME), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            AppButton(stringResource(R.string.update_check), { scope.launch { updater.check(force = true) } })
+        } else UpdateCard()
+    }
+}
