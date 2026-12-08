@@ -94,7 +94,8 @@ class PicksTest {
     @Test fun signedInUsersGetCoresRetroAchievementsSupports() {
         val off = Picks(Tier.MID, MapStore())
         val on = Picks(Tier.MID, MapStore(), achievements = true)
-        assertEquals("pcsx_rearmed", off.core(sys("psx")).lib)
+        // SwanStation is our PS1 core below high, signed in or not.
+        assertEquals("swanstation", off.core(sys("psx")).lib)
         assertEquals("swanstation", on.core(sys("psx")).lib)
         assertEquals("gambatte", on.core(sys("gb")).lib)
         // Strong chips already pick a supported PS1 core.
@@ -102,5 +103,26 @@ class PicksTest {
         // The user's own pick stays, supported or not.
         on.setCore(sys("psx"), "pcsx_rearmed")
         assertEquals("pcsx_rearmed", on.core(sys("psx")).lib)
+    }
+
+    @Test fun ps1MovesToSwanStationBelowHighUnlessTheUserChose() {
+        for (tier in listOf(Tier.LOW, Tier.MID)) assertEquals("swanstation", Picks(tier, MapStore()).core(sys("psx")).lib)
+        for (tier in listOf(Tier.HIGH, Tier.MAX)) assertEquals("mednafen_psx_hw", Picks(tier, MapStore()).core(sys("psx")).lib)
+        // PCSX ReARMed is still installed and choosable.
+        assertTrue("pcsx_rearmed" in sys("psx").cores(Tier.MID).map { it.lib })
+        // Set up on our pick: the next Apply moves it. A core the user picked stays.
+        val ours = Picks(Tier.MID, MapStore())
+        assertFalse(ours.changed("psx"))
+        val chosen = Picks(Tier.MID, MapStore()).apply { setCore(sys("psx"), "pcsx_rearmed") }
+        assertEquals("pcsx_rearmed", chosen.core(sys("psx")).lib)
+        assertTrue(chosen.changed("psx"))
+        // The curation line for PS1 changes, so a setup made with PCSX hears of it (for systems left on our picks).
+        val old = Picks(Tier.MID, MapStore()).curation().getValue("psx").replace("swanstation", "pcsx_rearmed")
+        assertEquals(1, Picks.curationChanges(mapOf("psx" to old), mapOf("psx" to ours.curation().getValue("psx"))) { false }.size)
+    }
+
+    /** Our PS1 cores (SwanStation, Beetle PSX HW) need a real BIOS: the BIOS step asks for it. */
+    @Test fun ps1BiosIsNeededForOurCores() {
+        assertFalse(com.brumeh.pocketbolts.bios.Bios.needs.first { it.system == "psx" }.optional)
     }
 }

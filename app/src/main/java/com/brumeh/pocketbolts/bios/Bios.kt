@@ -35,7 +35,8 @@ object Bios {
 
     /** Our systems and the BIOS their recommended cores read. */
     val needs = listOf(
-        BiosNeed("psx", R.string.bios_psx, listOf("scph5501.bin", "scph5500.bin", "scph5502.bin", "scph1001.bin", "scph7001.bin"), optional = true),
+        // SwanStation and Beetle PSX, our PS1 cores, start no game without it (PCSX ReARMed's HLE BIOS is not ours any more).
+        BiosNeed("psx", R.string.bios_psx, listOf("scph5501.bin", "scph5500.bin", "scph5502.bin", "scph1001.bin", "scph7001.bin")),
         BiosNeed("segacd", R.string.bios_segacd, listOf("bios_CD_U.bin", "bios_CD_E.bin", "bios_CD_J.bin")),
         BiosNeed("pcengine", R.string.bios_pce, listOf("syscard3.pce"), optional = true),
         BiosNeed("dreamcast", R.string.bios_dreamcast, listOf("dc/dc_boot.bin"), optional = true),

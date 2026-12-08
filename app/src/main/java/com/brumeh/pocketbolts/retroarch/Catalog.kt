@@ -64,8 +64,9 @@ object Catalog {
         GameSystem("sega32x", "32X", Core("picodrive", "PicoDrive", com.brumeh.pocketbolts.R.string.trait_32x)),
         GameSystem("pcengine", "PC Engine / TurboGrafx-16", Core("mednafen_pce_fast", "Beetle PCE Fast", com.brumeh.pocketbolts.R.string.trait_fast_accurate),
             others = listOf(Core("mednafen_pce", "Beetle PCE", com.brumeh.pocketbolts.R.string.trait_cd_supergrafx))),
-        GameSystem("psx", "PlayStation", Core("pcsx_rearmed", "PCSX ReARMed", com.brumeh.pocketbolts.R.string.trait_fast_arm, "PCSX-ReARMed"), heavy = Core("mednafen_psx_hw", "Beetle PSX HW", com.brumeh.pocketbolts.R.string.trait_accurate_upscaling),
-            others = listOf(Core("mednafen_psx", "Beetle PSX", com.brumeh.pocketbolts.R.string.trait_accurate_software), Core("swanstation", "SwanStation", com.brumeh.pocketbolts.R.string.trait_fast_upscaling))),
+        // SwanStation below high: RetroAchievements supports it, and it boots games PCSX ReARMed hangs on.
+        GameSystem("psx", "PlayStation", Core("swanstation", "SwanStation", com.brumeh.pocketbolts.R.string.trait_fast_upscaling), heavy = Core("mednafen_psx_hw", "Beetle PSX HW", com.brumeh.pocketbolts.R.string.trait_accurate_upscaling),
+            others = listOf(Core("mednafen_psx", "Beetle PSX", com.brumeh.pocketbolts.R.string.trait_accurate_software), Core("pcsx_rearmed", "PCSX ReARMed", com.brumeh.pocketbolts.R.string.trait_fast_arm, "PCSX-ReARMed"))),
         GameSystem("n64", "Nintendo 64", Core("mupen64plus_next_gles3", "Mupen64Plus-Next", com.brumeh.pocketbolts.R.string.trait_standard),
             others = listOf(Core("parallel_n64", "ParaLLEl N64", com.brumeh.pocketbolts.R.string.trait_alternative))),
         GameSystem("nds", "Nintendo DS", Core("melondsds", "melonDS DS", com.brumeh.pocketbolts.R.string.trait_accurate),
