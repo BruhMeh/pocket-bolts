@@ -188,11 +188,12 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
  * does not look as expected stops the run with [GuidedSetupStopped]. Already set up, it opens the
  * pages again only for [addGames] (the games folder may lack a grant), through ☰ › "Setup / Change
  * Folders" (or Settings › App, where older builds keep it): then just that page acts.
+ * Returns false when it found the emulator already set up and changed nothing.
  */
 class ArmsxGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
 
-    suspend fun run(pkg: String, games: String, data: String? = null, bios: String? = null, firmware: String? = null, addGames: Boolean = false) {
+    suspend fun run(pkg: String, games: String, data: String? = null, bios: String? = null, firmware: String? = null, addGames: Boolean = false): Boolean {
         val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: throw GuidedSetupStopped("$pkg is not installed")
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         val tx = AppTexts.armsx(context, pkg)
@@ -218,7 +219,7 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
             // Set up before but with no games folder: its "Setup" button opens the same pages again.
             again = !screen.has(tx.t("games.empty.noFolders.title", "No ROMs folders configured"))
             // Set up before (by the user or an earlier run) and the folder is granted: only its settings are left to apply.
-            if (again && !addGames) { trace("$pkg already set up"); return }
+            if (again && !addGames) { trace("$pkg already set up"); return false }
             if (again) reopenSetup(tx) else screen.click(tx.t("games.toolbar.setup", "Setup"))
             // The pages could not be reached: the user adds the folder by hand.
             screen.wait(10_000) { screen.find(next) ?: screen.find(letsGo) } ?: throw AlreadySetUp("the setup did not show")
@@ -244,7 +245,7 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
                     onStep("finish")
                     screen.click(letsGo)
                     screen.wait(20_000) { if (screen.has(letsGo) || screen.has(next)) null else Unit }
-                    return
+                    return true
                 }
                 screen.has(appData) && !dataDone -> {
                     if (data != null) {
@@ -309,7 +310,7 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
                     screen.click(next)
                 }
                 screen.has(next) -> screen.click(next)
-                else -> if (++idle >= 6) return else return@repeat
+                else -> if (++idle >= 6) return true else return@repeat
             }
             idle = 0
         }
