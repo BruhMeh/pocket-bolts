@@ -149,7 +149,9 @@ private fun GameList(vm: AchievementsViewModel, ui: AchievementsUi, wide: Boolea
     var focused by remember { mutableStateOf(-1) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun focusLine(i: Int) = scope.launch {
-        state.scrollToItem(top + i)
+        // The heading right above comes into view with the line; the first one, with the notes over the list.
+        val anchor = scrollAnchor(lines.map { it is Line.Heading }, i)
+        state.scrollToItem(if (anchor == 0) 0 else top + anchor)
         withFrameNanos { }
         runCatching { tiles[lines[i].key]?.requestFocus() }
     }
@@ -199,6 +201,9 @@ private fun GameList(vm: AchievementsViewModel, ui: AchievementsUi, wide: Boolea
     }
 }
 
+/** The line to scroll to so line [i] shows with its heading: the heading right above it, else the line itself. */
+internal fun scrollAnchor(isHeading: List<Boolean>, i: Int): Int = if (i > 0 && isHeading[i - 1]) i - 1 else i
+
 @Composable
 private fun Heading(h: Line.Heading) {
     Row(Modifier.padding(top = if (h.small) 2.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -241,8 +246,7 @@ private fun GamePane(vm: AchievementsViewModel, ui: AchievementsUi, showTitle: B
     // The progress just read, if it came after the game was opened.
     val g = ui.myGames?.firstOrNull { it.game.ID == open.game.ID } ?: open
     val list = ui.achievements
-    val locked = list.orEmpty().filter { it.DateEarned == null }.sortedBy { it.DisplayOrder }
-    val unlocked = list.orEmpty().filter { it.DateEarned != null }.sortedByDescending { it.DateEarnedHardcore ?: it.DateEarned }
+    val (unlocked, locked) = RaMatch.unlockedFirst(list.orEmpty())
     val state: LazyListState = rememberLazyListState()
     LaunchedEffect(open.game.ID) { state.scrollToItem(0) }
     // Its own page: focus on the first locked achievement (or Try again) once there is one.
@@ -281,14 +285,15 @@ private fun GamePane(vm: AchievementsViewModel, ui: AchievementsUi, showTitle: B
             }
             list.isEmpty() -> item("empty") { Text(stringResource(R.string.ach_set_empty)) }
             else -> {
-                val first = (locked + unlocked).first().ID
-                if (locked.isNotEmpty()) {
-                    item("h_locked") { Text(stringResource(R.string.ach_locked), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp)) }
-                    locked.forEach { a -> item("a" + a.ID) { AchievementRow(a, if (a.ID == first) Modifier.focusRequester(enter) else Modifier) } }
-                }
+                // Focus enters on the first row, at the top of the list.
+                val first = (unlocked + locked).first().ID
                 if (unlocked.isNotEmpty()) {
                     item("h_unlocked") { Text(stringResource(R.string.ach_unlocked), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp)) }
                     unlocked.forEach { a -> item("a" + a.ID) { AchievementRow(a, if (a.ID == first) Modifier.focusRequester(enter) else Modifier) } }
+                }
+                if (locked.isNotEmpty()) {
+                    item("h_locked") { Text(stringResource(R.string.ach_locked), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp)) }
+                    locked.forEach { a -> item("a" + a.ID) { AchievementRow(a, if (a.ID == first) Modifier.focusRequester(enter) else Modifier) } }
                 }
             }
         }
