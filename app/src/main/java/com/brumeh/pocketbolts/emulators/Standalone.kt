@@ -132,6 +132,14 @@ object Armsx1 {
      */
     val BOOT_ANALOG = mapOf("analog_mode_default" to "true")
 
+    /**
+     * ARMSX1's shader chain on, with [preset] (an absolute path to a RetroArch slang preset): keys of
+     * the `config.global` JSON in shared_prefs/ARMSX2.xml (ShaderChainSection), the file both the
+     * root and the backup/restore routes write. The chain needs Vulkan, which high and max chips have.
+     */
+    fun shaderChain(prefs: String, preset: String): String =
+        Armsx2.applyToPrefs(prefs, mapOf("shaderChainEnabled" to JsonPrimitive(true), "shaderChainPreset" to JsonPrimitive(preset)))
+
     /** Sets [values] on the lines that already hold those keys; the file keeps its own layout. */
     fun apply(toml: String, values: Map<String, String>): String =
         toml.lines().joinToString("\n") { line ->
