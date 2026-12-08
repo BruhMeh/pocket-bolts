@@ -377,11 +377,18 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private fun str(id: Int, vararg args: Any): String = getApplication<PocketBoltsApp>().getString(id, *args)
 
     fun restoreConfig() = run(str(R.string.busy_restoring)) {
+        // Before the old retroarch.cfg comes back: the override folder is read from the one Bolts wrote,
+        // where its files are (the user's old cfg may name another folder, or none).
+        retroArch.removeOverrides(ownOverrides())
         retroArch.restoreConfig()
-        retroArch.removeOverrides(com.brumeh.pocketbolts.retroarch.CoreTuning.files(Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }, tier).keys + com.brumeh.pocketbolts.looks.ScreenFit.allPaths())
         // The folders and controls lived in that config: their steps are open again.
         prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
     }
+
+    /** Every override file Bolts can write: the per-core tuning and the per-system screen files. */
+    private fun ownOverrides(): Set<String> =
+        com.brumeh.pocketbolts.retroarch.CoreTuning.files(Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }, tier).keys +
+            com.brumeh.pocketbolts.looks.ScreenFit.allPaths()
 
     fun installShizuku() = viewModelScope.launch { (getApplication<PocketBoltsApp>()).shizukuInstaller.installLatest() }
 

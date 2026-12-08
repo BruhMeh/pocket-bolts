@@ -159,3 +159,12 @@ fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 
  * The app provides it around each section; the default does nothing.
  */
 val LocalRefocusPage = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
+
+/**
+ * Where focus enters the page when the app gives it back (the first pad press after a tap, a
+ * control gone): a control that must be focused first, such as an open confirm's Cancel; null for
+ * the page's first control.
+ */
+val LocalPageEntry = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<androidx.compose.ui.focus.FocusRequester?>> {
+    androidx.compose.runtime.mutableStateOf(null)
+}

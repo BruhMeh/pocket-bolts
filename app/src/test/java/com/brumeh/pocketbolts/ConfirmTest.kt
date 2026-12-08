@@ -1,6 +1,7 @@
 package com.brumeh.pocketbolts
 
 import com.brumeh.pocketbolts.ui.Confirm
+import com.brumeh.pocketbolts.ui.confirmSideBySide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,5 +35,33 @@ class ConfirmTest {
             assertTrue("$action not found in $file", uses.isNotEmpty())
             for (line in uses) assertTrue("$file: $action outside a ConfirmBlock: ${line.trim()}", "ConfirmBlock(" in line)
         }
+    }
+
+    /**
+     * Setup's cards measure intrinsic heights: a confirm block with subcomposition inside crashed
+     * the app the moment "Restore my config" opened it.
+     */
+    @Test fun confirmBlockHasNoSubcomposition() {
+        val src = File("src/main/java/com/brumeh/pocketbolts/ui/Components.kt").readText()
+        val body = src.substringAfter("fun ConfirmBlock(").substringBefore("fun confirmSideBySide(")
+        for (bad in listOf("BoxWithConstraints", "ButtonGroup(", "LazyColumn", "LazyRow", "SubcomposeLayout")) {
+            assertFalse("ConfirmBlock uses $bad", bad in body)
+        }
+    }
+
+    @Test fun buttonsStackWhenALabelDoesNotFit() {
+        assertTrue(confirmSideBySide(width = 339, need = 120, gap = 8))
+        // A Setup card at 176 dp: 84 dp a half, "Restaurar" needs more.
+        assertFalse(confirmSideBySide(width = 176, need = 104, gap = 8))
+    }
+
+    /** Restore removes every override Bolts wrote, screen files included, before the old cfg (and its folder) is back. */
+    @Test fun restoreRemovesOurOverridesFirst() {
+        val src = File("src/main/java/com/brumeh/pocketbolts/ui/SetupViewModel.kt").readText()
+        val restore = src.substringAfter("fun restoreConfig()").substringBefore("fun ownOverrides()")
+        val remove = restore.indexOf("removeOverrides(ownOverrides())")
+        assertTrue("restore does not remove our overrides", remove >= 0)
+        assertTrue("overrides are removed after the cfg is restored", remove < restore.indexOf("retroArch.restoreConfig()"))
+        assertTrue(src.substringAfter("fun ownOverrides()").substringBefore("fun installShizuku").contains("ScreenFit.allPaths()"))
     }
 }
