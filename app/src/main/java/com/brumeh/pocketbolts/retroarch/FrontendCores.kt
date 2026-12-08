@@ -98,6 +98,10 @@ object FrontendCores {
             ?.replace("&amp;", "&")?.trimEnd('/')?.takeIf { it.startsWith("/") && '%' !in it }
             ?: (dataDir.trimEnd('/').substringBeforeLast('/') + "/ROMs")
 
+    /** A BIOS folder beside the games folder [roms] (the layout ES-DE users and Bolts' Folders share), if there is one. */
+    fun biosBeside(roms: String): String? =
+        File(roms).parentFile?.let { File(it, "BIOS") }?.takeIf { it.isDirectory }?.path
+
     /** The games folder ES-DE on these volumes reads, when it exists. */
     fun esdeRoms(volumes: List<String>): String? =
         esdeFolders(volumes).firstNotNullOfOrNull { dir ->
