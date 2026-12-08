@@ -9,7 +9,10 @@ import org.junit.Test
 
 class LooksTest {
     @Test fun aspectIndices() {
-        assertEquals("22", Aspect.ORIGINAL.cfg()["aspect_ratio_index"])
+        assertEquals("22", Aspect.FIT.cfg()["aspect_ratio_index"])
+        assertEquals("true", Aspect.SHARP.cfg()["video_scale_integer"])
+        assertEquals(Aspect.FIT, Aspect.saved("ORIGINAL"))
+        assertEquals(Aspect.STRETCHED, Aspect.saved("STRETCHED"))
         assertEquals("24", Aspect.STRETCHED.cfg()["aspect_ratio_index"])
         assertEquals("false", Aspect.STRETCHED.cfg()["video_scale_integer"])
     }

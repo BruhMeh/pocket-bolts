@@ -38,8 +38,8 @@ class TextBudgetTest {
         // step_report is About's panel title, not a Setup card.
         Budget({ it.startsWith("step_") && it != "step_report" }, title, 176f, 1),
         Budget({ it in setupDetails || listOf("access_", "setup_shizuku_", "first_run_", "profile_").any(it::startsWith) }, body, 176f, 2),
-        // Looks' shape tiles at the narrowest grid (DMG).
-        Budget({ it.startsWith("aspect_") && it.endsWith("_detail") }, small, 128f, 2),
+        // Looks' screen shape tiles: three a row from a 420 dp pane, else one; 150 dp of text at the narrowest.
+        Budget({ it.startsWith("aspect_") && it.endsWith("_detail") }, small, 150f, 2),
         // Backup's Save and Load panels, side by side from a 576 dp pane.
         Budget({ it in setOf("backup_settings_detail", "backup_full_detail", "ui_backup_load_detail") }, body, 252f, 3),
     )

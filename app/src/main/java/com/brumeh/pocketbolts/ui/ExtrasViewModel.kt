@@ -48,7 +48,11 @@ data class ExtrasUi(
     /** Files standalone emulators need (keys, firmware, PS1 BIOS), for the emulators installed or files found. */
     val emuFiles: List<com.brumeh.pocketbolts.bios.EmuFile> = emptyList(),
     val biosDir: String = "",
-    val aspect: Aspect = Aspect.ORIGINAL,
+    val aspect: Aspect = Aspect.FIT,
+    /** Crop the overscan TVs hid (NES, SNES, Mega Drive, PlayStation cores). */
+    val crop: Boolean = true,
+    /** This panel in landscape, pixels: the Fit rule and the previews follow it. */
+    val panel: Pair<Int, Int> = 1920 to 1080,
     val palette: GbPalette = GbPalette.DMG,
     val menu: MenuDriver = MenuDriver.OZONE,
     val menuTheme: Int = 1,
@@ -96,7 +100,9 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
                 packsInstalled = installer.packsInstalled(),
                 shadersApplied = prefs.getBoolean(KEY_SHADERS, false),
                 biosDir = biosDir(),
-                aspect = enumOr(prefs.getString("aspect", null), Aspect.ORIGINAL),
+                aspect = Aspect.saved(prefs.getString("aspect", null)),
+                crop = prefs.getBoolean(KEY_CROP, true),
+                panel = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication()),
                 palette = enumOr(prefs.getString("gb_palette", null), GbPalette.DMG),
                 menu = enumOr(prefs.getString("menu_driver", null), MenuDriver.OZONE),
                 menuTheme = prefs.getInt("menu_theme", 1),
@@ -141,6 +147,8 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAspect(a: Aspect) = _ui.update { it.copy(aspect = a, looksApplied = false) }
 
+    fun setCrop(on: Boolean) = _ui.update { it.copy(crop = on, looksApplied = false) }
+
     fun setPalette(p: GbPalette) = _ui.update { it.copy(palette = p, looksApplied = false) }
 
     fun setMenu(m: MenuDriver) = _ui.update { it.copy(menu = m, menuTheme = m.firstTheme, looksApplied = false) }
@@ -162,8 +170,19 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             dir.mkdirs()
             folderOpt.writeText(GbPalette.folderOptions(base, u.palette, core.lib))
         }
+        // The overscan crop, as each core's own option (its global options file keeps the rest).
+        for (core in Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
+            val options = com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(core.lib, u.crop).takeIf { it.isNotEmpty() } ?: continue
+            val opt = File(File(retroArch.configDir(), core.configDir), "${core.configDir}.opt")
+            opt.parentFile?.mkdirs()
+            opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.exists()) opt.readText() else "", options))
+        }
+        // Whole pixels per system, by the Fit rule on this panel: the old files go first.
+        val (w, h) = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication())
+        retroArch.removeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.allPaths())
+        retroArch.writeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.files(u.aspect, w, h, u.crop))
         retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
-        prefs.edit().putString("aspect", u.aspect.name).putString("gb_palette", u.palette.name)
+        prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true).apply()
         _ui.update { it.copy(looksApplied = true) }
     }
@@ -269,6 +288,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_STYLE = "shader_style"
         private const val KEY_SHADERS = "shaders_applied"
         private const val KEY_LOOKS = "looks_applied"
+        const val KEY_CROP = "crop_overscan"
 
         private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
             name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default

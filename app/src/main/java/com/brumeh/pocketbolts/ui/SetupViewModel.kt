@@ -276,6 +276,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         val powerChanged = prefs.getString(KEY_PICKS, null)?.substringBefore('|') != systemPicks().power.name
         prefs.edit().putBoolean(KEY_PROFILE, false).apply {
             if (powerChanged) putBoolean("shaders_applied", false).putBoolean("looks_applied", false)
+            // "Original" moves to Fit: Looks is written again.
+            if (prefs.getString("aspect", null) == OLD_ASPECT) putBoolean("looks_applied", false)
         }.apply()
         setUp(shaders, looks)
     }
@@ -328,7 +330,20 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             ?: return emptyList<com.brumeh.pocketbolts.systems.CurationChange>().also { prefs.edit().putString(KEY_CURATION, kotlinx.serialization.json.Json.encodeToString(curationNow(p))).apply() }
         // Another power was chosen since: the page's "Apply changes" covers that, not this notice.
         if (old[POWER_KEY] != p.power.name) return emptyList()
-        return com.brumeh.pocketbolts.systems.Picks.curationChanges(old - POWER_KEY, p.curation(), p::changed)
+        return com.brumeh.pocketbolts.systems.Picks.curationChanges(old - POWER_KEY, p.curation(), p::changed) + screenChanges(p)
+    }
+
+    /**
+     * Looks applied as "Original" (whole pixels everywhere), now Fit: the systems on RetroArch that
+     * Fit draws at full height on this panel get new screen settings, through the same notice.
+     */
+    private fun screenChanges(p: com.brumeh.pocketbolts.systems.Picks): List<com.brumeh.pocketbolts.systems.CurationChange> {
+        if (prefs.getString("aspect", null) != OLD_ASPECT || !prefs.getBoolean("looks_applied", false)) return emptyList()
+        val (w, h) = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication())
+        val crop = prefs.getBoolean(ExtrasViewModel.KEY_CROP, true)
+        return Catalog.systems.map { it.id }
+            .filter { p.enabled(it) && p.emulator(it) == com.brumeh.pocketbolts.emulators.RETROARCH && com.brumeh.pocketbolts.looks.ScreenFit.integer(it, w, h, crop) == null }
+            .map { com.brumeh.pocketbolts.systems.CurationChange(it, com.brumeh.pocketbolts.emulators.RETROARCH, com.brumeh.pocketbolts.emulators.RETROARCH) }
     }
 
     private fun curationNow(p: com.brumeh.pocketbolts.systems.Picks) = p.curation() + (POWER_KEY to p.power.name)
@@ -348,7 +363,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             },
             prefs.getString("menu_driver", null)?.let { m ->
                 val menu = runCatching { com.brumeh.pocketbolts.looks.MenuDriver.valueOf(m).label }.getOrDefault(m)
-                val aspect = runCatching { com.brumeh.pocketbolts.looks.Aspect.valueOf(prefs.getString("aspect", "ORIGINAL")!!).label }.getOrDefault(R.string.aspect_original)
+                val aspect = com.brumeh.pocketbolts.looks.Aspect.saved(prefs.getString("aspect", null)).label
                 str(R.string.picks_menu, menu, str(aspect).lowercase())
             },
             // Emulators a system keeps as its default because they were already installed.
@@ -363,7 +378,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun restoreConfig() = run(str(R.string.busy_restoring)) {
         retroArch.restoreConfig()
-        retroArch.removeOverrides(com.brumeh.pocketbolts.retroarch.CoreTuning.files(Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }, tier).keys)
+        retroArch.removeOverrides(com.brumeh.pocketbolts.retroarch.CoreTuning.files(Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }, tier).keys + com.brumeh.pocketbolts.looks.ScreenFit.allPaths())
         // The folders and controls lived in that config: their steps are open again.
         prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
     }
@@ -409,6 +424,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_STANDALONE_TODO = "standalones_todo"
         const val KEY_CURATION = "curation_applied"
         const val POWER_KEY = "_power"
+        /** The screen shape saved before Fit existed (whole pixels everywhere). */
+        const val OLD_ASPECT = "ORIGINAL"
     }
 }
 

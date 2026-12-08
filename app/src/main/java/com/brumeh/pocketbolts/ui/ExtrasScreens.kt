@@ -290,8 +290,10 @@ fun LooksScreen(vm: ExtrasViewModel) {
         stringResource(R.string.looks_intro),
         stringResource(R.string.ui_hint_cycle),
         side = { PreviewBlock({
-            // RAM Rush, built as a pure Game Boy game.
-            GamePreview("ramrush", palette = ui.palette)
+            // RAM Rush, built as a pure Game Boy game, at the chosen screen shape on this panel.
+            val (pw, ph) = ui.panel
+            val place = com.brumeh.pocketbolts.looks.ScreenFit.placement("gb", ui.aspect, pw, ph, ui.crop)
+            GamePreview("ramrush", palette = ui.palette, screen = place?.let { ScreenShape(pw.toFloat() / ph, it) })
         }) {
             Text(
                 stringResource(R.string.looks_gb_detail) + if (ui.palette.perGame) " " + stringResource(R.string.looks_gb_per_game) else "",
@@ -307,17 +309,39 @@ fun LooksScreen(vm: ExtrasViewModel) {
         item {
             Text(stringResource(R.string.looks_shape), style = MaterialTheme.typography.titleMedium)
             val aspects = com.brumeh.pocketbolts.looks.Aspect.entries
-            val labels = aspects.map { stringResource(it.label) }
+            val (pw, ph) = ui.panel
+            val fit = com.brumeh.pocketbolts.looks.ScreenFit
             androidx.compose.foundation.layout.BoxWithConstraints {
-                val columns = tilesPerRow(maxWidth, labels, MaterialTheme.typography.titleSmall, 2)
+                // Three side by side where each keeps 150 dp of text (the texts' measure; 16:9 panels), else one a row.
+                val columns = if ((maxWidth - 16.dp) / 3 >= 182.dp) 3 else 1
                 androidx.compose.foundation.layout.Box(Modifier.padding(top = 6.dp)) {
-                    CardGrid(aspects.withIndex().toList(), columns) { (i, a), m ->
+                    CardGrid(aspects, columns) { a, m ->
                         ChoiceTile(ui.aspect == a, { vm.setAspect(a) }, m) {
-                            Text(labels[i], style = MaterialTheme.typography.titleSmall)
+                            // A 4:3 game (SNES) on this panel's outline, as this choice draws it; above the text, which keeps the tile's width.
+                            fit.placement("snes", a, pw, ph, ui.crop)?.let { ShapeSketch(ScreenShape(pw.toFloat() / ph, it), Modifier.padding(bottom = 6.dp).width(48.dp)) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(a.label), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                if (a == com.brumeh.pocketbolts.looks.Aspect.FIT) Text(stringResource(R.string.systems_our_pick), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                            }
                             Text(stringResource(a.detail), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
+            }
+            // One line, only when it says something about this screen.
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            val note = when {
+                ui.aspect == com.brumeh.pocketbolts.looks.Aspect.SHARP && fit.sharpLeavesBorders(pw, ph, ui.crop) -> R.string.aspect_note_small to muted
+                fit.nearTv(pw, ph) -> R.string.aspect_note_same to muted
+                else -> R.string.aspect_note_bends to if (ui.aspect == com.brumeh.pocketbolts.looks.Aspect.STRETCHED) WarnColor else muted
+            }
+            Text(stringResource(note.first), style = MaterialTheme.typography.bodySmall, color = note.second, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.crop_overscan))
+                    Text(stringResource(R.string.crop_overscan_detail), style = MaterialTheme.typography.bodySmall, color = muted)
+                }
+                androidx.compose.material3.Switch(ui.crop, vm::setCrop, Modifier.focusRing())
             }
         }
         item {
