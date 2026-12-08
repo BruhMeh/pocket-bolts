@@ -1,6 +1,8 @@
 package com.brumeh.pocketbolts
 
 import com.brumeh.pocketbolts.update.AppUpdater
+import com.brumeh.pocketbolts.update.CheckResult
+import com.brumeh.pocketbolts.update.Release
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -44,5 +46,14 @@ class AppUpdaterTest {
         assertNull(AppUpdater.parseLatest("""{"tag_name":"v1.0","html_url":"x","prerelease":true,"assets":[]}"""))
         // An APK hosted anywhere but GitHub is ignored.
         assertNull(AppUpdater.parseLatest("""{"tag_name":"v1.0","html_url":"x","assets":[{"name":"a.apk","browser_download_url":"https://evil.example/a.apk"}]}"""))
+    }
+
+    @Test fun aCheckSaysUpToDateUnlessSomethingNewerHasAnApk() {
+        val r = Release("0.9.1", "https://github.com/o/r/releases/tag/v0.9.1", "https://github.com/o/r/a.apk")
+        assertEquals(CheckResult.NEWER, AppUpdater.outcome(r, "0.9.0"))
+        assertEquals(CheckResult.CURRENT, AppUpdater.outcome(r, "0.9.1"))
+        assertEquals(CheckResult.CURRENT, AppUpdater.outcome(r.copy(version = "0.8.0"), "0.9.0-debug"))
+        // A release without a usable APK is nothing to install: up to date.
+        assertEquals(CheckResult.CURRENT, AppUpdater.outcome(null, "0.9.0"))
     }
 }
