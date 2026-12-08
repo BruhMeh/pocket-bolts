@@ -324,24 +324,52 @@ fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifie
 
 /**
  * The question (amber), what is lost (at most [detailLines]), then Cancel, focused, and the action
- * in the error colour; side by side when both fit, else stacked. B cancels.
+ * in the error colour; side by side when both labels fit on one line, else stacked. B cancels.
+ * It sits in Setup's card rows, which measure intrinsic heights ([CardRow]): no subcomposition
+ * here (BoxWithConstraints, [ButtonGroup]), or opening it crashes the app.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit, detailLines: Int = 3) {
     androidx.activity.compose.BackHandler { c.cancel() }
     val cancel = remember { androidx.compose.ui.focus.FocusRequester() }
+    // Opened by a tap, the focus request below is dropped (touch mode): the first pad press then
+    // gives the page focus, and it must land on Cancel, not on the page's first control.
+    val entry = LocalPageEntry.current
+    androidx.compose.runtime.DisposableEffect(cancel) {
+        entry.value = cancel
+        onDispose { if (entry.value === cancel) entry.value = null }
+    }
     val cancelText = stringResource(R.string.cancel)
+    // The wider label on one line, with AppButton's 16 dp padding each side and a little for rounding.
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    val need = listOf(cancelText, action).maxOf { measurer.measure(it, style, softWrap = false).size.width } +
+        with(LocalDensity.current) { 34.dp.roundToPx() }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(ask, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = com.brumeh.pocketbolts.ui.theme.WarnColor)
         Text(detail, style = MaterialTheme.typography.bodyMedium, maxLines = detailLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        ButtonGroup(listOf(cancelText, action)) {
-            AppButton(cancelText, c::cancel, Modifier.weight(1f).focusRequester(cancel))
-            AppButton(action, { c.confirm(onConfirm) }, Modifier.weight(1f), danger = true)
+        androidx.compose.ui.layout.Layout({
+            AppButton(cancelText, c::cancel, Modifier.focusRequester(cancel))
+            AppButton(action, { c.confirm(onConfirm) }, danger = true)
+        }, Modifier.fillMaxWidth()) { buttons, constraints ->
+            val gap = 8.dp.roundToPx()
+            // Measured for its intrinsic size the width can be unbounded: then side by side at their need.
+            val width = if (constraints.hasBoundedWidth) constraints.maxWidth else 2 * need + gap
+            val side = confirmSideBySide(width, need, gap)
+            val cell = if (side) (width - gap) / 2 else width
+            val placed = buttons.map { it.measure(androidx.compose.ui.unit.Constraints.fixedWidth(cell)) }
+            val height = if (side) placed.maxOf { it.height } else placed.sumOf { it.height } + gap
+            layout(width, height) {
+                if (side) { placed[0].place(0, 0); placed[1].place(cell + gap, 0) }
+                else { placed[0].place(0, 0); placed[1].place(0, placed[0].height + gap) }
+            }
         }
     }
     LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
 }
+
+/** Cancel and the action side by side when each half of [width] holds the wider label ([need]). */
+fun confirmSideBySide(width: Int, need: Int, gap: Int) = (width - gap) / 2 >= need
 
 /**
  * Every chip: 48 dp, stadium, centred label. One-choice groups give each `weight(1f)` in a Row.

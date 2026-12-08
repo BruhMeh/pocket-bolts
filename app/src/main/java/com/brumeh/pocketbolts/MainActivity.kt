@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.onFocusedBoundsChanged
 import androidx.compose.ui.unit.dp
@@ -94,10 +95,11 @@ class MainActivity : ComponentActivity() {
                             // At start and after L1/R1 from the page, focus goes to the page, not the rail.
                             val page = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
                             var pageFocused by androidx.compose.runtime.remember { mutableStateOf(false) }
+                            val entry = androidx.compose.runtime.remember { mutableStateOf<androidx.compose.ui.focus.FocusRequester?>(null) }
                             androidx.compose.runtime.LaunchedEffect(screen) {
                                 if (!railOpen) {
                                     kotlinx.coroutines.delay(120)
-                                    runCatching { page.requestFocus() }
+                                    runCatching { (entry.value ?: page).requestFocus() }
                                 }
                             }
                             // The app opens in touch mode, where that focus is dropped: the first
@@ -105,18 +107,19 @@ class MainActivity : ComponentActivity() {
                             val view = androidx.compose.ui.platform.LocalView.current
                             androidx.compose.runtime.DisposableEffect(view) {
                                 val listener = android.view.ViewTreeObserver.OnTouchModeChangeListener { touch ->
-                                    if (!touch && !railOpen && !pageFocused) runCatching { page.requestFocus() }
+                                    if (!touch && !railOpen && !pageFocused) runCatching { (entry.value ?: page).requestFocus() }
                                 }
                                 view.viewTreeObserver.addOnTouchModeChangeListener(listener)
                                 onDispose { view.viewTreeObserver.removeOnTouchModeChangeListener(listener) }
                             }
-                            val lostFocus = pageFocusLost(page, { pageFocused }, { railOpen })
+                            val lostFocus = pageFocusLost({ entry.value ?: page }, { pageFocused }, { railOpen })
                             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                                 androidx.compose.foundation.layout.Row {
                                     androidx.compose.foundation.layout.Spacer(Modifier.width(64.dp))
                                     androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.then(lostFocus).focusGroup()) {
                                         androidx.compose.runtime.CompositionLocalProvider(
-                                            com.brumeh.pocketbolts.ui.LocalRefocusPage provides { if (!pageFocused && !railOpen) runCatching { page.requestFocus() } },
+                                            com.brumeh.pocketbolts.ui.LocalRefocusPage provides { if (!pageFocused && !railOpen) runCatching { (entry.value ?: page).requestFocus() } },
+                                            com.brumeh.pocketbolts.ui.LocalPageEntry provides entry,
                                         ) { Section() }
                                     }
                                 }
@@ -134,10 +137,12 @@ class MainActivity : ComponentActivity() {
                                 }
                                 val page = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
                                 var pageFocused by androidx.compose.runtime.remember { mutableStateOf(false) }
-                                val lostFocus = pageFocusLost(page, { pageFocused }, { tabsFocused })
+                                val entry = androidx.compose.runtime.remember { mutableStateOf<androidx.compose.ui.focus.FocusRequester?>(null) }
+                                val lostFocus = pageFocusLost({ entry.value ?: page }, { pageFocused }, { tabsFocused })
                                 androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.then(lostFocus).focusGroup()) {
                                     androidx.compose.runtime.CompositionLocalProvider(
-                                        com.brumeh.pocketbolts.ui.LocalRefocusPage provides { if (!pageFocused) runCatching { page.requestFocus() } },
+                                        com.brumeh.pocketbolts.ui.LocalRefocusPage provides { if (!pageFocused) runCatching { (entry.value ?: page).requestFocus() } },
+                                        com.brumeh.pocketbolts.ui.LocalPageEntry provides entry,
                                     ) { Section() }
                                 }
                             }
@@ -156,13 +161,13 @@ class MainActivity : ComponentActivity() {
      */
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @Composable
-    private fun pageFocusLost(page: androidx.compose.ui.focus.FocusRequester, hasFocus: () -> Boolean, elsewhere: () -> Boolean): Modifier {
+    private fun pageFocusLost(page: () -> androidx.compose.ui.focus.FocusRequester, hasFocus: () -> Boolean, elsewhere: () -> Boolean): Modifier {
         val focused = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
-        androidx.compose.runtime.DisposableEffect(page) {
+        androidx.compose.runtime.DisposableEffect(Unit) {
             focusLost = { !elsewhere() && (!hasFocus() || focused[0]?.isAttached == false) }
             focusPage = {
                 android.util.Log.i("BoltsFocus", "no focused control on $screen: the page takes focus")
-                runCatching { page.requestFocus() }
+                runCatching { page().requestFocus() }
             }
             onDispose {
                 focusLost = { false }
