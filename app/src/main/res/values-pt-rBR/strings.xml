@@ -440,11 +440,10 @@
     <string name="ach_save_key">Salvar chave</string>
     <string name="ach_web_key_intro">Para mostrar seu progresso, cole sua chave da Web API: em retroachievements.org abra Settings e depois Keys. Ela só é lida, nunca aparece e fica criptografada.</string>
     <string name="ach_scan_warning">Cada jogo em ROMs é lido uma vez para saber qual é. Bibliotecas grandes, principalmente de discos, levam alguns minutos na primeira vez; depois só os jogos novos são lidos.</string>
-    <string name="ach_refresh_games">Procurar jogos de novo</string>
+    <string name="ach_refresh_games">Procurar jogos</string>
     <string name="ach_reading_games">Lendo jogos: %1$d de %2$d</string>
     <string name="ach_no_games">Nenhum jogo daqui tem conquistas ainda.</string>
-    <string name="ach_back">Voltar</string>
-    <string name="ach_loading">Carregando…</string>
+    <string name="ach_loading">Carregando conquistas…</string>
     <string name="ach_progress">%1$d de %2$d · %3$d no hardcore</string>
     <string name="ach_earned">Desbloqueada em %1$s</string>
     <string name="ach_earned_hardcore">Desbloqueada no hardcore em %1$s</string>
@@ -692,4 +691,25 @@
     <string name="confirm_undo">Desfazer</string>
     <string name="emu_in_use">Em uso</string>
     <string name="emu_picked">%1$s escolhido para os jogos de %2$s.</string>
+    <!-- My achievements -->
+    <string name="ach_my_achievements">Minhas conquistas</string>
+    <string name="ach_in_progress">Em andamento</string>
+    <string name="ach_completed">Completos</string>
+    <string name="ach_not_started">Não começados</string>
+    <string name="ach_show_them">Mostrar</string>
+    <string name="ach_hide_them">Esconder</string>
+    <string name="ach_count">%1$d de %2$d</string>
+    <string name="ach_points">%1$d de %2$d pontos</string>
+    <string name="ach_locked">Bloqueadas</string>
+    <string name="ach_unlocked">Desbloqueadas</string>
+    <string name="ach_updating">Atualizando seu progresso…</string>
+    <string name="ach_progress_old">Mostrando o progresso da última busca.</string>
+    <string name="ach_set_empty">Este jogo ainda não tem conquistas.</string>
+    <string name="ach_try_again">Tentar de novo</string>
+    <string name="ui_hint_open_jump">Ⓐ Abrir    Ⓑ Voltar    L2/R2 Pular    L1/R1 Seções</string>
+    <string name="ui_hint_back">Ⓑ Voltar    L1/R1 Seções</string>
+    <plurals name="ach_summary">
+        <item quantity="one">%1$d jogo com conquistas · %2$d começados</item>
+        <item quantity="other">%1$d jogos com conquistas · %2$d começados</item>
+    </plurals>
 </resources>
