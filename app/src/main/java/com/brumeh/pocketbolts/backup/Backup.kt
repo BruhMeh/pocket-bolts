@@ -99,7 +99,7 @@ object Backup {
 
     /** Which section each app pref belongs to; null = not exported (device facts like cores_installed). */
     fun prefSection(key: String): Section? = when {
-        key in setOf("aspect", "gb_palette", "menu_driver", "menu_theme", "profile_applied", "looks_applied") -> Section.SETTINGS
+        key in setOf("aspect", "crop_overscan", "gb_palette", "menu_driver", "menu_theme", "profile_applied", "looks_applied") -> Section.SETTINGS
         key == "shaders_applied" || key.startsWith("shader_") -> Section.FILES
         key == "controls_saved" -> Section.CONTROLS
         key in setOf("roms", "bios", "saves", "states", "folders_applied") -> Section.FOLDERS

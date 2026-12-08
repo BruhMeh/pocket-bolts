@@ -4,17 +4,28 @@ import androidx.annotation.StringRes
 import com.brumeh.pocketbolts.R
 import com.brumeh.pocketbolts.retroarch.RetroArchCfg
 
-/** Whole screen or the original shape (black bars), for every system. */
+/**
+ * How RetroArch fills the screen, for every system. Fit keeps the console's shape at full height,
+ * with whole pixels where they nearly fill it ([ScreenFit]); Sharp pixels uses whole pixels for 2D;
+ * Stretched fills the panel. The per-system part is written as override files ([ScreenFit.files]).
+ */
 enum class Aspect(@StringRes val label: Int, @StringRes val detail: Int) {
-    ORIGINAL(R.string.aspect_original, R.string.aspect_original_detail),
+    FIT(R.string.aspect_fit, R.string.aspect_fit_detail),
+    SHARP(R.string.aspect_sharp, R.string.aspect_sharp_detail),
     STRETCHED(R.string.aspect_stretched, R.string.aspect_stretched_detail),
     ;
 
     /** aspect_ratio_index: 22 = core provided, 24 = full (RetroArch 1.22 enum aspect_ratio). */
     fun cfg(): Map<String, String> = when (this) {
-        ORIGINAL -> mapOf("aspect_ratio_index" to "22", "video_scale_integer" to "true")
+        FIT -> mapOf("aspect_ratio_index" to "22", "video_scale_integer" to "false")
+        SHARP -> mapOf("aspect_ratio_index" to "22", "video_scale_integer" to "true")
         // Integer scale would leave bars, so stretching turns it off.
         STRETCHED -> mapOf("aspect_ratio_index" to "24", "video_scale_integer" to "false")
+    }
+
+    companion object {
+        /** A saved choice; the old "Original" (whole pixels everywhere) is Fit now. */
+        fun saved(name: String?): Aspect = entries.firstOrNull { it.name == name } ?: FIT
     }
 }
 

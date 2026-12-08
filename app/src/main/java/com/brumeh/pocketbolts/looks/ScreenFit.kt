@@ -1,0 +1,135 @@
+package com.brumeh.pocketbolts.looks
+
+import com.brumeh.pocketbolts.retroarch.Catalog
+import com.brumeh.pocketbolts.retroarch.RetroArch
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.min
+
+/**
+ * How each system fills this panel. Fit is a rule on the panel's real size, not a table per device:
+ * whole-pixel scale ×k where it fills at least [THRESHOLD] of the full height, else full height in
+ * the console's shape. RetroArch only; the standalones keep their own aspect settings.
+ */
+object ScreenFit {
+    /** A system's frame: lines drawn and the shape the core reports. */
+    data class Frame(val height: Int, val aspect: Double)
+
+    /** The game's rectangle as a share of the panel's width and height, centred. */
+    data class Placement(val width: Double, val height: Double)
+
+    const val THRESHOLD = 0.85
+
+    private const val TV = 4.0 / 3
+
+    /** 2D systems with a fixed frame. NES is 240 lines, 224 with the overscan cropped. */
+    val frames: Map<String, Frame> = mapOf(
+        "nes" to Frame(240, TV),
+        "snes" to Frame(224, TV),
+        "megadrive" to Frame(224, TV),
+        "segacd" to Frame(224, TV),
+        "sega32x" to Frame(224, TV),
+        "pcengine" to Frame(224, TV),
+        "mastersystem" to Frame(192, TV),
+        "gb" to Frame(144, 10.0 / 9),
+        "gbc" to Frame(144, 10.0 / 9),
+        "gamegear" to Frame(144, 10.0 / 9),
+        "gba" to Frame(160, 1.5),
+        "atarilynx" to Frame(102, 160.0 / 102),
+        "ngp" to Frame(152, 160.0 / 152),
+        "wonderswan" to Frame(144, 224.0 / 144),
+        "virtualboy" to Frame(224, 384.0 / 224),
+    )
+
+    /**
+     * Always full height: PlayStation games switch resolution (×k would jump between scenes), and
+     * these cores render above 1×, where a whole-pixel factor means nothing.
+     */
+    val alwaysFull = setOf("psx", "n64", "psp", "dreamcast", "nds")
+
+    fun frame(system: String, crop: Boolean): Frame? =
+        if (system == "nes" && crop) Frame(224, TV) else frames[system]
+
+    /** The largest whole factor that fits [w]×[h], or 0. */
+    private fun factor(f: Frame, w: Int, h: Int): Int = min(h / f.height, floor(w / (f.height * f.aspect)).toInt())
+
+    /** The height of the full-height picture: the panel's, or less where the panel is narrower than the shape. */
+    private fun fullHeight(f: Frame, w: Int, h: Int): Double = min(h.toDouble(), w / f.aspect)
+
+    /** Fit's whole-pixel factor for [system] on a [w]×[h] panel, or null for full height. */
+    fun integer(system: String, w: Int, h: Int, crop: Boolean): Int? {
+        if (system in alwaysFull) return null
+        val f = frame(system, crop) ?: return null
+        val k = factor(f, w, h)
+        return k.takeIf { it >= 1 && it * f.height >= THRESHOLD * fullHeight(f, w, h) }
+    }
+
+    /** Where [system]'s picture sits under [aspect]; null for a system without a fixed frame. */
+    fun placement(system: String, aspect: Aspect, w: Int, h: Int, crop: Boolean): Placement? {
+        if (aspect == Aspect.STRETCHED) return Placement(1.0, 1.0)
+        val f = frame(system, crop) ?: return null
+        val k = when (aspect) {
+            Aspect.FIT -> integer(system, w, h, crop)
+            else -> factor(f, w, h).takeIf { it >= 1 && system !in alwaysFull }
+        }
+        val drawn = k?.let { (it * f.height).toDouble() } ?: fullHeight(f, w, h)
+        return Placement(drawn * f.aspect / w, drawn / h)
+    }
+
+    /** The panel is within 5 % of 4:3, where Stretched draws most systems as Fit does. */
+    fun nearTv(w: Int, h: Int) = abs(w.toDouble() / h / TV - 1) <= 0.05
+
+    /** Sharp pixels leaves some 2D system under 90 % of its full height on this panel. */
+    fun sharpLeavesBorders(w: Int, h: Int, crop: Boolean) = frames.keys.any { s ->
+        val p = placement(s, Aspect.SHARP, w, h, crop) ?: return@any false
+        val f = frame(s, crop)!!
+        p.height * h < 0.9 * fullHeight(f, w, h)
+    }
+
+    /**
+     * Per-system override files (`<core>/<system>.cfg`, RetroArch's content-folder overrides, read
+     * for games in ROMs/<system>) for every core that runs the system: Fit turns whole pixels on
+     * where the rule gives ×k, Sharp pixels turns them off where full height stays.
+     */
+    fun files(aspect: Aspect, w: Int, h: Int, crop: Boolean): Map<String, String> {
+        val integer = when (aspect) {
+            Aspect.FIT -> Catalog.systems.map { it.id }.filter { integer(it, w, h, crop) != null }.associateWith { true }
+            Aspect.SHARP -> Catalog.systems.map { it.id }.filter { it in alwaysFull }.associateWith { false }
+            Aspect.STRETCHED -> emptyMap()
+        }
+        return integer.flatMap { (system, on) ->
+            cores(system).map { dir -> "$dir/$system.cfg" to "${RetroArch.OWN_MARK}\nvideo_scale_integer = \"$on\"\n" }
+        }.toMap()
+    }
+
+    /** Every path [files] can write, to take the old ones away before writing new ones. */
+    fun allPaths(): Set<String> = Catalog.systems.flatMap { s -> cores(s.id).map { "$it/${s.id}.cfg" } }.toSet()
+
+    private fun cores(system: String): List<String> =
+        Catalog.systems.first { it.id == system }.let { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }
+            .map { it.configDir }.distinct()
+
+    /**
+     * Each core's options for the overscan TVs hid, from its option list: on crops it, off shows it.
+     * Mesen shows it by default; FCEUmm, Nestopia, Snes9x, Beetle PSX and SwanStation crop by default.
+     */
+    val crop: Map<String, Pair<Map<String, String>, Map<String, String>>> = mapOf(
+        "mesen" to (mapOf("mesen_overscan_up" to "8px", "mesen_overscan_down" to "8px") to mapOf("mesen_overscan_up" to "None", "mesen_overscan_down" to "None")),
+        "fceumm" to (mapOf("fceumm_overscan_v_top" to "8", "fceumm_overscan_v_bottom" to "8") to mapOf("fceumm_overscan_v_top" to "0", "fceumm_overscan_v_bottom" to "0")),
+        "nestopia" to (mapOf("nestopia_overscan_v_top" to "8", "nestopia_overscan_v_bottom" to "8") to mapOf("nestopia_overscan_v_top" to "0", "nestopia_overscan_v_bottom" to "0")),
+        "snes9x" to (mapOf("snes9x_overscan" to "enabled") to mapOf("snes9x_overscan" to "disabled")),
+        "genesis_plus_gx" to (mapOf("genesis_plus_gx_overscan" to "disabled") to mapOf("genesis_plus_gx_overscan" to "full")),
+        "pcsx_rearmed" to (mapOf("pcsx_rearmed_show_overscan" to "disabled") to mapOf("pcsx_rearmed_show_overscan" to "auto")),
+        "mednafen_psx_hw" to (mapOf("beetle_psx_hw_crop_overscan" to "smart") to mapOf("beetle_psx_hw_crop_overscan" to "disabled")),
+        "mednafen_psx" to (mapOf("beetle_psx_crop_overscan" to "smart") to mapOf("beetle_psx_crop_overscan" to "disabled")),
+        "swanstation" to (mapOf("swanstation_Display_CropMode" to "Borders") to mapOf("swanstation_Display_CropMode" to "None")),
+    )
+
+    fun cropOptions(lib: String, on: Boolean): Map<String, String> = crop[lib]?.let { if (on) it.first else it.second }.orEmpty()
+
+    /** This device's panel in landscape, as RetroArch draws on it (the whole display, immersive). */
+    fun panel(context: android.content.Context): Pair<Int, Int> {
+        val b = context.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
+        return maxOf(b.width(), b.height()) to minOf(b.width(), b.height())
+    }
+}
