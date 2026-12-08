@@ -174,6 +174,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun applyProfileNow() {
         retroArch.applyConfig(BaseProfile.forTier(tier))
         retroArch.writeOverrides(com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, tier))
+        writeCoreOptions()
 
         prefs.edit().putBoolean(KEY_PROFILE, true).apply()
     }
@@ -318,6 +319,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         prefs.edit().putString(KEY_STANDALONE_TODO, todo.joinToString(",")).apply()
+        // An app this one installed as our pick, no longer ours, stops counting as the user's choice.
+        systemPicks().holdOverFormerPicks()
         prefs.edit().putString(KEY_PICKS, signature(systemPicks())).putString(KEY_CURATION, kotlinx.serialization.json.Json.encodeToString(curationNow(systemPicks()))).apply()
     }
 
@@ -392,8 +395,25 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             for (core in Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
                 val opt = java.io.File(java.io.File(dir, core.configDir), "${core.configDir}.opt").takeIf { it.isFile } ?: continue
-                val rest = com.brumeh.pocketbolts.looks.ScreenFit.withoutCrop(opt.readText(), core.lib)
+                // Looks' overscan lines and the profile's core options.
+                val ours = com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(core.lib, true).keys + com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(core.lib, false).keys +
+                    com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions[core.lib].orEmpty().keys
+                val rest = com.brumeh.pocketbolts.retroarch.RetroArchCfg.without(opt.readText(), ours)
                 if (rest == null) opt.delete() else opt.writeText(rest)
+            }
+        }
+    }
+
+    /** The profile's core options (CoreTuning.coreOptions) into each core's options file; the rest of it stays. */
+    private suspend fun writeCoreOptions() {
+        retroArch.grantOwnStorage()
+        val dir = retroArch.configDir()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            for (core in Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
+                val options = com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions[core.lib] ?: continue
+                val opt = java.io.File(java.io.File(dir, core.configDir), "${core.configDir}.opt")
+                opt.parentFile?.mkdirs()
+                opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.isFile) opt.readText() else "", options))
             }
         }
     }
@@ -442,7 +462,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_ESDE = "esde_label_"
         const val KEY_ESDE_BEFORE = "esde_before_"
         const val KEY_STANDALONE_TODO = "standalones_todo"
-        const val KEY_CURATION = "curation_applied"
+        const val KEY_CURATION = com.brumeh.pocketbolts.systems.Picks.CURATION
         const val POWER_KEY = "_power"
         /** The screen shape saved before Fit existed (whole pixels everywhere). */
         const val OLD_ASPECT = "ORIGINAL"

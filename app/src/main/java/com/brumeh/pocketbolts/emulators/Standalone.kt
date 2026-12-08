@@ -34,11 +34,15 @@ enum class Standalone(
     val light: Boolean = false,
     /** Weakest chip tier it is offered on (measured too slow below it). */
     val minTier: Tier = Tier.LOW,
+    /** Weakest tier it is our pick on; below it the system plays in RetroArch and this one is an alternative. */
+    val mainFrom: Tier = Tier.LOW,
 ) {
-    ARMSX1("ARMSX1", listOf("psx"), "com.nanodata.armsx", Source.GitHub("ARMSX2/ARMSX1") { names -> names.firstOrNull { it.endsWith(".apk", true) } }),
+    // Below high, PS1 plays in RetroArch (SwanStation, RetroAchievements hardcore); the PS1 apps stay offered.
+    ARMSX1("ARMSX1", listOf("psx"), "com.nanodata.armsx", Source.GitHub("ARMSX2/ARMSX1") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, mainFrom = Tier.HIGH),
     DUCKSTATION(
         "DuckStation", listOf("psx"), "com.github.stenzek.duckstation",
         Source.Store(betaPage = "https://downloads.duckstation.org/android-testing/"),
+        mainFrom = Tier.HIGH,
     ),
     ARMSX2("ARMSX2", listOf("ps2"), "com.armsx2", Source.GitHub("ARMSX2/ARMSX2") { names -> Armsx2.pickAsset(names, Device.sdk, Device.armv82) }),
     // The lighter forks (MMJR, MMJR2) stopped in 2024: official Dolphin only.
@@ -84,11 +88,14 @@ enum class Standalone(
             return (list.firstOrNull(installed) ?: list.firstOrNull())?.name ?: RETROARCH
         }
 
+        /** Our standalone for [system] at [tier]: the first offered that is a main pick there; null = RetroArch. */
+        fun mainFor(system: String, tier: Tier): Standalone? = forSystem(system, tier).firstOrNull { tier >= it.mainFrom }
+
         /** Per group with no saved choice ([saved] by system), the installed emulator kept instead of the main pick. */
         fun kept(tier: Tier, saved: (String) -> String?, installed: (Standalone) -> Boolean): List<Pair<List<String>, Standalone>> =
             groupsFor(tier).mapNotNull { g ->
                 val list = forSystem(g.first(), tier)
-                list.firstOrNull(installed)?.takeIf { saved(g.first()) == null && it != list.first() }?.let { g to it }
+                list.firstOrNull(installed)?.takeIf { saved(g.first()) == null && it != mainFor(g.first(), tier) }?.let { g to it }
             }
 
         /** [groups] that have an emulator for this chip tier. */

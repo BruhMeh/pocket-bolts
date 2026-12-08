@@ -11,6 +11,13 @@ object RetroArchCfg {
     fun parse(text: String): Map<String, String> =
         text.lineSequence().mapNotNull { l -> line.matchEntire(l)?.let { it.groupValues[1] to it.groupValues[2] } }.toMap()
 
+    /** [text] without the lines of [keys]; null when nothing else is left (the file can go). */
+    fun without(text: String, keys: Set<String>): String? {
+        if (keys.isEmpty()) return text
+        val kept = text.lines().filterNot { it.substringBefore('=').trim() in keys }
+        return kept.joinToString("\n").takeIf { kept.any(String::isNotBlank) }
+    }
+
     /** [text] with each key of [values] replaced in place, or appended when missing. */
     fun merge(text: String, values: Map<String, String>): String {
         val pending = values.toMutableMap()
