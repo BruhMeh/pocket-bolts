@@ -291,11 +291,25 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         check(w.ok) { w.output.takeLast(200) }
     }
 
-    /** Whether ARMSX1/2 already holds a grant for [games]; without root this is unknown, so false. */
+    /**
+     * Whether ARMSX1/2 can open games in [games]: listed in its romsDirs and, for a folder it reads
+     * through a grant, still holding that grant. Without root this is unknown, so false.
+     */
     suspend fun armsxHasGames(e: Standalone, games: String): Boolean {
         if (!shell.status.value.hasRoot) return false
         val read = shell.exec(Privilege.ROOT, "cat ${sq("/data/data/${e.pkg}/${ArmsxTouch.PREFS}")}")
-        return read.ok && ArmsxFolders.listed(read.output, games)
+        if (!read.ok) return false
+        val asTree = ArmsxFolders.listedAsTree(read.output, games) ?: return false
+        return !asTree || hasTreeGrant(e.pkg, games) == true
+    }
+
+    /** Whether [pkg] holds a persisted folder grant reaching [folder]; null when it cannot be read (no shell). */
+    suspend fun hasTreeGrant(pkg: String, folder: String): Boolean? {
+        val id = ArmsxFolders.treeId(folder) ?: return null
+        if (!shell.status.value.hasShell) return null
+        val r = runCatching { shell.exec(Privilege.SHELL, "dumpsys activity permissions") }.getOrNull() ?: return null
+        if (!r.ok) return null
+        return UriGrants.covers(UriGrants.persistedTrees(r.output, pkg), id)
     }
 
     /**
