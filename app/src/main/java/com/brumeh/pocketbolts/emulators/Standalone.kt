@@ -298,6 +298,11 @@ object ArmsxTouch {
     fun hide(xml: String) = SharedPrefsXml.putInt(xml, "touch.visibilityMode", 0)
 }
 
+/** A card's tags: whether its emulator is the one in use for the system, and whether it is our pick. */
+object PickTags {
+    fun of(id: String, chosen: String?, ours: String?): Pair<Boolean, Boolean> = (id == chosen) to (id == ours)
+}
+
 /**
  * The games folders ARMSX1/ARMSX2 hold a grant for: `romsDirs` in ARMSX2.xml, a JSON array
  * (XML-escaped) of tree URIs (`content://…/tree/9848-0049%3AROMs%2Fpsx`) or plain paths.

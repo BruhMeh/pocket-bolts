@@ -20,6 +20,8 @@ data class EmulatorsUi(
     val versions: Map<Standalone, String?> = emptyMap(),
     /** Emulator used per system: a [Standalone] name or [RETROARCH]. */
     val preferred: Map<String, String> = emptyMap(),
+    /** Our curated emulator (or RetroArch) per system. */
+    val ours: Map<String, String> = emptyMap(),
     /** Installed emulators that are the default instead of the main pick (no choice saved). */
     val kept: Set<Standalone> = emptySet(),
     val configurable: Set<Standalone> = emptySet(),
@@ -100,6 +102,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             versions = versions,
             // The user's choice, else what is installed, else the main pick (RetroArch stays set up either way).
             preferred = Standalone.systems.associateWith(picks::emulator),
+            ours = Standalone.systems.associateWith(picks::ourEmulator),
             kept = Standalone.kept(tier, saved, installed).map { k -> k.second }.toSet(),
             configurable = Standalone.entries.filter(setup::canConfigure).toSet(),
             hasShell = bolts.shell.status.value.hasShell,

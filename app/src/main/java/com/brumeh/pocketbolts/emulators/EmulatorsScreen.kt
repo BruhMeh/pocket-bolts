@@ -71,8 +71,10 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     var jump by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     // Another system opened: the last emulator's "is set up" line stays with it.
     val shown = androidx.compose.runtime.remember { intArrayOf(open) }
+    // The pick just made, said under the chips until another system opens.
+    var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     LaunchedEffect(open) {
-        if (open != shown[0]) { shown[0] = open; vm.clearDone() }
+        if (open != shown[0]) { shown[0] = open; vm.clearDone(); picked = null }
         if (open == UPDATES) vm.checkUpdates(EmulatorsViewModel.HOUR_MS)
     }
     LaunchedEffect(open, jump) {
@@ -154,27 +156,44 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
         if (open == UPDATES) updatesPane(ui, idle, updateGate, vm, firstAction) else {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
-                Text(stringResource(R.string.emu_for_games, title(systems)), style = MaterialTheme.typography.titleSmall)
+                // The words of Systems and cores: the row completes a sentence, so it reads as a choice, not as tabs.
+                Text(stringResource(R.string.systems_plays_in, title(systems)), style = MaterialTheme.typography.titleSmall)
                 // RetroArch only for systems it runs. One choice: equal widths, two or three a row.
                 val retroArch = if (Catalog.systems.any { it.id == system }) listOf(RETROARCH to "RetroArch") else emptyList()
                 val choices = emulators.map { it.name to it.label } + retroArch
                 val gap = com.brumeh.pocketbolts.ui.theme.Dimens.gap
-                // As many a row as get 120 dp each (a narrow pane cut "DuckSta…").
+                // As many a row as fit the widest label with the check and padding, at most three.
+                val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+                val style = MaterialTheme.typography.labelLarge
+                val widest = with(androidx.compose.ui.platform.LocalDensity.current) {
+                    choices.maxOf { measurer.measure(it.second, style, softWrap = false).size.width }.toDp()
+                } + 58.dp
                 androidx.compose.foundation.layout.BoxWithConstraints {
-                    val perRow = ((maxWidth + gap) / (120.dp + gap)).toInt().coerceIn(1, 3)
+                    val perRow = ((maxWidth + gap) / (widest + gap)).toInt().coerceIn(1, 3)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(gap),
                         verticalArrangement = Arrangement.spacedBy(gap),
                         maxItemsInEachRow = perRow,
                     ) {
                         choices.forEach { (id, label) ->
-                            AppChip(ui.preferred[system] == id, { systems.forEach { vm.setPreferred(it, id) } }, label, Modifier.weight(1f))
+                            AppChip(ui.preferred[system] == id, {
+                                systems.forEach { vm.setPreferred(it, id) }
+                                picked = label
+                            }, label, Modifier.weight(1f), check = true)
                         }
                     }
                 }
+                picked?.let { Text(stringResource(R.string.emu_picked, it, title(systems)), color = OkColor) }
             }
         }
-        emulators.forEachIndexed { i, e -> item(key = e.name) { EmulatorCard(e, main = i == 0, ui = ui, idle = idle, vm = vm, first = if (i == 0) firstAction else null) } }
+        emulators.forEachIndexed { i, e ->
+            val (inUse, ours) = PickTags.of(e.name, ui.preferred[system], ui.ours[system])
+            item(key = e.name) {
+                val tag = listOfNotNull(stringResource(R.string.emu_in_use).takeIf { inUse }, stringResource(R.string.systems_our_pick).takeIf { ours })
+                    .joinToString(" · ").ifEmpty { null }
+                EmulatorCard(e, tag, ui = ui, idle = idle, vm = vm, first = if (i == 0) firstAction else null)
+            }
+        }
         }
     }
 }
@@ -283,7 +302,7 @@ private fun Ps3FirmwareRows(fw: Ps3Fw, ui: EmulatorsUi, idle: Boolean, vm: Emula
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester? = null) {
+private fun EmulatorCard(e: Standalone, tag: String?, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester? = null) {
     val version = ui.versions[e]
     val bios = ui.biosDir ?: stringResource(R.string.emu_your_bios)
     val games = ui.romsDir?.let { "$it/${e.systems.first()}" } ?: stringResource(R.string.emu_your_games)
@@ -291,7 +310,8 @@ private fun EmulatorCard(e: Standalone, main: Boolean, ui: EmulatorsUi, idle: Bo
         run {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text(stringResource(if (main) R.string.emu_main else R.string.emu_alternative), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                // What is true for this system: the one in use, and our pick (the same card can be both).
+                tag?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
             }
             if (ui.doneFor == e) ui.done?.let { Text(it, color = OkColor) }
             Text(

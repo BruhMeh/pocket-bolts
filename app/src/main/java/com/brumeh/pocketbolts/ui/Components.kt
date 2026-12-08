@@ -3,6 +3,7 @@ package com.brumeh.pocketbolts.ui
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -342,17 +343,25 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
     LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
 }
 
-/** Every chip: 48 dp, stadium, centred label. One-choice groups give each `weight(1f)` in a Row. */
+/**
+ * Every chip: 48 dp, stadium, centred label. One-choice groups give each `weight(1f)` in a Row.
+ * With [check] the selected chip also shows a leading check, so a row of names reads as a choice.
+ */
 @Composable
-fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, check: Boolean = false) {
     androidx.compose.material3.FilterChip(
         selected, onClick,
         { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
         Modifier.focusRing(24).then(modifier).height(Dimens.control),
         enabled = enabled,
+        leadingIcon = if (check && selected) ({ CheckMark() }) else null,
         shape = androidx.compose.foundation.shape.CircleShape,
     )
 }
+
+/** The mark of a selected choice, on chips and option tiles alike. */
+@Composable
+fun CheckMark() = androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
 
 /** A row whose value changes with each press of A: no menu to open with a D-pad. */
 @Composable
