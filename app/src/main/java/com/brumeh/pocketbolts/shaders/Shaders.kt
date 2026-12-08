@@ -139,14 +139,44 @@ object ShaderPlan {
             val dir = file.substringBefore('/')
             if (preset == null && corePresets["$dir/$dir.slangp"] != null) dirPresets[file] = NEAREST
         }
+        // Cores that run on the "gl" driver read only .glslp presets: the same files in GLSL beside them.
+        val glDirs = Catalog.systems.flatMap { it.cores(tier) }.filter { it.lib in GL_CORES }.map { it.configDir }.toSet()
+        val glsl = (corePresets + dirPresets).filterKeys { it.substringBefore('/') in glDirs }
+            .entries.associate { (file, preset) -> file.removeSuffix(".slangp") + ".glslp" to glslFor(preset) }
         // Flycast ran on "gl" with GLSL copies of its presets: ours there are removed (null = remove ours).
         val glslGone = Catalog.systems.flatMap { sys -> sys.cores(tier).filter { it.lib in FORMER_GL }.flatMap { c ->
             listOf("${c.configDir}/${c.configDir}.glslp", "${c.configDir}/${sys.id}.glslp") } }.associateWith { null }
-        return corePresets + dirPresets + glslGone
+        return corePresets + dirPresets + glsl + glslGone
     }
+
+    /**
+     * Cores that ask RetroArch for an OpenGL context: it switches to the "gl" driver for them
+     * (driver_switch_enable), which loads only .glslp presets, so a .slangp is ignored there
+     * ("Stock GLSL shaders will be used"). Mupen64Plus-Next's GLES3 build is GL only; ParaLLEl N64
+     * starts on its GL plugins too. Both presets sit side by side: each driver reads its own.
+     */
+    val GL_CORES = setOf("mupen64plus_next_gles3", "parallel_n64")
 
     /** Cores that once ran on the "gl" driver with GLSL presets this app wrote. */
     private val FORMER_GL = setOf("flycast")
+
+    /**
+     * The GLSL counterpart of a slang preset this plan writes, from libretro's glsl-shaders: the CRTs
+     * GPU-rendered cores get. Anything else has no counterpart here and means no filter on "gl".
+     */
+    fun glslFor(slang: String?): String? = slang?.let { GLSL[it] }
+
+    private val GLSL = mapOf(
+        LIGHT_CRT to "shaders_glsl/crt/zfast-crt.glslp",
+        "shaders_slang/crt/crt-easymode.slangp" to "shaders_glsl/crt/crt-easymode.glslp",
+    )
+
+    /**
+     * The GLSL files those presets need, fetched one by one from libretro/glsl-shaders into
+     * shaders_glsl/ (a whole GLSL pack for two shaders would be most of a download for nothing).
+     */
+    const val GLSL_BASE = "https://raw.githubusercontent.com/libretro/glsl-shaders/master/"
+    val GLSL_FILES = listOf("crt/zfast-crt.glslp", "crt/shaders/zfast_crt.glsl", "crt/crt-easymode.glslp", "crt/shaders/crt-easymode.glsl")
 
     private const val NEAREST = "shaders_slang/nearest.slangp"
 
@@ -182,9 +212,10 @@ object ShaderPlan {
     /**
      * Raised when the presets this plan writes change for the same choices: filters written by an
      * older plan are applied again (2: no Retro Crisis on GPU-rendered cores; 3: crt-easymode for them on
-     * strong chips; 4: GLSL presets for cores on the "gl" driver; 5: the Game Boy preset moved to pocketbolts/; 6: Retro Crisis only on high and max, no GLSL presets).
+     * strong chips; 4: GLSL presets for cores on the "gl" driver; 5: the Game Boy preset moved to pocketbolts/; 6: Retro Crisis only on high and max, no GLSL presets;
+     * 7: GLSL presets for the cores that ask for a GL context, N64).
      */
-    const val PLAN = 6
+    const val PLAN = 7
     const val KEY_PLAN = "shader_plan"
 
     /** The one-pass CRT that stands in for Retro Crisis on GPU-rendered cores of weaker chips. */

@@ -66,7 +66,27 @@ class ShaderPlanTest {
         assertTrue(files.containsKey("Flycast/Flycast.glslp") && files["Flycast/Flycast.glslp"] == null)
         assertTrue(files.containsKey("Flycast/dreamcast.glslp") && files["Flycast/dreamcast.glslp"] == null)
         assertEquals("shaders_slang/crt/crt-easymode.slangp", files["Flycast/dreamcast.slangp"])
-        assertTrue(files.keys.none { it.endsWith(".glslp") && !it.startsWith("Flycast/") })
+        // GLSL presets only for the cores on the "gl" driver (and Flycast's removals).
+        val glDirs = listOf("Flycast/", "Mupen64Plus-Next/", "ParaLLEl N64/")
+        assertTrue(files.keys.filter { it.endsWith(".glslp") }.all { k -> glDirs.any { k.startsWith(it) } })
+    }
+
+    @Test fun glCoresGetTheGlslCounterpartOfTheirPick() {
+        fun files(tier: Tier) = ShaderPlan.files(Catalog.systems.associate { it.id to ShaderPlan.pick(ShaderStyle.BEST, it, tier, 1440) }, tier)
+        val high = files(Tier.HIGH)
+        // The slang preset stays for Vulkan; the GL driver Mupen's GLES3 build runs on reads the .glslp.
+        assertEquals("shaders_slang/crt/crt-easymode.slangp", high["Mupen64Plus-Next/n64.slangp"])
+        assertEquals("shaders_glsl/crt/crt-easymode.glslp", high["Mupen64Plus-Next/n64.glslp"])
+        assertEquals("shaders_glsl/crt/crt-easymode.glslp", high["Mupen64Plus-Next/Mupen64Plus-Next.glslp"])
+        assertEquals("shaders_glsl/crt/crt-easymode.glslp", high["ParaLLEl N64/n64.glslp"])
+        val mid = files(Tier.MID)
+        assertEquals("shaders_glsl/crt/zfast-crt.glslp", mid["Mupen64Plus-Next/n64.glslp"])
+        // Cores on Vulkan get none.
+        assertTrue(high.keys.none { it.startsWith("Snes9x/") && it.endsWith(".glslp") })
+        // Every GLSL preset written has its files fetched.
+        val needed = high.values.filterNotNull().filter { it.startsWith("shaders_glsl/") }.map { it.removePrefix("shaders_glsl/") }
+        assertTrue(ShaderPlan.GLSL_FILES.containsAll(needed))
+        assertEquals(null, ShaderPlan.glslFor("shaders_slang/handheld/lcd3x.slangp"))
     }
 
     @Test fun retroCrisisOnlyOnStrongChips() {
