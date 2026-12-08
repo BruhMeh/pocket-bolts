@@ -287,9 +287,6 @@
     <string name="tier_max">max</string>
     <string name="nav_emulators">Emulators</string>
     <string name="emu_intro">Standalone emulators for systems where they run better than RetroArch. RetroArch stays set up for every system.</string>
-    <string name="emu_used_for">Emulator for these games:</string>
-    <string name="emu_main">Main pick</string>
-    <string name="emu_alternative">Alternative</string>
     <string name="emu_installed">Version %1$s</string>
     <string name="emu_yours">you already had it</string>
     <string name="upd_tile">Updates</string>
@@ -455,7 +452,6 @@
     <string name="ach_proxy_install">Install from GitHub</string>
     <string name="ach_proxy_open">Open RAOfflineProxy</string>
     <string name="ach_proxy_installing">Installing RAOfflineProxy…</string>
-    <string name="emu_for_games">Emulator for %1$s games</string>
     <string name="emu_not_installed_short">not installed</string>
     <string name="emu_state_installed">Installed</string>
     <string name="emu_state_not_installed">Not installed</string>
@@ -686,4 +682,6 @@
     <string name="confirm_undo_run_detail">Games go back where they were; copies and playlists it made are deleted.</string>
     <string name="confirm_restore">Restore</string>
     <string name="confirm_undo">Undo</string>
+    <string name="emu_in_use">In use</string>
+    <string name="emu_picked">%1$s picked for %2$s games.</string>
 </resources>

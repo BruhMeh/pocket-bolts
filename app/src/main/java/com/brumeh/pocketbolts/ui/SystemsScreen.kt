@@ -175,6 +175,10 @@ private fun SystemTile(selected: Boolean, title: String, line: String, changed: 
 private fun Option(selected: Boolean, title: String, line: String, tag: String?, modifier: Modifier, onClick: () -> Unit) {
     ChoiceTile(selected, onClick, modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (selected) {
+                com.brumeh.pocketbolts.ui.CheckMark()
+                androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+            }
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             tag?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1) }
         }

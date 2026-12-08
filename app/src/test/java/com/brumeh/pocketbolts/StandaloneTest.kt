@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import com.brumeh.pocketbolts.emulators.ArmsxFolders
+import com.brumeh.pocketbolts.emulators.PickTags
 import org.junit.Test
 
 class StandaloneTest {
@@ -180,5 +181,16 @@ class StandaloneTest {
         assertEquals("primary:ROMs/psx", ArmsxFolders.treeId("/storage/emulated/0/ROMs/psx"))
         assertEquals("9848-0049:ROMs/psx", ArmsxFolders.treeId("/storage/9848-0049/ROMs/psx"))
         assertEquals(null, ArmsxFolders.treeId("/data/ROMs"))
+    }
+
+    @Test fun cardTagsFollowTheChoiceNotTheOrder() {
+        // Our pick chosen: one card is both.
+        assertEquals(true to true, PickTags.of("ARMSX1", "ARMSX1", "ARMSX1"))
+        // The user chose the other emulator: it is in use, ours keeps only its tag.
+        assertEquals(true to false, PickTags.of("DUCKSTATION", "DUCKSTATION", "ARMSX1"))
+        assertEquals(false to true, PickTags.of("ARMSX1", "DUCKSTATION", "ARMSX1"))
+        // RetroArch chosen: no card is in use.
+        assertEquals(false to true, PickTags.of("ARMSX1", "RETROARCH", "ARMSX1"))
+        assertEquals(false to false, PickTags.of("DUCKSTATION", "RETROARCH", "ARMSX1"))
     }
 }
