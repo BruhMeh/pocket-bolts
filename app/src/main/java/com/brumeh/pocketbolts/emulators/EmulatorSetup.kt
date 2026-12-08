@@ -247,10 +247,43 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     suspend fun armsxPrefs(e: Standalone, tier: Tier): (String) -> String {
         val pad = armsxPad()
         dropPadProfile(e, pad?.first)
+        val crt = if (e == Standalone.ARMSX1) armsx1Crt(tier) else null
         return { x ->
-            val base = if (e == Standalone.ARMSX2) Armsx2.applyToPrefs(x, Armsx2.recommended(tier)) else x
+            val recommended = if (e == Standalone.ARMSX2) Armsx2.applyToPrefs(x, Armsx2.recommended(tier)) else x
+            // Prefs without config.global yet keep everything else; the chain waits for the next run.
+            val base = crt?.let { preset -> runCatching { Armsx1.shaderChain(recommended, preset) }.getOrDefault(recommended) } ?: recommended
             ArmsxTouch.hide(pad?.let { (profile, hotkey) -> ArmsxPad.apply(base, profile, hotkey) } ?: base)
         }
+    }
+
+    /**
+     * On high and max chips ARMSX1 runs Retro Crisis for PS1, as RetroArch does: the preset for this
+     * screen and only the files it needs are copied from RetroArch's shaders (the packs downloaded
+     * first if missing) into ARMSX1's shaders folder, its Custom folder when it uses one. Returns the
+     * preset's absolute path there, or null (below high, or the files could not be put there).
+     */
+    private suspend fun armsx1Crt(tier: Tier): String? {
+        if (tier < Tier.HIGH) return null
+        return runCatching {
+            val shaders = com.brumeh.pocketbolts.shaders.ShaderInstaller(context, retroArch)
+            if (!shaders.packsInstalled()) shaders.installPacks { _, _ -> }
+            val bounds = context.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
+            val psx = com.brumeh.pocketbolts.retroarch.Catalog.systems.first { it.id == "psx" }
+            val preset = com.brumeh.pocketbolts.shaders.ShaderPlan.options(psx, minOf(bounds.width(), bounds.height()), tier).first { it.id == "rc" }.preset!!
+            val from = com.brumeh.pocketbolts.shaders.ShaderPlan.ROOT
+            val files = withContext(Dispatchers.IO) {
+                check(java.io.File(from, preset).isFile) { "no $preset" }
+                com.brumeh.pocketbolts.shaders.SlangFiles.needed(preset) { java.io.File(from, it).takeIf(java.io.File::isFile)?.readText() }
+                    .filter { java.io.File(from, it).isFile }
+            }
+            val root = Armsx1.DATA.takeIf { shell.exec(Privilege.SHELL, "[ -d ${sq(it)} ]").ok } ?: com.brumeh.pocketbolts.bios.EmulatorFiles.dataDir(Standalone.ARMSX1)
+            val dest = "$root/shaders"
+            val dirs = files.map { "$dest/" + it.substringBeforeLast('/', "") }.distinct()
+            val copy = "mkdir -p ${dirs.joinToString(" ") { sq(it) }} && " + files.joinToString(" && ") { "cp ${sq("$from/$it")} ${sq("$dest/$it")}" }
+            val r = shell.exec(Privilege.SHELL, copy)
+            check(r.ok) { r.output.takeLast(200) }
+            "$dest/$preset"
+        }.onFailure { android.util.Log.w("Bolts", "ARMSX1 CRT not set up", it) }.getOrNull()
     }
 
     /** The keycode of the east (RetroPad A) button in the Controls profile; BUTTON_B (Xbox layout) without one. */
