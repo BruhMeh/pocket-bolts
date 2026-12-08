@@ -36,6 +36,9 @@ sealed interface UpdateState {
     ) : UpdateState
 }
 
+/** What a check found: a newer version, this one is the newest, or it did not ask (too soon, debug, busy). */
+enum class CheckResult { NEWER, CURRENT, SKIPPED }
+
 /** A newer Pocket Bolts on GitHub: its version, release page and APK. */
 @Serializable
 data class Release(val version: String, val page: String, val apk: String)
@@ -52,32 +55,36 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
     private val _state = MutableStateFlow(cached()?.let { UpdateState.Available(it) } ?: UpdateState.None)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
-    /** When GitHub last answered (epoch ms, 0 = never): About says "up to date" after one. */
-    private val _checkedAt = MutableStateFlow(prefs.getLong(KEY_CHECKED_AT, 0))
-    val checkedAt: StateFlow<Long> = _checkedAt.asStateFlow()
-
     private val apkFile get() = File(context.cacheDir, "update/pocketbolts.apk")
 
     /**
-     * Asks GitHub at most every few hours; [force] (About's "Check for updates") asks now. Debug
-     * builds ask only when forced: no network call of their own.
+     * Asks GitHub at most every few hours, quietly: a failure waits for the next time. [force]
+     * (About's "Check for updates") asks now and throws when it could not ask, so the user is told.
+     * Debug builds ask only when forced: no network call of their own.
      */
-    suspend fun check(force: Boolean = false) {
-        if (BuildConfig.DEBUG && !force) return
-        if (_state.value !is UpdateState.None && _state.value !is UpdateState.Available) return
+    suspend fun check(force: Boolean = false): CheckResult {
+        if (BuildConfig.DEBUG && !force) return CheckResult.SKIPPED
+        if (_state.value !is UpdateState.None && _state.value !is UpdateState.Available) return CheckResult.SKIPPED
         val last = prefs.getLong(KEY_CHECKED_AT, 0)
-        if (!force && System.currentTimeMillis() - last < CHECK_EVERY_MS) return
-        val release = runCatching { withContext(Dispatchers.IO) { parseLatest(Apk.get(LATEST_API)) } }
-            .getOrElse { return } // offline: try again next time
-        val now = System.currentTimeMillis()
+        if (!force && System.currentTimeMillis() - last < CHECK_EVERY_MS) return CheckResult.SKIPPED
+        val release = runCatching { withContext(Dispatchers.IO) { parseLatest(latest()) } }
+            .getOrElse { if (force) throw it else return CheckResult.SKIPPED }
+        val newer = release?.takeIf { outcome(it, BuildConfig.VERSION_NAME) == CheckResult.NEWER }
         prefs.edit {
-            putLong(KEY_CHECKED_AT, now)
-            val newer = release?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
+            putLong(KEY_CHECKED_AT, System.currentTimeMillis())
             if (newer != null) putString(KEY_RELEASE, json.encodeToString(Release.serializer(), newer)) else remove(KEY_RELEASE)
         }
-        _checkedAt.value = now
         _state.value = cached()?.let { UpdateState.Available(it) } ?: UpdateState.None
+        return outcome(release, BuildConfig.VERSION_NAME)
     }
+
+    /**
+     * GitHub's latest release as JSON. A debug build reads [TEST_RELEASE] in its own files folder
+     * instead when it is there (the same JSON, pushed with adb), so a test can show the update card.
+     */
+    private fun latest(): String =
+        (if (BuildConfig.DEBUG) File(context.getExternalFilesDir(null), TEST_RELEASE).takeIf { it.isFile }?.readText() else null)
+            ?: Apk.get(LATEST_API)
 
     suspend fun install() {
         val release = when (val s = _state.value) {
@@ -158,11 +165,17 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         private const val KEY_CHECKED_AT = "checked_at"
         private const val KEY_RELEASE = "release"
         private const val KEY_REOPEN = "reopen"
+        /** Debug builds only: a releases/latest JSON in Android/data/<package>/files/ used instead of GitHub. */
+        const val TEST_RELEASE = "update-test.json"
 
         /**
          * A downloaded APK may replace this install only if it is the same package, a higher version
          * code, and signed by exactly this install's certificates (an install with none accepts nothing).
          */
+        /** What the latest [release] (null: none with an APK) means for an install of [current]. */
+        fun outcome(release: Release?, current: String): CheckResult =
+            if (release != null && isNewer(release.version, current)) CheckResult.NEWER else CheckResult.CURRENT
+
         fun acceptable(pkg: String, versionCode: Long, signers: Set<String>, ownPkg: String, ownVersionCode: Long, ownSigners: Set<String>): Boolean =
             pkg == ownPkg && versionCode > ownVersionCode && ownSigners.isNotEmpty() && signers == ownSigners
 

@@ -731,5 +731,5 @@
     <string name="update_rejected">No instalado: el archivo descargado no es un Pocket Bolts más nuevo firmado como este.</string>
     <string name="update_offline">La actualización falló: sin conexión a internet. Inténtalo de nuevo cuando estés en línea.</string>
     <string name="update_check">Buscar actualizaciones</string>
-    <string name="update_latest">Tienes la versión más nueva (%1$s).</string>
+    <string name="update_up_to_date">Ya tienes la versión más nueva (%1$s).</string>
 </resources>

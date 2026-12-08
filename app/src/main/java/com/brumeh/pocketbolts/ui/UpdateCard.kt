@@ -12,6 +12,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -77,18 +80,33 @@ fun UpdateCard(modifier: Modifier = Modifier) {
     }
 }
 
-/** About's updates panel: the update card, or "up to date" after a check, and Check for updates. */
+/**
+ * About's updates panel: the update card, or Check for updates with what that check found: up to
+ * date, or why it could not ask (the shared failure note). The automatic check says nothing.
+ */
 @Composable
 fun UpdatePanel(modifier: Modifier = Modifier) {
-    val updater = (LocalContext.current.applicationContext as PocketBoltsApp).updater
+    val context = LocalContext.current
+    val updater = (context.applicationContext as PocketBoltsApp).updater
     val state by updater.state.collectAsStateWithLifecycle()
-    val checkedAt by updater.checkedAt.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var current by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<com.brumeh.pocketbolts.Failure?>(null) }
     Panel(modifier) {
         Text(stringResource(R.string.update_heading), style = MaterialTheme.typography.titleMedium)
         if (state is UpdateState.None) {
-            if (checkedAt > 0) Text(stringResource(R.string.update_latest, BuildConfig.VERSION_NAME), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            AppButton(stringResource(R.string.update_check), { scope.launch { updater.check(force = true) } })
+            if (current) Text(stringResource(R.string.update_up_to_date, BuildConfig.VERSION_NAME), color = com.brumeh.pocketbolts.ui.theme.OkColor)
+            failure?.let { ErrorNote(it) }
+            AppButton(stringResource(R.string.update_check), {
+                checking = true; current = false; failure = null
+                scope.launch {
+                    var found = com.brumeh.pocketbolts.update.CheckResult.SKIPPED
+                    failure = com.brumeh.pocketbolts.attempt(context, "About") { found = updater.check(force = true) }
+                    current = failure == null && found == com.brumeh.pocketbolts.update.CheckResult.CURRENT
+                    checking = false
+                }
+            }, enabled = !checking)
         } else UpdateCard()
     }
 }
