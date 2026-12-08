@@ -36,10 +36,20 @@ private fun rememberFrame(name: String): IntArray? {
  * lines between pixels that the LCD grid filters add (a hint of the look, not the shader itself).
  */
 @Composable
-fun GamePreview(name: String, palette: GbPalette? = null, grid: Boolean = false) {
+fun GamePreview(name: String, palette: GbPalette? = null, grid: Boolean = false, screen: ScreenShape? = null) {
     val pixels = rememberFrame(name) ?: return
     val image = remember(pixels, palette) {
         Bitmap.createBitmap(palette?.recolor(pixels) ?: pixels, W, H, Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+    // On this panel's outline, the game where the chosen screen shape draws it.
+    if (screen != null) {
+        Canvas(Modifier.widthIn(max = 240.dp).fillMaxWidth().aspectRatio(screen.panelAspect)) {
+            drawRect(Color.Black)
+            val w = (size.width * screen.place.width).toFloat()
+            val h = (size.height * screen.place.height).toFloat()
+            drawImage(image, dstOffset = IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()), dstSize = IntSize(w.toInt(), h.toInt()), filterQuality = FilterQuality.None)
+        }
+        return
     }
     // The picture's own shape at the column's width (240 dp at most): no empty band under it.
     Canvas(Modifier.widthIn(max = 240.dp).fillMaxWidth().aspectRatio(W.toFloat() / H)) {
@@ -50,6 +60,24 @@ fun GamePreview(name: String, palette: GbPalette? = null, grid: Boolean = false)
             for (x in 1 until W) drawLine(line, Offset(x * scale, 0f), Offset(x * scale, H * scale), strokeWidth = 1f)
             for (y in 1 until H) drawLine(line, Offset(0f, y * scale), Offset(W * scale, y * scale), strokeWidth = 1f)
         }
+    }
+}
+
+/** A panel's shape (width ÷ height) and where a game sits on it. */
+data class ScreenShape(val panelAspect: Float, val place: com.brumeh.pocketbolts.looks.ScreenFit.Placement)
+
+/**
+ * A small drawing of a screen shape: the panel's outline, and a game at [place] on it.
+ */
+@Composable
+fun ShapeSketch(shape: ScreenShape, modifier: Modifier = Modifier) {
+    val outline = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+    val game = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    Canvas(modifier.aspectRatio(shape.panelAspect)) {
+        val w = (size.width * shape.place.width).toFloat()
+        val h = (size.height * shape.place.height).toFloat()
+        drawRect(game, topLeft = Offset((size.width - w) / 2, (size.height - h) / 2), size = androidx.compose.ui.geometry.Size(w, h))
+        drawRect(outline, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
     }
 }
 
