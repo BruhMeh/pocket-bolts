@@ -81,7 +81,10 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
     }
 
     /** The presets our per-system presets point at (the Game Boy look). */
-    fun writeOwnPresets() = File(root, ShaderPlan.GB_PRESET).apply { parentFile!!.mkdirs() }.writeText(ShaderPlan.gbPreset())
+    fun writeOwnPresets() {
+        File(root, ShaderPlan.GB_PRESET).apply { parentFile!!.mkdirs() }.writeText(ShaderPlan.gbPreset())
+        ShaderPlan.removeOldOwnFolder(root)
+    }
 
     /** Extracts [zip] into [dest]; [rename] maps or drops (null) each entry name. */
     private fun unzip(zip: File, dest: File, rename: (String) -> String?) {

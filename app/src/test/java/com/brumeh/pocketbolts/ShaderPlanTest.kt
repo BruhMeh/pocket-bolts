@@ -103,4 +103,21 @@ class ShaderPlanTest {
         assertTrue(p.startsWith("#reference \"/storage/emulated/0/RetroArch/shaders/shaders_slang/crt/zfast-crt.slangp\""))
         assertTrue(ShaderPlan.MARK in p)
     }
+
+    @Test fun theOldOwnShaderFolderGoesOnlyWhenAllOurs() {
+        val root = kotlin.io.path.createTempDirectory().toFile()
+        val old = java.io.File(root, "retrosetup")
+        // Ours under the old name: removed.
+        old.mkdirs()
+        java.io.File(old, "gb-lcd-transparency.slangp").writeText("# Made by RetroSetup")
+        ShaderPlan.removeOldOwnFolder(root)
+        assertTrue(!old.exists())
+        // A file of the user's in it: the folder stays.
+        old.mkdirs()
+        java.io.File(old, "gb-lcd-transparency.slangp").writeText("# Made by RetroSetup")
+        java.io.File(old, "mine.slangp").writeText("shaders = 1")
+        ShaderPlan.removeOldOwnFolder(root)
+        assertTrue(java.io.File(old, "mine.slangp").exists())
+        root.deleteRecursively()
+    }
 }
