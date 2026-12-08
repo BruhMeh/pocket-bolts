@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
@@ -86,5 +87,16 @@ class FrontendCoresTest {
         assertEquals(FrontendCores.EsdeChoice(null, null, null), FrontendCores.esdeChoice("Snes9x 2010", "bsnes", "", null, false, false))
         // A choice made in ES-DE stays when the user did not pick here.
         assertEquals(FrontendCores.EsdeChoice(null, null, null), FrontendCores.esdeChoice("Snes9x 2010", null, null, "bsnes", false, false))
+    }
+
+    @Test fun esdeRomDirectoryReadsItsSetting() {
+        val xml = """<?xml version="1.0"?>
+<string name="MediaDirectory" value="" />
+<string name="ROMDirectory" value="/storage/9848-0049/ROMs/" />"""
+        assertEquals("/storage/9848-0049/ROMs", FrontendCores.esdeRomDirectory(xml))
+        // Unset or written with a variable: Bolts' own ROMs folder is used instead.
+        assertNull(FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="" />"""))
+        assertNull(FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="%ESPATH%/ROMs" />"""))
+        assertNull(FrontendCores.esdeRomDirectory("<string name=\"Theme\" value=\"x\" />"))
     }
 }

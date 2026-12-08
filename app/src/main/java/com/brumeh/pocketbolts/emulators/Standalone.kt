@@ -299,6 +299,36 @@ object ArmsxTouch {
 }
 
 /**
+ * The games folders ARMSX1/ARMSX2 hold a grant for: `romsDirs` in ARMSX2.xml, a JSON array
+ * (XML-escaped) of tree URIs (`content://…/tree/9848-0049%3AROMs%2Fpsx`) or plain paths.
+ */
+object ArmsxFolders {
+    private val entry = Regex("""<string name="romsDirs">([^<]*)</string>""")
+
+    /** Whether [xml] lists the folder [path] itself (not a parent or a sibling like ROMs/psx2). */
+    fun listed(xml: String, path: String): Boolean {
+        val raw = entry.find(xml)?.groupValues?.get(1) ?: return false
+        val json = raw.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+        val dirs = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonArray }.getOrNull() ?: return false
+        val want = path.trimEnd('/')
+        val id = treeId(want)
+        return dirs.any { d ->
+            val s = (d as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@any false
+            val decoded = java.net.URLDecoder.decode(s.replace("+", "%2B"), "UTF-8").trimEnd('/')
+            decoded == want || (id != null && decoded.substringAfter("/tree/", "") == id)
+        }
+    }
+
+    /** A path's tree document id: /storage/emulated/0/X → primary:X, /storage/9848-0049/X → 9848-0049:X. */
+    fun treeId(path: String): String? {
+        val p = path.trimEnd('/')
+        if (p.startsWith("/storage/emulated/0/")) return "primary:" + p.removePrefix("/storage/emulated/0/")
+        val m = Regex("""^/storage/([^/]+)/(.+)$""").find(p) ?: return null
+        return m.groupValues[1] + ":" + m.groupValues[2]
+    }
+}
+
+/**
  * The controller saved in Controls (a RetroArch autoconfig, buttons asked by position) as ARMSX1/2/3
  * pad settings: `pad.map.<button>` = physical keycode, and RetroArch's hotkeys as two-button combos
  * (`pad.<action>.keycode` + `.mod` = the hotkey button). Only keycode binds carry over; a hat or an

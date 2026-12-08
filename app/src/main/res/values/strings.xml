@@ -317,7 +317,7 @@
     <string name="emu_your_bios">your BIOS folder</string>
     <string name="emu_your_games">your games folder</string>
     <string name="emu_armsx1_steps">In ARMSX1’s first setup: for App Data Folder choose Custom folder and pick the ARMSX1 folder in internal storage (your memory cards stay there across reinstalls), then pick the BIOS folder (%1$s) and the games folder (%2$s), then Let’s Go.</string>
-    <string name="emu_duck_steps">In DuckStation’s settings, add the games folder (%2$s) and the BIOS folder (%1$s).</string>
+    <string name="emu_duck_steps">In DuckStation’s settings, add the games folder (%2$s) and the BIOS folder (%1$s). ES-DE starts games from that folder, so use that exact one.</string>
     <string name="emu_apply_recommended">Apply recommended settings</string>
     <string name="emu_applied">Done. %1$s uses the recommended settings.</string>
     <string name="emu_rec_auto">Recommended for this chip: %1$s.</string>
@@ -358,7 +358,7 @@
     <string name="emu_eden_rec_high">Vulkan, docked mode, 1.5x resolution, touch controls hidden</string>
     <string name="emu_eden_rec_mid">Vulkan, handheld mode, 1x resolution, touch controls hidden</string>
     <string name="emu_eden_rec_low">Vulkan, handheld mode, 0.75x resolution, touch controls hidden</string>
-    <string name="emu_ppsspp_steps">At PPSSPP’s first start, choose Create or Choose a PSP folder and create a folder named PPSSPP in internal storage. Then Games, Browse, and pick the PSP folder (%1$s). Your controller works as is.</string>
+    <string name="emu_ppsspp_steps">At PPSSPP’s first start, choose Create or Choose a PSP folder and create a folder named PPSSPP in internal storage. Then Games, Browse, and pick the PSP folder (%1$s), the one ES-DE starts games from. Your controller works as is.</string>
     <string name="emu_ppsspp_rec_high">Vulkan, 4x resolution, touch controls hidden</string>
     <string name="emu_ppsspp_rec_mid">Vulkan, 3x resolution, touch controls hidden</string>
     <string name="emu_ppsspp_rec_low">Vulkan, 2x resolution, touch controls hidden</string>
@@ -477,6 +477,7 @@
     <string name="emu_guided_done">%1$s is set up.</string>
     <string name="emu_guided_done_ps3">ARMSX3 is set up. Open it once and let it compile the firmware (a few minutes, only the first time).</string>
     <string name="emu_guided_stopped">The guided setup stopped (%1$s). Finish it with the steps below.</string>
+    <string name="emu_guided_add_games">%1$s was set up before. For ES-DE, add %2$s as a games folder in %1$s.</string>
     <string name="err_said">%1$s</string>
     <string name="err_shizuku_stopped">Shizuku stopped.</string>
     <string name="err_shizuku_stopped_hint">Start it again in Setup (first row), then try again.</string>

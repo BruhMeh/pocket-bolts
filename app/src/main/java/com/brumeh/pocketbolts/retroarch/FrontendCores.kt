@@ -86,4 +86,16 @@ object FrontendCores {
     fun esdeFolders(volumes: List<String>): List<File> =
         volumes.flatMap { v -> File(v).listFiles().orEmpty().toList() }
             .filter { it.isDirectory && File(it, "gamelists").isDirectory && File(it, "settings").isDirectory }
+
+    /** ES-DE's games folder from its es_settings.xml; null when unset or written with a variable (%ESPATH%…). */
+    fun esdeRomDirectory(settingsXml: String): String? =
+        Regex("""<string name="ROMDirectory" value="([^"]*)"""").find(settingsXml)?.groupValues?.get(1)
+            ?.replace("&amp;", "&")?.trimEnd('/')?.takeIf { it.startsWith("/") && '%' !in it }
+
+    /** The games folder ES-DE on these volumes reads, when it names one that exists. */
+    fun esdeRoms(volumes: List<String>): String? =
+        esdeFolders(volumes).firstNotNullOfOrNull { dir ->
+            runCatching { File(dir, "settings/es_settings.xml").readText() }.getOrNull()
+                ?.let(::esdeRomDirectory)?.takeIf { File(it).isDirectory }
+        }
 }

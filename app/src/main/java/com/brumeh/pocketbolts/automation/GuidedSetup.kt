@@ -7,7 +7,10 @@ import android.provider.Settings
 import kotlinx.coroutines.delay
 
 /** A step of a guided setup failed: the user finishes it by hand with the written steps. */
-class GuidedSetupStopped(step: String) : Exception(step)
+open class GuidedSetupStopped(step: String) : Exception(step)
+
+/** The emulator was set up before, so its first-run pages (and their games folder step) did not show. */
+class AlreadySetUp(step: String) : GuidedSetupStopped(step)
 
 /**
  * The system folder picker (DocumentsUI, ACTION_OPEN_DOCUMENT_TREE), driven by its texts: open the
@@ -182,12 +185,13 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
  * [data] (its "Custom folder"; null keeps Internal), the BIOS from the folder [bios], ARMSX3's
  * firmware from the file [firmware], games from [games], the GPU driver it offers. Pages are read by
  * the app's own texts in the device language ([AppTexts.armsx], keys from its I18n.kt); a page that
- * does not look as expected stops the run with [GuidedSetupStopped].
+ * does not look as expected stops the run with [GuidedSetupStopped]. Already set up, it opens the
+ * pages again only for [addGames] (the games folder may lack a grant): then just that page acts.
  */
 class ArmsxGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
 
-    suspend fun run(pkg: String, games: String, data: String? = null, bios: String? = null, firmware: String? = null) {
+    suspend fun run(pkg: String, games: String, data: String? = null, bios: String? = null, firmware: String? = null, addGames: Boolean = false) {
         val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: throw GuidedSetupStopped("$pkg is not installed")
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         val tx = AppTexts.armsx(context, pkg)
@@ -208,20 +212,20 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
         val biosErrors = BIOS_ERRORS + tx.t("setup.bios.error.noneFound", "No valid PS2 BIOS")
         val library = tx.t("games.overflow.openNavigation", "Open navigation")
         screen.wait(20_000) { screen.find(next) ?: screen.find(letsGo) ?: screen.find(library) } ?: throw GuidedSetupStopped("the setup did not show")
+        var again = false
         if (screen.find(next) == null && screen.find(letsGo) == null) {
             // Set up before but with no games folder: its "Setup" button opens the same pages again.
-            if (screen.has(tx.t("games.empty.noFolders.title", "No ROMs folders configured"))) {
-                screen.click(tx.t("games.toolbar.setup", "Setup"))
-                screen.wait(10_000) { screen.find(next) ?: screen.find(letsGo) } ?: throw GuidedSetupStopped("the setup did not show")
-            } else {
-                // Set up before (by the user or an earlier run): only its settings are left to apply.
-                trace("$pkg already set up"); return
-            }
+            again = !screen.has(tx.t("games.empty.noFolders.title", "No ROMs folders configured"))
+            // Set up before (by the user or an earlier run) and the folder is granted: only its settings are left to apply.
+            if (again && !addGames) { trace("$pkg already set up"); return }
+            if (!screen.click(tx.t("games.toolbar.setup", "Setup"))) throw GuidedSetupStopped("no 'Setup' button to add $games")
+            screen.wait(10_000) { screen.find(next) ?: screen.find(letsGo) } ?: throw GuidedSetupStopped("the setup did not show")
         }
-        var dataDone = false
+        // Pages opened again keep their data folder and driver: only the games folder is added.
+        var dataDone = again
         var biosDone = false
         var gamesDone = false
-        var driverSet = false
+        var driverSet = again
         // Seconds in a row with no page we know: the setup is gone (a page changing, a driver
         // installing, a slow device, all show nothing for a moment).
         var idle = 0

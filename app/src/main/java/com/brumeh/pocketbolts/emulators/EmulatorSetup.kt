@@ -291,6 +291,13 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         check(w.ok) { w.output.takeLast(200) }
     }
 
+    /** Whether ARMSX1/2 already holds a grant for [games]; without root this is unknown, so false. */
+    suspend fun armsxHasGames(e: Standalone, games: String): Boolean {
+        if (!shell.status.value.hasRoot) return false
+        val read = shell.exec(Privilege.ROOT, "cat ${sq("/data/data/${e.pkg}/${ArmsxTouch.PREFS}")}")
+        return read.ok && ArmsxFolders.listed(read.output, games)
+    }
+
     /**
      * Reads [path] as root, changes it and writes it back; `cat >` keeps owner, mode and SELinux
      * label. With [create], a missing file starts empty and gets its folder's owner and label.
