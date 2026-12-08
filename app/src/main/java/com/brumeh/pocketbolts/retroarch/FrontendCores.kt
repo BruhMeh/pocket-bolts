@@ -87,15 +87,21 @@ object FrontendCores {
         volumes.flatMap { v -> File(v).listFiles().orEmpty().toList() }
             .filter { it.isDirectory && File(it, "gamelists").isDirectory && File(it, "settings").isDirectory }
 
-    /** ES-DE's games folder from its es_settings.xml; null when unset or written with a variable (%ESPATH%…). */
-    fun esdeRomDirectory(settingsXml: String): String? =
-        Regex("""<string name="ROMDirectory" value="([^"]*)"""").find(settingsXml)?.groupValues?.get(1)
+    /**
+     * ES-DE's games folder for its data folder [dataDir]: a plain path in es_settings.xml's ROMDirectory,
+     * else its Android default, `ROMs` beside the data folder. ES-DE for Android keeps the folder picked
+     * at onboarding in its private data and writes no ROMDirectory key.
+     * shortcut: a ROMs folder picked elsewhere at onboarding is not seen; Bolts' own ROMs folder is used then.
+     */
+    fun esdeRomDirectory(settingsXml: String?, dataDir: String): String =
+        settingsXml?.let { Regex("""<string name="ROMDirectory" value="([^"]*)"""").find(it)?.groupValues?.get(1) }
             ?.replace("&amp;", "&")?.trimEnd('/')?.takeIf { it.startsWith("/") && '%' !in it }
+            ?: (dataDir.trimEnd('/').substringBeforeLast('/') + "/ROMs")
 
-    /** The games folder ES-DE on these volumes reads, when it names one that exists. */
+    /** The games folder ES-DE on these volumes reads, when it exists. */
     fun esdeRoms(volumes: List<String>): String? =
         esdeFolders(volumes).firstNotNullOfOrNull { dir ->
-            runCatching { File(dir, "settings/es_settings.xml").readText() }.getOrNull()
-                ?.let(::esdeRomDirectory)?.takeIf { File(it).isDirectory }
+            val xml = runCatching { File(dir, "settings/es_settings.xml").readText() }.getOrNull()
+            esdeRomDirectory(xml, dir.path).takeIf { File(it).isDirectory }
         }
 }
