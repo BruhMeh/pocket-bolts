@@ -26,6 +26,8 @@ enum class AchState { ON, NOT_YET, MISSING, STALE, SIGN_IN_INSIDE, FAILED }
 /** One app that runs achievements: RetroArch ([emulator] null) or a standalone. */
 data class AchTarget(val emulator: Standalone?, val state: AchState, val error: com.brumeh.pocketbolts.Failure? = null)
 
+enum class AchPage { MAIN, LIST, GAME }
+
 data class AchievementsUi(
     val login: RaLogin? = null,
     val hardcore: Boolean = false,
@@ -41,8 +43,19 @@ data class AchievementsUi(
     val myGames: List<MyGame>? = null,
     /** Games read so far / in all, while hashing. */
     val scan: Pair<Int, Int>? = null,
+    /** Achievements' main screen, the My achievements list, or one game on its own page (narrow screens). */
+    val page: AchPage = AchPage.MAIN,
+    /** The game shown: in the pane beside the list (wide screens) or on its own page. */
     val open: MyGame? = null,
+    /** The open game's achievements; null while they load or when loading failed ([gameError]). */
     val achievements: List<RaAchievement>? = null,
+    val gameError: com.brumeh.pocketbolts.Failure? = null,
+    /** The progress is being read again (the list shows the last numbers meanwhile). */
+    val updating: Boolean = false,
+    /** Reading the progress failed: the list shows the last look's numbers. */
+    val progressError: com.brumeh.pocketbolts.Failure? = null,
+    /** Not started unfolded; folded again on each visit. */
+    val showNotStarted: Boolean = false,
     val proxyInstalled: Boolean = false,
     /** The game folders are set (Folders): looking for games needs them. */
     val hasRoms: Boolean = false,
@@ -100,7 +113,8 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
         store.webKey = null
         prefs.edit().clear().apply()
         val t = targets()
-        _ui.update { it.copy(login = null, expired = false, targets = t, hasWebKey = false, myGames = null, open = null) }
+        games.clear()
+        _ui.update { it.copy(login = null, expired = false, targets = t, hasWebKey = false, myGames = null, open = null, page = AchPage.MAIN) }
     }
 
     fun open(e: Standalone) = setup.open(e)
@@ -151,14 +165,55 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(myGames = mine, scan = null) }
     }
 
-    fun openGame(g: MyGame?) {
-        _ui.update { it.copy(open = g, achievements = null) }
+    /** Each game's achievements, fetched once per visit of My achievements. */
+    private val games = mutableMapOf<Int, List<RaAchievement>>()
+
+    /** Opens My achievements: the progress is read again (one request per 500 games), no file is hashed. */
+    fun openList() {
+        games.clear()
+        _ui.update { it.copy(page = AchPage.LIST, showNotStarted = false, updating = true, progressError = null) }
         val login = _ui.value.login ?: return
         val key = store.webKey ?: return
-        g ?: return
         viewModelScope.launch {
-            val list = withContext(Dispatchers.IO) { runCatching { RaWebApi(key, userAgent, cacheDir).achievements(login.user, g.game.ID) }.getOrNull() }
-            _ui.update { if (it.open == g) it.copy(achievements = list.orEmpty()) else it }
+            var fresh: List<RaProgress>? = null
+            val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Achievements") {
+                fresh = withContext(Dispatchers.IO) { RaWebApi(key, userAgent, cacheDir).progress(login.user) }
+            }
+            _ui.update { u ->
+                val progress = fresh
+                u.copy(updating = false, progressError = failure, myGames = if (progress != null) u.myGames?.let { RaMatch.withProgress(it, progress) } else u.myGames)
+            }
+        }
+    }
+
+    fun closeList() = _ui.update { it.copy(page = AchPage.MAIN) }
+
+    fun toggleNotStarted() = _ui.update { it.copy(showNotStarted = !it.showNotStarted) }
+
+    /** Shows [g] beside the list (wide screens), or on its own page with [page]. */
+    fun openGame(g: MyGame, page: Boolean = false) {
+        if (page) _ui.update { it.copy(page = AchPage.GAME) }
+        if (_ui.value.open?.game?.ID == g.game.ID && (_ui.value.achievements != null || _ui.value.gameError == null)) return
+        _ui.update { it.copy(open = g, achievements = games[g.game.ID], gameError = null) }
+        if (games.containsKey(g.game.ID)) return
+        load(g)
+    }
+
+    /** From a game's own page back to the list. */
+    fun closeGame() = _ui.update { it.copy(page = AchPage.LIST) }
+
+    fun retryGame() { _ui.value.open?.let { _ui.update { u -> u.copy(gameError = null) }; load(it) } }
+
+    private fun load(g: MyGame) {
+        val login = _ui.value.login ?: return
+        val key = store.webKey ?: return
+        viewModelScope.launch {
+            var list: List<RaAchievement>? = null
+            val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Achievements") {
+                list = withContext(Dispatchers.IO) { RaWebApi(key, userAgent, cacheDir).achievements(login.user, g.game.ID) }
+            }
+            list?.let { games[g.game.ID] = it }
+            _ui.update { if (it.open?.game?.ID == g.game.ID) it.copy(achievements = list, gameError = failure) else it }
         }
     }
 

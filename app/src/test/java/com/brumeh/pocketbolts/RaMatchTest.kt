@@ -1,6 +1,7 @@
 package com.brumeh.pocketbolts
 
 import com.brumeh.pocketbolts.achievements.HashedGame
+import com.brumeh.pocketbolts.achievements.MyGame
 import com.brumeh.pocketbolts.achievements.RaConsoles
 import com.brumeh.pocketbolts.achievements.RaGame
 import com.brumeh.pocketbolts.achievements.RaMatch
@@ -32,5 +33,33 @@ class RaMatchTest {
         assertEquals(8, RaConsoles.of("pcengine", "Game.pce"))
         assertEquals(81, RaConsoles.of("nes", "Zelda.fds"))
         assertEquals(null, RaConsoles.of("switch", "Game.nsp"))
+    }
+
+    private fun game(id: Int, title: String, console: String, total: Int, awarded: Int, last: String? = null) =
+        MyGame(RaGame(id, title, ConsoleName = console, NumAchievements = total), "/r/$title", awarded, 0, last)
+
+    @Test fun sectionsOrderByNewestUnlockAndFoldTheRestBySystem() {
+        val games = listOf(
+            game(1, "Zelda", "Game Boy Advance", 40, 12, "2026-12-01 10:00:00"),
+            game(2, "Metroid", "Game Boy Advance", 30, 3, "2026-12-07 21:14:03"),
+            game(3, "Crash", "PlayStation", 26, 26, "2026-11-02 09:00:00"),
+            game(4, "Tetris", "Game Boy", 10, 10, "2026-12-05 08:00:00"),
+            game(5, "wario", "Game Boy Advance", 50, 0),
+            game(6, "Asterix", "Game Boy Advance", 20, 0),
+            game(7, "Spyro", "PlayStation", 30, 0),
+        )
+        val s = RaMatch.sections(games)
+        assertEquals(listOf("Metroid", "Zelda"), s.inProgress.map { it.game.Title })
+        assertEquals(listOf("Tetris", "Crash"), s.completed.map { it.game.Title })
+        assertEquals(listOf("Game Boy Advance", "PlayStation"), s.notStarted.keys.toList())
+        assertEquals(listOf("Asterix", "wario"), s.notStarted.getValue("Game Boy Advance").map { it.game.Title })
+    }
+
+    @Test fun freshProgressReplacesTheOld() {
+        val old = listOf(game(1, "Zelda", "Game Boy Advance", 40, 12, "2026-12-01 10:00:00"), game(2, "Metroid", "Game Boy Advance", 30, 0))
+        val now = RaMatch.withProgress(old, listOf(RaProgress(2, NumAwarded = 5, NumAwardedHardcore = 5, MostRecentAwardedDate = "2026-12-08 08:00:00")))
+        assertEquals(0, now.first { it.game.ID == 1 }.awarded)
+        assertEquals(5, now.first { it.game.ID == 2 }.awardedHardcore)
+        assertEquals("2026-12-08 08:00:00", now.first { it.game.ID == 2 }.lastAwarded)
     }
 }

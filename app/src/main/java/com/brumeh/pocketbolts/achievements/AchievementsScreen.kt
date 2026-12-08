@@ -64,6 +64,23 @@ import com.brumeh.pocketbolts.ui.theme.WarnColor
 fun AchievementsScreen(vm: AchievementsViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refresh() }
+    // Leaving the section (L1/R1, the rail): coming back shows the main screen.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.closeList() } }
+    // Back from My achievements: focus lands on its button again.
+    var fromList by androidx.compose.runtime.remember { mutableStateOf(false) }
+    val myButton = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    if (ui.page != AchPage.MAIN && ui.login != null && !ui.expired) {
+        fromList = true
+        MyAchievementsPage(vm, ui)
+        return
+    }
+    LaunchedEffect(Unit) {
+        if (fromList) {
+            fromList = false
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { myButton.requestFocus() }
+        }
+    }
     ScreenFrame(stringResource(R.string.nav_achievements), stringResource(R.string.ach_intro), stringResource(R.string.hint_bar)) {
         item {
             Panel {
@@ -82,6 +99,15 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                         com.brumeh.pocketbolts.ui.ConfirmTrigger(signOut, stringResource(R.string.ach_sign_out), enabled = ui.busy == null)
                     }
                 }
+                if (!ui.inGames) Busy(ui.busy, null, ui.error)
+                // What is kept and what goes to RetroAchievements.
+                Text(stringResource(R.string.ach_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        // What a signed-in user comes back for: above the settings made once.
+        if (ui.login != null && !ui.expired) item { MyGamesCard(vm, ui, myButton) }
+        item {
+            Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.ach_hardcore))
@@ -89,9 +115,6 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     }
                     Switch(ui.hardcore, vm::setHardcore, Modifier.focusRing().keepsFocus(ui.busy == null), enabled = ui.busy == null)
                 }
-                if (!ui.inGames) Busy(ui.busy, null, ui.error)
-                // What is kept and what goes to RetroAchievements.
-                Text(stringResource(R.string.ach_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(ui.targets) { t -> TargetRow(t, onOpen = { t.emulator?.let(vm::open) }, onApply = if (ui.login != null && !ui.expired && ui.busy == null) ({ vm.applyAgain() }) else null) }
@@ -108,86 +131,41 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     }
                 }
             }
-            myGamesItems(vm, ui)
         }
     }
 }
 
-/** "My games": the Web API key, then the games on the device with their progress, or one game's list. */
-private fun androidx.compose.foundation.lazy.LazyListScope.myGamesItems(vm: AchievementsViewModel, ui: AchievementsUi) {
-    item {
-        Panel {
-            Text(stringResource(R.string.ach_my_games), style = MaterialTheme.typography.titleMedium)
-            if (!ui.hasWebKey) {
-                var key by rememberSaveable { mutableStateOf("") }
-                Text(stringResource(R.string.ach_web_key_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                PadTextField { m -> OutlinedTextField(key, { key = it }, m, label = { Text(stringResource(R.string.ach_web_key)) }, singleLine = true) }
-                AppButton(stringResource(R.string.ach_save_key), { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, primary = true)
-            } else {
-                Text(stringResource(R.string.ach_scan_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.FILES) ?: stringResource(R.string.ach_no_roms).takeIf { !ui.hasRoms }
-                blocked?.let { Text(it, color = WarnColor) }
-                if (ui.inGames) Busy(ui.busy, null, ui.error)
-                AppButton(stringResource(R.string.ach_refresh_games), vm::findGames, enabled = ui.busy == null && blocked == null)
-                ui.scan?.let { (i, n) -> Text(stringResource(R.string.ach_reading_games, i, n)) }
-                ui.myGames?.let { if (it.isEmpty()) Text(stringResource(R.string.ach_no_games)) }
-            }
-        }
-    }
-    val open = ui.open
-    if (open != null) {
-        item {
-            // B closes the game, not the whole section.
-            androidx.activity.compose.BackHandler { vm.openGame(null) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppButton(stringResource(R.string.ach_back), { vm.openGame(null) })
-                Text(open.game.Title, style = MaterialTheme.typography.titleMedium)
-            }
-        }
-        val list = ui.achievements
-        if (list == null) item { Text(stringResource(R.string.ach_loading)) }
-        else items(list, key = { "a" + it.ID }) { a -> AchievementRow(a) }
-        return
-    }
-    ui.myGames.orEmpty().groupBy { it.game.ConsoleName }.forEach { (console, games) ->
-        item(key = "c$console") { Text(console, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp)) }
-        items(games, key = { "g" + it.game.ID }) { g -> GameRow(g) { vm.openGame(g) } }
-    }
-}
-
+/** "My games": the Web API key, then how many games have achievements, My achievements and Look for games. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun GameRow(g: MyGame, onOpen: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().focusRing(12).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RemoteImage(RaWebApi.icon(g.game.ImageIcon), Modifier.size(44.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(g.game.Title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-            LinearProgressIndicator(progress = { g.awarded / maxOf(1, g.total).toFloat() }, Modifier.fillMaxWidth(), color = if (g.awarded == g.total && g.total > 0) OkColor else MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.ach_progress, g.awarded, g.total, g.awardedHardcore), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun MyGamesCard(vm: AchievementsViewModel, ui: AchievementsUi, myButton: androidx.compose.ui.focus.FocusRequester) {
+    Panel {
+        Text(stringResource(R.string.ach_my_games), style = MaterialTheme.typography.titleMedium)
+        if (!ui.hasWebKey) {
+            var key by rememberSaveable { mutableStateOf("") }
+            Text(stringResource(R.string.ach_web_key_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PadTextField { m -> OutlinedTextField(key, { key = it }, m, label = { Text(stringResource(R.string.ach_web_key)) }, singleLine = true) }
+            AppButton(stringResource(R.string.ach_save_key), { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, primary = true)
+            return@Panel
         }
-    }
-}
-
-@Composable
-private fun AchievementRow(a: RaAchievement) {
-    val earned = a.DateEarned != null
-    Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RemoteImage(RaWebApi.badge(a.BadgeName, earned), Modifier.size(48.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("${a.Title} · ${a.Points}", style = MaterialTheme.typography.titleSmall)
-            Text(a.Description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (earned) Text(
-                stringResource(if (a.DateEarnedHardcore != null) R.string.ach_earned_hardcore else R.string.ach_earned, (a.DateEarnedHardcore ?: a.DateEarned!!).take(10)),
-                style = MaterialTheme.typography.bodySmall, color = OkColor,
-            )
+        val looking = ui.inGames && ui.busy != null
+        val games = ui.myGames
+        // The scan help until the first look is done; then the count line takes its place.
+        if (games == null || looking) Text(stringResource(R.string.ach_scan_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.FILES) ?: stringResource(R.string.ach_no_roms).takeIf { !ui.hasRoms }
+        blocked?.let { Text(it, color = WarnColor) }
+        if (ui.inGames) Busy(ui.busy, null, ui.error)
+        ui.scan?.let { (i, n) -> Text(stringResource(R.string.ach_reading_games, i, n)) }
+        when {
+            games == null -> {}
+            games.isEmpty() -> Text(stringResource(R.string.ach_no_games))
+            else -> Text(androidx.compose.ui.res.pluralStringResource(R.plurals.ach_summary, games.size, games.size, games.count { it.awarded > 0 }))
+        }
+        val mine = stringResource(R.string.ach_my_achievements)
+        val look = stringResource(R.string.ach_refresh_games)
+        com.brumeh.pocketbolts.ui.ButtonGroup(listOf(mine, look)) {
+            AppButton(mine, vm::openList, Modifier.weight(1f).focusRequester(myButton), primary = true, enabled = !looking && !games.isNullOrEmpty())
+            AppButton(look, vm::findGames, Modifier.weight(1f), enabled = ui.busy == null && blocked == null)
         }
     }
 }

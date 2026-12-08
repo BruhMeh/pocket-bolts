@@ -444,11 +444,10 @@
     <string name="ach_save_key">Save key</string>
     <string name="ach_web_key_intro">To show your progress, paste your Web API key: on retroachievements.org open Settings, then Keys. It is only read, never shown, and kept encrypted.</string>
     <string name="ach_scan_warning">Every game in ROMs is read once to know which one it is. Large libraries, discs above all, take a few minutes the first time; later only new games are read.</string>
-    <string name="ach_refresh_games">Look for games again</string>
+    <string name="ach_refresh_games">Look for games</string>
     <string name="ach_reading_games">Reading games: %1$d of %2$d</string>
     <string name="ach_no_games">No game here has achievements yet.</string>
-    <string name="ach_back">Back</string>
-    <string name="ach_loading">Loading…</string>
+    <string name="ach_loading">Loading achievements…</string>
     <string name="ach_progress">%1$d of %2$d · %3$d hardcore</string>
     <string name="ach_earned">Unlocked %1$s</string>
     <string name="ach_earned_hardcore">Unlocked in hardcore %1$s</string>
@@ -692,4 +691,25 @@
     <string name="confirm_undo">Undo</string>
     <string name="emu_in_use">In use</string>
     <string name="emu_picked">%1$s picked for %2$s games.</string>
+    <!-- My achievements -->
+    <string name="ach_my_achievements">My achievements</string>
+    <string name="ach_in_progress">In progress</string>
+    <string name="ach_completed">Completed</string>
+    <string name="ach_not_started">Not started</string>
+    <string name="ach_show_them">Show them</string>
+    <string name="ach_hide_them">Hide them</string>
+    <string name="ach_count">%1$d of %2$d</string>
+    <string name="ach_points">%1$d of %2$d points</string>
+    <string name="ach_locked">Locked</string>
+    <string name="ach_unlocked">Unlocked</string>
+    <string name="ach_updating">Updating your progress…</string>
+    <string name="ach_progress_old">Showing your progress from the last look.</string>
+    <string name="ach_set_empty">This set has no achievements yet.</string>
+    <string name="ach_try_again">Try again</string>
+    <string name="ui_hint_open_jump">Ⓐ Open    Ⓑ Back    L2/R2 Jump    L1/R1 Sections</string>
+    <string name="ui_hint_back">Ⓑ Back    L1/R1 Sections</string>
+    <plurals name="ach_summary">
+        <item quantity="one">%1$d game with achievements · %2$d started</item>
+        <item quantity="other">%1$d games with achievements · %2$d started</item>
+    </plurals>
 </resources>
