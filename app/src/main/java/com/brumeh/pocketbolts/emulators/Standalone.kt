@@ -304,6 +304,47 @@ object PickTags {
 }
 
 /**
+ * Folder grants apps hold, read from `dumpsys activity permissions`: a grant is a line
+ * `UriPermission{… content://…/tree/<id>}` followed by lines with `targetPkg=<pkg>` and, for one
+ * that survives a restart, `persistedModeFlags` other than 0x0. A folder listed in an app's own
+ * settings can outlive its grant (a reinstall, settings written by hand): then nothing opens.
+ */
+object UriGrants {
+    private val uriRe = Regex("""content://[^\s}]+""")
+    private val persistedRe = Regex("""persistedModeFlags=(0x[0-9a-fA-F]+)""")
+
+    /** Tree document ids (`9848-0049:ROMs/ps2`) [pkg] holds a persisted grant on. */
+    fun persistedTrees(dumpsys: String, pkg: String): Set<String> {
+        val out = mutableSetOf<String>()
+        val target = Regex("""\btargetPkg=${Regex.escape(pkg)}(\s|$)""")
+        var uri: String? = null
+        var mine = false
+        var persisted = true
+        fun close() {
+            val id = uri?.substringAfter("/tree/", "")
+            if (!id.isNullOrEmpty() && mine && persisted) out += id
+            uri = null; mine = false; persisted = true
+        }
+        for (line in dumpsys.lines()) {
+            if ("UriPermission{" in line) {
+                close()
+                uri = uriRe.find(line)?.value?.let { java.net.URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") }
+                continue
+            }
+            if (uri == null) continue
+            if (target.containsMatchIn(line)) mine = true
+            persistedRe.find(line)?.let { persisted = it.groupValues[1].removePrefix("0x").toInt(16) != 0 }
+        }
+        close()
+        return out
+    }
+
+    /** A grant on [treeId] itself or on a folder above it (a tree grant reaches everything below). */
+    fun covers(trees: Set<String>, treeId: String): Boolean =
+        trees.any { t -> t == treeId || treeId.startsWith(if (t.endsWith(":")) t else "$t/") }
+}
+
+/**
  * The games folders ARMSX1/ARMSX2 hold a grant for: `romsDirs` in ARMSX2.xml, a JSON array
  * (XML-escaped) of tree URIs (`content://…/tree/9848-0049%3AROMs%2Fpsx`) or plain paths.
  */
@@ -311,17 +352,26 @@ object ArmsxFolders {
     private val entry = Regex("""<string name="romsDirs">([^<]*)</string>""")
 
     /** Whether [xml] lists the folder [path] itself (not a parent or a sibling like ROMs/psx2). */
-    fun listed(xml: String, path: String): Boolean {
-        val raw = entry.find(xml)?.groupValues?.get(1) ?: return false
+    fun listed(xml: String, path: String): Boolean = listedAsTree(xml, path) != null
+
+    /**
+     * How [xml] lists [path]: true as a tree URI (read through a folder grant, which must still be
+     * there), false as a plain path (file access), null not at all.
+     */
+    fun listedAsTree(xml: String, path: String): Boolean? {
+        val raw = entry.find(xml)?.groupValues?.get(1) ?: return null
         val json = raw.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
-        val dirs = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonArray }.getOrNull() ?: return false
+        val dirs = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonArray }.getOrNull() ?: return null
         val want = path.trimEnd('/')
         val id = treeId(want)
-        return dirs.any { d ->
-            val s = (d as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@any false
+        var plain = false
+        for (d in dirs) {
+            val s = (d as? kotlinx.serialization.json.JsonPrimitive)?.content ?: continue
             val decoded = java.net.URLDecoder.decode(s.replace("+", "%2B"), "UTF-8").trimEnd('/')
-            decoded == want || (id != null && decoded.substringAfter("/tree/", "") == id)
+            if (id != null && decoded.substringAfter("/tree/", "") == id) return true
+            if (decoded == want) plain = true
         }
+        return if (plain) false else null
     }
 
     /** A path's tree document id: /storage/emulated/0/X → primary:X, /storage/9848-0049/X → 9848-0049:X. */

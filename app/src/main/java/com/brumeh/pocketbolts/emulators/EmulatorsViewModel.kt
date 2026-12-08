@@ -356,6 +356,11 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                     addGames = addGames,
                 )
             }
+            // WatermelonDS opened with a games folder set: ES-DE's games open only while it holds that
+            // folder's grant. Missing (or another folder), the user adds it: its folder screen is not automated.
+            if (already && e == Standalone.WATERMELONDS && setup.hasTreeGrant(e.pkg, games) == false) {
+                throw com.brumeh.pocketbolts.automation.AlreadySetUp("WatermelonDS has no grant on $games")
+            }
             // Then everything Bolts can set: its settings, pad and hotkeys. Leave the emulator first:
             // some write what was picked only when they stop (Cemu's game paths), and applying
             // the settings force-stops it.
