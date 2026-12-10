@@ -39,12 +39,19 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
 
         /**
          * Path of a folder picked with ACTION_OPEN_DOCUMENT_TREE on the external storage provider:
-         * "primary:Games" is internal storage, "3361-3662:Games" an SD card. Null for other providers.
+         * "primary:Games" is internal storage, "3361-3662:Games" an SD card. Downloads' own shortcut
+         * names a real folder as "raw:<path>". Null for anything else (cloud providers, MediaStore ids).
          */
         fun pathOf(treeUri: Uri): String? {
-            if (treeUri.authority != "com.android.externalstorage.documents") return null
-            return pathOfDocId(DocumentsContract.getTreeDocumentId(treeUri))
+            val id = DocumentsContract.getTreeDocumentId(treeUri)
+            return when (treeUri.authority) {
+                "com.android.externalstorage.documents" -> pathOfDocId(id)
+                "com.android.providers.downloads.documents" -> rawPath(id)
+                else -> null
+            }
         }
+
+        fun rawPath(docId: String): String? = docId.takeIf { it.startsWith("raw:/") }?.removePrefix("raw:")?.trimEnd('/')
 
         fun pathOfDocId(docId: String): String? {
             val volume = docId.substringBefore(':', "").ifEmpty { return null }

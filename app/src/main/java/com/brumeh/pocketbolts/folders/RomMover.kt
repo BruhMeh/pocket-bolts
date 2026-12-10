@@ -32,15 +32,10 @@ class RomMover(private val logFile: File) {
                 val name = d.name
                 if (name.startsWith(".") || name.lowercase() in SKIP || d.invariantSeparatorsPath in skip || (depth == 0 && name.equals("Android", true))) continue
                 if (Organizer.systemOf(name) != null && !includeConsoleFolders) { consoleFolders += d.invariantSeparatorsPath; continue }
-                // ES-DE's multi-disc folder (Game.m3u holding the discs and its m3u) moves whole.
-                if (name.endsWith(".m3u", true)) {
-                    val inner = Organizer.identify(d.invariantSeparatorsPath, d.list().orEmpty().sorted(), { n -> File(d, n).readText() }, { null }).singleOrNull()
-                    if (inner != null) found += inner.copy(path = d.invariantSeparatorsPath, parts = emptyList())
-                    continue
-                }
-                val game = Organizer.gameFolder(d.list().orEmpty().toList())
-                if (game != null) { found += Found(d.invariantSeparatorsPath, system = game); continue }
-                if (depth + 1 < maxDepth) visit(d, depth + 1)
+                val whole = whole(d)
+                if (whole != null) { found += whole; continue }
+                // An .m3u folder that is not one game is left alone.
+                if (!name.endsWith(".m3u", true) && depth + 1 < maxDepth) visit(d, depth + 1)
             }
             val files = entries.filter { it.isFile }.map { it.name }.sorted()
             found += Organizer.identify(
@@ -50,8 +45,18 @@ class RomMover(private val logFile: File) {
                 head = { n -> runCatching { java.io.RandomAccessFile(File(dir, n), "r").use { f -> ByteArray(minOf(Organizer.HEAD.toLong(), f.length()).toInt()).also(f::readFully) } }.getOrNull() },
             )
         }
-        roots.distinct().map(::File).filter { it.isDirectory }.forEach { visit(it, 0) }
+        // A picked folder that is itself one game moves whole, as it would inside another folder.
+        roots.distinct().map(::File).filter { it.isDirectory }.forEach { root -> whole(root)?.let { found += it } ?: visit(root, 0) }
         return Scan(found.map { f -> f.copy(size = (listOf(f.path) + f.parts).sumOf { sizeOf(File(it)) }) }, consoleFolders)
+    }
+
+    /** [d] as one game: ES-DE's multi-disc folder (Game.m3u holding the discs and its m3u) or a PS3, Wii U or Xbox game folder. */
+    private fun whole(d: File): Found? {
+        if (d.name.endsWith(".m3u", true)) {
+            val inner = Organizer.identify(d.invariantSeparatorsPath, d.list().orEmpty().sorted(), { n -> File(d, n).readText() }, { null }).singleOrNull()
+            return inner?.copy(path = d.invariantSeparatorsPath, parts = emptyList())
+        }
+        return Organizer.gameFolder(d.list().orEmpty().toList())?.let { Found(d.invariantSeparatorsPath, system = it) }
     }
 
     /**

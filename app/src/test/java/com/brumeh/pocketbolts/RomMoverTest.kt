@@ -60,4 +60,28 @@ class RomMoverTest {
         assertFalse(File(roms, "snes/Mario.sfc").exists())
         assertTrue(File(root, "Download/Mario.sfc").exists())
     }
+
+    @Test fun aPickedFolderThatIsOneGameMovesWhole() {
+        val root = tmp.newFolder("sd")
+        fun file(rel: String, text: String = "x") = File(root, rel).apply { parentFile!!.mkdirs(); writeText(text) }
+        file("Download/Demon's Souls/PS3_GAME/PARAM.SFO")
+        file("Download/Demon's Souls/PS3_GAME/USRDIR/EBOOT.BIN")
+        file("Download/FF7.m3u/FF7.m3u", "FF7 (Disc 1).cue\nFF7 (Disc 2).cue\n")
+        file("Download/FF7.m3u/FF7 (Disc 1).cue", "FILE \"FF7 (Disc 1).bin\" BINARY")
+        file("Download/FF7.m3u/FF7 (Disc 1).bin")
+        file("Download/FF7.m3u/FF7 (Disc 2).cue", "FILE \"FF7 (Disc 2).bin\" BINARY")
+        file("Download/FF7.m3u/FF7 (Disc 2).bin")
+        val mover = RomMover(File(tmp.root, "log.json"))
+        val base = root.invariantSeparatorsPath
+
+        val ps3 = mover.scan(listOf("$base/Download/Demon's Souls"), emptySet(), includeConsoleFolders = false).found
+        assertEquals(listOf("$base/Download/Demon's Souls" to "ps3"), ps3.map { it.path to it.system })
+        val m3u = mover.scan(listOf("$base/Download/FF7.m3u"), emptySet(), includeConsoleFolders = false).found
+        assertEquals(listOf("$base/Download/FF7.m3u"), m3u.map { it.path })
+
+        val roms = "$base/ROMs"
+        mover.run(Organizer.plan(ps3, roms), copy = false) { _, _, _ -> }
+        assertTrue(File(roms, "ps3/Demon's Souls/PS3_GAME/USRDIR/EBOOT.BIN").exists())
+        assertFalse(File(root, "Download/Demon's Souls").exists())
+    }
 }
