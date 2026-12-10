@@ -249,27 +249,40 @@ object Azahar {
     fun pickAsset(names: List<String>) = names.firstOrNull { it.startsWith("azahar-android-vanilla") && it.endsWith(".apk") }
 
     /**
-     * Vulkan; resolution 4x on strong chips, 2x mid, native on weak
-     * ones (Luigi's Mansion and Dream Team at full speed on the KPA). No right-eye 3D render. On
-     * two-screen bodies: top screen alone on the main display, bottom screen on the second.
-     * shortcut: MID is not measured yet.
+     * Vulkan and resolution 4x on strong chips, native on weak ones (Luigi's Mansion and Dream Team
+     * at full speed on the KPA). Medium chips get OpenGL at native resolution: on the MICRO 2 (Adreno
+     * 650) Vulkan crashed in the driver's vkCreateGraphicsPipelines at game start, and OpenGL ran
+     * Pilotwings at 45 fps at 1x, 32 at 2x. The tier table knows chips, not GPUs, so all of MID.
+     * No right-eye 3D render. On two-screen bodies: top screen alone on the main display, bottom
+     * screen on the second. [orientation]: Azahar's screen_orientation, or null for its default.
      */
-    fun recommended(tier: Tier, dualScreen: Boolean): Map<String, Map<String, String>> = buildMap {
+    fun recommended(tier: Tier, dualScreen: Boolean, orientation: String? = null): Map<String, Map<String, String>> = buildMap {
         put(
             "Renderer",
             mapOf(
-                "graphics_api" to "2",
+                "graphics_api" to if (tier == Tier.MID) "1" else "2",
                 "async_shader_compilation" to "true",
-                "resolution_factor" to when (tier) { Tier.HIGH, Tier.MAX -> "4"; Tier.MID -> "2"; Tier.LOW -> "1" },
+                "resolution_factor" to when (tier) { Tier.HIGH, Tier.MAX -> "4"; Tier.MID, Tier.LOW -> "1" },
                 "disable_right_eye_render" to "true",
             ),
         )
-        if (dualScreen) {
-            put(
-                "Layout",
-                mapOf("layout_option" to "1", "swap_screen" to "false", "enable_secondary_display" to "true", "secondary_display_layout" to "2"),
-            )
+        val layout = buildMap {
+            if (dualScreen) putAll(mapOf("layout_option" to "1", "swap_screen" to "false", "enable_secondary_display" to "true", "secondary_display_layout" to "2"))
+            orientation?.let { put("screen_orientation", it) }
         }
+        if (layout.isNotEmpty()) put("Layout", layout)
+    }
+
+    /**
+     * Azahar's screen_orientation for the way this device is held, from the display's rotation now
+     * (Bolts follows the system's): its default ("auto") turned a portrait-native panel (MICRO 2,
+     * 640x960) to portrait while emulating. Landscape (0) or reverse landscape (8), whichever the
+     * system uses; a body held upright (DMG, VERT) keeps the default (null).
+     */
+    fun orientation(rotation: Int, landscapeNow: Boolean): String? = when {
+        !landscapeNow -> null
+        rotation == android.view.Surface.ROTATION_180 || rotation == android.view.Surface.ROTATION_270 -> "8"
+        else -> "0"
     }
 
     /**
