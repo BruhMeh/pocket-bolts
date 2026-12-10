@@ -9,9 +9,12 @@ import com.brumeh.pocketbolts.shell.Privilege
 import java.io.IOException
 
 /** A download failed: [offline] when the device has no connection, else the server did not answer. */
-class DownloadFailed(cause: Throwable? = null) : IOException(cause) {
+open class DownloadFailed(cause: Throwable? = null) : IOException(cause) {
     val offline = offline(cause)
 }
+
+/** GitHub's limit for unsigned-in requests from this address is used up until [resetAt] (epoch seconds). */
+class GithubLimit(val resetAt: Long) : DownloadFailed()
 
 /** No connection somewhere in [t]'s causes. */
 fun offline(t: Throwable?) = generateSequence(t) { it.cause }.any {
@@ -75,6 +78,7 @@ data class Failure(@StringRes val title: Int, @StringRes val hint: Int? = null, 
                 shellStopped -> Failure(R.string.err_shizuku_stopped, R.string.err_shizuku_stopped_hint)
                 t is NoBackendException -> if (t.required == Privilege.ROOT) Failure(R.string.err_needs_root, R.string.err_needs_root_hint) else Failure(R.string.emu_needs_access)
                 t is Told -> Failure(R.string.err_said, arg = t.message)
+                t is GithubLimit -> Failure(R.string.err_github_limit, R.string.err_github_limit_hint, resetTime(t.resetAt))
                 t is DownloadFailed -> if (t.offline) Failure(R.string.err_offline, R.string.err_offline_hint) else Failure(R.string.err_server, R.string.err_server_hint)
                 t is NoSpace || chain.any { it is android.system.ErrnoException && it.errno == android.system.OsConstants.ENOSPC } -> Failure(R.string.err_no_space, R.string.err_no_space_hint)
                 t is RetroArchNotOpened -> Failure(R.string.folders_needs_ra)
@@ -105,6 +109,11 @@ data class Failure(@StringRes val title: Int, @StringRes val hint: Int? = null, 
             val app = context.applicationContext as PocketBoltsApp
             return of(t, shellStopped = hadShell && !app.shell.status.value.hasShell)
         }
+
+        /** [epochSeconds] as a local time of day in the device's format ("14:05", "2:05 PM"). */
+        fun resetTime(epochSeconds: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault(), locale: java.util.Locale = java.util.Locale.getDefault()): String =
+            java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(locale)
+                .format(java.time.Instant.ofEpochSecond(epochSeconds).atZone(zone))
 
         /** The last error [report] kept, for the device report. */
         fun last(context: Context): String? = context.getSharedPreferences(LAST_ERROR, 0).getString(LAST_ERROR, null)

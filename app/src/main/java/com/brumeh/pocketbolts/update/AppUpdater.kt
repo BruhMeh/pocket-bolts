@@ -84,7 +84,7 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
      */
     private fun latest(): String =
         (if (BuildConfig.DEBUG) File(context.getExternalFilesDir(null), TEST_RELEASE).takeIf { it.isFile }?.readText() else null)
-            ?: Apk.get(LATEST_API)
+            ?: com.brumeh.pocketbolts.shell.Github.api(REPO, com.brumeh.pocketbolts.shell.Github.LATEST)
 
     suspend fun install() {
         val release = when (val s = _state.value) {
@@ -160,7 +160,6 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         const val TARGET = "pocketbolts"
         /** The GitHub repository releases come from ("owner/name"). */
         const val REPO = "BruhMeh/pocket-bolts"
-        private const val LATEST_API = "https://api.github.com/repos/$REPO/releases/latest"
         private const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
         private const val KEY_CHECKED_AT = "checked_at"
         private const val KEY_RELEASE = "release"

@@ -104,7 +104,7 @@ class ShizukuInstaller(
     }
 
     private fun latestApkUrl(): String {
-        return pickApkAsset(Apk.get(RELEASE_API)) ?: throw com.brumeh.pocketbolts.DownloadFailed()
+        return pickApkAsset(Github.api(SHIZUKU_REPO, Github.LATEST)) ?: throw com.brumeh.pocketbolts.DownloadFailed()
     }
 
     private fun verify(apk: File): Boolean {
@@ -148,7 +148,7 @@ class ShizukuInstaller(
 
         private const val TARGET = "shizuku"
 
-        private const val RELEASE_API = "https://api.github.com/repos/RikkaApps/Shizuku/releases/latest"
+        private const val SHIZUKU_REPO = "RikkaApps/Shizuku"
 
         /** Signing certificate of Shizuku (CN=Rikka): GitHub release and Play Store build match. */
         const val RIKKA_CERT_SHA256 = "268b5590e868fb08bae7e0ac413564cd1ff88f5ccff74af9dbd0dc918e30db30"

@@ -494,6 +494,8 @@
     <string name="err_offline_hint">Connect to Wi-Fi and try again.</string>
     <string name="err_server">The download server didn\'t answer.</string>
     <string name="err_server_hint">Try again in a few minutes.</string>
+    <string name="err_github_limit">GitHub\'s download limit for this network is used up until %1$s.</string>
+    <string name="err_github_limit_hint">Try again after that time, or from another Wi-Fi network.</string>
     <string name="err_no_space">Not enough free space.</string>
     <string name="err_no_space_hint">Free some space on this storage, then try again.</string>
     <string name="err_first_run">RetroArch didn\'t finish its first start.</string>
