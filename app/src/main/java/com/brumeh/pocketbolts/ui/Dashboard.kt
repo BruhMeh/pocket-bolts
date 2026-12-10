@@ -83,6 +83,7 @@ fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit,
     val requesters = androidx.compose.runtime.remember { SECTIONS.associate { it.first to androidx.compose.ui.focus.FocusRequester() } }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     var chosen by androidx.compose.runtime.remember { mutableStateOf(false) }
+    val open by androidx.compose.runtime.rememberUpdatedState(expanded)
     val width by androidx.compose.animation.core.animateDpAsState(
         if (expanded) 204.dp else 64.dp, androidx.compose.animation.core.tween(if (expanded) 160 else 120), label = "rail",
     )
@@ -91,8 +92,13 @@ fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit,
         // has focus: the ring follows the open section.
         if (chosen) {
             chosen = false
-            androidx.compose.runtime.withFrameNanos { }
-            focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)
+            // A page may have nothing to focus yet (BIOS while it looks for files, Achievements while
+            // it loads): try for about a second, then let go of the rail so the next press enters the page.
+            repeat(60) {
+                androidx.compose.runtime.withFrameNanos { }
+                if (!open || focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)) return@LaunchedEffect
+            }
+            focus.clearFocus()
         } else if (expanded) runCatching { requesters.getValue(selected).requestFocus() }
     }
     // The rail fits its height: 42 dp items, shrinking to 36 dp (padding 12 → 8 dp) on short screens
