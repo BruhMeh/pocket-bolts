@@ -58,6 +58,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // "user" alone follows user_rotation, which AYANEO's per-game rotation can leave at portrait.
+        if (com.brumeh.pocketbolts.device.DeviceCatalog.thisDevice(this)?.landscape == true)
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
         enableEdgeToEdge()
         hideBars()
         onboarding = !com.brumeh.pocketbolts.ui.onboardingDone(this)
