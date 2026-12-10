@@ -48,7 +48,47 @@ includes games, BIOS files or any copyrighted material.
 - **Backup**: save the setup to a file, or load one from a friend or another device. Games and BIOS files are never in it.
 - Available in English, Brazilian Portuguese and Spanish.
 
-<!-- Homebrew game screenshots (docs/media/screens/) go here, under "## Screenshots". -->
+## Screenshots
+
+Free homebrew games in RetroArch on a Pocket S, with the filters Pocket Bolts sets for it.
+
+<p align="center">
+  <img src="docs/media/screens/gb-forty.png" height="180" alt="Forty, a Game Boy Color game, at its title screen">
+  <img src="docs/media/screens/gba-the-hat-chooses-the-wizard.jpg" height="180" alt="The Hat Chooses the Wizard on Game Boy Advance: a wizard on a grassy ledge, with the LCD grid filter">
+  <img src="docs/media/screens/sms-raposa-do-sol.jpg" height="180" alt="Raposa do Sol on Master System: a ship in a blue arena, with a CRT filter">
+</p>
+<p align="center">
+  <img src="docs/media/screens/gb-ramrush.png" height="180" alt="RAM Rush, a Game Boy game, at its title screen">
+  <img src="docs/media/screens/pce-cd-space-ava-201.jpg" height="180" alt="Space Ava 201 on PC Engine CD: a puzzle room in space, with a CRT filter">
+  <img src="docs/media/screens/ps1-tetrade.jpg" height="180" alt="Tetrade on PlayStation: a falling-block game waiting for Start">
+</p>
+<p align="center">
+  <img src="docs/media/screens/gb-nightshift.png" height="180" alt="The Night Shift, a Game Boy game: a newspaper page about a bakery">
+  <img src="docs/media/screens/nds-blimp-chicken-ds.jpg" height="180" alt="Blimp Chicken DS on Nintendo DS: both screens, a blimp over a city">
+  <img src="docs/media/screens/dc-dreamcrawler.jpg" height="180" alt="DreamCrawler on Dreamcast: a 3D room with a crate">
+</p>
+<p align="center">
+  <img src="docs/media/screens/snes-unarmed.jpg" height="180" alt="Unarmed on Super Nintendo: the top of a fighting arena, with the score bar and a fighter on a platform, with a CRT filter">
+</p>
+
+<details>
+<summary>Games in the screenshots</summary>
+
+| Game | System | Author | License |
+|---|---|---|---|
+| Forty, RAM Rush, The Night Shift | Game Boy, Game Boy Color | Fourshade | © Fourshade, all rights reserved; used with permission |
+| [Unarmed](https://verzonken.itch.io/unarmed) | Super Nintendo | Ties Stuij (verzonken) | GPL-3.0 |
+| [The Hat Chooses the Wizard](https://lostimmortal.itch.io/the-hat-chooses-the-wizard) | Game Boy Advance | Gwilym and Corwin (LostImmortal, setsquare) | Code MPL-2.0, art CC BY-SA 4.0 |
+| [Raposa do Sol](https://tibone.itch.io/raposa-do-sol) | Master System | tibonev | MIT |
+| [Space Ava 201](https://nicole-express.itch.io/space-ava-201) | PC Engine CD | Nicole Express | CC BY-SA 4.0 |
+| [Tetrade](https://github.com/Logan-Campbell/Tetrade) | PlayStation | Logan Campbell | MIT |
+| [Blimp Chicken DS](https://my-name-is-tj.itch.io/blimp-chicken-ds) | Nintendo DS | TJ M | CC0 1.0 |
+| [DreamCrawler](https://jumbledevs.itch.io/dreamcrawler) | Dreamcast | Jumble! Devs | GPL-3.0 |
+
+The screenshots of CC BY-SA games are shared under CC BY-SA 4.0. Pocket Bolts does not include or
+download any of these games.
+
+</details>
 
 ## Supported devices
 

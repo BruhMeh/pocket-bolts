@@ -180,16 +180,16 @@ be downloaded from Sony instead, from **Emulators** › PlayStation 3.
 Press **Use these filters** (the first time, **Download shaders and use them**: about 55 MB from
 libretro and Retro Crisis, once). RetroArch then loads the filter for each system by itself.
 
-With the filters Pocket Bolts sets for a Pocket S: a CRT on NES, the LCD grid on Game Boy Advance, a lighter
-CRT on PlayStation.
+With the filters Pocket Bolts sets for a Pocket S: a CRT on Master System, the LCD grid on Game Boy
+Advance, a lighter CRT on PlayStation.
 
 <p align="center">
-  <img src="media/screens/nes-super-tilt-bro.jpg" height="180" alt="Super Tilt Bro. on NES with a CRT filter">
+  <img src="media/screens/sms-raposa-do-sol.jpg" height="180" alt="Raposa do Sol on Master System with a CRT filter">
   <img src="media/screens/gba-the-hat-chooses-the-wizard.jpg" height="180" alt="The Hat Chooses the Wizard on Game Boy Advance with the LCD grid filter">
   <img src="media/screens/ps1-tetrade.jpg" height="180" alt="Tetrade on PlayStation with a light CRT filter">
 </p>
 
-Homebrew games: [Super Tilt Bro.](https://sgadrat.itch.io/super-tilt-bro) by sgadrat (WTFPL),
+Homebrew games: [Raposa do Sol](https://tibone.itch.io/raposa-do-sol) by tibonev (MIT),
 [The Hat Chooses the Wizard](https://lostimmortal.itch.io/the-hat-chooses-the-wizard) by Gwilym and
 Corwin (art CC BY-SA 4.0), [Tetrade](https://github.com/Logan-Campbell/Tetrade) by Logan Campbell
 (MIT). More in the [README](../README.md#screenshots).
