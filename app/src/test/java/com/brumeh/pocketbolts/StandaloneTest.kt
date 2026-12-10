@@ -208,4 +208,25 @@ class StandaloneTest {
         // Only the result lines go: what is installed and picked stays.
         assertEquals(before.preferred, after.preferred)
     }
+
+    @Test fun azaharPerTierAndOrientation() {
+        fun renderer(t: com.brumeh.pocketbolts.retroarch.Tier) = com.brumeh.pocketbolts.emulators.Azahar.recommended(t, dualScreen = false).getValue("Renderer")
+        // Medium chips: OpenGL at native resolution (Vulkan crashed at game start on the MICRO 2).
+        assertEquals("1", renderer(com.brumeh.pocketbolts.retroarch.Tier.MID)["graphics_api"])
+        assertEquals("1", renderer(com.brumeh.pocketbolts.retroarch.Tier.MID)["resolution_factor"])
+        assertEquals("2", renderer(com.brumeh.pocketbolts.retroarch.Tier.HIGH)["graphics_api"])
+        assertEquals("4", renderer(com.brumeh.pocketbolts.retroarch.Tier.MAX)["resolution_factor"])
+        assertEquals("2", renderer(com.brumeh.pocketbolts.retroarch.Tier.LOW)["graphics_api"])
+        assertEquals("1", renderer(com.brumeh.pocketbolts.retroarch.Tier.LOW)["resolution_factor"])
+        // Held in landscape: Azahar keeps the system's landscape; upright bodies keep its default.
+        val a = com.brumeh.pocketbolts.emulators.Azahar
+        assertEquals("0", a.orientation(android.view.Surface.ROTATION_90, landscapeNow = true))
+        assertEquals("0", a.orientation(android.view.Surface.ROTATION_0, landscapeNow = true))
+        assertEquals("8", a.orientation(android.view.Surface.ROTATION_270, landscapeNow = true))
+        assertEquals(null, a.orientation(android.view.Surface.ROTATION_0, landscapeNow = false))
+        assertEquals(mapOf("screen_orientation" to "8"), a.recommended(com.brumeh.pocketbolts.retroarch.Tier.MID, false, "8")["Layout"])
+        assertEquals(null, a.recommended(com.brumeh.pocketbolts.retroarch.Tier.MID, false, null)["Layout"])
+        // The dual-screen layout keeps its keys beside the orientation.
+        assertEquals("2", a.recommended(com.brumeh.pocketbolts.retroarch.Tier.HIGH, true, "0").getValue("Layout")["secondary_display_layout"])
+    }
 }

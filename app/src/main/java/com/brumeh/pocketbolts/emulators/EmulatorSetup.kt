@@ -135,7 +135,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             Standalone.AZAHAR -> {
                 val config = shell.exec(Privilege.SHELL, Azahar.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("config.ini") }
                     ?: throw com.brumeh.pocketbolts.NeverOpened(e.label)
-                rewriteShared(e, config) { Ini.merge(it, Azahar.recommended(tier, dualScreen())) }
+                rewriteShared(e, config) { Ini.merge(it, Azahar.recommended(tier, dualScreen(), azaharOrientation())) }
                 // The touch overlay and swap switches are in its private prefs: only with root.
                 if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Azahar.PREFS}", change = Azahar::prefs)
             }
@@ -224,6 +224,12 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         tmp.delete()
         check(r.ok) { r.output.takeLast(200) }
     }
+
+    private fun azaharOrientation(): String? = runCatching {
+        val display = context.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY)
+        val size = context.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
+        Azahar.orientation(display.rotation, size.width() > size.height())
+    }.getOrNull()
 
     private fun dualScreen() = runCatching { com.brumeh.pocketbolts.device.DeviceCatalog.thisDevice(context)?.form == "dual" }.getOrDefault(false)
 
