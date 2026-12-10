@@ -224,6 +224,7 @@ fun AboutScreen() {
                         stringResource(R.string.credit_sameboy),
                         stringResource(R.string.credit_shizuku),
                         stringResource(R.string.credit_previews),
+                        stringResource(R.string.credit_homebrew, InstallCover.credits),
                         stringResource(R.string.credit_fonts),
                     ).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }

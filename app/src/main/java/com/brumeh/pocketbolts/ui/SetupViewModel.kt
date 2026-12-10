@@ -169,7 +169,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             cores.forEachIndexed { i, core ->
                 val label = str(R.string.busy_installing_core, core.name, i + 1, cores.size)
                 _ui.update { it.copy(busy = label, progress = i.toFloat() / cores.size) }
-                cover.update(i, label)
+                cover.update(label)
                 retroArch.installCore(core)
                 prefs.edit().putStringSet(KEY_CORE_SET, installedCores() + core.lib).apply()
             }

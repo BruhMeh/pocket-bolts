@@ -8,6 +8,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -15,22 +16,30 @@ import kotlinx.coroutines.launch
 
 /**
  * A full-screen cover over RetroArch while cores install: the sideload opens RetroArch once per
- * core, which would flash on screen. Shows homebrew game frames, like the installers of old games.
- * Needs "display over other apps" (granted through the shell); without it nothing is shown.
+ * core, which would flash on screen. Shows homebrew game frames, like the installers of old games,
+ * one every [FRAME_MS] whatever the steps do. Needs "display over other apps" (granted through the
+ * shell); without it nothing is shown.
  */
 class InstallCover(private val context: Context) {
     private val wm = context.getSystemService(WindowManager::class.java)
     private var root: LinearLayout? = null
-    private var image: ImageView? = null
+    /** Two images on top of each other: the new frame fades in over the old one. */
+    private var images: List<ImageView> = emptyList()
     private var label: TextView? = null
-    private val frames = listOf("nightshift", "forty", "ramrush").mapNotNull { name ->
-        runCatching { context.assets.open("preview/$name.png").use(BitmapFactory::decodeStream) }.getOrNull()
+    private var next = 0
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            nextFrame()
+            handler.postDelayed(this, FRAME_MS)
+        }
     }
 
     fun show() {
         if (root != null || !Settings.canDrawOverlays(context)) return
-        val img = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
+        val imgs = List(2) { ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER } }
+        val stack = FrameLayout(context).apply {
+            imgs.forEach { addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)) }
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         val text = TextView(context).apply {
@@ -44,7 +53,7 @@ class InstallCover(private val context: Context) {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(0x11, 0x12, 0x14))
             setPadding(0, 48, 0, 0)
-            addView(img)
+            addView(stack)
             addView(text)
         }
         // Not focusable: keys still reach the app below. Touchable on purpose: Android 12L+ caps an
@@ -62,26 +71,68 @@ class InstallCover(private val context: Context) {
             fitInsetsTypes = 0
         }
         runCatching { wm.addView(layout, params) }.onSuccess {
-            root = layout; image = img; label = text
+            root = layout; images = imgs; label = text
+            handler.post(tick)
             QuietStatusBar.coverShown(context)
         }
     }
 
-    /** Next frame and caption ("Installing SameBoy (3/18)"). */
-    fun update(step: Int, caption: String) {
-        val img = image ?: return
-        frames.getOrNull(step % frames.size.coerceAtLeast(1))?.let { b ->
-            // Sharp pixels: no filtering when the frame is scaled up.
-            img.setImageDrawable(BitmapDrawable(context.resources, b).apply { isFilterBitmap = false })
-        }
+    /** The caption under the frames ("Installing SameBoy (3/18)"). */
+    fun update(caption: String) {
         label?.text = caption
+    }
+
+    /** The next frame fades in over the one shown (decoded now: one bitmap at a time in memory). */
+    private fun nextFrame() {
+        val (back, front) = images.takeIf { it.size == 2 } ?: return
+        val f = FRAMES[next++ % FRAMES.size]
+        val bitmap = runCatching { context.assets.open(f.asset).use(BitmapFactory::decodeStream) }.getOrNull() ?: return
+        // Game Boy frames are pixel art: sharp pixels, no filtering when scaled up.
+        back.setImageDrawable(front.drawable)
+        back.alpha = 1f
+        front.setImageDrawable(BitmapDrawable(context.resources, bitmap).apply { isFilterBitmap = !f.pixelArt })
+        front.alpha = 0f
+        front.animate().alpha(1f).setDuration(FADE_MS).withEndAction { back.setImageDrawable(null) }.start()
     }
 
     fun hide() {
         val shown = root != null
+        handler.removeCallbacks(tick)
+        images.forEach { it.animate().cancel() }
         root?.let { runCatching { wm.removeView(it) } }
-        root = null; image = null; label = null
+        root = null; images = emptyList(); label = null
         if (shown) QuietStatusBar.coverHidden(context)
+    }
+
+    /** A frame: an asset, whether it is pixel art, and its credit line (null: Fourshade's, credited apart). */
+    data class Frame(val asset: String, val pixelArt: Boolean, val credit: String? = null)
+
+    companion object {
+        const val FRAME_MS = 5_000L
+        private const val FADE_MS = 500L
+
+        private fun gb(name: String) = Frame("preview/$name.png", pixelArt = true)
+        private fun shot(name: String, credit: String) = Frame("preview/screens/$name.jpg", pixelArt = false, credit = credit)
+
+        /**
+         * In this order: Fourshade's Game Boy frames, then screenshots of free homebrew games (the
+         * README's, re-encoded), each with its credit for About and NOTICE.
+         */
+        val FRAMES = listOf(
+            gb("forty"),
+            gb("ramrush"),
+            gb("nightshift"),
+            shot("sms-raposa-do-sol", "Raposa do Sol (Master System): tibonev. MIT, Copyright (c) 2024 tibonev. https://tibone.itch.io/raposa-do-sol"),
+            shot("gba-the-hat-chooses-the-wizard", "The Hat Chooses the Wizard (Game Boy Advance): Gwilym and Corwin (LostImmortal, setsquare). Code MPL-2.0, art CC BY-SA 4.0. https://lostimmortal.itch.io/the-hat-chooses-the-wizard"),
+            shot("ps1-tetrade", "Tetrade (PlayStation): Logan Campbell. MIT, Copyright (c) 2024 Logan Campbell. https://github.com/Logan-Campbell/Tetrade"),
+            shot("nds-blimp-chicken-ds", "Blimp Chicken DS (Nintendo DS): TJ M. CC0 1.0. https://my-name-is-tj.itch.io/blimp-chicken-ds"),
+            shot("dc-dreamcrawler", "DreamCrawler (Dreamcast): Jumble! Devs. GPL-3.0. https://jumbledevs.itch.io/dreamcrawler"),
+            shot("pce-cd-space-ava-201", "Space Ava 201 (PC Engine CD): Nicole Express. CC BY-SA 4.0. https://nicole-express.itch.io/space-ava-201"),
+            shot("snes-unarmed", "Unarmed (Super Nintendo): Ties Stuij (verzonken). GPL-3.0. https://verzonken.itch.io/unarmed"),
+        )
+
+        /** The screenshots' credits, one per line (About). */
+        val credits get() = FRAMES.mapNotNull { it.credit }.joinToString("\n")
     }
 }
 

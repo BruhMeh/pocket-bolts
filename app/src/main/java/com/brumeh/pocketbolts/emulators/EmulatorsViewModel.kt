@@ -326,14 +326,13 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, listOfNotNull(e.pkg, picker).joinToString("; ") { "am force-stop $it" })
         val before = com.brumeh.pocketbolts.automation.SetupAutomation.enable(app, shell)
         val cover = com.brumeh.pocketbolts.ui.InstallCover(app)
-        var step = 0
         try {
             val service = com.brumeh.pocketbolts.automation.SetupAutomation.instance ?: throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_no_service))
             cover.show()
-            cover.update(step++, str(R.string.emu_guided_step_start, e.label))
+            cover.update(str(R.string.emu_guided_step_start, e.label))
             val screen = com.brumeh.pocketbolts.automation.Screen(service)
             val onStep: (String) -> Unit = { s ->
-                cover.update(step++, str(when (s) {
+                cover.update(str(when (s) {
                     "data" -> R.string.emu_guided_step_data
                     "bios" -> R.string.emu_guided_step_bios
                     "firmware" -> R.string.emu_guided_step_firmware
@@ -383,7 +382,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             // Then everything Bolts can set: its settings, pad and hotkeys. Leave the emulator first:
             // some write what was picked only when they stop (Cemu's game paths), and applying
             // the settings force-stops it.
-            cover.update(step++, str(R.string.emu_guided_step_finish))
+            cover.update(str(R.string.emu_guided_step_finish))
             toFront(app)
             kotlinx.coroutines.delay(2_000)
             if (setup.canConfigure(e)) setup.applyRecommended(e, tier)
