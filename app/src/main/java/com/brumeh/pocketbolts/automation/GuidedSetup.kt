@@ -26,9 +26,7 @@ class FolderPicker(private val context: Context, private val screen: Screen) {
 
     /** Names the picker may show for the volume holding [path] (best first), and the folders below it. */
     fun target(path: String): Pair<List<String>, List<String>> {
-        val volume = context.getSystemService(StorageManager::class.java).storageVolumes
-            .filter { v -> v.directory?.path?.let { path.startsWith(it) } == true }
-            .maxByOrNull { it.directory!!.path.length } ?: error("no volume for $path")
+        val volume = volumeOf(path)
         // An SD card shows by its label; internal storage by a device name that differs per ROM
         // (the Pocket Air Mini: "Pocket AIR Mini", while device_name is "GT78-VN").
         val names = if (!volume.isPrimary) listOf(volume.getDescription(context)) else listOfNotNull(
@@ -40,6 +38,41 @@ class FolderPicker(private val context: Context, private val screen: Screen) {
         )
         val rest = path.removePrefix(volume.directory!!.path).trim('/').split('/').filter { it.isNotEmpty() }
         return names to rest
+    }
+
+    private fun volumeOf(path: String) = context.getSystemService(StorageManager::class.java).storageVolumes
+        .filter { v -> v.directory?.path?.let { path.startsWith(it) } == true }
+        .maxByOrNull { it.directory!!.path.length } ?: error("no volume for $path")
+
+    /**
+     * Internal storage under a name [target] doesn't know (the KPA's picker says "Pocket Advance"):
+     * the drawer root whose folder list holds "Android". SD cards are skipped by their label, and
+     * rows showing a size (free space) are tried first. Leaves that root open; false when none is.
+     */
+    private suspend fun openPrimaryByContent(): Boolean {
+        val sdCards = context.getSystemService(StorageManager::class.java).storageVolumes.filter { !it.isPrimary }.map { it.getDescription(context) }
+        // The drawer is open for the first row; each miss closes it (a hidden drawer can still be in the tree).
+        for ((i, name) in probeOrder(screen.rowsIn("roots_list"), sdCards).withIndex()) {
+            if (i > 0) { screen.click(showRoots); delay(600) }
+            val row = screen.wait(3_000) { screen.findIn("roots_list", name) } ?: continue
+            screen.click(row)
+            delay(900)
+            if (screen.wait(2_500) { screen.findIn("dir_list", ANDROID) } != null || screen.findInScrolling("dir_list", ANDROID, tries = 6) != null) return true
+        }
+        return false
+    }
+
+    companion object {
+        /** The folder only internal storage's root holds (an SD card's is skipped by its label). */
+        private const val ANDROID = "Android"
+
+        /**
+         * The drawer roots to try for internal storage, by title: [rows] holds each row's labels,
+         * title first. Rows with a digit beside the title (a storage root's "25 GB free") come first;
+         * the [skip] titles (SD cards) never.
+         */
+        fun probeOrder(rows: List<List<String>>, skip: Collection<String>): List<String> =
+            rows.filter { it.first() !in skip }.sortedBy { r -> if (r.drop(1).any { l -> l.any(Char::isDigit) }) 0 else 1 }.map { it.first() }.distinct()
     }
 
     /** A folder for the app that opened the picker: walks to [path], "Use this folder", "Allow". */
@@ -81,8 +114,8 @@ class FolderPicker(private val context: Context, private val screen: Screen) {
             roots.firstNotNullOfOrNull { screen.findIn("roots_list", it) }
                 ?: screen.findWhereIn("roots_list") { l -> roots.any { it.endsWith(l, ignoreCase = true) && l.length >= 3 } }
         }
-        root?.let(screen::click) ?: throw GuidedSetupStopped("no '${roots.first()}' in the folder picker")
-        delay(900)
+        if (root != null) { screen.click(root); delay(900) }
+        else if (!(volumeOf(path).isPrimary && openPrimaryByContent())) throw GuidedSetupStopped("no '${roots.first()}' in the folder picker")
         for (folder in folders) {
             // Only the folder list (dir_list): the path bar holds the parents' names too.
             // A big folder (ROMs on an SD card) takes a moment to list.
