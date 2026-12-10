@@ -14,6 +14,13 @@ class FoldersTest {
         assertNull(Folders.pathOfDocId("noColon"))
     }
 
+    @Test fun downloadsShortcutFoldersBecomePaths() {
+        assertEquals("/storage/emulated/0/Download/Games", Folders.rawPath("raw:/storage/emulated/0/Download/Games/"))
+        // MediaStore-backed ids name no folder on disk.
+        assertNull(Folders.rawPath("msd:1234"))
+        assertNull(Folders.rawPath("downloads"))
+    }
+
     @Test fun layoutUnderARoot() {
         val f = Folders.under("/storage/3361-3662")
         assertEquals("/storage/3361-3662/BIOS", f.retroArchKeys()["system_directory"])
