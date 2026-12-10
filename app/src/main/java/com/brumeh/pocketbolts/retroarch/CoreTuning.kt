@@ -56,7 +56,15 @@ object CoreTuning {
         put(CoreClass.BASIC, "swanstation", "mame2003_plus")
     }
 
+    /**
+     * Cores whose CD games make RetroArch drop run-ahead at boot ("Failed to save state": the core
+     * reports its state size has increased). HuCards would take it, but Organizer and ES-DE keep
+     * both in one folder, so no content-folder override can tell them apart.
+     */
+    val noRunAhead = setOf("mednafen_pce_fast", "mednafen_pce")
+
     fun tuning(lib: String, tier: Tier): Tuning = table.getValue(classes[lib] ?: CoreClass.BASIC)[tier.ordinal]
+        .let { if (lib in noRunAhead) it.copy(runAhead = false) else it }
 
     /** The override's keys: every one written, so a core's file says all it changes. */
     fun keys(t: Tuning): Map<String, String> = linkedMapOf(

@@ -285,7 +285,7 @@ private fun tuneLine(lib: String, tier: Tier): String {
     val id = when {
         c == CoreTuning.CoreClass.BASIC -> return stringResource(R.string.tune_none_core)
         t.runAhead && t.rewind != null -> R.string.tune_both
-        t.rewind != null && (c == CoreTuning.CoreClass.SERIALIZED || c == CoreTuning.CoreClass.SERIALIZED_REWIND) -> R.string.tune_rewind_core
+        t.rewind != null && (c == CoreTuning.CoreClass.SERIALIZED || c == CoreTuning.CoreClass.SERIALIZED_REWIND || lib in CoreTuning.noRunAhead) -> R.string.tune_rewind_core
         t.rewind != null -> R.string.tune_rewind_power
         else -> R.string.tune_off
     }
