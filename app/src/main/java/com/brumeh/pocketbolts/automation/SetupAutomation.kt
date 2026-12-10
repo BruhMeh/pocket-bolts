@@ -113,6 +113,18 @@ class Screen(private val service: SetupAutomation) {
         roots().asSequence().flatMap { walk(it) }.filter { it.viewIdResourceName?.endsWith(container) == true }
             .flatMap { walk(it) }.firstOrNull { n -> label(n)?.let(test) ?: false }
 
+    /**
+     * Each row (outermost clickable) inside the view whose id ends with [container], as its labels
+     * in screen order, title first: the picker drawer's roots with their summaries.
+     */
+    fun rowsIn(container: String): List<List<String>> {
+        fun rows(n: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> =
+            if (n.isClickable) sequenceOf(n) else (0 until n.childCount).asSequence().mapNotNull(n::getChild).flatMap(::rows)
+        return roots().asSequence().flatMap { walk(it) }.filter { it.viewIdResourceName?.endsWith(container) == true }
+            .flatMap { c -> (0 until c.childCount).asSequence().mapNotNull(c::getChild).flatMap(::rows) }
+            .map { r -> walk(r).mapNotNull(::label).filter { it.isNotEmpty() }.toList() }.filter { it.isNotEmpty() }.toList()
+    }
+
     /** Scrolls the view whose id ends with [container] until [text] shows in it. */
     suspend fun findInScrolling(container: String, text: String, tries: Int = 80): AccessibilityNodeInfo? {
         // Down to the end, then back up: the picker may reopen a folder where it was last scrolled.
