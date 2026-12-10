@@ -172,7 +172,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     fun applyProfile() = run(str(R.string.busy_applying_profile)) { applyProfileNow() }
 
     private suspend fun applyProfileNow() {
-        retroArch.applyConfig(BaseProfile.forTier(tier))
+        retroArch.applyConfig(BaseProfile.forTier(tier) + com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication()))
         retroArch.writeOverrides(com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, tier))
         writeCoreOptions()
 
