@@ -126,7 +126,9 @@ fun ScreenFrame(
                 val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                 val sideState = rememberScrollState()
                 val list: @Composable (Modifier) -> Unit = { m ->
-                    LazyColumn((if (wide) m.pane() else m).dpadScroll(listState), state = listState, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
+                    // One list: Down still stays in it (the landscape rail overlaps the page's left edge and took
+                    // focus at the end, or nothing did); Up must reach the tabs on top of portrait pages.
+                    LazyColumn(m.pane(up = !wide).dpadScroll(listState), state = listState, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
                         introItem()
                         if (side != null && !wide) item { Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) { side() } }
                         content()
@@ -149,13 +151,14 @@ fun ScreenFrame(
 
 /**
  * One of two side-by-side panes: Up and Down never leave it, only Left and Right cross to the other,
- * so at its end Down keeps focus and [dpadScroll] scrolls it instead of jumping across.
+ * so at its end Down keeps focus and [dpadScroll] scrolls it instead of jumping across. With [up],
+ * Up may leave it (to the tabs above a page).
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-fun Modifier.pane(): Modifier = this
+fun Modifier.pane(up: Boolean = false): Modifier = this
     .focusProperties {
         exit = { d ->
-            if (d == androidx.compose.ui.focus.FocusDirection.Up || d == androidx.compose.ui.focus.FocusDirection.Down) androidx.compose.ui.focus.FocusRequester.Cancel
+            if ((d == androidx.compose.ui.focus.FocusDirection.Up && !up) || d == androidx.compose.ui.focus.FocusDirection.Down) androidx.compose.ui.focus.FocusRequester.Cancel
             else androidx.compose.ui.focus.FocusRequester.Default
         }
     }
