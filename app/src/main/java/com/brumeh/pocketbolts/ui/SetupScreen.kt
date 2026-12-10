@@ -251,12 +251,17 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
             // What is left first (open steps, then the tools), then the done steps under a heading.
             val (finished, rest) = steps.partition { it.first == true }
             val open = rest.sortedBy { it.first == null }
+            val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+            // The check asks for presses: its card is first and in view, whatever was scrolled to.
+            androidx.compose.runtime.LaunchedEffect(ui.padCheck != null) { if (ui.padCheck != null) listState.animateScrollToItem(0) }
             androidx.compose.foundation.lazy.LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item {
+                    ui.padCheck?.let { com.brumeh.pocketbolts.controls.PadCheckCard(it, vm::skipCheck); Spacer(Modifier.size(8.dp)) }
                     // A newer Pocket Bolts on GitHub.
                     UpdateCard(Modifier.padding(bottom = 8.dp))
                     // An update moved our picks for systems the user left alone: never applied silently.
@@ -266,8 +271,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                         Spacer(Modifier.size(8.dp))
                     }
                     when {
-                        // The run's two-press check takes the card while it asks, and shows how it ended.
-                        ui.padCheck != null -> com.brumeh.pocketbolts.controls.PadCheckCard(ui.padCheck!!, vm::skipCheck)
+                        // The run's two-press check (above) takes the place of this card while the run lasts.
+                        ui.padCheck != null -> Unit
                         ui.autoDone -> Picked(ui, idle, onOpen, { onSystems(null) }, systemsButton)
                         !ui.manual -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton)
                         done == total -> AllSet()
