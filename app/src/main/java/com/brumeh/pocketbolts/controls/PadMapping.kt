@@ -77,10 +77,17 @@ data class PadMapping(
     val bottomConfirms: Boolean = true,
     /** Trigger axes captured with a trigger key ([Capture.analog]): written next to the key. */
     val analog: Map<Role, Bind> = emptyMap(),
+    /** The devices.json model it was made on: a backup restored on another model leaves it out. */
+    val model: String? = null,
+    /** Set by the two-press check, not saved by the user in Controls. */
+    val auto: Boolean = false,
 ) {
     /** RetroArch autoconfig file for this pad (written to joypad_autoconfig_dir/android/). */
     fun autoconfig(): String = buildString {
         appendLine(com.brumeh.pocketbolts.retroarch.Marks.MARK)
+        // Keys RetroArch does not know are ignored in an autoconfig file.
+        model?.let { appendLine("$MODEL_KEY = \"$it\"") }
+        if (auto) appendLine("$AUTO_KEY = \"true\"")
         appendLine("input_driver = \"android\"")
         appendLine("input_device = \"$deviceName\"")
         appendLine("input_vendor_id = \"$vendorId\"")
@@ -123,6 +130,17 @@ data class PadMapping(
 
     /** File name RetroArch shows nowhere; only has to be unique and safe. */
     fun fileName() = "PocketBolts_" + deviceName.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_') + ".cfg"
+
+    companion object {
+        const val MODEL_KEY = "pocketbolts_model"
+        const val AUTO_KEY = "pocketbolts_auto"
+
+        /** The model a profile file was made on; null for files from before the tag. */
+        fun modelOf(cfgText: String) = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(cfgText)[MODEL_KEY]
+
+        /** Written by the two-press check rather than saved by the user. */
+        fun isAuto(cfgText: String) = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(cfgText)[AUTO_KEY] == "true"
+    }
 }
 
 /** Matches an official autoconfig file to [mapping]'s pad, so ours is the only one that fits it. */

@@ -736,4 +736,21 @@
     <string name="update_offline">La actualización falló: sin conexión a internet. Inténtalo de nuevo cuando estés en línea.</string>
     <string name="update_check">Buscar actualizaciones</string>
     <string name="update_up_to_date">Ya tienes la versión más nueva (%1$s).</string>
+    <string name="padcheck_title">Primero, tus botones</string>
+    <string name="padcheck_intro">Dos botones y listo: vale para todos los sistemas.</string>
+    <string name="padcheck_step_bottom">Abajo</string>
+    <string name="padcheck_step_top">Arriba</string>
+    <string name="padcheck_press_bottom">Pulsa el botón de abajo</string>
+    <string name="padcheck_press_bottom_detail">El más bajo de los cuatro a la derecha</string>
+    <string name="padcheck_press_top">Ahora el botón de arriba</string>
+    <string name="padcheck_press_top_detail">El más alto de los cuatro a la derecha</string>
+    <string name="padcheck_wrong">Ese fue otro botón. Pulsa el que muestra el dibujo.</string>
+    <string name="padcheck_done">Botones configurados para este %1$s.</string>
+    <string name="padcheck_no_match">No coincide con este modelo. Asigna tus botones en Controles después.</string>
+    <string name="padcheck_skipped">Lo saltamos. Asigna tus botones en Controles después.</string>
+    <string name="padcheck_timeout">Sin botón: lo saltamos. Asígnalos en Controles después.</string>
+    <string name="padcheck_hint">Botón de abajo, luego el de arriba    Start salta este paso</string>
+    <string name="controls_auto">Listo para este %1$s. Asignar de nuevo cambia un botón.</string>
+    <string name="controls_yours">Guardado por ti.</string>
+    <string name="controls_done_auto">Listo para este modelo</string>
 </resources>

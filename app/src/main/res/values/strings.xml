@@ -729,4 +729,21 @@
     <string name="update_offline">Update failed: no internet connection. Try again when you are online.</string>
     <string name="update_check">Check for updates</string>
     <string name="update_up_to_date">You’re up to date (%1$s).</string>
+    <string name="padcheck_title">First, your buttons</string>
+    <string name="padcheck_intro">Two presses set your buttons for every system.</string>
+    <string name="padcheck_step_bottom">Bottom</string>
+    <string name="padcheck_step_top">Top</string>
+    <string name="padcheck_press_bottom">Press the bottom button</string>
+    <string name="padcheck_press_bottom_detail">The lowest of the four on the right</string>
+    <string name="padcheck_press_top">Now the top button</string>
+    <string name="padcheck_press_top_detail">The highest of the four on the right</string>
+    <string name="padcheck_wrong">That was another button. Press the one the drawing shows.</string>
+    <string name="padcheck_done">Buttons set for this %1$s.</string>
+    <string name="padcheck_no_match">These presses don\'t match this model. Map your buttons in Controls after the setup.</string>
+    <string name="padcheck_skipped">Skipped. Map your buttons in Controls later.</string>
+    <string name="padcheck_timeout">No press, so we skipped it. Map your buttons in Controls later.</string>
+    <string name="padcheck_hint">Bottom, then top button    Start skips this</string>
+    <string name="controls_auto">Set for this %1$s. Map again to change a button.</string>
+    <string name="controls_yours">Saved by you.</string>
+    <string name="controls_done_auto">Set for this model</string>
 </resources>

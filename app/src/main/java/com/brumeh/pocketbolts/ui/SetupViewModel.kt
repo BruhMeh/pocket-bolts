@@ -20,6 +20,7 @@ import com.brumeh.pocketbolts.shell.BackendsStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -46,11 +47,29 @@ data class SetupUi(
     val picks: List<String> = emptyList(),
     /** A picked standalone to open once and set up in Emulators: the "We picked" card's next step. */
     val standaloneTodo: String? = null,
+    /** The pad profile was set by the two-press check (and not saved by the user since). */
+    val padAuto: Boolean = false,
+    /** The two-press check of this run, while it asks and until the run ends. */
+    val padCheck: PadCheckUi? = null,
 ) {
     /** Every step the Recommended setup does by itself is done. */
     val autoDone get() = access.hasShell && retroArch.version != null && retroArch.firstRunDone && coresDone &&
         foldersApplied && profileApplied && shadersApplied && looksApplied
 }
+
+/** The two-press check on Setup's card: which button it asks for, and how it ended. */
+data class PadCheckUi(
+    val step: Int = 0,
+    /** The last press was another button. */
+    val wrong: Boolean = false,
+    val outcome: com.brumeh.pocketbolts.controls.PadCheck.Outcome? = null,
+    /** The model's short name, for "Buttons set for this …". */
+    val model: String = "",
+    /** Body shape for the drawing. */
+    val form: String? = null,
+    val leftStick: Boolean = true,
+    val rightStick: Boolean = true,
+)
 
 /**
  * The setup checklist: every row reads its state from the device, so a killed app picks up at the
@@ -111,6 +130,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                     folders = it.folders ?: savedFolders() ?: Folders.volumes(getApplication()).lastOrNull()?.let { v -> Folders.under(v.path) },
                     foldersApplied = prefs.getBoolean(KEY_FOLDERS, false),
                     controlsSaved = prefs.getBoolean("controls_saved", false),
+                    padAuto = !prefs.getBoolean("controls_saved", false) && prefs.getString(com.brumeh.pocketbolts.controls.PadLayouts.KEY_AUTO, null) != null,
                     profileApplied = prefs.getBoolean(KEY_PROFILE, false),
                     shadersApplied = prefs.getBoolean("shaders_applied", false),
                     looksApplied = prefs.getBoolean("looks_applied", false),
@@ -292,12 +312,16 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun setUp(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) {
         if (!_ui.value.access.hasShell) throw com.brumeh.pocketbolts.Told(str(R.string.recommended_needs_access))
         fun step(label: String, p: Float? = null) = _ui.update { it.copy(busy = label, progress = p) }
+        // The only moment the run needs the user: first, before any download.
+        val pad = padCheck()
         var ra = retroArch.probe()
         if (ra.version == null) {
             retroArch.installStable { p -> step(if (p == null) getApplication<PocketBoltsApp>().getString(R.string.retroarch_installing) else str(R.string.busy_dl_retroarch), p) }
             ra = retroArch.probe()
         }
         if (!ra.firstRunDone) { step(str(R.string.busy_first_run)); retroArch.firstRun() }
+        // With the RetroArch files, before the standalones read the profile (EmulatorSetup.ownProfile).
+        pad?.let { step(str(R.string.busy_applying)); writeCheckedPad(it) }
         if (missingCores().isNotEmpty()) installCoresNow()
         writeEsdeLabels()
         if (!prefs.getBoolean(KEY_FOLDERS, false)) { step(str(R.string.busy_creating_folders)); applyFoldersNow() }
@@ -322,6 +346,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                     if (x is kotlinx.coroutines.CancellationException || !com.brumeh.pocketbolts.needsFirstOpen(x)) throw x
                     todo += e.name
                 }
+            } else if (e in setOf(com.brumeh.pocketbolts.emulators.Standalone.ARMSX1, com.brumeh.pocketbolts.emulators.Standalone.ARMSX2, com.brumeh.pocketbolts.emulators.Standalone.ARMSX3) && emulators.version(e) != null) {
+                // Without root ARMSX's settings wait for its guided route on Emulators, but its "Bolts" pad
+                // profile is a shared-storage file: refreshed now, so it follows a new Controls profile.
+                runCatching { emulators.dropPadProfile(e) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             }
         }
         prefs.edit().putString(KEY_STANDALONE_TODO, todo.joinToString(",")).apply()
@@ -392,7 +420,91 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         removeCropOptions()
         retroArch.restoreConfig()
         // The folders and controls lived in that config: their steps are open again.
-        prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).putBoolean(KEY_PROFILE, false).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
+        prefs.edit().putBoolean(KEY_FOLDERS, false).putBoolean("controls_saved", false).remove(com.brumeh.pocketbolts.controls.PadLayouts.KEY_AUTO)
+            .putBoolean(KEY_PROFILE, false).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
+    }
+
+    private var check: com.brumeh.pocketbolts.controls.PadCheck? = null
+    private var checkPad: com.brumeh.pocketbolts.controls.Pad? = null
+    /** 0, 1: the button asked for; 2: ended. Each change restarts the 20 s wait. */
+    private val checkStep = MutableStateFlow(-1)
+    private var moving = false
+
+    /**
+     * The two-press check, when it applies: a recognised model with a layout for the pad connected
+     * now, and no profile saved by the user or set by an earlier check. Returns the profile to write.
+     */
+    private suspend fun padCheck(): com.brumeh.pocketbolts.controls.PadMapping? {
+        val app = getApplication<Application>()
+        if (prefs.getBoolean("controls_saved", false) || prefs.getString(com.brumeh.pocketbolts.controls.PadLayouts.KEY_AUTO, null) != null) return null
+        val device = runCatching { com.brumeh.pocketbolts.device.DeviceCatalog.thisDevice(app) }.getOrNull() ?: return null
+        val found = com.brumeh.pocketbolts.controls.connectedPads().firstOrNull() ?: return null
+        val pad = device.sticks?.let(found::withSticks) ?: found
+        // Unconfirmed layouts (one unit read so far) only in debug builds, for testing the check.
+        val layouts = com.brumeh.pocketbolts.controls.PadLayouts.candidates(device.id, pad, com.brumeh.pocketbolts.BuildConfig.DEBUG)
+        if (layouts.isEmpty() || userProfile(pad)) return null
+        val c = com.brumeh.pocketbolts.controls.PadCheck(layouts)
+        checkPad = pad
+        moving = false
+        check = c
+        checkStep.value = 0
+        _ui.update { it.copy(padCheck = PadCheckUi(model = com.brumeh.pocketbolts.controls.PadLayouts.shortName(device.name), form = device.form, leftStick = pad.leftStick, rightStick = pad.rightStick)) }
+        try {
+            while (c.outcome == null) {
+                val s = checkStep.value
+                if (kotlinx.coroutines.withTimeoutOrNull(PRESS_WAIT) { checkStep.first { it != s } } == null) c.timeOut()
+            }
+        } finally {
+            check = null
+        }
+        _ui.update { it.copy(padCheck = it.padCheck?.copy(outcome = c.outcome, wrong = false)) }
+        return (c.outcome as? com.brumeh.pocketbolts.controls.PadCheck.Outcome.Matched)?.layout?.mapping(pad)
+    }
+
+    /** A profile of ours for [pad] that the user saved (not set by the check): never written over. */
+    private suspend fun userProfile(pad: com.brumeh.pocketbolts.controls.Pad): Boolean = runCatching {
+        retroArch.grantOwnStorage()
+        val here = com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge("", mapOf("input_device" to pad.name, "input_vendor_id" to "${pad.vendorId}", "input_product_id" to "${pad.productId}"))
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { retroArch.ownAutoconfig().values }
+            .any { com.brumeh.pocketbolts.controls.sameDevice(it, here) && !com.brumeh.pocketbolts.controls.PadMapping.isAuto(it) }
+    }.getOrDefault(true)
+
+    /** Written where Controls saves it, with the same remaps and no touch overlay. */
+    private suspend fun writeCheckedPad(m: com.brumeh.pocketbolts.controls.PadMapping) {
+        val remaps = retroArch.writeRemaps(com.brumeh.pocketbolts.controls.Remaps.files(m.leftStick, tier))
+        retroArch.applyConfig(retroArch.installAutoconfig(m) + remaps + mapOf("input_overlay_enable" to "false"))
+        prefs.edit().putString(com.brumeh.pocketbolts.controls.PadLayouts.KEY_AUTO, m.model).apply()
+    }
+
+    /** Key events from the activity: while the check asks, every key of the pad is its. */
+    fun onPadKey(e: android.view.KeyEvent): Boolean {
+        val c = check ?: return false
+        if (e.deviceId != checkPad?.id) return false
+        if (e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0) feedCheck(c, c.onKey(e.keyCode))
+        return true
+    }
+
+    /** D-pad hat, sticks and triggers: a move away from rest is a wrong press. */
+    fun onPadMotion(e: android.view.MotionEvent): Boolean {
+        val c = check ?: return false
+        if (e.deviceId != checkPad?.id) return false
+        val active = MOTION_AXES.any { kotlin.math.abs(e.getAxisValue(it)) > 0.5f }
+        if (active && !moving) feedCheck(c, c.onWrong())
+        moving = active
+        return true
+    }
+
+    /** The touch Skip on the card. */
+    fun skipCheck() {
+        val c = check ?: return
+        c.skip()
+        feedCheck(c, com.brumeh.pocketbolts.controls.PadCheck.Feedback.DONE)
+    }
+
+    private fun feedCheck(c: com.brumeh.pocketbolts.controls.PadCheck, f: com.brumeh.pocketbolts.controls.PadCheck.Feedback) {
+        if (f == com.brumeh.pocketbolts.controls.PadCheck.Feedback.NONE) return
+        _ui.update { it.copy(padCheck = it.padCheck?.copy(step = c.step, wrong = f == com.brumeh.pocketbolts.controls.PadCheck.Feedback.WRONG)) }
+        checkStep.value = if (c.outcome != null) 2 else c.step
     }
 
     /** Looks' overscan lines out of each core's options file (the file goes when only they were in it). */
@@ -452,7 +564,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(busy = label, progress = null, error = null) }
         viewModelScope.launch {
             val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Setup", block)
-            _ui.update { it.copy(busy = null, progress = null, error = failure) }
+            _ui.update { it.copy(busy = null, progress = null, error = failure, padCheck = null) }
             refresh()
         }
     }
@@ -460,6 +572,12 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
 
         const val KEY_CORES = "cores_installed"
+        const val PRESS_WAIT = 20_000L
+        val MOTION_AXES = intArrayOf(
+            android.view.MotionEvent.AXIS_X, android.view.MotionEvent.AXIS_Y, android.view.MotionEvent.AXIS_Z, android.view.MotionEvent.AXIS_RZ,
+            android.view.MotionEvent.AXIS_HAT_X, android.view.MotionEvent.AXIS_HAT_Y, android.view.MotionEvent.AXIS_LTRIGGER,
+            android.view.MotionEvent.AXIS_RTRIGGER, android.view.MotionEvent.AXIS_BRAKE, android.view.MotionEvent.AXIS_GAS,
+        )
         const val KEY_CORE_SET = "cores_installed_set"
         const val KEY_FOLDERS = "folders_applied"
         const val KEY_PROFILE = "profile_applied"

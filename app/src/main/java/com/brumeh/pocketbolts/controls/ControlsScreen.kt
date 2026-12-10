@@ -45,7 +45,7 @@ import com.brumeh.pocketbolts.ui.theme.OkColor
 @Composable
 fun ControlsScreen(vm: ControlsViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { vm.detect() }
+    LaunchedEffect(Unit) { vm.detect(); vm.reload() }
     // When a mapping ends, its buttons go away: focus goes to Save, the next thing to do.
     val save = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     var mapping by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -133,6 +133,9 @@ fun ControlsScreen(vm: ControlsViewModel) {
                     }
                 }
                 else -> {
+                    // Who set the profile in use: Set up everything's check, or the user.
+                    ui.autoModel?.let { Text("✓ " + stringResource(R.string.controls_auto, it), color = OkColor) }
+                        ?: if (ui.saved) Text(stringResource(R.string.controls_yours), color = MaterialTheme.colorScheme.onSurfaceVariant) else Unit
                     Text(
                         if (ui.binds.isEmpty()) stringResource(R.string.controls_intro)
                         else stringResource(R.string.controls_test),

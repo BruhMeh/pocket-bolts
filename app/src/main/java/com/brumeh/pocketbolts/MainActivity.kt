@@ -267,6 +267,8 @@ class MainActivity : ComponentActivity() {
         val lostBefore = padKey && !onboarding && focusLost()
         if (padKey) padMode()
         if (onboarding) return super.dispatchKeyEvent(event)
+        // Set up everything's two-press check: every key of the pad is its while it asks.
+        if (setup.onPadKey(event)) return true
         if (screen == Screen.CONTROLS && controls.onKey(event)) return true
         if (lostBefore) {
             focusPage()
@@ -289,7 +291,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
-        (screen == Screen.CONTROLS && controls.onMotion(event)) || super.dispatchGenericMotionEvent(event)
+        setup.onPadMotion(event) || (screen == Screen.CONTROLS && controls.onMotion(event)) || super.dispatchGenericMotionEvent(event)
 
     /**
      * Full screen, always: bar visibility follows the focused window, and each core sideload
