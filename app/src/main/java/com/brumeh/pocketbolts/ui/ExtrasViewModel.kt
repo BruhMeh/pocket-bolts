@@ -182,6 +182,13 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         val (w, h) = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication())
         retroArch.removeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.allPaths())
         retroArch.writeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.files(u.aspect, w, h, u.crop))
+        for ((path, on) in com.brumeh.pocketbolts.looks.ScreenFit.coreLevel(u.aspect, w, h, u.crop)) {
+            val f = File(retroArch.configDir(), path)
+            val ours = f.isFile && com.brumeh.pocketbolts.retroarch.Marks.ours(f.readText())
+            // A user's own core file is set aside only when there is a line to write.
+            if (!ours && on == null) continue
+            com.brumeh.pocketbolts.retroarch.writeOwnFile(f, com.brumeh.pocketbolts.looks.ScreenFit.withScreen(if (ours) f.readText() else null, on))
+        }
         retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true).apply()

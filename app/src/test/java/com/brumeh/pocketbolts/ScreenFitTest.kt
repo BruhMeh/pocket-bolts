@@ -86,4 +86,44 @@ class ScreenFitTest {
         assertFalse(ScreenFit.files(Aspect.FIT, 1240, 1080, crop = false).containsKey("Mesen/nes.cfg"))
         assertTrue(ScreenFit.files(Aspect.FIT, 1240, 1080, crop = true).containsKey("Mesen/nes.cfg"))
     }
+
+    @Test fun oneSystemCoresGetTheLineAtCoreLevelToo() {
+        val one = ScreenFit.singleSystemCores
+        // Shared cores keep only the per-folder files.
+        for (shared in listOf("Genesis Plus GX", "Gambatte", "SameBoy", "mGBA")) assertFalse(shared, shared in one)
+        assertEquals("snes", one["Snes9x"])
+        assertEquals("psx", one["SwanStation"])
+        val fit = ScreenFit.coreLevel(Aspect.FIT, 1280, 960, true)
+        assertEquals(true, fit["Snes9x/Snes9x.cfg"])
+        assertEquals(null, fit["SwanStation/SwanStation.cfg"]) // PS1 stays full height
+        // Same values as the per-folder files, wherever both exist.
+        val folder = ScreenFit.files(Aspect.FIT, 1280, 960, true)
+        for ((dir, system) in one) assertEquals(dir, folder["$dir/$system.cfg"]?.let { "true" in it }, fit["$dir/$dir.cfg"])
+        assertEquals(false, ScreenFit.coreLevel(Aspect.SHARP, 960, 640, true)["SwanStation/SwanStation.cfg"])
+        assertTrue(ScreenFit.coreLevel(Aspect.STRETCHED, 960, 640, true).values.all { it == null })
+        // Restore removes every core file the profile writes: the core-level lines are among them.
+        val tuned = com.brumeh.pocketbolts.retroarch.CoreTuning.files(
+            com.brumeh.pocketbolts.retroarch.Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib },
+            com.brumeh.pocketbolts.retroarch.Tier.MID,
+        ).keys
+        assertTrue(tuned.containsAll(fit.keys))
+    }
+
+    @Test fun screenLineIsMergedIntoTheTuningFileAndSurvivesIt() {
+        val mark = com.brumeh.pocketbolts.retroarch.RetroArch.OWN_MARK
+        val tuning = "$mark\nrun_ahead_enabled = \"true\"\nrewind_enable = \"false\"\n"
+        val withLine = ScreenFit.withScreen(tuning, true)!!
+        assertTrue(withLine.startsWith(tuning.trimEnd()))
+        assertTrue("video_scale_integer = \"true\"" in withLine)
+        // Taken out again: the tuning stays; a file with only our line goes.
+        assertEquals(tuning.trimEnd(), ScreenFit.withScreen(withLine, null)!!.trimEnd())
+        assertEquals(null, ScreenFit.withScreen(ScreenFit.withScreen(null, false), null))
+        assertEquals("$mark\nvideo_scale_integer = \"false\"\n", ScreenFit.withScreen(null, false))
+        // The profile rewrites the tuning with new values and keeps the screen line.
+        val newTuning = "$mark\nrun_ahead_enabled = \"false\"\nrewind_enable = \"false\"\n"
+        val kept = ScreenFit.keepScreen(withLine, newTuning)
+        assertTrue("run_ahead_enabled = \"false\"" in kept && "video_scale_integer = \"true\"" in kept)
+        assertEquals(newTuning, ScreenFit.keepScreen(tuning, newTuning))
+        assertEquals(newTuning, ScreenFit.keepScreen(null, newTuning))
+    }
 }

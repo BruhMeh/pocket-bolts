@@ -173,7 +173,13 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun applyProfileNow() {
         retroArch.applyConfig(BaseProfile.forTier(tier) + com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication()))
-        retroArch.writeOverrides(com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, tier))
+        // The core files also carry Looks' screen line: it stays when the tuning is rewritten.
+        retroArch.grantOwnStorage()
+        val dir = retroArch.configDir()
+        retroArch.writeOverrides(com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, tier).mapValues { (path, text) ->
+            val old = java.io.File(dir, path).takeIf { it.isFile }?.readText()?.takeIf(com.brumeh.pocketbolts.retroarch.Marks::ours)
+            com.brumeh.pocketbolts.looks.ScreenFit.keepScreen(old, text)
+        })
         writeCoreOptions()
 
         prefs.edit().putBoolean(KEY_PROFILE, true).apply()
