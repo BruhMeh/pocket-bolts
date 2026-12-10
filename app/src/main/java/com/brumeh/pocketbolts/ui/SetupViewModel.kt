@@ -346,6 +346,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                     if (x is kotlinx.coroutines.CancellationException || !com.brumeh.pocketbolts.needsFirstOpen(x)) throw x
                     todo += e.name
                 }
+            } else if (e in setOf(com.brumeh.pocketbolts.emulators.Standalone.ARMSX1, com.brumeh.pocketbolts.emulators.Standalone.ARMSX2, com.brumeh.pocketbolts.emulators.Standalone.ARMSX3) && emulators.version(e) != null) {
+                // Without root ARMSX's settings wait for its guided route on Emulators, but its "Bolts" pad
+                // profile is a shared-storage file: refreshed now, so it follows a new Controls profile.
+                runCatching { emulators.dropPadProfile(e) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             }
         }
         prefs.edit().putString(KEY_STANDALONE_TODO, todo.joinToString(",")).apply()

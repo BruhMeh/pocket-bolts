@@ -306,6 +306,8 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         val autoconfig = profile ?: ownProfile() ?: return false
         val custom = when (e) { Standalone.ARMSX1 -> Armsx1.DATA; Standalone.ARMSX2 -> Armsx2.DATA; else -> null }
         val root = custom?.takeIf { shell.exec(Privilege.SHELL, "[ -d ${sq(it)} ]").ok } ?: com.brumeh.pocketbolts.bios.EmulatorFiles.dataDir(e)
+        // Never opened: its files folder is not there, and one made by uid shell would not be its own.
+        if (!shell.exec(Privilege.SHELL, "[ -d ${sq(root)} ]").ok) throw com.brumeh.pocketbolts.NeverOpened(e.label)
         shell.exec(Privilege.SHELL, "mkdir -p ${sq("$root/inputprofiles")}")
         rewriteShared(e, "$root/inputprofiles/${ArmsxPad.PROFILE}.pad.json") { ArmsxPad.profile(ArmsxPad.PROFILE, autoconfig) }
         return true
