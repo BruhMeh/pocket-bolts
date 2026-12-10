@@ -271,7 +271,7 @@
     <string name="credit_rc">Shaders Retro Crisis GDV-NTSC: Retro Crisis</string>
     <string name="credit_sameboy">Paletas de Game Boy do SameBoy</string>
     <string name="credit_shizuku">Shizuku: RikkaApps</string>
-    <string name="credit_previews">Imagens de prévia: Forty, RAM Rush e The Night Shift, jogos homebrew de Game Boy</string>
+    <string name="credit_previews">Imagens de prévia: Forty, RAM Rush e The Night Shift, jogos de Game Boy da Fourshade</string>
     <string name="busy_dl_retroarch">Baixando o RetroArch</string>
     <string name="busy_first_run">Abrindo o RetroArch uma vez</string>
     <string name="busy_installing_cores">Instalando cores</string>
