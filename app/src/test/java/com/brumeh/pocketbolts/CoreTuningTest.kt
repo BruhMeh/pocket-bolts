@@ -59,6 +59,16 @@ class CoreTuningTest {
         assertEquals("64", BaseProfile.forTier(Tier.MAX)["audio_latency"])
     }
 
+    @Test fun pcEngineCoresKeepRewindButNotRunAhead() {
+        // Their CD games fail run-ahead's savestate at boot; HuCards share the folder.
+        for (lib in listOf("mednafen_pce_fast", "mednafen_pce")) for (tier in Tier.entries) {
+            val t = CoreTuning.tuning(lib, tier)
+            assertFalse(t.runAhead)
+            assertEquals(CoreTuning.tuning("mesen", tier).copy(runAhead = false), t)
+        }
+        assertTrue("run_ahead_enabled = \"false\"" in file("mednafen_pce_fast", Tier.HIGH).value)
+    }
+
     @Test fun flycastRunsOnTheBaseDriver() {
         // Its slowdown was the Retro Crisis filter on medium chips, not Vulkan: no driver of its own.
         for (tier in Tier.entries) assertFalse("video_driver" in file("flycast", tier).value)
