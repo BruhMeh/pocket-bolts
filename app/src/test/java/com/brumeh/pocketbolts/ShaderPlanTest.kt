@@ -28,7 +28,55 @@ class ShaderPlanTest {
 
     @Test fun bestFallsBackToLightOnWeakChips() {
         assertEquals("shaders_slang/crt/zfast-crt.slangp", ShaderPlan.pick(ShaderStyle.BEST, sys("snes"), Tier.LOW, 640).preset)
-        assertEquals("shaders_slang/handheld/lcd3x.slangp", ShaderPlan.pick(ShaderStyle.BEST, sys("gba"), Tier.LOW, 640).preset)
+    }
+
+    @Test fun handheldsGetTheirLcdLookOnEveryTierAndStyle() {
+        val gba = "shaders_slang/presets/handheld-plus-color-mod/lcd-grid-v2-sp101-color.slangp"
+        val grid = "shaders_slang/handheld/lcd-grid-v2.slangp"
+        val expected = mapOf(
+            "gb" to ShaderPlan.GB_PRESET, "gbc" to ShaderPlan.GBC_PRESET, "gba" to gba,
+            "gamegear" to grid, "ngp" to grid, "wonderswan" to grid, "atarilynx" to grid,
+        )
+        for (tier in Tier.entries) for (style in listOf(ShaderStyle.LIGHT, ShaderStyle.BEST)) for ((id, preset) in expected) {
+            assertEquals("$id $tier $style", preset, ShaderPlan.pick(style, sys(id), tier, 640).preset)
+        }
+    }
+
+    @Test fun motionBlurIsAnOptionNeverTheDefault() {
+        val blur = mapOf("gb" to ShaderPlan.GRID_BLUR, "gbc" to ShaderPlan.GBC_BLUR, "gba" to ShaderPlan.GBA_BLUR, "ngp" to ShaderPlan.GRID_BLUR)
+        for ((id, preset) in blur) {
+            assertEquals(preset, ShaderPlan.options(sys(id), 640, Tier.LOW).single { it.id == "blur" }.preset)
+            for (tier in Tier.entries) for (style in ShaderStyle.entries) assertTrue(ShaderPlan.pick(style, sys(id), tier, 640).id != "blur")
+        }
+        assertTrue(ShaderPlan.options(sys("snes"), 640, Tier.MAX).none { it.id == "blur" })
+    }
+
+    /** shaderN lines of a preset, in order. */
+    private fun passes(preset: String) = Regex("""^shader(\d+) = (.+)$""", RegexOption.MULTILINE).findAll(preset)
+        .map { it.groupValues[1].toInt() to it.groupValues[2] }.toList()
+
+    @Test fun ownPresetsAreWholeChainsInTheMeasuredOrder() {
+        for ((path, text) in ShaderPlan.ownPresets()) {
+            assertTrue(path, ShaderPlan.MARK in text)
+            val p = passes(text)
+            if (p.isEmpty()) continue // the Game Boy preset only references the pack's own
+            assertEquals(path, "shaders = ${p.size}", text.lines().first { it.startsWith("shaders =") })
+            assertEquals(path, p.indices.toList(), p.map { it.first })
+            // Paths are relative to pocketbolts/ and stay inside the pack.
+            com.brumeh.pocketbolts.shaders.SlangFiles.refs(text, "slangp").forEach { assertTrue("$path $it", it.startsWith("../shaders_slang/")) }
+        }
+        val presets = ShaderPlan.ownPresets()
+        // Blur first (it reads the core's last frames), colour, then the grid last at screen size.
+        val gba = passes(presets.getValue(ShaderPlan.GBA_BLUR)).map { it.second.substringAfterLast('/') }
+        assertEquals(listOf("response-time.slang", "multiLUT.slang", "sp101-color.slang", "lcd-grid-v2.slang"), gba)
+        assertTrue("BGR = \"1\"" in presets.getValue(ShaderPlan.GBA_BLUR))
+        val grid = passes(presets.getValue(ShaderPlan.GRID_BLUR)).map { it.second.substringAfterLast('/') }
+        assertEquals(listOf("response-time.slang", "lcd-grid-v2.slang"), grid)
+        // Pixel transparency reads the core's frame: GBC colour comes after it, on the finished image.
+        val gbc = passes(presets.getValue(ShaderPlan.GBC_PRESET)).map { it.second.substringAfterLast('/') }
+        assertEquals(listOf("pixel_transparency.slang", "GBC-LUT.slang", "gbc-color.slang"), gbc.takeLast(3))
+        assertTrue("alias3 = LCDInput" in presets.getValue(ShaderPlan.GBC_PRESET))
+        assertTrue("PT_PALETTE = \"2.000000\"" in presets.getValue(ShaderPlan.GBC_PRESET))
     }
 
     @Test fun sharedCoreGetsDirectoryPresetsAndNoLeak() {

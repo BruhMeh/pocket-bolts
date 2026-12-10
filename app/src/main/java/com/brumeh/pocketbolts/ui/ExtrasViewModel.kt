@@ -89,9 +89,10 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     /** Reads the saved choices again (after an import). */
     fun reload() {
         val style = runCatching { ShaderStyle.valueOf(prefs.getString(KEY_STYLE, null)!!) }.getOrDefault(ShaderStyle.BEST)
+        // Only Custom keeps per-system picks: the other styles follow the current plan and power.
         val saved = Catalog.systems.associate { s ->
             s.id to (ShaderPlan.options(s, screenHeight, tier).firstOrNull { it.id == prefs.getString("shader_${s.id}", null) }
-                ?: ShaderPlan.pick(style, s, tier, screenHeight))
+                ?.takeIf { style == ShaderStyle.CUSTOM } ?: ShaderPlan.pick(style, s, tier, screenHeight))
         }
         _ui.update {
             it.copy(

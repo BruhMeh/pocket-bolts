@@ -208,9 +208,9 @@
     <string name="style_off">Off</string>
     <string name="style_off_detail">Sharp pixels, no filter</string>
     <string name="style_light">Light</string>
-    <string name="style_light_detail">Light LCD grid on handhelds, simple CRT on consoles. Runs on any device.</string>
+    <string name="style_light_detail">LCD grid with ghosting and colour on handhelds, simple CRT on consoles. Runs on any device.</string>
     <string name="style_best">Best</string>
-    <string name="style_best_detail">LCD grid with ghosting on handhelds, Retro Crisis CRT on consoles. Needs a strong chip.</string>
+    <string name="style_best_detail">LCD grid with ghosting and colour on handhelds, Retro Crisis CRT on consoles with a strong chip.</string>
     <string name="style_custom">Custom</string>
     <string name="style_custom_detail">Pick a filter for each system</string>
     <string name="filter_lcd">LCD</string>
@@ -218,6 +218,10 @@
     <string name="filter_gb_lcd">LCD grid + ghosting</string>
     <string name="filter_gbc">LCD grid + GBC colours</string>
     <string name="filter_gba">LCD grid + GBA SP colours</string>
+    <string name="filter_gbc_lcd">LCD grid + ghosting + GBC colours</string>
+    <string name="filter_grid_blur">LCD grid + motion blur</string>
+    <string name="filter_gbc_blur">LCD grid + GBC colours + motion blur</string>
+    <string name="filter_gba_blur">LCD grid + GBA SP colours + motion blur</string>
     <string name="filter_zfast">Simple CRT</string>
     <string name="filter_geom">CRT Geom</string>
     <string name="filter_rc_curved">Retro Crisis (curved)</string>
