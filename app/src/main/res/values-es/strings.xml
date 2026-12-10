@@ -208,9 +208,9 @@
     <string name="style_off">Apagado</string>
     <string name="style_off_detail">Píxeles nítidos, sin filtro</string>
     <string name="style_light">Ligero</string>
-    <string name="style_light_detail">Rejilla LCD ligera en las portátiles, CRT simple en las consolas. Funciona en cualquier dispositivo.</string>
+    <string name="style_light_detail">Rejilla LCD con estela y color en las portátiles, CRT simple en las consolas. Funciona en cualquier dispositivo.</string>
     <string name="style_best">Mejor</string>
-    <string name="style_best_detail">Rejilla LCD con estela en las portátiles, CRT Retro Crisis en las consolas. Necesita un chip potente.</string>
+    <string name="style_best_detail">Rejilla LCD con estela y color en las portátiles, CRT Retro Crisis en las consolas con chip potente.</string>
     <string name="style_custom">Personalizado</string>
     <string name="style_custom_detail">Elige un filtro para cada sistema</string>
     <string name="filter_lcd">LCD</string>
@@ -218,6 +218,10 @@
     <string name="filter_gb_lcd">Rejilla LCD + estela</string>
     <string name="filter_gbc">Rejilla LCD + colores de GBC</string>
     <string name="filter_gba">Rejilla LCD + colores de GBA SP</string>
+    <string name="filter_gbc_lcd">Rejilla LCD + estela + colores de GBC</string>
+    <string name="filter_grid_blur">Rejilla LCD + desenfoque de movimiento</string>
+    <string name="filter_gbc_blur">Rejilla LCD + colores de GBC + desenfoque de movimiento</string>
+    <string name="filter_gba_blur">Rejilla LCD + colores de GBA SP + desenfoque de movimiento</string>
     <string name="filter_zfast">CRT simple</string>
     <string name="filter_geom">CRT Geom</string>
     <string name="filter_rc_curved">Retro Crisis (curvo)</string>

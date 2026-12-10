@@ -26,6 +26,10 @@ object ShaderPlan {
     const val SLANG_ZIP = "https://buildbot.libretro.com/assets/frontend/shaders_slang.zip"
     const val RC_REPO = "RetroCrisis/Retro-Crisis-GDV-NTSC"
     const val GB_PRESET = "pocketbolts/gb-lcd-transparency.slangp"
+    const val GBC_PRESET = "pocketbolts/gbc-lcd-transparency-color.slangp"
+    const val GRID_BLUR = "pocketbolts/lcd-grid-blur.slangp"
+    const val GBC_BLUR = "pocketbolts/gbc-color-blur.slangp"
+    const val GBA_BLUR = "pocketbolts/gba-color-blur.slangp"
 
     /**
      * Removes `retrosetup/` from the shaders folder [root]: this app's own folder under its old
@@ -57,6 +61,10 @@ object ShaderPlan {
     private val gbLcd = ShaderOption("gb-lcd", R.string.filter_gb_lcd, GB_PRESET)
     private val gbcColor = ShaderOption("gbc-color", R.string.filter_gbc, "shaders_slang/presets/handheld-plus-color-mod/lcd-grid-v2-gbc-color.slangp")
     private val gbaColor = ShaderOption("gba-color", R.string.filter_gba, "shaders_slang/presets/handheld-plus-color-mod/lcd-grid-v2-sp101-color.slangp")
+    private val gbcLcd = ShaderOption("gbc-lcd", R.string.filter_gbc_lcd, GBC_PRESET)
+    private val gridBlur = ShaderOption("blur", R.string.filter_grid_blur, GRID_BLUR)
+    private val gbcBlur = ShaderOption("blur", R.string.filter_gbc_blur, GBC_BLUR)
+    private val gbaBlur = ShaderOption("blur", R.string.filter_gba_blur, GBA_BLUR)
     private val zfast = ShaderOption("zfast-crt", R.string.filter_zfast, "shaders_slang/crt/zfast-crt.slangp")
     private val geom = ShaderOption("crt-geom", R.string.filter_geom, "shaders_slang/crt/crt-geom.slangp")
 
@@ -82,9 +90,12 @@ object ShaderPlan {
             "nds", "psp" -> return@buildList // 3D and high-res output: grids and CRTs look wrong.
             in handhelds -> {
                 add(lcd3x); add(lcdGrid)
-                if (system.id == "gb" || system.id == "gbc") add(gbLcd)
-                if (system.id == "gbc") add(gbcColor)
-                if (system.id == "gba") add(gbaColor)
+                when (system.id) {
+                    "gb" -> { add(gbLcd); add(gridBlur) }
+                    "gbc" -> { add(gbLcd); add(gbcColor); add(gbcLcd); add(gbcBlur) }
+                    "gba" -> { add(gbaColor); add(gbaBlur) }
+                    else -> add(gridBlur)
+                }
             }
             else -> {
                 add(zfast); add(geom)
@@ -102,20 +113,25 @@ object ShaderPlan {
         "shaders_slang/retro crisis/${rcFolder(screenHeight, curved)}/RC GDV-NTSC - $name.slangp",
     )
 
-    /** The filter a style gives [system]; Best falls back to Light on weak chips. */
+    /**
+     * The filter a style gives [system]; Best falls back to Light on weak chips. Handhelds get the same
+     * LCD look from both styles on every tier: it held 60 fps on the weakest chips measured. Motion
+     * blur is only ever chosen by hand.
+     */
     fun pick(style: ShaderStyle, system: GameSystem, tier: Tier, screenHeight: Int): ShaderOption {
         val opts = options(system, screenHeight, tier)
         fun byId(id: String) = opts.firstOrNull { it.id == id }
-        val light = byId("lcd3x") ?: byId("zfast-crt") ?: OFF
+        val handheld = when (system.id) {
+            "gb" -> byId("gb-lcd")
+            "gbc" -> byId("gbc-lcd")
+            "gba" -> byId("gba-color")
+            else -> byId("lcd-grid")
+        }
+        val light = byId("zfast-crt") ?: OFF
         return when (style) {
             ShaderStyle.OFF, ShaderStyle.CUSTOM -> OFF
-            ShaderStyle.LIGHT -> light
-            ShaderStyle.BEST -> if (tier == Tier.LOW) light else when (system.id) {
-                "gb" -> byId("gb-lcd")
-                "gbc" -> byId("gbc-color")
-                "gba" -> byId("gba-color")
-                else -> byId("rc") ?: byId("lcd-grid")
-            } ?: light
+            ShaderStyle.LIGHT -> handheld ?: light
+            ShaderStyle.BEST -> handheld ?: (if (tier == Tier.LOW) null else byId("rc")) ?: light
         }
     }
 
@@ -213,9 +229,10 @@ object ShaderPlan {
      * Raised when the presets this plan writes change for the same choices: filters written by an
      * older plan are applied again (2: no Retro Crisis on GPU-rendered cores; 3: crt-easymode for them on
      * strong chips; 4: GLSL presets for cores on the "gl" driver; 5: the Game Boy preset moved to pocketbolts/; 6: Retro Crisis only on high and max, no GLSL presets;
-     * 7: GLSL presets for the cores that ask for a GL context, N64).
+     * 7: GLSL presets for the cores that ask for a GL context, N64; 8: handheld LCD looks on every tier and
+     * style, GBC with ghosting and colour).
      */
-    const val PLAN = 7
+    const val PLAN = 8
     const val KEY_PLAN = "shader_plan"
 
     /** The one-pass CRT that stands in for Retro Crisis on GPU-rendered cores of weaker chips. */
@@ -225,14 +242,17 @@ object ShaderPlan {
     /** A preset that only points at another one, marked as ours. */
     fun referencePreset(target: String) = "#reference \"$ROOT/$target\"\n$MARK\n"
 
-    /**
-     * The Game Boy look from sameboy_auto_config.sh: lcd-grid-v2 + pixel transparency with its
-     * PT_* tweaks. The slang pack now ships that pair as a 5-pass preset, so we point at it; the
-     * old lcd-grid parameters (RSUBPIX_R, gain…) no longer exist there.
-     */
-    fun gbPreset(): String = """
-        #reference "../shaders_slang/presets/pixel_transparency/pixel_transparency-lcd-grid-v2.slangp"
-        $MARK
+    /** Our presets under [ROOT], by path: the ones the options above point at in `pocketbolts/`. */
+    fun ownPresets(): Map<String, String> = mapOf(
+        GB_PRESET to gbPreset(),
+        GBC_PRESET to gbcPreset(),
+        GRID_BLUR to blurPreset(null),
+        GBC_BLUR to blurPreset(GBC_COLOUR),
+        GBA_BLUR to blurPreset(SP101_COLOUR),
+    )
+
+    /** Bolts' pixel transparency tweaks (from sameboy_auto_config.sh). */
+    private val PT_PARAMS = """
         PT_PALETTE = "2.000000"
         PT_BACKING_BRIGHTNESS = "0.500000"
         PT_POLARIZER = "0.000000"
@@ -243,5 +263,98 @@ object ShaderPlan {
         PT_SHADOW_OFFSET_X = "2.000000"
         PT_SHADOW_OFFSET_Y = "2.000000"
         PT_ACCEL_ENABLE = "0.000000"
-    """.trimIndent() + "\n"
+    """.trimIndent()
+
+    /**
+     * The Game Boy look from sameboy_auto_config.sh: lcd-grid-v2 + pixel transparency with its
+     * PT_* tweaks. The slang pack now ships that pair as a 5-pass preset, so we point at it; the
+     * old lcd-grid parameters (RSUBPIX_R, gain…) no longer exist there.
+     */
+    fun gbPreset(): String = """
+        #reference "../shaders_slang/presets/pixel_transparency/pixel_transparency-lcd-grid-v2.slangp"
+        $MARK
+    """.trimIndent() + "\n" + PT_PARAMS + "\n"
+
+    /**
+     * The Game Boy look plus the GBC panel's colours. Pixel transparency reads the core's frame
+     * (Original), not the pass before it, so the colour passes come after it, on the finished image.
+     */
+    fun gbcPreset(): String = """
+        $MARK
+        shaders = 7
+        shader0 = ../shaders_slang/handheld/shaders/pixel_transparency/pt-0-shadow-cache.slang
+        filter_linear0 = false
+        scale_type0 = source
+        scale_x0 = 3.1
+        scale_y0 = 1.1
+        shader1 = ../shaders_slang/handheld/shaders/pixel_transparency/grids/lcd-grid-v2/cache_x.slang
+        filter_linear1 = false
+        scale_type_x1 = viewport
+        scale_x1 = 1.0
+        scale_type_y1 = absolute
+        scale_y1 = 2
+        shader2 = ../shaders_slang/handheld/shaders/pixel_transparency/grids/lcd-grid-v2/cache_y.slang
+        filter_linear2 = false
+        scale_type_y2 = viewport
+        scale_y2 = 1.0
+        scale_type_x2 = absolute
+        scale_x2 = 1
+        shader3 = ../shaders_slang/handheld/shaders/pixel_transparency/grids/lcd-grid-v2/input.slang
+        filter_linear3 = false
+        scale_type3 = viewport
+        scale3 = 1.0
+        alias3 = LCDInput
+        shader4 = ../shaders_slang/handheld/shaders/pixel_transparency/grids/lcd-grid-v2/pixel_transparency.slang
+        filter_linear4 = false
+        scale_type4 = viewport
+        scale4 = 1.0
+    """.trimIndent() + "\n" + colourPasses(GBC_COLOUR, 5) + """
+        RSUBPIX_R = "0.750000"
+        GSUBPIX_G = "0.750000"
+        BSUBPIX_B = "0.750000"
+        gain = "1.500000"
+        gamma = "2.200000"
+        blacklevel = "0.000000"
+    """.trimIndent() + "\n" + PT_PARAMS + "\n"
+
+    /** A handheld colour profile from the slang pack: its LUT pass, colour pass, LUT images and grid parameters. */
+    private class Colour(val lut: String, val shader: String, val lut1: String, val lut2: String, val extra: String, val bgr: Int)
+
+    private val GBC_COLOUR = Colour(
+        "handheld/shaders/color/lut/GBC-LUT.slang", "handheld/shaders/color/gbc-color.slang",
+        "handheld/shaders/color/lut/gbc-grey1.png", "handheld/shaders/color/lut/gbc-grey2.png", "LUT_selector_param = \"2\"\n", 0,
+    )
+    private val SP101_COLOUR = Colour(
+        "reshade/shaders/LUT/multiLUT.slang", "handheld/shaders/color/sp101-color.slang",
+        "reshade/shaders/LUT/64.png", "handheld/shaders/color/lut/sp101-grey.png", "", 1,
+    )
+
+    /** [c]'s LUT and colour passes as passes [first] and [first]+1, at the size of the pass before, with their images. */
+    private fun colourPasses(c: Colour, first: Int): String = (listOf(c.lut, c.shader).mapIndexed { i, shader ->
+        val n = first + i
+        "shader$n = ../shaders_slang/$shader\nfilter_linear$n = false\nscale_type$n = source\nscale$n = 1.0\n"
+    }.joinToString("")) +
+        "textures = SamplerLUT1;SamplerLUT2\n" +
+        "SamplerLUT1 = ../shaders_slang/${c.lut1}\nSamplerLUT1_linear = true\n" +
+        "SamplerLUT2 = ../shaders_slang/${c.lut2}\nSamplerLUT2_linear = true\n" + c.extra
+
+    /**
+     * LCD response-time blur first (it blends the core's last frames), then the colour passes, then the
+     * grid: the order measured on the weakest chips. The grid keeps the parameters of the pack's own
+     * preset for the same look without blur. No pixel transparency: it reads the core's frame, so the
+     * blur would not reach it.
+     */
+    private fun blurPreset(c: Colour?): String {
+        val grid = if (c == null) 1 else 3
+        val params = if (c == null) {
+            "RSUBPIX_R = \"0.750000\"\nGSUBPIX_G = \"0.750000\"\nBSUBPIX_B = \"0.750000\"\ngain = \"1.500000\"\ngamma = \"2.200000\"\nblacklevel = \"0.000000\"\n"
+        } else {
+            "RSUBPIX_R = \"1\"\nGSUBPIX_G = \"1\"\nBSUBPIX_B = \"1\"\ngain = \"1\"\ngamma = \"2.2\"\nblacklevel = \"0\"\nambient = \"0\"\nBGR = \"${c.bgr}\"\n"
+        }
+        return "$MARK\nshaders = ${grid + 1}\n" +
+            "shader0 = ../shaders_slang/motionblur/shaders/response-time.slang\nfilter_linear0 = false\nscale_type0 = source\nscale0 = 1.0\n" +
+            (c?.let { colourPasses(it, 1) } ?: "") +
+            "shader$grid = ../shaders_slang/handheld/shaders/lcd-cgwg/lcd-grid-v2.slang\nfilter_linear$grid = false\nscale_type$grid = viewport\nscale$grid = 1.0\n" +
+            params
+    }
 }

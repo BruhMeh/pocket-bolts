@@ -208,9 +208,9 @@
     <string name="style_off">Desligado</string>
     <string name="style_off_detail">Pixels nítidos, sem filtro</string>
     <string name="style_light">Leve</string>
-    <string name="style_light_detail">Grade de LCD leve nos portáteis, CRT simples nos consoles. Roda em qualquer aparelho.</string>
+    <string name="style_light_detail">Grade de LCD com rastro e cor nos portáteis, CRT simples nos consoles. Roda em qualquer aparelho.</string>
     <string name="style_best">Melhor</string>
-    <string name="style_best_detail">Grade de LCD com rastro nos portáteis, CRT Retro Crisis nos consoles. Precisa de um chip forte.</string>
+    <string name="style_best_detail">Grade de LCD com rastro e cor nos portáteis, CRT Retro Crisis nos consoles com chip forte.</string>
     <string name="style_custom">Personalizado</string>
     <string name="style_custom_detail">Escolha um filtro para cada sistema</string>
     <string name="filter_lcd">LCD</string>
@@ -218,6 +218,10 @@
     <string name="filter_gb_lcd">Grade de LCD + rastro</string>
     <string name="filter_gbc">Grade de LCD + cores de GBC</string>
     <string name="filter_gba">Grade de LCD + cores de GBA SP</string>
+    <string name="filter_gbc_lcd">Grade de LCD + rastro + cores de GBC</string>
+    <string name="filter_grid_blur">Grade de LCD + desfoque de movimento</string>
+    <string name="filter_gbc_blur">Grade de LCD + cores de GBC + desfoque de movimento</string>
+    <string name="filter_gba_blur">Grade de LCD + cores de GBA SP + desfoque de movimento</string>
     <string name="filter_zfast">CRT simples</string>
     <string name="filter_geom">CRT Geom</string>
     <string name="filter_rc_curved">Retro Crisis (curvo)</string>
