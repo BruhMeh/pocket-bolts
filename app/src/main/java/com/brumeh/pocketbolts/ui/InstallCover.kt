@@ -93,7 +93,9 @@ class InstallCover(private val context: Context) {
  */
 object QuietStatusBar {
     private const val KEY = "statusbar_quiet"
-    private const val FLAGS = "system-icons clock notification-icons notification-peek statusbar-expansion"
+    // Names from StatusBarShellCommand (Android 11-14); an unknown name is skipped without an error.
+    // notification-alerts also stops heads-up and notification sounds until the bar comes back.
+    private const val FLAGS = "system-icons clock notification-icons notification-alerts statusbar-expansion"
     /** Covers up in this process; the bar comes back when the last one goes. */
     private var up = 0
     // One at a time, in order: a quick show then hide must end with the bar back.
