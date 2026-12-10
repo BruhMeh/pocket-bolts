@@ -47,6 +47,7 @@ class RomMover(private val logFile: File) {
                 dir.invariantSeparatorsPath, files,
                 read = { n -> File(dir, n).takeIf { it.length() < 1_000_000 }?.readText() },
                 zipNames = { n -> runCatching { ZipFile(File(dir, n)).use { z -> z.entries().asSequence().map { it.name }.toList() } }.getOrNull() },
+                head = { n -> runCatching { java.io.RandomAccessFile(File(dir, n), "r").use { f -> ByteArray(minOf(Organizer.HEAD.toLong(), f.length()).toInt()).also(f::readFully) } }.getOrNull() },
             )
         }
         roots.distinct().map(::File).filter { it.isDirectory }.forEach { visit(it, 0) }

@@ -49,6 +49,31 @@ object Organizer {
     private val HINT_ONLY = setOf("bin", "7z", "zip")
     private val ZIP_EXTRAS = setOf("txt", "nfo", "diz", "jpg", "png", "pdf")
 
+    /** Extensions whose console only the file's header tells (Markdown also ends in .md). */
+    private val BY_HEADER = setOf("md", "bin")
+
+    /** Inside a game zip, ".md" is a Mega Drive ROM: a zip holding one Markdown file is not a game set. */
+    private val ZIPPED = mapOf("md" to "megadrive")
+
+    /** How many bytes of a file [headerSystem] reads. */
+    const val HEAD = 0x200
+
+    /**
+     * The console a cartridge or disc image names in its header: Mega Drive and 32X carts say
+     * "SEGA …" at 0x100 ("SEGA MEGA DRIVE", "SEGA GENESIS", "SEGA 32X"), Sega CD data tracks start
+     * with "SEGADISCSYSTEM" (at 0, or 0x10 in a raw 2352-byte sector). Null for anything else.
+     */
+    fun headerSystem(head: ByteArray): String? {
+        fun text(at: Int, len: Int) = if (head.size >= at + len) String(head, at, len, Charsets.ISO_8859_1) else ""
+        if (text(0, 14) == "SEGADISCSYSTEM" || text(0x10, 14) == "SEGADISCSYSTEM") return "segacd"
+        val system = text(0x100, 16).trimStart()
+        return when {
+            system.startsWith("SEGA 32X") -> "sega32x"
+            system.startsWith("SEGA") -> "megadrive"
+            else -> null
+        }
+    }
+
     /** Folder names per console, as people name them. */
     private val ALIASES = mapOf(
         "nes" to listOf("nes", "famicom", "nintendo entertainment system"),
@@ -137,7 +162,11 @@ object Organizer {
      * m3u); [zipNames] the file names inside a zip. A sheet naming files outside its folder is left
      * alone with everything it names: moving part of it would break it.
      */
-    fun identify(dir: String, names: List<String>, read: (String) -> String?, zipNames: (String) -> List<String>?): List<Found> {
+    fun identify(
+        dir: String, names: List<String>, read: (String) -> String?, zipNames: (String) -> List<String>?,
+        /** A file's first [HEAD] bytes, for extensions only the content tells apart (.md, .bin). */
+        head: (String) -> ByteArray? = { null },
+    ): List<Found> {
         val byLower = names.associateBy { it.lowercase() }
         val hint = hint(dir)
         val taken = mutableSetOf<String>()
@@ -161,27 +190,29 @@ object Organizer {
                 continue
             }
             // An m3u takes its discs and the files their sheets name.
-            val discs = files.map { f -> sets.remove(f) ?: if (ext(f) in setOf("cue", "gdi")) null else identifyOne(dir, f, hint, zipNames) }
+            val discs = files.map { f -> sets.remove(f) ?: if (ext(f) in setOf("cue", "gdi")) null else identifyOne(dir, f, hint, zipNames, head) }
             if (discs.any { it == null }) continue
             val first = discs.first()!!
             sets[n] = first.copy(path = "$dir/$n", parts = discs.flatMap { listOf(it!!.path) + it.parts })
         }
-        val singles = names.filter { it !in taken }.mapNotNull { identifyOne(dir, it, hint, zipNames) }
+        val singles = names.filter { it !in taken }.mapNotNull { identifyOne(dir, it, hint, zipNames, head) }
         return sets.values.toList() + singles
     }
 
-    private fun identifyOne(dir: String, name: String, hint: String?, zipNames: (String) -> List<String>?): Found? {
+    private fun identifyOne(dir: String, name: String, hint: String?, zipNames: (String) -> List<String>?, head: (String) -> ByteArray?): Found? {
         if (name.lowercase() in BIOS_NAMES) return null
         val e = name.substringAfterLast('.', "").lowercase()
         val path = "$dir/$name"
         UNIQUE[e]?.let { return Found(path, system = it) }
+        // Mega Drive sets are mostly .md or .bin: the cartridge header says so; a Markdown file has none.
+        if (e in BY_HEADER) head(name)?.let(::headerSystem)?.let { return Found(path, system = it) }
         SHARED[e]?.let { c -> return Found(path, system = hint?.takeIf { it in c }, candidates = c) }
         if (e !in HINT_ONLY) return null
         if (e == "zip") {
             val inside = zipNames(name).orEmpty().filterNot { it.endsWith("/") }.map { it.substringAfterLast('.', "").lowercase() }
             if ("nca" in inside) return null // Switch firmware, not a game
             // A game zip holds games of one console and maybe a readme or cover; anything else is not one.
-            val systems = inside.filterNot { it in ZIP_EXTRAS }.map { UNIQUE[it] }.distinct()
+            val systems = inside.filterNot { it in ZIP_EXTRAS }.map { UNIQUE[it] ?: ZIPPED[it] }.distinct()
             systems.singleOrNull()?.let { return Found(path, system = it) }
         }
         return hint?.let { Found(path, system = it) }
