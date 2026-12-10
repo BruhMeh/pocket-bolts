@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.brumeh.pocketbolts.BuildConfig
@@ -208,7 +209,8 @@ fun AboutScreen() {
                     )
                     Button(onClick = { DeviceReport.saveAndShare(context) }, modifier = Modifier.focusRing()) { Text(stringResource(R.string.report_share)) }
                 }
-                Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
+                // Text only, but a focus stop each: the D-pad reaches them, and the page scrolls to them.
+                Panel(Modifier.widthIn(min = 280.dp).weight(1f).focusRing(16).focusable()) {
                     Text(stringResource(R.string.about_made_with), style = MaterialTheme.typography.titleMedium)
                     listOf(
                         stringResource(R.string.credit_libretro),
@@ -219,7 +221,7 @@ fun AboutScreen() {
                         stringResource(R.string.credit_fonts),
                     ).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
-                Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
+                Panel(Modifier.widthIn(min = 280.dp).weight(1f).focusRing(16).focusable()) {
                     Text(stringResource(R.string.about_licences), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.about_licence_app), style = MaterialTheme.typography.bodySmall)
                     Text(THIRD_PARTY.joinToString(" · ") { (name, licence) -> "$name: $licence" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
