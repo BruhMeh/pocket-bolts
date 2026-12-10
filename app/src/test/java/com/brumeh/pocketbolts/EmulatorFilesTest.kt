@@ -26,4 +26,24 @@ class EmulatorFilesTest {
         assertEquals("/storage/emulated/0/Android/data/info.cemu.cemu/files/keys.txt", EmulatorFiles.target(EmuFileKind.WIIU_KEYS, Standalone.CEMU, "keys (1).txt"))
         assertEquals("/storage/emulated/0/Android/data/com.nanodata.armsx/files/bios/scph5501.bin", EmulatorFiles.target(EmuFileKind.PS1_BIOS, Standalone.ARMSX1, "scph5501.bin"))
     }
+
+    @Test fun keysAreFoundDeepInABiosFolderOnly() {
+        val root = kotlin.io.path.createTempDirectory().toFile()
+        fun file(rel: String) = java.io.File(root, rel).apply { parentFile!!.mkdirs(); writeText("x") }
+        val base = root.path
+        // 4 deep inside BIOS (seen on the MICRO 2): found.
+        file("BIOS/QA-copied/switch/prod.keys")
+        assertEquals("$base/BIOS/QA-copied/switch/prod.keys".replace('/', java.io.File.separatorChar), EmulatorFiles.find(listOf(base))[EmuFileKind.SWITCH_PROD_KEYS])
+        // As deep elsewhere: not looked at (a whole SD card of game folders would be walked).
+        file("Games/a/b/title.keys")
+        file("Games/a/title.keys2")
+        assertEquals(null, EmulatorFiles.find(listOf(base))[EmuFileKind.SWITCH_TITLE_KEYS])
+        file("Games/a/title.keys")
+        assertTrue(EmulatorFiles.find(listOf(base))[EmuFileKind.SWITCH_TITLE_KEYS]!!.endsWith("title.keys"))
+        // Android/ and hidden folders stay skipped, also under BIOS depth rules.
+        file("Android/data/x/PS3UPDAT.PUP")
+        file(".hidden/PS3UPDAT.PUP")
+        assertEquals(null, EmulatorFiles.find(listOf(base))[EmuFileKind.PS3_FIRMWARE])
+        root.deleteRecursively()
+    }
 }
