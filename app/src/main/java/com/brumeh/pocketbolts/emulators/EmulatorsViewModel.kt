@@ -33,6 +33,10 @@ data class EmulatorsUi(
     val done: String? = null,
     /** The emulator [done] is about: shown on its card, not above every system's. */
     val doneFor: Standalone? = null,
+    /** The emulator whose action [error] stopped: shown on its card, beside the button that failed. */
+    val errorFor: Standalone? = null,
+    /** Eden's prod.keys are somewhere on the device; null until looked for. */
+    val edenKeys: Boolean? = null,
     /** Shizuku or root is up: the guided setup needs it. */
     val hasShell: Boolean = false,
     /** RetroArch and the installed emulators, with the last checked versions. */
@@ -49,7 +53,7 @@ data class EmulatorsUi(
     val ps3: Ps3Fw = Ps3Fw(),
 ) {
     /** Without the last action's result: a new action or choice starts clean. */
-    fun cleared() = copy(error = null, done = null, doneFor = null)
+    fun cleared() = copy(error = null, errorFor = null, done = null, doneFor = null)
 
     /** Rows with a newer version: the count on the Updates tile and the rail dot. */
     val newerCount get() = if (checkError != null) 0 else updates.count { it.newer }
@@ -193,6 +197,15 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Looks for the PS3 firmware and, with the download on, asks Sony for its size. */
+    /** Whether Eden's guided setup can start: it needs prod.keys somewhere on the device. */
+    fun checkEdenKeys() = viewModelScope.launch {
+        val app = getApplication<Application>()
+        val found = withContext(Dispatchers.IO) {
+            com.brumeh.pocketbolts.bios.EmulatorFiles.find(com.brumeh.pocketbolts.folders.Folders.volumes(app).map { it.path })[com.brumeh.pocketbolts.bios.EmuFileKind.SWITCH_PROD_KEYS] != null
+        }
+        _ui.update { it.copy(edenKeys = found) }
+    }
+
     fun checkPs3() = viewModelScope.launch {
         val app = getApplication<Application>()
         val found = withContext(Dispatchers.IO) {
@@ -223,7 +236,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun fetchPs3() = Ps3Firmware.fetch(getApplication(), bolts.shell) { p -> _ui.update { it.copy(progress = p) } }
 
-    fun install(e: Standalone) = run(str(R.string.emu_installing, e.label)) {
+    fun install(e: Standalone) = run(str(R.string.emu_installing, e.label), e) {
         setup.install(e) { p -> _ui.update { it.copy(progress = p) } }
         // Its Updates row gets a latest version now, not at the next hourly check. A failed check is not a failed install.
         if (e.source !is Source.Store) checkLatest(e)
@@ -246,7 +259,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     /** Another system opened: an emulator's "set up" line does not follow. */
     fun clearDone() = _ui.update { if (it.doneFor != null) it.copy(done = null, doneFor = null) else it }
 
-    fun applyRecommended(e: Standalone) = run(str(R.string.busy_applying)) {
+    fun applyRecommended(e: Standalone) = run(str(R.string.busy_applying), e) {
         setup.applyRecommended(e, tier)
         setUpDone(e)
         _ui.update { it.copy(done = str(R.string.emu_applied, e.label), doneFor = e) }
@@ -263,7 +276,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("standalones_todo", todo.split(',').filter { it != e.name }.joinToString(",")).apply()
     }
 
-    fun guidedSetup(e: Standalone) = run(str(R.string.emu_guided_running, e.label)) {
+    fun guidedSetup(e: Standalone) = run(str(R.string.emu_guided_running, e.label), e) {
         val app = getApplication<Application>()
         val shell = bolts.shell
         val u = _ui.value
@@ -408,12 +421,13 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun str(id: Int, vararg args: Any) = getApplication<Application>().getString(id, *args)
 
-    private fun run(label: String, block: suspend () -> Unit) {
+    /** [on]: the emulator card the action belongs to, where its error shows. */
+    private fun run(label: String, on: Standalone? = null, block: suspend () -> Unit) {
         if (_ui.value.busy != null) return
         _ui.update { it.cleared().copy(busy = label, progress = null) }
         viewModelScope.launch {
             val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Emulators", block)
-            _ui.update { it.copy(busy = null, progress = null, error = failure) }
+            _ui.update { it.copy(busy = null, progress = null, error = failure, errorFor = on.takeIf { failure != null }) }
             refresh()
         }
     }
