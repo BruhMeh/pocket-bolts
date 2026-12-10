@@ -47,13 +47,14 @@ class InstallCover(private val context: Context) {
             addView(img)
             addView(text)
         }
-        // Not focusable or touchable: input still reaches whatever is below.
+        // Not focusable: keys still reach the app below. Touchable on purpose: Android 12L+ caps an
+        // untrusted FLAG_NOT_TOUCHABLE overlay at 0.8 alpha, so the page below would show through.
+        // The guided setup clicks through accessibility nodes, which a cover does not block.
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.OPAQUE,
         ).apply {
             // Fill the bar and cutout areas too while the bars are hidden.
