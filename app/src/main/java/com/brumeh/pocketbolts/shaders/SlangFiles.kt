@@ -27,6 +27,13 @@ object SlangFiles {
         return out
     }
 
+    /**
+     * Files [presets] need, walked as [needed] does, that are not there ([read] gives null): an older
+     * pack lacks passes newer presets name (pixel transparency's pt-0-shadow-cache, for one).
+     */
+    fun missing(presets: Collection<String>, read: (String) -> String?, exists: (String) -> Boolean): Set<String> =
+        presets.flatMap { needed(it, read) }.filterNot(exists).toSet()
+
     /** What one file names: #reference and #include in any of them; in a preset, also its shaderN and texture paths. */
     fun refs(text: String, ext: String): List<String> = buildList {
         directive.findAll(text).forEach { add(it.groupValues[1]) }

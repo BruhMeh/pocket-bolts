@@ -17,9 +17,35 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
     private val root = File(ShaderPlan.ROOT)
     private val slang = File(root, "shaders_slang")
 
+    private companion object {
+        /** Files the downloaded packs lack: no reason to download them again. */
+        const val KEY_GAPS = "shader_pack_gaps"
+    }
+
     /** The official pack ships pixel_transparency; RetroArch 1.22.2's bundled copy does not. */
     fun packsInstalled() = File(slang, "handheld/shaders/pixel_transparency").isDirectory &&
         File(slang, "retro crisis").isDirectory
+
+    /**
+     * Makes sure every file [presets] (paths under the shaders folder) reference is there: the packs
+     * are downloaded when missing, and again when a pack already there is too old for them (a
+     * RetroArch-updated or older pack lacks newer passes). Our own presets are written first, as
+     * they reference the pack. Files still missing after a fresh download are a gap in the packs
+     * themselves: remembered, so they never cause another download (RetroArch then uses no filter there).
+     */
+    suspend fun ensureFiles(presets: Collection<String>, onProgress: (String, Float?) -> Unit) {
+        retroArch.grantOwnStorage()
+        val prefs = context.getSharedPreferences("setup", 0)
+        val known = prefs.getStringSet(KEY_GAPS, emptySet()).orEmpty()
+        fun missing() = SlangFiles.missing(presets, { File(root, it).takeIf(File::isFile)?.readText() }, { File(root, it).isFile })
+        val before = withContext(Dispatchers.IO) { writeOwnPresets(); missing() }
+        if (packsInstalled() && (before - known).isEmpty()) return
+        if (before.isNotEmpty()) android.util.Log.i("Bolts", "shader files missing, downloading the packs again: ${before.take(5)}")
+        installPacks(onProgress)
+        val after = withContext(Dispatchers.IO) { missing() }
+        if (after.isNotEmpty()) android.util.Log.w("Bolts", "shader files missing after the download: ${after.take(5)}")
+        prefs.edit().putStringSet(KEY_GAPS, after).apply()
+    }
 
     /** Downloads the official slang pack and Retro Crisis, both from their own sources. */
     suspend fun installPacks(onProgress: (String, Float?) -> Unit) = withContext(Dispatchers.IO) {
