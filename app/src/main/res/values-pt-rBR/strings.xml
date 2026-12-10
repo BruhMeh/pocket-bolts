@@ -497,6 +497,8 @@
     <string name="err_offline_hint">Conecte ao Wi-Fi e tente de novo.</string>
     <string name="err_server">O servidor de download não respondeu.</string>
     <string name="err_server_hint">Tente de novo em alguns minutos.</string>
+    <string name="err_github_limit">Esta rede atingiu o limite de downloads do GitHub até as %1$s.</string>
+    <string name="err_github_limit_hint">Tente de novo depois desse horário, ou em outra rede Wi-Fi.</string>
     <string name="err_no_space">Sem espaço livre suficiente.</string>
     <string name="err_no_space_hint">Libere espaço neste armazenamento e tente de novo.</string>
     <string name="err_first_run">O RetroArch não terminou a primeira abertura.</string>

@@ -33,7 +33,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
      * bodies (a pinned release: nothing newer to offer). Blocking: call off the main thread.
      */
     fun latest(e: Standalone): Latest? = when (val src = e.source) {
-        is Source.GitHub -> if (e == Standalone.CEMU && dualScreen()) null else Updates.fromJson(Apk.get("https://api.github.com/repos/${src.repo}/releases/latest"))
+        is Source.GitHub -> if (e == Standalone.CEMU && dualScreen()) null else Updates.fromJson(Github.api(src.repo, Github.LATEST))
         is Source.Feed -> Apk.get(src.url).let { body ->
             if (e == Standalone.PPSSPP) src.pick(body)?.let(Updates::ppssppVersion)?.let { Latest(it, null) } else Updates.fromJson(body)
         }
