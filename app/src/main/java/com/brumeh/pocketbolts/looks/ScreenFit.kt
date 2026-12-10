@@ -2,6 +2,7 @@ package com.brumeh.pocketbolts.looks
 
 import com.brumeh.pocketbolts.retroarch.Catalog
 import com.brumeh.pocketbolts.retroarch.RetroArch
+import com.brumeh.pocketbolts.retroarch.RetroArchCfg
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.min
@@ -91,16 +92,43 @@ object ScreenFit {
      * for games in ROMs/<system>) for every core that runs the system: Fit turns whole pixels on
      * where the rule gives ×k, Sharp pixels turns them off where full height stays.
      */
-    fun files(aspect: Aspect, w: Int, h: Int, crop: Boolean): Map<String, String> {
-        val integer = when (aspect) {
-            Aspect.FIT -> Catalog.systems.map { it.id }.filter { integer(it, w, h, crop) != null }.associateWith { true }
-            Aspect.SHARP -> Catalog.systems.map { it.id }.filter { it in alwaysFull }.associateWith { false }
-            Aspect.STRETCHED -> emptyMap()
-        }
-        return integer.flatMap { (system, on) ->
-            cores(system).map { dir -> "$dir/$system.cfg" to "${RetroArch.OWN_MARK}\nvideo_scale_integer = \"$on\"\n" }
+    fun files(aspect: Aspect, w: Int, h: Int, crop: Boolean): Map<String, String> =
+        Catalog.systems.mapNotNull { s -> screen(s.id, aspect, w, h, crop)?.let { s.id to it } }.flatMap { (system, on) ->
+            cores(system).map { dir -> "$dir/$system.cfg" to "${RetroArch.OWN_MARK}\n${RetroArchCfg.format(KEY, "$on")}\n" }
         }.toMap()
+
+    const val KEY = "video_scale_integer"
+
+    /** [system]'s whole-pixel setting under [aspect]: true or false where it differs from the global one, else null. */
+    private fun screen(system: String, aspect: Aspect, w: Int, h: Int, crop: Boolean): Boolean? = when (aspect) {
+        Aspect.FIT -> true.takeIf { integer(system, w, h, crop) != null }
+        Aspect.SHARP -> false.takeIf { system in alwaysFull }
+        Aspect.STRETCHED -> null
     }
+
+    /**
+     * The same setting at core level (`<core>/<core>.cfg`, read for games in any folder) for each core
+     * that runs one system only, so games outside ROMs/<system> get it too; null takes the line out.
+     * A core shared by several systems (Genesis Plus GX, Gambatte, mGBA…) keeps the per-folder files
+     * only. That file also holds the profile's per-core tuning: only this line is merged in ([withScreen]).
+     */
+    fun coreLevel(aspect: Aspect, w: Int, h: Int, crop: Boolean): Map<String, Boolean?> =
+        singleSystemCores.entries.associate { (dir, system) -> "$dir/$dir.cfg" to screen(system, aspect, w, h, crop) }
+
+    /** Core folder → its only system, for cores no other system uses on any tier. */
+    val singleSystemCores: Map<String, String> = Catalog.systems.flatMap { s -> cores(s.id).map { it to s.id } }
+        .groupBy({ it.first }, { it.second }).filterValues { it.distinct().size == 1 }.mapValues { it.value.first() }
+
+    /** [old] (our core override, null when there is none of ours) with the screen line set to [on] or taken out; null when nothing is left. */
+    fun withScreen(old: String?, on: Boolean?): String? {
+        val base = old ?: "${RetroArch.OWN_MARK}\n"
+        val out = if (on == null) RetroArchCfg.without(base, setOf(KEY)) else RetroArchCfg.merge(base, mapOf(KEY to "$on"))
+        return out?.takeIf { RetroArchCfg.parse(it).isNotEmpty() }
+    }
+
+    /** The profile's new core override [text], keeping the screen line [old] (our previous file) had. */
+    fun keepScreen(old: String?, text: String): String =
+        old?.let { RetroArchCfg.parse(it)[KEY] }?.let { RetroArchCfg.merge(text, mapOf(KEY to it)) } ?: text
 
     /** Every path [files] can write, to take the old ones away before writing new ones. */
     fun allPaths(): Set<String> = Catalog.systems.flatMap { s -> cores(s.id).map { "$it/${s.id}.cfg" } }.toSet()
