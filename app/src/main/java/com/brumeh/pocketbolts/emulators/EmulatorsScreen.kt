@@ -147,9 +147,11 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     ) {
         val topDone = ui.done?.takeIf { ui.doneFor == null }
         // The PS3 firmware download shows its progress on the ARMSX3 card instead.
-        if ((ui.busy != null && !ui.ps3.downloading) || ui.error != null || topDone != null) item {
+        // An emulator card's own error shows on that card, beside its buttons.
+        val topError = ui.error?.takeIf { ui.errorFor == null }
+        if ((ui.busy != null && !ui.ps3.downloading) || topError != null || topDone != null) item {
             Column {
-                Busy(ui.busy, ui.progress, ui.error)
+                Busy(ui.busy, ui.progress, topError)
                 topDone?.let { Text(it, color = OkColor) }
             }
         }
@@ -335,9 +337,16 @@ private fun EmulatorCard(e: Standalone, tag: String?, ui: EmulatorsUi, idle: Boo
                 }
             }
             if (fw != null) Ps3FirmwareRows(fw, ui, idle, vm)
+            // Eden's setup needs prod.keys: without them its button waits, with the reason.
+            val eden = e == Standalone.EDEN && version != null
+            LaunchedEffect(eden, idle) { if (eden && idle) vm.checkEdenKeys() }
+            val keysMissing = eden && ui.edenKeys == false
             // Above the buttons: a disabled button takes no D-pad focus, so its reason must be in view.
             if (version != null && e in EmulatorsViewModel.GUIDED && !ui.hasShell) Text(stringResource(R.string.emu_needs_access), color = com.brumeh.pocketbolts.ui.theme.WarnColor)
             else if (fw != null && fwBlocks && !fw.wanted) Text(stringResource(R.string.ps3fw_need_off), color = com.brumeh.pocketbolts.ui.theme.WarnColor)
+            else if (keysMissing) Text(stringResource(R.string.emu_guided_need_keys), color = com.brumeh.pocketbolts.ui.theme.WarnColor)
+            // Right above the buttons: when focus comes back to the one that failed, this is in view with it.
+            if (ui.errorFor == e) ui.error?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
             // Equal widths, two a row; the primary action first, an odd last one takes the row.
             val firstMod = first?.let { Modifier.focusRequester(it) } ?: Modifier
             // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
@@ -356,7 +365,7 @@ private fun EmulatorCard(e: Standalone, tag: String?, ui: EmulatorsUi, idle: Boo
                         AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) firstMod else Modifier).weight(1f).fillMaxRowHeight(), primary = src.betaPage == null, enabled = idle)
                     }
                 }
-                if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.focusRequester(guided).weight(1f).fillMaxRowHeight(), enabled = idle && ui.hasShell && !fwBlocks)
+                if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.focusRequester(guided).weight(1f).fillMaxRowHeight(), enabled = idle && ui.hasShell && !fwBlocks && !keysMissing)
                 if (version != null) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
             }
             }
