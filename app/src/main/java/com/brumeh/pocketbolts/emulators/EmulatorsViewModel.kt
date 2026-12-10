@@ -274,7 +274,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         // The system picker can only pick a folder that exists.
         if (e !in OPTIONAL_GAMES) withContext(Dispatchers.IO) { java.io.File(games).mkdirs() }
         // ARMSX3 gets a plain path from ES-DE (all-files access), ARMSX1/2 a content URI.
-        val addGames = (e == Standalone.ARMSX1 || e == Standalone.ARMSX2) && !setup.armsxHasGames(e, games)
+        val gamesListed = (e == Standalone.ARMSX1 || e == Standalone.ARMSX2) && setup.armsxHasGames(e, games)
+        val addGames = (e == Standalone.ARMSX1 || e == Standalone.ARMSX2) && !gamesListed
         // ARMSX2's setup scans BIOS/ps2, which the BIOS screen fills.
         if (e == Standalone.ARMSX2 && withContext(Dispatchers.IO) { java.io.File(biosDir, com.brumeh.pocketbolts.bios.Bios.PS2_BIOS_DIR).listFiles().isNullOrEmpty() }) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_ps2_bios))
         // ARMSX3 reads PS3UPDAT.PUP through its own file browser, from wherever it is on the device;
@@ -358,6 +359,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                     },
                     firmware = firmware,
                     addGames = addGames,
+                    gamesListed = gamesListed,
                 )
             }
             // WatermelonDS opened with a games folder set: ES-DE's games open only while it holds that
