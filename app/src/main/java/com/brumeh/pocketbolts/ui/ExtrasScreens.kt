@@ -113,6 +113,13 @@ fun ShadersScreen(vm: ExtrasViewModel) {
 fun BiosScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (ui.bios.isEmpty()) vm.scanBios() }
+    // Entered while it looks (its buttons disabled): nothing could take focus, so the page takes it now.
+    val refocus = LocalRefocusPage.current
+    LaunchedEffect(ui.busy == null) {
+        if (ui.busy != null) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        refocus()
+    }
     val found = ui.bios.count { it.state == BiosState.OK }
     ScreenFrame(
         stringResource(R.string.step_bios),
