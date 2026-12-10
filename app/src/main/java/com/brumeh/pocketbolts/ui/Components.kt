@@ -213,7 +213,14 @@ fun Modifier.dpadScroll(state: ScrollableState): Modifier = composed {
             val pane = seen.pane ?: return@onKeyEvent false
             scope.launch {
                 withFrameNanos { }
-                if (seen.focused === before) state.animateScrollBy((if (down) 1f else -1f) * pane.size.height * 2f / 3f)
+                if (seen.focused !== before) return@launch
+                // At most until the focused control reaches the edge: scrolled out of view, it looks as
+                // if focus were gone (no ring). Text further on needs a focus stop of its own.
+                val f = before?.takeIf { it.isAttached }
+                val room = f?.let { pane.localBoundingBoxOf(it, clipBounds = false) }
+                    ?.let { r -> if (down) r.top - margin else pane.size.height - r.bottom - margin } ?: Float.MAX_VALUE
+                val by = minOf(pane.size.height * 2f / 3f, room)
+                if (by > 0f) state.animateScrollBy((if (down) 1f else -1f) * by)
             }
             false
         }
