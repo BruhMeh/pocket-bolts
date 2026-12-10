@@ -31,7 +31,10 @@ data class DeviceProfile(
      * Enforcing firmwares (MT6785: Air Mini, Konkr Pocket Advance), where its starter is denied.
      */
     val rootScript: Boolean = false,
-)
+) {
+    /** Held sideways: every body but the upright ones. Its panel may still be portrait-native (MICRO 2). */
+    val landscape: Boolean get() = form != null && form != "vertical"
+}
 
 data class DeviceInfo(val model: String, val device: String, val product: String, val buildDisplay: String) {
     companion object {
