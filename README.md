@@ -202,6 +202,7 @@ Optional "Unlock more" step on models that offer it (Pocket Micro Classic, Konkr
 - DuckStation, ARMSX1, SeedlessDS and WatermelonDS keep the RetroAchievements sign-in to themselves.
 - If an emulator was set up with a custom folder, moving it or clearing its data can leave Pocket Bolts showing an old state until you open it again.
 - Emulators are updated by their own authors. A new version may change files Pocket Bolts writes; the Updates view tells you when a newer version exists.
+- Pocket DS: if B, X and Y do nothing in games or in Pocket Bolts, the controller is set to the bottom screen. Give it back to the top screen in AYANEO's dual-screen settings.
 
 ## Report a problem
 
