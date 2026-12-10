@@ -272,6 +272,7 @@
     <string name="credit_sameboy">Paletas de Game Boy de SameBoy</string>
     <string name="credit_shizuku">Shizuku: RikkaApps</string>
     <string name="credit_previews">Imágenes de vista previa: Forty, RAM Rush y The Night Shift, juegos de Game Boy de Fourshade</string>
+    <string name="credit_homebrew">Capturas de juegos homebrew gratuitos en la pantalla de instalación:\n%1$s\nLas capturas de juegos CC BY-SA se comparten bajo CC BY-SA 4.0.</string>
     <string name="busy_dl_retroarch">Descargando RetroArch</string>
     <string name="busy_first_run">Abriendo RetroArch una vez</string>
     <string name="busy_installing_cores">Instalando cores</string>
