@@ -101,7 +101,7 @@ object Backup {
     fun prefSection(key: String): Section? = when {
         key in setOf("aspect", "crop_overscan", "gb_palette", "menu_driver", "menu_theme", "profile_applied", "looks_applied") -> Section.SETTINGS
         key == "shaders_applied" || key.startsWith("shader_") -> Section.FILES
-        key == "controls_saved" -> Section.CONTROLS
+        key == "controls_saved" || key == com.brumeh.pocketbolts.controls.PadLayouts.KEY_AUTO -> Section.CONTROLS
         key in setOf("roms", "bios", "saves", "states", "folders_applied") -> Section.FOLDERS
         else -> null
     }
@@ -141,6 +141,20 @@ object Backup {
                 sameDevice(p, RetroArchCfg.merge("", mapOf("input_device" to pad.name, "input_vendor_id" to "${pad.vendorId}", "input_product_id" to "${pad.productId}")))
             }
         }
+
+    /**
+     * Pad profiles from a backup that fit [model]: one made on another model is left out (the same
+     * pad ids can be wired differently there). Files from before the model tag stay.
+     */
+    fun padsFor(pads: Map<String, String>, model: String?): Map<String, String> =
+        pads.filterValues { p -> PadMapping.modelOf(p).let { it == null || it == model } }
+
+    /**
+     * Controls prefs that still hold after [padsFor]: none when every profile of the backup was left
+     * out, and "set by the check" only from this [model].
+     */
+    fun fitPrefs(prefs: Map<String, JsonPrimitive>, model: String?, padsLeft: Boolean): Map<String, JsonPrimitive> =
+        prefs.filter { (k, v) -> prefSection(k) != Section.CONTROLS || (padsLeft && (k != com.brumeh.pocketbolts.controls.PadLayouts.KEY_AUTO || v.content == model)) }
 
     /** Files of RetroArch's config folder worth sharing: core options, overrides, remaps, presets. */
     fun isConfigFile(name: String) =

@@ -55,6 +55,8 @@ data class ControlsUi(
     val failure: com.brumeh.pocketbolts.Failure? = null,
     val busy: Boolean = false,
     val saved: Boolean = false,
+    /** The profile was set by Set up everything's check for this model (short name); null otherwise. */
+    val autoModel: String? = null,
 )
 
 /**
@@ -65,7 +67,9 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
     private val retroArch = (app as PocketBoltsApp).retroArch
     private val prefs = app.getSharedPreferences("setup", 0)
 
-    private val _ui = MutableStateFlow(ControlsUi(saved = prefs.getBoolean(KEY_SAVED, false)))
+    private val device = runCatching { com.brumeh.pocketbolts.device.DeviceCatalog.thisDevice(app) }.getOrNull()
+
+    private val _ui = MutableStateFlow(ControlsUi(saved = prefs.getBoolean(KEY_SAVED, false), autoModel = autoModel()))
     val ui: StateFlow<ControlsUi> = _ui.asStateFlow()
 
     private var capture: Capture? = null
@@ -73,7 +77,12 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
 
     val capturing get() = capture != null || _ui.value.askingHotkey
 
-    private val device = runCatching { com.brumeh.pocketbolts.device.DeviceCatalog.thisDevice(app) }.getOrNull()
+    /** Set by the check, and not saved by the user since. */
+    private fun autoModel(): String? = device?.takeIf { !prefs.getBoolean(KEY_SAVED, false) && prefs.getString(PadLayouts.KEY_AUTO, null) != null }
+        ?.let { PadLayouts.shortName(it.name) }
+
+    /** Setup's check may have set the profile meanwhile. */
+    fun reload() = _ui.update { it.copy(saved = prefs.getBoolean(KEY_SAVED, false), autoModel = autoModel()) }
 
     /** Sticks the model is known to have; Android cannot tell (the Xbox 360 driver always declares them). */
     private val knownSticks = device?.sticks
@@ -162,7 +171,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
     fun save() {
         val u = _ui.value
         val pad = u.pad ?: return
-        val mapping = PadMapping(pad.name, pad.vendorId, pad.productId, u.binds, pad.leftStick, pad.rightStick, u.hotkey, u.bottomConfirms, u.analog)
+        val mapping = PadMapping(pad.name, pad.vendorId, pad.productId, u.binds, pad.leftStick, pad.rightStick, u.hotkey, u.bottomConfirms, u.analog, model = device?.id)
         _ui.update { it.copy(busy = true, message = null, failure = null) }
         viewModelScope.launch {
             val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Controls") {
@@ -170,8 +179,9 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
                 // A physical pad is mapped: no touch overlay over the game.
                 retroArch.applyConfig(retroArch.installAutoconfig(mapping) + remaps + mapOf("input_overlay_enable" to "false"))
             }
-            if (failure == null) prefs.edit().putBoolean(KEY_SAVED, true).apply()
-            _ui.update { it.copy(busy = false, saved = failure == null || it.saved, failure = failure, message = if (failure == null) getApplication<Application>().getString(R.string.controls_saved_msg) else null) }
+            // Saved by the user: it is theirs now, and no check writes over it.
+            if (failure == null) prefs.edit().putBoolean(KEY_SAVED, true).remove(PadLayouts.KEY_AUTO).apply()
+            _ui.update { it.copy(busy = false, saved = failure == null || it.saved, autoModel = if (failure == null) null else it.autoModel, failure = failure, message = if (failure == null) getApplication<Application>().getString(R.string.controls_saved_msg) else null) }
         }
     }
 

@@ -736,4 +736,21 @@
     <string name="update_offline">A atualização falhou: sem conexão com a internet. Tente de novo quando estiver online.</string>
     <string name="update_check">Procurar atualizações</string>
     <string name="update_up_to_date">Você está na versão mais nova (%1$s).</string>
+    <string name="padcheck_title">Antes, seus botões</string>
+    <string name="padcheck_intro">Dois botões e pronto: vale para todos os sistemas.</string>
+    <string name="padcheck_step_bottom">Baixo</string>
+    <string name="padcheck_step_top">Cima</string>
+    <string name="padcheck_press_bottom">Aperte o botão de baixo</string>
+    <string name="padcheck_press_bottom_detail">O mais baixo dos quatro à direita</string>
+    <string name="padcheck_press_top">Agora o botão de cima</string>
+    <string name="padcheck_press_top_detail">O mais alto dos quatro à direita</string>
+    <string name="padcheck_wrong">Esse foi outro botão. Aperte o que o desenho mostra.</string>
+    <string name="padcheck_done">Botões configurados para este %1$s.</string>
+    <string name="padcheck_no_match">Não bate com este modelo. Mapeie seus botões em Controles depois.</string>
+    <string name="padcheck_skipped">Pulamos. Mapeie seus botões em Controles depois.</string>
+    <string name="padcheck_timeout">Sem botão: pulamos. Mapeie em Controles depois.</string>
+    <string name="padcheck_hint">Botão de baixo, depois o de cima    Start pula esta parte</string>
+    <string name="controls_auto">Pronto para este %1$s. Mapear de novo muda um botão.</string>
+    <string name="controls_yours">Salvo por você.</string>
+    <string name="controls_done_auto">Pronto para este modelo</string>
 </resources>

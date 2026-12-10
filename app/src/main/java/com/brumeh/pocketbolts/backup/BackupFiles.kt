@@ -129,9 +129,13 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                     (roms?.let { r -> Catalog.systems.map { "$r/${it.id}" }.distinct() } ?: emptyList())
                 if (dirs.isNotEmpty()) retroArch.createFolders(dirs)
             }
+            val model = runCatching { com.brumeh.pocketbolts.device.DeviceCatalog.thisDevice(context)?.id }.getOrNull()
+            var padsLeft = true
             if (Section.CONTROLS in sections) {
-                val pads = entries.filter { it.name.startsWith(Backup.AUTOCONFIG) }
+                val all = entries.filter { it.name.startsWith(Backup.AUTOCONFIG) }
                     .associate { it.name.substringAfter('/') to zip.text(it) }
+                val pads = Backup.padsFor(all, model)
+                padsLeft = all.isEmpty() || pads.isNotEmpty()
                 if (pads.isNotEmpty()) {
                     onProgress(context.getString(R.string.progress_pad_profiles), null)
                     values += retroArch.installAutoconfig(pads)
@@ -162,7 +166,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                     withContext(Dispatchers.IO) { part.forEach { written += writeKeeping(File(dir), it.name.removePrefix(prefix), zip.bytes(it)) } }
                 }
             }
-            putPrefs(Backup.importPrefs(preview.manifest.prefs, sections, sd))
+            putPrefs(Backup.fitPrefs(Backup.importPrefs(preview.manifest.prefs, sections, sd), model, padsLeft))
         } } finally {
             withContext(Dispatchers.IO) {
                 logFile.writeText(json.encodeToString(ImportLog.serializer(), ImportLog(written.filterNotNull(), prefsBefore)))

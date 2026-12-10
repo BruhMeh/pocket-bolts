@@ -57,7 +57,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
     val access = ui.access.hasShell
     val idle = ui.busy == null
     // Steps that know their own state, in checklist order (BIOS and Backup are tools: the ring skips them).
-    val states = listOf(access, ra.version != null, ra.firstRunDone, ui.coresDone, ui.foldersApplied, ui.controlsSaved, ui.shadersApplied, ui.looksApplied, ui.profileApplied)
+    val padSet = ui.controlsSaved || ui.padAuto
+    val states = listOf(access, ra.version != null, ra.firstRunDone, ui.coresDone, ui.foldersApplied, padSet, ui.shadersApplied, ui.looksApplied, ui.profileApplied)
     val done = states.count { it }
     val total = states.size
 
@@ -187,14 +188,14 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                     actions = if (ui.foldersApplied) null else ({ Action(R.string.open, idle && access, { onOpen(Screen.FOLDERS) }) }),
                 )
             },
-            ui.controlsSaved to { m ->
+            padSet to { m ->
                 Step(
                     m,
                     stringResource(R.string.step_controls),
-                    stringResource(if (ui.controlsSaved) R.string.controls_done else R.string.controls_todo),
-                    done = ui.controlsSaved,
+                    stringResource(when { ui.controlsSaved -> R.string.controls_done; ui.padAuto -> R.string.controls_done_auto; else -> R.string.controls_todo }),
+                    done = padSet,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                    actions = if (ui.controlsSaved) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.CONTROLS) }) }),
+                    actions = if (padSet) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.CONTROLS) }) }),
                 )
             },
             ui.shadersApplied to { m ->
@@ -265,6 +266,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                         Spacer(Modifier.size(8.dp))
                     }
                     when {
+                        // The run's two-press check takes the card while it asks, and shows how it ended.
+                        ui.padCheck != null -> com.brumeh.pocketbolts.controls.PadCheckCard(ui.padCheck!!, vm::skipCheck)
                         ui.autoDone -> Picked(ui, idle, onOpen, { onSystems(null) }, systemsButton)
                         !ui.manual -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton)
                         done == total -> AllSet()
@@ -277,7 +280,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                 }
             }
         }
-        HintBar(stringResource(R.string.hint_bar), Modifier.padding(top = 4.dp))
+        HintBar(stringResource(if (ui.padCheck?.let { it.outcome == null } == true) R.string.padcheck_hint else R.string.hint_bar), Modifier.padding(top = 4.dp))
     }
 }
 
@@ -347,10 +350,11 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onSyste
             Text(ui.picks.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
             // Equal widths, two a row (one when a word would not fit); the optional sign-in takes the last row.
             // Screen null: the Systems and cores page.
-            val next = setOfNotNull(Screen.CONTROLS.takeIf { !ui.controlsSaved }, Screen.EMULATORS.takeIf { ui.standaloneTodo != null })
+            val padSet = ui.controlsSaved || ui.padAuto
+            val next = setOfNotNull(Screen.CONTROLS.takeIf { !padSet }, Screen.EMULATORS.takeIf { ui.standaloneTodo != null })
             val buttons = listOfNotNull(
                 stringResource(R.string.systems_title) to null,
-                (stringResource(R.string.picked_controls) to Screen.CONTROLS).takeIf { !ui.controlsSaved },
+                (stringResource(R.string.picked_controls) to Screen.CONTROLS).takeIf { !padSet },
                 // A standalone the setup installed: its first opening and settings are in Emulators.
                 ui.standaloneTodo?.let { stringResource(R.string.picked_standalone, it) to Screen.EMULATORS },
                 stringResource(R.string.step_folders) to Screen.FOLDERS,
