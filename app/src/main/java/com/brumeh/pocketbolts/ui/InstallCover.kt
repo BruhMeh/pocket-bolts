@@ -23,7 +23,7 @@ class InstallCover(private val context: Context) {
     private var root: LinearLayout? = null
     private var image: ImageView? = null
     private var label: TextView? = null
-    private val frames = listOf("nightshift", "forty").mapNotNull { name ->
+    private val frames = listOf("nightshift", "forty", "ramrush").mapNotNull { name ->
         runCatching { context.assets.open("preview/$name.png").use(BitmapFactory::decodeStream) }.getOrNull()
     }
 
