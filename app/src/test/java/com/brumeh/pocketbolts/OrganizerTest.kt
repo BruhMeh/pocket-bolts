@@ -89,4 +89,34 @@ class OrganizerTest {
         )
         assertEquals(mapOf("/sd/ROMs/psx/FF7 (USA).m3u/FF7 (USA).m3u" to listOf("FF7 (USA) (Disc 1).cue", "FF7 (USA) (Disc 2).chd")), plan.playlists)
     }
+
+    /** A file whose first bytes hold [text] at [at]. */
+    private fun header(at: Int, text: String) = ByteArray(Organizer.HEAD).also { text.toByteArray(Charsets.ISO_8859_1).copyInto(it, at) }
+
+    @Test fun megaDriveIsKnownByItsHeader() {
+        val heads = mapOf(
+            "Sonic.md" to header(0x100, "SEGA MEGA DRIVE "),
+            "Streets of Rage.bin" to header(0x100, "SEGA GENESIS    "),
+            "Shinobi.bin" to header(0x100, " SEGA MEGA DRIVE"),
+            "Knuckles Chaotix.bin" to header(0x100, "SEGA 32X        "),
+            "Sonic CD.bin" to header(0x10, "SEGADISCSYSTEM  "),
+            "README.md" to "# Notes\nnothing here\n".toByteArray(),
+            "Track 02.bin" to ByteArray(Organizer.HEAD),
+        )
+        val found = Organizer.identify("/sd/Download", heads.keys.toList(), { null }, { null }) { heads[it] }.associate { it.path.substringAfterLast('/') to it.system }
+        assertEquals("megadrive", found["Sonic.md"])
+        assertEquals("megadrive", found["Streets of Rage.bin"])
+        assertEquals("megadrive", found["Shinobi.bin"])
+        assertEquals("sega32x", found["Knuckles Chaotix.bin"])
+        assertEquals("segacd", found["Sonic CD.bin"])
+        // Markdown stays; a .bin with no header stays unless its folder says the console.
+        assertEquals(setOf("Sonic.md", "Streets of Rage.bin", "Shinobi.bin", "Knuckles Chaotix.bin", "Sonic CD.bin"), found.keys)
+        assertEquals("atari2600", Organizer.identify("/sd/Games/Atari 2600", listOf("Pitfall.bin"), { null }, { null }) { ByteArray(Organizer.HEAD) }.single().system)
+        assertNull(Organizer.headerSystem(ByteArray(16)))
+    }
+
+    @Test fun aZipHoldingOneMdIsMegaDrive() {
+        val found = identify("/sd/Download", mapOf("Sonic.zip" to "", "docs.zip" to ""), mapOf("Sonic.zip" to listOf("Sonic (USA).md"), "docs.zip" to listOf("a.txt", "b.pdf")))
+        assertEquals(listOf("/sd/Download/Sonic.zip" to "megadrive"), found.map { it.path to it.system })
+    }
 }
