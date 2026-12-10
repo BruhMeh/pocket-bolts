@@ -51,8 +51,10 @@ class SetupAutomation : AccessibilityService() {
 
 /** What is on screen now, across every window (the setup app and the system's folder picker). */
 class Screen(private val service: SetupAutomation) {
+    // Bolts' own windows are skipped: the install cover is touchable, so it can be listed, and its caption names the emulator.
     private fun roots(): List<AccessibilityNodeInfo> =
-        runCatching { service.windows.mapNotNull { it.root } }.getOrDefault(emptyList()).ifEmpty { listOfNotNull(service.rootInActiveWindow) }
+        runCatching { service.windows.mapNotNull { it.root }.filter { it.packageName != service.packageName } }.getOrDefault(emptyList())
+            .ifEmpty { listOfNotNull(service.rootInActiveWindow) }
 
     /** The apps whose windows are on screen, top first (for traces). */
     fun packages(): List<String> = roots().mapNotNull { it.packageName?.toString() }
