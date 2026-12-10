@@ -237,7 +237,18 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * so the "We picked" card sends them there after. [shaders] and [looks] come from the extras
      * screen, which owns those choices.
      */
-    fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) { setUp(shaders, looks) }
+    fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
+        // After an update or a Systems change its steps are marked done, but what moved is written again.
+        redo(prefs.getString(KEY_PICKS, null) != null && (picksPending() || curationChanges().isNotEmpty()))
+        setUp(shaders, looks)
+    }
+
+    /** Clears the done flags [stepsToRedo] names, so the setup that follows writes them again. */
+    private fun redo(changed: Boolean) {
+        val powerChanged = prefs.getString(KEY_PICKS, null)?.substringBefore('|') != systemPicks().power.name
+        val keys = stepsToRedo(changed, powerChanged, prefs.getString("aspect", null) == OLD_ASPECT)
+        prefs.edit().apply { keys.forEach { putBoolean(it, false) } }.apply()
+    }
 
     /**
      * Makes ES-DE open each system's picked core where it would open another (FrontendCores.esdeChoice):
@@ -300,12 +311,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * tuning rewritten and, when the power changed, the filters and looks too.
      */
     fun applyPicks(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
-        val powerChanged = prefs.getString(KEY_PICKS, null)?.substringBefore('|') != systemPicks().power.name
-        prefs.edit().putBoolean(KEY_PROFILE, false).apply {
-            if (powerChanged) putBoolean("shaders_applied", false).putBoolean("looks_applied", false)
-            // "Original" moves to Fit: Looks is written again.
-            if (prefs.getString("aspect", null) == OLD_ASPECT) putBoolean("looks_applied", false)
-        }.apply()
+        redo(true)
         setUp(shaders, looks)
     }
 
@@ -592,6 +598,15 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val OLD_ASPECT = "ORIGINAL"
     }
 }
+
+/**
+ * The done flags a setup clears first when picks or our curation [changed] since the last one: the
+ * profile (per-core tuning), and filters and looks when the power changed or Looks still holds the
+ * shape saved before Fit ([oldAspect]). None when nothing changed.
+ */
+internal fun stepsToRedo(changed: Boolean, powerChanged: Boolean, oldAspect: Boolean): Set<String> =
+    if (!changed) emptySet()
+    else setOfNotNull("profile_applied", "shaders_applied".takeIf { powerChanged }, "looks_applied".takeIf { powerChanged || oldAspect })
 
 /** Chip power in words. */
 fun tierLabel(t: com.brumeh.pocketbolts.retroarch.Tier) = when (t) {
