@@ -265,11 +265,10 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     private suspend fun armsx1Crt(tier: Tier): String? {
         if (tier < Tier.HIGH) return null
         return runCatching {
-            val shaders = com.brumeh.pocketbolts.shaders.ShaderInstaller(context, retroArch)
-            if (!shaders.packsInstalled()) shaders.installPacks { _, _ -> }
             val bounds = context.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
             val psx = com.brumeh.pocketbolts.retroarch.Catalog.systems.first { it.id == "psx" }
             val preset = com.brumeh.pocketbolts.shaders.ShaderPlan.options(psx, minOf(bounds.width(), bounds.height()), tier).first { it.id == "rc" }.preset!!
+            com.brumeh.pocketbolts.shaders.ShaderInstaller(context, retroArch).ensureFiles(listOf(preset)) { _, _ -> }
             val from = com.brumeh.pocketbolts.shaders.ShaderPlan.ROOT
             val files = withContext(Dispatchers.IO) {
                 check(java.io.File(from, preset).isFile) { "no $preset" }

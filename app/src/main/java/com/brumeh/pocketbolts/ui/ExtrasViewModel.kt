@@ -136,9 +136,10 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The filters on screen, without the busy wrapper: the Recommended setup calls it too. */
     suspend fun applyShadersNow(onProgress: (String, Float?) -> Unit) {
-        if (!installer.packsInstalled()) installer.installPacks(onProgress)
-        onProgress(getApplication<Application>().getString(R.string.progress_writing_presets), null)
         val u = _ui.value
+        // Every file the chosen presets reference, not just a pack folder: an older pack lacks newer passes.
+        installer.ensureFiles(ShaderPlan.files(u.choice, tier).values.filterNotNull().filter { it.endsWith(".slangp") }.toSet(), onProgress)
+        onProgress(getApplication<Application>().getString(R.string.progress_writing_presets), null)
         installer.apply(u.choice, tier)
         prefs.edit().putString(KEY_STYLE, u.style.name).putBoolean(KEY_SHADERS, true).putInt(com.brumeh.pocketbolts.shaders.ShaderPlan.KEY_PLAN, com.brumeh.pocketbolts.shaders.ShaderPlan.PLAN).apply {
             u.choice.forEach { (id, o) -> putString("shader_$id", o.id) }
