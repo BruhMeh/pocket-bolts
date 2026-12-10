@@ -297,10 +297,10 @@ fun LooksScreen(vm: ExtrasViewModel) {
         stringResource(R.string.looks_intro),
         stringResource(R.string.ui_hint_cycle),
         side = { PreviewBlock({
-            // RAM Rush, built as a pure Game Boy game, at the chosen screen shape on this panel.
+            // The Night Shift, a pure Game Boy game, at the chosen screen shape on this panel.
             val (pw, ph) = ui.panel
             val place = com.brumeh.pocketbolts.looks.ScreenFit.placement("gb", ui.aspect, pw, ph, ui.crop)
-            GamePreview("ramrush", palette = ui.palette, screen = place?.let { ScreenShape(pw.toFloat() / ph, it) })
+            GamePreview("nightshift", palette = ui.palette, screen = place?.let { ScreenShape(pw.toFloat() / ph, it) })
         }) {
             Text(
                 stringResource(R.string.looks_gb_detail) + if (ui.palette.perGame) " " + stringResource(R.string.looks_gb_per_game) else "",
