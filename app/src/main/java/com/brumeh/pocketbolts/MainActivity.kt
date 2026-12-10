@@ -330,6 +330,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch { (application as PocketBoltsApp).updater.check() }
+        // Killed with an install cover up: the status bar it quieted comes back.
+        com.brumeh.pocketbolts.ui.QuietStatusBar.restoreIfLeft(this)
         setup.refresh()
         emulators.refresh()
     }
