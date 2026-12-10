@@ -49,15 +49,22 @@ object EmulatorFiles {
     }
 
     /**
-     * Copies of each kind under [roots] ([depth] folders deep), by name: keys and the PS3 firmware
-     * have fixed names; a Switch firmware is a zip named "firmware" holding .nca files.
+     * Copies of each kind under [roots] ([depth] folders deep, and [biosDepth] inside a folder named
+     * BIOS, where people keep them in subfolders: BIOS/switch/keys), by name: keys and the PS3
+     * firmware have fixed names; a Switch firmware is a zip named "firmware" holding .nca files.
      */
-    fun find(roots: List<String>, depth: Int = 3): Map<EmuFileKind, String> {
+    fun find(roots: List<String>, depth: Int = 3, biosDepth: Int = 6): Map<EmuFileKind, String> {
         val out = linkedMapOf<EmuFileKind, String>()
         roots.distinct().map(::File).filter { it.isDirectory }.forEach { root ->
-            root.walkTopDown().maxDepth(depth)
-                .onEnter { it == root || !(it.name.startsWith(".") || (it.parentFile == root && it.name == "Android")) }
-                .filter { it.isFile }
+            fun parts(f: File) = f.relativeTo(root).invariantSeparatorsPath.split('/')
+            // Inside a BIOS folder: one of the folders above it (not the file itself) is named so.
+            fun inBios(f: File) = parts(f).dropLast(1).any { it.equals("bios", ignoreCase = true) }
+            root.walkTopDown().maxDepth(biosDepth)
+                .onEnter { d ->
+                    d == root || !(d.name.startsWith(".") || (d.parentFile == root && d.name == "Android")) &&
+                        (parts(d).size < depth || inBios(d) || d.name.equals("bios", ignoreCase = true))
+                }
+                .filter { it.isFile && (parts(it).size <= depth || inBios(it)) }
                 .forEach { f ->
                     val n = f.name.lowercase()
                     val kind = when {
