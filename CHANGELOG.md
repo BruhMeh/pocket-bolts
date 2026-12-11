@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **PPSSPP guided setup**: Set it up for me now does PPSSPP's first start too. It creates the
+  PPSSPP memory stick folder in internal storage, picks the PSP games folder, leaves PPSSPP
+  through its own Exit so the folder is saved, then applies the recommended settings and
+  RetroAchievements. Needs Shizuku or root, like the other guided setups.
+- **Fixed**: PPSSPP settings and RetroAchievements went to an old memory stick left on an SD
+  card by an earlier install, and said done before PPSSPP's first start. Bolts now uses the
+  memory stick PPSSPP uses.
+- **Fixed**: emulator cards offered Update when the installed version was already the latest;
+  the Updates tile could show an old result until the Updates view was opened.
+
 ## 0.9.0
 
 First public release. Pocket Bolts sets up RetroArch and standalone emulators on Android
