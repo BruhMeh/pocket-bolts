@@ -124,9 +124,12 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         runCatching { shell.exec(Privilege.SHELL, "appops set ${context.packageName} REQUEST_INSTALL_PACKAGES allow") }
     }
 
-    /** The installer's answer when it did not replace the app (cancelled or failed). */
+    /**
+     * The installer's answer. Success comes in about when Android replaces the app, before the
+     * package-replaced broadcast: the reopen mark stays for [onReplaced]. Cancelled or failed, it goes.
+     */
     internal fun onSessionResult(status: Int, message: String?) {
-        prefs.edit { remove(KEY_REOPEN) }
+        if (!keepsReopen(status)) prefs.edit { remove(KEY_REOPEN) }
         val release = cached() ?: return
         _state.value = when (status) {
             PackageInstaller.STATUS_SUCCESS -> UpdateState.None
@@ -164,6 +167,9 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         private const val KEY_CHECKED_AT = "checked_at"
         private const val KEY_RELEASE = "release"
         private const val KEY_REOPEN = "reopen"
+        /** Whether an install result leaves the reopen mark for the package-replaced broadcast: only success. */
+        fun keepsReopen(status: Int) = status == PackageInstaller.STATUS_SUCCESS
+
         /** Debug builds only: a releases/latest JSON in Android/data/<package>/files/ used instead of GitHub. */
         const val TEST_RELEASE = "update-test.json"
 

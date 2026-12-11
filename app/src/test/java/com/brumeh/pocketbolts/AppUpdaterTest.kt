@@ -56,4 +56,12 @@ class AppUpdaterTest {
         // A release without a usable APK is nothing to install: up to date.
         assertEquals(CheckResult.CURRENT, AppUpdater.outcome(null, "0.9.0"))
     }
+
+    @Test fun onlyASuccessfulInstallKeepsTheReopenMark() {
+        // Success arrives just before the package-replaced broadcast, which reopens the app.
+        assertTrue(AppUpdater.keepsReopen(android.content.pm.PackageInstaller.STATUS_SUCCESS))
+        assertFalse(AppUpdater.keepsReopen(android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED))
+        assertFalse(AppUpdater.keepsReopen(android.content.pm.PackageInstaller.STATUS_FAILURE))
+        assertFalse(AppUpdater.keepsReopen(android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT))
+    }
 }
