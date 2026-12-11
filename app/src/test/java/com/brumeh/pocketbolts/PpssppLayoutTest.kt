@@ -40,6 +40,12 @@ class PpssppLayoutTest {
         assertEquals(0.917f, ds, 0.001f)
         assertEquals(Point(1683, 626), PpssppLayout.exit(1920, 1080, 360, ds))
         assertEquals(Point(358, 187), PpssppLayout.browse(360, ds))
+        // PPSSPP writes its ini with a byte order mark before [General] (the MICRO 2's): still read.
+        assertEquals(ds, PpssppLayout.uiScale("﻿[General]\nFirstRun = False\nUIScaleFactor = -1\n[Graphics]\n"))
+        assertEquals(
+            "﻿[General]\nUIScaleFactor = 0\n[Graphics]\nX = 1\n",
+            com.brumeh.pocketbolts.emulators.Ini.merge("﻿[General]\nUIScaleFactor = -1\n[Graphics]\nX = 1\n", mapOf("General" to mapOf("UIScaleFactor" to "0"))),
+        )
         // Anything PPSSPP would not take: the guide stops instead of tapping blind.
         assertEquals(null, PpssppLayout.uiScale("[General]\nUIScaleFactor = 9\n"))
         assertEquals(null, PpssppLayout.uiScale("[General]\nUIScaleFactor = big\n"))
