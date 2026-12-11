@@ -97,7 +97,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Root shows up after the first access check: what can be configured follows it.
         viewModelScope.launch { bolts.shell.status.collect { refresh() } }
-        checkUpdates(DAY_MS)
+        // The same age as the Updates view: the summary tile is never older than what that view shows.
+        checkUpdates(HOUR_MS)
     }
 
     fun refresh() = _ui.update {
@@ -452,7 +453,6 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         const val DOWNLOADS = "/storage/emulated/0/Download"
 
         const val HOUR_MS = 3_600_000L
-        const val DAY_MS = 24 * HOUR_MS
         /** The user opted in to fetching the PS3 firmware from Sony (off by default). */
         const val KEY_PS3_DOWNLOAD = "ps3_firmware_download"
     }
