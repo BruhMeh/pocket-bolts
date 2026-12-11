@@ -79,13 +79,15 @@ class InstallCover(private val context: Context) {
 
     /**
      * While [on], touches go to the app below: a shell tap on an app with no accessibility nodes
-     * (PPSSPP). Android shows the cover at 0.8 alpha meanwhile, its cap for an overlay touches pass.
+     * (PPSSPP). The cover is at 0.8 alpha meanwhile: Android drops a touch that passes through an
+     * untrusted overlay more opaque than that. Android 13 lowers the alpha itself; 12 does not.
      */
     fun passTouches(on: Boolean) {
         val r = root ?: return
         val p = r.layoutParams as? WindowManager.LayoutParams ?: return
         val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         p.flags = if (on) p.flags or flag else p.flags and flag.inv()
+        p.alpha = if (on) MAX_PASS_ALPHA else 1f
         runCatching { wm.updateViewLayout(r, p) }
     }
 
@@ -121,6 +123,8 @@ class InstallCover(private val context: Context) {
 
     companion object {
         const val FRAME_MS = 5_000L
+        /** maximum_obscuring_opacity_for_touch's default: the most a touch may pass through. */
+        private const val MAX_PASS_ALPHA = 0.8f
         private const val FADE_MS = 500L
 
         private fun gb(name: String) = Frame("preview/$name.png", pixelArt = true)

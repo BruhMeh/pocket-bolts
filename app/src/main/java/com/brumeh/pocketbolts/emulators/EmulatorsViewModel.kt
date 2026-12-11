@@ -353,9 +353,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                         com.brumeh.pocketbolts.automation.PadPress.press(shell, setup.eastButton())
                     }
                 Standalone.CEMU -> com.brumeh.pocketbolts.automation.CemuGuide(app, screen, onStep).run(games)
-                Standalone.PPSSPP -> {
-                    // Set up before, PPSSPP opens on its main screen, where the first tap would land on Load….
-                    if (setup.ppssppHasMemstick()) throw com.brumeh.pocketbolts.automation.AlreadySetUp("PPSSPP has a memory stick")
+                // Set up before, PPSSPP opens on its main screen, where the first tap would land on Load…:
+                // nothing to guide, its settings are applied below and it says so in green, like the others.
+                Standalone.PPSSPP -> if (setup.ppssppHasMemstick()) already = true else {
                     com.brumeh.pocketbolts.automation.PpssppGuide(app, screen, onStep, readFile = { f ->
                         shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "cat '${f.replace("'", "'\\''")}'").takeIf { it.ok }?.output
                     }, tap = { p ->
