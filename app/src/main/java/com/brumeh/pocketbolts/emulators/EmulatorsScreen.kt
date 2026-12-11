@@ -75,7 +75,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     LaunchedEffect(open) {
         if (open != shown[0]) { shown[0] = open; vm.clearDone(); picked = null }
-        if (open == UPDATES) vm.checkUpdates(EmulatorsViewModel.HOUR_MS)
+        // Any pane: the Updates tile and the cards' buttons read the same check, at most an hour old.
+        vm.checkUpdates(EmulatorsViewModel.HOUR_MS)
     }
     LaunchedEffect(open, jump) {
         if (jump) {
@@ -242,7 +243,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
                     Column(Modifier.weight(1f)) {
                         Text(r.label, style = MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            val current = !r.store && !r.newer && r.latest != null
+                            val current = r.current
                             if (current) {
                                 androidx.compose.material3.Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = OkColor, modifier = Modifier.size(16.dp))
                                 androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
@@ -356,8 +357,11 @@ private fun EmulatorCard(e: Standalone, tag: String?, ui: EmulatorsUi, idle: Boo
                 verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
                 maxItemsInEachRow = if (maxWidth < 320.dp) 1 else 2,
             ) {
+                // As new as its source (the Updates check): Open leads, no Update with nothing to fetch.
+                val current = version != null && ui.updates.any { it.app == e && it.current }
+                if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, firstMod.weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
                 when (val src = e.source) {
-                    is Source.GitHub, is Source.Feed ->
+                    is Source.GitHub, is Source.Feed -> if (!current)
                         AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, firstMod.weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
                     // The official beta is the newer build (DuckStation): it comes first, the store second.
                     is Source.Store -> {
@@ -366,7 +370,7 @@ private fun EmulatorCard(e: Standalone, tag: String?, ui: EmulatorsUi, idle: Boo
                     }
                 }
                 if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.focusRequester(guided).weight(1f).fillMaxRowHeight(), enabled = idle && ui.hasShell && !fwBlocks && !keysMissing)
-                if (version != null) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
+                if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
             }
             }
             // A row of its own: its label is the longest and wrapped in a half-width cell.

@@ -10,6 +10,9 @@ data class Latest(val version: String, val published: Long?)
 /** One installed app on the Updates pane: [app] null is RetroArch. [latest] null: not checked (or not checkable). */
 data class UpdateRow(val app: Standalone?, val label: String, val installed: String, val latest: String?, val newer: Boolean, val store: Boolean) {
     val id get() = app?.name ?: RETROARCH
+
+    /** Checked and as new as its source: nothing to update. */
+    val current get() = !store && !newer && latest != null
 }
 
 /** Compares an installed versionName with what its source offers. */
