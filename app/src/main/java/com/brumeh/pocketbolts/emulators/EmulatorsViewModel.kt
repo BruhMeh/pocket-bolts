@@ -356,7 +356,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 Standalone.PPSSPP -> {
                     // Set up before, PPSSPP opens on its main screen, where the first tap would land on Load….
                     if (setup.ppssppHasMemstick()) throw com.brumeh.pocketbolts.automation.AlreadySetUp("PPSSPP has a memory stick")
-                    com.brumeh.pocketbolts.automation.PpssppGuide(app, screen, onStep) { p ->
+                    com.brumeh.pocketbolts.automation.PpssppGuide(app, screen, onStep, fileExists = { f ->
+                        shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "[ -f '${f.replace("'", "'\\''")}' ]").ok
+                    }, tap = { p ->
                         // The cover takes touches: it lets this one through to PPSSPP.
                         cover.passTouches(true)
                         try {
@@ -365,7 +367,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                         } finally {
                             cover.passTouches(false)
                         }
-                    }.run(PPSSPP_MEMSTICK, games)
+                    }).run(PPSSPP_MEMSTICK, games)
                 }
                 // Without root its settings come in through its settings mirror.
                 Standalone.WATERMELONDS -> already = !com.brumeh.pocketbolts.automation.WatermelonGuide(app, screen, onStep)

@@ -374,13 +374,39 @@ object PpssppLayout {
 }
 
 /**
+ * Taps (by [tap]) until [done], checking it for [settleMs] after each tap, at most [tries] taps. Stops
+ * tapping once [stillThere] is false: the screen moved on, and another tap could land on the next one.
+ */
+internal suspend fun retap(tries: Int, settleMs: Long, tap: suspend () -> Unit, stillThere: suspend () -> Boolean, done: suspend () -> Boolean): Boolean {
+    repeat(tries) {
+        tap()
+        val end = System.currentTimeMillis() + settleMs
+        while (true) {
+            if (done()) return true
+            if (System.currentTimeMillis() >= end) break
+            delay(250)
+        }
+        if (!stillThere()) return done()
+    }
+    return false
+}
+
+/**
  * PPSSPP's first start: the welcome screen's OK, the system folder picker to the memory stick (a
  * folder made beforehand: the picker can't choose the storage root), the memory stick's OK, then
  * Browse… and the picker to the games folder. PPSSPP's own buttons are tapped by [tap] at
  * [PpssppLayout]'s places; the pickers are driven by node. It ends with PPSSPP's Exit: PPSSPP
  * writes its ini (with the games folder) only then, and a force stop would lose the folder.
+ * PPSSPP's window shows seconds before its UI takes touches (it loads its fonts first), so each tap
+ * is repeated until its effect shows, and only while PPSSPP is still on the screen it was meant for.
  */
-class PpssppGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit, private val tap: suspend (PpssppLayout.Point) -> Unit) {
+class PpssppGuide(
+    private val context: Context,
+    private val screen: Screen,
+    private val onStep: (String) -> Unit,
+    private val tap: suspend (PpssppLayout.Point) -> Unit,
+    private val fileExists: suspend (String) -> Boolean,
+) {
     private val picker = FolderPicker(context, screen)
 
     suspend fun run(memstick: String, games: String) {
@@ -390,24 +416,37 @@ class PpssppGuide(private val context: Context, private val screen: Screen, priv
         val exit = PpssppLayout.exit(w, h, dpi) ?: throw GuidedSetupStopped("PPSSPP's Exit is out of view on this screen")
         launch(context, PKG)
         onStep("data")
-        drawn("PPSSPP did not open")
-        tap(PpssppLayout.welcomeOk(w, dpi))
+        onTop("PPSSPP did not open")
+        // Welcome OK opens the system picker; until then the welcome screen is still up, so a repeat is safe.
+        if (!retap(7, 2_000, { tap(PpssppLayout.welcomeOk(w, dpi)) }, ::ppssppOnTop, ::pickerOnTop)) throw GuidedSetupStopped("PPSSPP's welcome screen took no tap")
         picker.pick(memstick)
-        drawn("PPSSPP did not come back from the memory stick")
-        tap(PpssppLayout.memstickOk(w, dpi))
+        onTop("PPSSPP did not come back from the memory stick")
+        // This OK switches PPSSPP to the stick and saves its ini there. Once it did, the main screen is up
+        // and a repeat would land on Load…: repeated only while that ini is missing. An ini already in the
+        // folder (an earlier install) can't tell, so then it is one tap.
+        val ini = "$memstick/PSP/SYSTEM/ppsspp.ini"
+        if (fileExists(ini)) {
+            tap(PpssppLayout.memstickOk(w, dpi))
+            delay(3_000)
+        } else if (!retap(3, 10_000, { tap(PpssppLayout.memstickOk(w, dpi)) }, ::ppssppOnTop) { fileExists(ini) }) {
+            throw GuidedSetupStopped("PPSSPP's memory stick screen took no tap")
+        }
         onStep("games")
-        drawn("PPSSPP's main screen did not show")
-        tap(PpssppLayout.browse(dpi))
+        onTop("PPSSPP's main screen did not show")
+        if (!retap(7, 2_000, { tap(PpssppLayout.browse(dpi)) }, ::ppssppOnTop, ::pickerOnTop)) throw GuidedSetupStopped("PPSSPP's Browse… took no tap")
         picker.pick(games)
-        drawn("PPSSPP did not come back from the games folder")
-        tap(exit)
-        screen.wait(10_000) { if (PKG in screen.packages()) null else Unit } ?: throw GuidedSetupStopped("PPSSPP did not exit")
+        onTop("PPSSPP did not come back from the games folder")
+        if (!retap(5, 3_000, { tap(exit) }, ::ppssppOnTop) { !ppssppOnTop() }) throw GuidedSetupStopped("PPSSPP did not exit")
     }
 
-    /** PPSSPP's window on top, then time to draw: its GL screens have no nodes to wait for. */
-    private suspend fun drawn(failure: String) {
-        screen.wait(20_000) { screen.packages().firstOrNull()?.takeIf { it == PKG } } ?: throw GuidedSetupStopped(failure)
-        delay(2_500)
+    private fun top() = screen.packages().firstOrNull()
+    private suspend fun ppssppOnTop() = top() == PKG
+    /** Another app's window over PPSSPP: the system folder picker it opened. */
+    private suspend fun pickerOnTop() = top().let { it != null && it != PKG }
+
+    /** PPSSPP's window on top (its GL screens have no nodes to wait for). */
+    private suspend fun onTop(failure: String) {
+        screen.wait(20_000) { top()?.takeIf { it == PKG } } ?: throw GuidedSetupStopped(failure)
     }
 
     /** The default display's size in px, long side first (PPSSPP runs in landscape). */
