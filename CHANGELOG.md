@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.1
+
 - **PPSSPP guided setup**: Set it up for me now does PPSSPP's first start too. It creates the
   PPSSPP memory stick folder in internal storage, picks the PSP games folder, leaves PPSSPP
   through its own Exit so the folder is saved, then applies the recommended settings and

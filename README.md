@@ -175,7 +175,7 @@ Optional "Unlock more" step on models that offer it (Pocket Micro Classic, Konkr
 
 **Why does it ask for the accessibility service?** For some emulators' first setup screens (folders, BIOS, driver), Pocket Bolts fills them in for you by reading and tapping those screens. It is on only while that setup runs, and it can only do what you could do by hand.
 
-**Where do my games go? Does it work with ES-DE?** Games live in `ROMs/<system>`, one folder per system, named as ES-DE names them (`psx`, `snes`, `gba`, `n64`...). Choose that `ROMs` folder as ES-DE's games folder. Standalone emulators that keep their own games list (DuckStation, PPSSPP, the ARMSX apps) need the same folder added in their settings; Pocket Bolts shows the exact path when it matters. If you move games between system folders, emulators that pointed at the old folders lose their game list until you pick the new one.
+**Where do my games go? Does it work with ES-DE?** Games live in `ROMs/<system>`, one folder per system, named as ES-DE names them (`psx`, `snes`, `gba`, `n64`...). Choose that `ROMs` folder as ES-DE's games folder. Standalone emulators that keep their own games list (DuckStation, the ARMSX apps) need the same folder added in their settings; Pocket Bolts shows the exact path when it matters. If you move games between system folders, emulators that pointed at the old folders lose their game list until you pick the new one.
 
 **Does it include games or BIOS files?** No, never. It can find BIOS files you already have and copy them to where each emulator looks. Dumping BIOS and games from hardware you own is up to you. The PS3 firmware, if you choose it, is downloaded only from the official source.
 
