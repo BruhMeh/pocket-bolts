@@ -128,8 +128,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                 }
             }
             Standalone.PPSSPP -> {
-                val config = shell.exec(Privilege.SHELL, Ppsspp.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("ppsspp.ini") }
-                    ?: throw com.brumeh.pocketbolts.NeverOpened(e.label)
+                val config = ppssppConfig() ?: throw com.brumeh.pocketbolts.NeverOpened(e.label)
                 rewriteShared(e, config) { Ini.merge(it, Ppsspp.recommended(tier)) }
             }
             Standalone.AZAHAR -> {
@@ -207,8 +206,20 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     private fun armsx2Ra(): String =
         (if (java.io.File(Armsx2.DATA, "PCSX2-Android.ini").exists()) Armsx2.DATA else com.brumeh.pocketbolts.bios.EmulatorFiles.dataDir(Standalone.ARMSX2)) + "/achievements.ini"
 
-    private suspend fun ppssppConfig(): String? =
-        shell.exec(Privilege.SHELL, Ppsspp.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("ppsspp.ini") }
+    /**
+     * The ppsspp.ini of the memory stick PPSSPP uses now (an old one left on an SD card is listed
+     * too); null before its first start there. With root, PPSSPP's own memstick_dir.txt decides.
+     */
+    private suspend fun ppssppConfig(): String? {
+        if (shell.status.value.hasRoot) {
+            val chosen = shell.exec(Privilege.ROOT, "cat ${sq(Ppsspp.MEMSTICK_FILE)}").takeIf { it.ok }?.output?.let(Ppsspp::memstickIni)
+            if (chosen != null) return chosen.takeIf { shell.exec(Privilege.SHELL, "[ -f ${sq(it)} ]").ok }
+        }
+        val found = Ppsspp.found(shell.exec(Privilege.SHELL, Ppsspp.FIND_CONFIG).output)
+        if (found.size < 2) return found.keys.firstOrNull()
+        val grants = shell.exec(Privilege.SHELL, "dumpsys activity permissions").takeIf { it.ok }?.output
+        return Ppsspp.pick(found, grants?.let { UriGrants.persistedTrees(it, Standalone.PPSSPP.pkg) }.orEmpty())
+    }
 
     private fun ppssppToken(config: String) = config.substringBeforeLast('/') + "/" + RaConfig.PPSSPP_TOKEN_FILE
 
