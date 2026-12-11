@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fixed**: after an in-app update the app could stay closed instead of reopening.
+
 ## 0.9.1
 
 - **PPSSPP guided setup**: Set it up for me now does PPSSPP's first start too. It creates the
