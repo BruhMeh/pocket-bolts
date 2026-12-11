@@ -37,6 +37,20 @@ class UpdatesTest {
         assertEquals(false, Updates.newer("1.20.4", Latest("1.20.4", null), installedAt = 2_000))
     }
 
+    @Test fun ppsspp20IsCurrentWhateverTheTrailingZeros() {
+        assertEquals("2.0", Updates.ppssppVersion("https://www.ppsspp.org/files/2_0/ppsspp.apk"))
+        assertEquals(false, Updates.newer("2.0", Latest("2.0.0", null), installedAt = 2_000))
+        assertEquals(false, Updates.newer("2.0.0", Latest("2.0", null), installedAt = 2_000))
+        assertEquals(false, Updates.newer("2.0", Latest("2.0", null), installedAt = 2_000))
+        assertEquals(true, Updates.newer("1.20.4", Latest("2.0", null), installedAt = 2_000))
+        // The card's main button and the Updates view read this one rule.
+        val row = com.brumeh.pocketbolts.emulators.UpdateRow(null, "PPSSPP", "2.0", "2.0.0", newer = false, store = false)
+        assertEquals(true, row.current)
+        assertEquals(false, row.copy(newer = true).current)
+        assertEquals(false, row.copy(latest = null).current)
+        assertEquals(false, row.copy(store = true).current)
+    }
+
     @Test fun releasesFromGithubForgejoAndDolphinFeeds() {
         assertEquals(Latest("0.7.0", 1796584420000), Updates.fromJson("""{"tag_name":"0.7.0","published_at":"2026-12-06T19:13:40Z","assets":[]}"""))
         assertEquals(Latest("v0.2.1", 1780336661000), Updates.fromJson("""{"tag_name":"v0.2.1","published_at":"2026-06-01T19:57:41+02:00"}"""))
