@@ -202,16 +202,10 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     }
 
     /**
-     * PPSSPP was given a memory stick: a folder grant from its picker, its private-data ini, or
-     * (root) its memstick_dir.txt. Without one it opens on its welcome screen.
+     * PPSSPP was given a memory stick: the ini of the one it uses exists (PPSSPP writes it as soon as
+     * the stick is chosen). Without one it opens on its welcome screen.
      */
-    suspend fun ppssppHasMemstick(): Boolean {
-        val pkg = Standalone.PPSSPP.pkg
-        val dumpsys = shell.exec(Privilege.SHELL, "dumpsys activity permissions").takeIf { it.ok }?.output
-        if (dumpsys != null && UriGrants.persistedTrees(dumpsys, pkg).isNotEmpty()) return true
-        if (shell.exec(Privilege.SHELL, "[ -f ${sq("/storage/emulated/0/Android/data/$pkg/files/PSP/SYSTEM/ppsspp.ini")} ]").ok) return true
-        return shell.status.value.hasRoot && shell.exec(Privilege.ROOT, "[ -f ${sq("/data/data/$pkg/files/memstick_dir.txt")} ]").ok
-    }
+    suspend fun ppssppHasMemstick(): Boolean = ppssppConfig() != null
 
     /** ARMSX2's achievements.ini: in our prepared Custom folder when it uses it, else its internal one. */
     // shortcut: a folder picked elsewhere is not found.
