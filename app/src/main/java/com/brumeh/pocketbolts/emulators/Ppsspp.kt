@@ -21,6 +21,9 @@ object Ppsspp {
 
     private const val INI = "/PSP/SYSTEM/ppsspp.ini"
 
+    /** The ini of the memory stick in its own app storage ("Skip for now"): it needs no folder grant. */
+    const val APP_INI = "/storage/emulated/0/Android/data/org.ppsspp.ppsspp/files$INI"
+
     /** [FIND_CONFIG]'s output as path to mtime (seconds). */
     fun found(stat: String): Map<String, Long> = stat.lines().mapNotNull { l ->
         val (t, p) = l.trim().split(' ', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
@@ -46,17 +49,16 @@ object Ppsspp {
     }
 
     /**
-     * Without memstick_dir.txt (no root): among the [found] inis, those inside a folder PPSSPP holds a
-     * persisted grant on ([granted] tree ids, its memory stick since scoped storage), else all; the
-     * most recently saved (PPSSPP writes its ini on exit), internal storage first on a tie.
-     * shortcut: an old memory stick still granted and written after the real one (by an older
-     * Bolts) can win; root reads PPSSPP's own choice instead.
+     * Without root: among the [found] inis, only those PPSSPP can use now, inside a folder it holds a
+     * persisted grant on ([granted] tree ids; its memory stick since scoped storage) or [APP_INI]. A
+     * stick left by an earlier install has no grant: null rather than it (PPSSPP not set up yet).
+     * Of several, the most recently saved (PPSSPP writes its ini on exit), internal storage on a tie.
+     * shortcut: an old memory stick still granted and written after the real one (by an older Bolts)
+     * can win; root reads PPSSPP's own choice instead.
      */
-    fun pick(found: Map<String, Long>, granted: Set<String>): String? {
-        val inGrant = found.filterKeys { p -> ArmsxFolders.treeId(p.removeSuffix(INI))?.let { UriGrants.covers(granted, it) } == true }
-        return (inGrant.ifEmpty { found }).entries
+    fun pick(found: Map<String, Long>, granted: Set<String>): String? =
+        found.filterKeys { p -> p == APP_INI || ArmsxFolders.treeId(p.removeSuffix(INI))?.let { UriGrants.covers(granted, it) } == true }.entries
             .maxWithOrNull(compareBy<Map.Entry<String, Long>> { it.value }.thenBy { it.key.startsWith("/storage/emulated/0/") })?.key
-    }
 
     /** The newest `files/<version>/ppsspp.apk` on the download page. */
     fun apkUrl(page: String): String? =

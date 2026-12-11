@@ -207,16 +207,19 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         (if (java.io.File(Armsx2.DATA, "PCSX2-Android.ini").exists()) Armsx2.DATA else com.brumeh.pocketbolts.bios.EmulatorFiles.dataDir(Standalone.ARMSX2)) + "/achievements.ini"
 
     /**
-     * The ppsspp.ini of the memory stick PPSSPP uses now (an old one left on an SD card is listed
-     * too); null before its first start there. With root, PPSSPP's own memstick_dir.txt decides.
+     * The ppsspp.ini of the memory stick PPSSPP uses now; null before its first start (an old stick
+     * left on an SD card does not count). With root, PPSSPP's own memstick_dir.txt decides: every
+     * choice at its welcome screen writes it ("Skip for now" too, as a plain path); without it only
+     * the app-storage stick counts. Without root, [Ppsspp.pick].
      */
     private suspend fun ppssppConfig(): String? {
+        suspend fun exists(path: String) = shell.exec(Privilege.SHELL, "[ -f ${sq(path)} ]").ok
         if (shell.status.value.hasRoot) {
-            val chosen = shell.exec(Privilege.ROOT, "cat ${sq(Ppsspp.MEMSTICK_FILE)}").takeIf { it.ok }?.output?.let(Ppsspp::memstickIni)
-            if (chosen != null) return chosen.takeIf { shell.exec(Privilege.SHELL, "[ -f ${sq(it)} ]").ok }
+            val dir = shell.exec(Privilege.ROOT, "cat ${sq(Ppsspp.MEMSTICK_FILE)}")
+            val ini = if (dir.ok) Ppsspp.memstickIni(dir.output) else Ppsspp.APP_INI
+            return ini?.takeIf { exists(it) }
         }
         val found = Ppsspp.found(shell.exec(Privilege.SHELL, Ppsspp.FIND_CONFIG).output)
-        if (found.size < 2) return found.keys.firstOrNull()
         val grants = shell.exec(Privilege.SHELL, "dumpsys activity permissions").takeIf { it.ok }?.output
         return Ppsspp.pick(found, grants?.let { UriGrants.persistedTrees(it, Standalone.PPSSPP.pkg) }.orEmpty())
     }
