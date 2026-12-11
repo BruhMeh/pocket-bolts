@@ -343,3 +343,82 @@ class XenDroidGuide(private val context: Context, private val screen: Screen, pr
         const val INTERNAL = "/storage/emulated/0"
     }
 }
+
+/**
+ * Where PPSSPP's own buttons are on screen. Its screens are drawn in GL, with no accessibility
+ * nodes, so the guide taps them through the shell. PPSSPP lays out in its own dp, 1 dp =
+ * densityDpi / 240 px (android/jni/app-android.cpp), in landscape at its default UI scale. Its
+ * two-pane dialogs (welcome, memory stick) put a 350 dp settings column flush right (OK first);
+ * the main screen a 320 dp action column 12 dp from the right (Exit last), and Browse… sits in the
+ * left column's first row. Heights measured on a 1240x1080, 360 dpi screen (1.5 px per dp).
+ * shortcut: assumes no display cutout insets and PPSSPP's default UI scale; recheck after PPSSPP layout changes.
+ */
+object PpssppLayout {
+    data class Point(val x: Int, val y: Int)
+
+    private fun scale(dpi: Int) = dpi / 240f
+    private fun px(dp: Int, dpi: Int) = (dp * scale(dpi)).let { kotlin.math.floor(it + 0.5f).toInt() }
+    private fun fromRight(w: Int, dpi: Int, xDp: Int, yDp: Int) = Point(w - px(xDp, dpi), px(yDp, dpi))
+
+    /** "Welcome to PPSSPP!": OK, with "Create or Choose a PSP folder" already chosen. [w]: the landscape width in px. */
+    fun welcomeOk(w: Int, dpi: Int) = fromRight(w, dpi, 175, 118)
+
+    /** "Memory Stick folder": OK. */
+    fun memstickOk(w: Int, dpi: Int) = fromRight(w, dpi, 175, 140)
+
+    /** Main screen, Games tab: Browse…. */
+    fun browse(dpi: Int) = Point(px(260, dpi), px(136, dpi))
+
+    /** Main screen: Exit, or null when its column is taller than the [h] px screen (Exit scrolled out of view). */
+    fun exit(w: Int, h: Int, dpi: Int) = fromRight(w, dpi, 172, 455).takeIf { px(455 + 32, dpi) <= h }
+}
+
+/**
+ * PPSSPP's first start: the welcome screen's OK, the system folder picker to the memory stick (a
+ * folder made beforehand: the picker can't choose the storage root), the memory stick's OK, then
+ * Browse… and the picker to the games folder. PPSSPP's own buttons are tapped by [tap] at
+ * [PpssppLayout]'s places; the pickers are driven by node. It ends with PPSSPP's Exit: PPSSPP
+ * writes its ini (with the games folder) only then, and a force stop would lose the folder.
+ */
+class PpssppGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit, private val tap: suspend (PpssppLayout.Point) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    suspend fun run(memstick: String, games: String) {
+        val (w, h) = landscapeSize()
+        val dpi = context.resources.displayMetrics.densityDpi
+        trace("ppsspp ${w}x$h dpi $dpi")
+        val exit = PpssppLayout.exit(w, h, dpi) ?: throw GuidedSetupStopped("PPSSPP's Exit is out of view on this screen")
+        launch(context, PKG)
+        onStep("data")
+        drawn("PPSSPP did not open")
+        tap(PpssppLayout.welcomeOk(w, dpi))
+        picker.pick(memstick)
+        drawn("PPSSPP did not come back from the memory stick")
+        tap(PpssppLayout.memstickOk(w, dpi))
+        onStep("games")
+        drawn("PPSSPP's main screen did not show")
+        tap(PpssppLayout.browse(dpi))
+        picker.pick(games)
+        drawn("PPSSPP did not come back from the games folder")
+        tap(exit)
+        screen.wait(10_000) { if (PKG in screen.packages()) null else Unit } ?: throw GuidedSetupStopped("PPSSPP did not exit")
+    }
+
+    /** PPSSPP's window on top, then time to draw: its GL screens have no nodes to wait for. */
+    private suspend fun drawn(failure: String) {
+        screen.wait(20_000) { screen.packages().firstOrNull()?.takeIf { it == PKG } } ?: throw GuidedSetupStopped(failure)
+        delay(2_500)
+    }
+
+    /** The default display's size in px, long side first (PPSSPP runs in landscape). */
+    private fun landscapeSize(): Pair<Int, Int> {
+        val p = android.graphics.Point()
+        @Suppress("DEPRECATION")
+        context.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealSize(p)
+        return maxOf(p.x, p.y) to minOf(p.x, p.y)
+    }
+
+    companion object {
+        const val PKG = "org.ppsspp.ppsspp"
+    }
+}

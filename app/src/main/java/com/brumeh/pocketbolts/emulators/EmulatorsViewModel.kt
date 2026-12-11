@@ -312,6 +312,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             Standalone.EDEN -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "pm grant ${e.pkg} android.permission.POST_NOTIFICATIONS")
             Standalone.XENDROID -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
             Standalone.ARMSX3 -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
+            // Its memory stick: the picker can't choose the storage root, and this way no new-folder dialog.
+            Standalone.PPSSPP -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "mkdir -p $PPSSPP_MEMSTICK")
             // Granted up front so its wizard asks nothing; the user folder is the one its steps name.
             Standalone.AZAHAR -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL,
                 "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow; pm grant ${e.pkg} android.permission.POST_NOTIFICATIONS; mkdir -p ${AZAHAR_USER}")
@@ -350,6 +352,20 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                         com.brumeh.pocketbolts.automation.PadPress.press(shell, setup.eastButton())
                     }
                 Standalone.CEMU -> com.brumeh.pocketbolts.automation.CemuGuide(app, screen, onStep).run(games)
+                Standalone.PPSSPP -> {
+                    // Set up before, PPSSPP opens on its main screen, where the first tap would land on Load….
+                    if (setup.ppssppHasMemstick()) throw com.brumeh.pocketbolts.automation.AlreadySetUp("PPSSPP has a memory stick")
+                    com.brumeh.pocketbolts.automation.PpssppGuide(app, screen, onStep) { p ->
+                        // The cover takes touches: it lets this one through to PPSSPP.
+                        cover.passTouches(true)
+                        try {
+                            shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "input tap ${p.x} ${p.y}")
+                            kotlinx.coroutines.delay(400)
+                        } finally {
+                            cover.passTouches(false)
+                        }
+                    }.run(PPSSPP_MEMSTICK, games)
+                }
                 // Without root its settings come in through its settings mirror.
                 Standalone.WATERMELONDS -> already = !com.brumeh.pocketbolts.automation.WatermelonGuide(app, screen, onStep)
                     .run(games, if (setup.canConfigure(e)) null else ({ setup.writeWatermelonMirror(games, tier) }))
@@ -393,7 +409,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             // ARMSX1/2 without root: through the app's own backup and restore.
             else if (e in ARMSX) com.brumeh.pocketbolts.automation.ArmsxPrefsRoute(app, screen).run(e.pkg, DOWNLOADS, setup.armsxPrefs(e, tier))
             // Signed in to RetroAchievements in Bolts: a fresh (or cleared) emulator starts signed out.
-            if (e == Standalone.DOLPHIN || e == Standalone.ARMSX2) {
+            if (e == Standalone.DOLPHIN || e == Standalone.ARMSX2 || e == Standalone.PPSSPP) {
                 val store = com.brumeh.pocketbolts.achievements.TokenStore(app)
                 store.load()?.let { login -> runCatching { setup.setAchievements(e, login, store.hardcore) } }
             }
@@ -443,7 +459,10 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Emulators whose first setup [guidedSetup] can do. */
         val GUIDED = ARMSX + Standalone.DOLPHIN + Standalone.AZAHAR + Standalone.CEMU + Standalone.EDEN +
-            Standalone.WATERMELONDS + Standalone.SEEDLESSDS + Standalone.HAKUX + Standalone.XENDROID
+            Standalone.WATERMELONDS + Standalone.SEEDLESSDS + Standalone.HAKUX + Standalone.XENDROID + Standalone.PPSSPP
+
+        /** PPSSPP's memory stick, made for its guide and named in its steps. */
+        const val PPSSPP_MEMSTICK = "/storage/emulated/0/PPSSPP"
 
         /** Azahar's user folder, made when it is installed and named in its steps. */
         const val AZAHAR_USER = "/storage/emulated/0/Azahar"

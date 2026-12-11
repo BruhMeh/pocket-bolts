@@ -77,6 +77,18 @@ class InstallCover(private val context: Context) {
         }
     }
 
+    /**
+     * While [on], touches go to the app below: a shell tap on an app with no accessibility nodes
+     * (PPSSPP). Android shows the cover at 0.8 alpha meanwhile, its cap for an overlay touches pass.
+     */
+    fun passTouches(on: Boolean) {
+        val r = root ?: return
+        val p = r.layoutParams as? WindowManager.LayoutParams ?: return
+        val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        p.flags = if (on) p.flags or flag else p.flags and flag.inv()
+        runCatching { wm.updateViewLayout(r, p) }
+    }
+
     /** The caption under the frames ("Installing SameBoy (3/18)"). */
     fun update(caption: String) {
         label?.text = caption
