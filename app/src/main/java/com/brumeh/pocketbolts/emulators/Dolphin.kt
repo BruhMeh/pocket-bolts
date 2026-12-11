@@ -102,13 +102,13 @@ object Dolphin {
 object Ini {
     /** The `key = value` pairs of [section] in [text]; empty when the section is not there. */
     fun section(text: String, section: String): Map<String, String> =
-        text.lines().dropWhile { it.trim() != "[$section]" }.drop(1).takeWhile { !it.trimStart().startsWith("[") }
+        text.lines().dropWhile { header(it) != "[$section]" }.drop(1).takeWhile { !it.trimStart().startsWith("[") }
             .filter { '=' in it }.associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
 
     fun merge(text: String, values: Map<String, Map<String, String>>): String {
         val lines = text.lines().filter { it.isNotEmpty() }.toMutableList()
         for ((section, keys) in values) {
-            var start = lines.indexOfFirst { it.trim() == "[$section]" }
+            var start = lines.indexOfFirst { header(it) == "[$section]" }
             if (start < 0) { lines += "[$section]"; start = lines.lastIndex }
             for ((k, v) in keys) {
                 val end = (start + 1 until lines.size).firstOrNull { lines[it].trimStart().startsWith("[") } ?: lines.size
@@ -118,4 +118,7 @@ object Ini {
         }
         return lines.joinToString("\n") + "\n"
     }
+
+    /** A line as a section header reads, without the byte order mark PPSSPP writes before its first one. */
+    private fun header(line: String) = line.trim().removePrefix("\uFEFF")
 }

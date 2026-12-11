@@ -201,6 +201,12 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         }
     }
 
+    /**
+     * PPSSPP was given a memory stick: the ini of the one it uses exists (PPSSPP writes it as soon as
+     * the stick is chosen). Without one it opens on its welcome screen.
+     */
+    suspend fun ppssppHasMemstick(): Boolean = ppssppConfig() != null
+
     /** ARMSX2's achievements.ini: in our prepared Custom folder when it uses it, else its internal one. */
     // shortcut: a folder picked elsewhere is not found.
     private fun armsx2Ra(): String =
