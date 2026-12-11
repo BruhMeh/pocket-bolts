@@ -81,14 +81,26 @@ class InstallCover(private val context: Context) {
      * While [on], touches go to the app below: a shell tap on an app with no accessibility nodes
      * (PPSSPP). The cover is at 0.8 alpha meanwhile: Android drops a touch that passes through an
      * untrusted overlay more opaque than that. Android 13 lowers the alpha itself; 12 does not.
+     * Returns once the change is on screen: updateViewLayout returns before the input dispatcher
+     * has the cover's new flags, and a tap sent before that still lands on the cover.
      */
-    fun passTouches(on: Boolean) {
+    suspend fun passTouches(on: Boolean) {
         val r = root ?: return
         val p = r.layoutParams as? WindowManager.LayoutParams ?: return
         val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         p.flags = if (on) p.flags or flag else p.flags and flag.inv()
         p.alpha = if (on) MAX_PASS_ALPHA else 1f
-        runCatching { wm.updateViewLayout(r, p) }
+        runCatching { wm.updateViewLayout(r, p) }.onFailure { return }
+        if (!on) return
+        // A frame drawn after the change committed: the window's input info goes out with that transaction.
+        kotlinx.coroutines.withTimeoutOrNull(500) {
+            kotlinx.coroutines.suspendCancellableCoroutine<Unit> { c ->
+                r.viewTreeObserver.registerFrameCommitCallback { if (c.isActive) c.resumeWith(Result.success(Unit)) }
+                r.invalidate()
+            }
+        }
+        // shortcut: no signal from the input dispatcher itself; a margin after the commit instead.
+        kotlinx.coroutines.delay(100)
     }
 
     /** The caption under the frames ("Installing SameBoy (3/18)"). */
