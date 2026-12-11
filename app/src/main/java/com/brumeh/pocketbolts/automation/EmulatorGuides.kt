@@ -351,26 +351,38 @@ class XenDroidGuide(private val context: Context, private val screen: Screen, pr
  * two-pane dialogs (welcome, memory stick) put a 350 dp settings column flush right (OK first);
  * the main screen a 320 dp action column 12 dp from the right (Exit last), and Browse… sits in the
  * left column's first row. Heights measured on a 1240x1080, 360 dpi screen (1.5 px per dp).
- * shortcut: assumes no display cutout insets and PPSSPP's default UI scale; recheck after PPSSPP layout changes.
+ * [ui]: PPSSPP's "UI size adjustment" as a multiplier ([uiScale]); the welcome and memory stick
+ * screens always have the default, 1.
+ * shortcut: assumes no display cutout insets; recheck after PPSSPP layout changes.
  */
 object PpssppLayout {
     data class Point(val x: Int, val y: Int)
 
-    private fun scale(dpi: Int) = dpi / 240f
-    private fun px(dp: Int, dpi: Int) = (dp * scale(dpi)).let { kotlin.math.floor(it + 0.5f).toInt() }
-    private fun fromRight(w: Int, dpi: Int, xDp: Int, yDp: Int) = Point(w - px(xDp, dpi), px(yDp, dpi))
+    private fun px(dp: Int, dpi: Int, ui: Float) = (dp * dpi / 240f * ui).let { kotlin.math.floor(it + 0.5f).toInt() }
+    private fun fromRight(w: Int, dpi: Int, ui: Float, xDp: Int, yDp: Int) = Point(w - px(xDp, dpi, ui), px(yDp, dpi, ui))
 
     /** "Welcome to PPSSPP!": OK, with "Create or Choose a PSP folder" already chosen. [w]: the landscape width in px. */
-    fun welcomeOk(w: Int, dpi: Int) = fromRight(w, dpi, 175, 118)
+    fun welcomeOk(w: Int, dpi: Int) = fromRight(w, dpi, 1f, 175, 118)
 
     /** "Memory Stick folder": OK. */
-    fun memstickOk(w: Int, dpi: Int) = fromRight(w, dpi, 175, 140)
+    fun memstickOk(w: Int, dpi: Int) = fromRight(w, dpi, 1f, 175, 140)
 
     /** Main screen, Games tab: Browse…. */
-    fun browse(dpi: Int) = Point(px(260, dpi), px(136, dpi))
+    fun browse(dpi: Int, ui: Float = 1f) = Point(px(260, dpi, ui), px(136, dpi, ui))
 
     /** Main screen: Exit, or null when its column is taller than the [h] px screen (Exit scrolled out of view). */
-    fun exit(w: Int, h: Int, dpi: Int) = fromRight(w, dpi, 172, 455).takeIf { px(455 + 32, dpi) <= h }
+    fun exit(w: Int, h: Int, dpi: Int, ui: Float = 1f) = fromRight(w, dpi, ui, 172, 455).takeIf { px(455 + 32, dpi, ui) <= h }
+
+    /**
+     * The UI scale an existing ppsspp.ini sets ([ini]: its text, null when there is none): [General]
+     * UIScaleFactor, -8..8, as PPSSPP turns it into a multiplier (Core/Config.cpp: 2^(factor/8); 0 = off,
+     * Android's default). Null when the value can't be read or is out of range: the guide does not guess.
+     */
+    fun uiScale(ini: String?): Float? {
+        val raw = ini?.let { com.brumeh.pocketbolts.emulators.Ini.section(it, "General")["UIScaleFactor"] } ?: return 1f
+        val factor = raw.trim().toIntOrNull()?.takeIf { it in -8..8 } ?: return null
+        return Math.pow(2.0, factor / 8.0).toFloat()
+    }
 }
 
 /**
@@ -405,15 +417,23 @@ class PpssppGuide(
     private val screen: Screen,
     private val onStep: (String) -> Unit,
     private val tap: suspend (PpssppLayout.Point) -> Unit,
-    private val fileExists: suspend (String) -> Boolean,
+    /** A file's text, null when it is not there. */
+    private val readFile: suspend (String) -> String?,
 ) {
+    private suspend fun fileExists(path: String) = readFile(path) != null
+
     private val picker = FolderPicker(context, screen)
 
     suspend fun run(memstick: String, games: String) {
         val (w, h) = landscapeSize()
         val dpi = context.resources.displayMetrics.densityDpi
         trace("ppsspp ${w}x$h dpi $dpi")
-        val exit = PpssppLayout.exit(w, h, dpi) ?: throw GuidedSetupStopped("PPSSPP's Exit is out of view on this screen")
+        // An ini left in the memory stick folder by an earlier install is read when the stick is chosen,
+        // with its UI size: the main screen's buttons move by it.
+        val ini = "$memstick/PSP/SYSTEM/ppsspp.ini"
+        val existing = readFile(ini)
+        val ui = PpssppLayout.uiScale(existing) ?: throw GuidedSetupStopped("PPSSPP's earlier settings in $ini set a UI size this guide can't read")
+        val exit = PpssppLayout.exit(w, h, dpi, ui) ?: throw GuidedSetupStopped("PPSSPP's Exit is out of view on this screen")
         launch(context, PKG)
         onStep("data")
         onTop("PPSSPP did not open")
@@ -424,8 +444,7 @@ class PpssppGuide(
         // This OK switches PPSSPP to the stick and saves its ini there. Once it did, the main screen is up
         // and a repeat would land on Load…: repeated only while that ini is missing. An ini already in the
         // folder (an earlier install) can't tell, so then it is one tap.
-        val ini = "$memstick/PSP/SYSTEM/ppsspp.ini"
-        if (fileExists(ini)) {
+        if (existing != null) {
             tap(PpssppLayout.memstickOk(w, dpi))
             delay(3_000)
         } else if (!retap(3, 10_000, { tap(PpssppLayout.memstickOk(w, dpi)) }, ::ppssppOnTop) { fileExists(ini) }) {
@@ -433,7 +452,7 @@ class PpssppGuide(
         }
         onStep("games")
         onTop("PPSSPP's main screen did not show")
-        if (!retap(7, 2_000, { tap(PpssppLayout.browse(dpi)) }, ::ppssppOnTop, ::pickerOnTop)) throw GuidedSetupStopped("PPSSPP's Browse… took no tap")
+        if (!retap(7, 2_000, { tap(PpssppLayout.browse(dpi, ui)) }, ::ppssppOnTop, ::pickerOnTop)) throw GuidedSetupStopped("PPSSPP's Browse… took no tap")
         picker.pick(games)
         onTop("PPSSPP did not come back from the games folder")
         if (!retap(5, 3_000, { tap(exit) }, ::ppssppOnTop) { !ppssppOnTop() }) throw GuidedSetupStopped("PPSSPP did not exit")
