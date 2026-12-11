@@ -10,11 +10,55 @@ import com.brumeh.pocketbolts.retroarch.Tier
 object Ppsspp {
     const val PAGE = "https://www.ppsspp.org/download/"
 
-    /** Prints each ppsspp.ini in the usual memory stick places (internal, SD card, its app folder). */
+    /** Prints "<mtime> <path>" for each ppsspp.ini in the usual memory stick places (internal, SD card, its app folder). */
     const val FIND_CONFIG =
-        "ls /storage/emulated/0/PSP/SYSTEM/ppsspp.ini /storage/emulated/0/*/PSP/SYSTEM/ppsspp.ini " +
+        "stat -c '%Y %n' /storage/emulated/0/PSP/SYSTEM/ppsspp.ini /storage/emulated/0/*/PSP/SYSTEM/ppsspp.ini " +
             "/storage/*-*/PSP/SYSTEM/ppsspp.ini /storage/*-*/*/PSP/SYSTEM/ppsspp.ini " +
             "/storage/emulated/0/Android/data/org.ppsspp.ppsspp/files/PSP/SYSTEM/ppsspp.ini 2>/dev/null"
+
+    /** Where PPSSPP keeps its memory stick choice (a path or a folder grant's URI), in its private files: root only. */
+    const val MEMSTICK_FILE = "/data/data/org.ppsspp.ppsspp/files/memstick_dir.txt"
+
+    private const val INI = "/PSP/SYSTEM/ppsspp.ini"
+
+    /** The ini of the memory stick in its own app storage ("Skip for now"): it needs no folder grant. */
+    const val APP_INI = "/storage/emulated/0/Android/data/org.ppsspp.ppsspp/files$INI"
+
+    /** [FIND_CONFIG]'s output as path to mtime (seconds). */
+    fun found(stat: String): Map<String, Long> = stat.lines().mapNotNull { l ->
+        val (t, p) = l.trim().split(' ', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+        t.toLongOrNull()?.let { p to it }
+    }.toMap()
+
+    /**
+     * The ppsspp.ini in the memory stick [memstickDir] (memstick_dir.txt's text) names: a path, or a
+     * tree URI (`content://…/tree/primary%3APPSSPP` → /storage/emulated/0/PPSSPP). Null when unreadable.
+     */
+    fun memstickIni(memstickDir: String): String? {
+        val t = memstickDir.trim()
+        val dir = when {
+            t.startsWith("/") -> t
+            t.startsWith("content://") -> {
+                val id = java.net.URLDecoder.decode(t.substringAfter("/tree/", "").substringBefore("/document/").replace("+", "%2B"), "UTF-8")
+                val (vol, rest) = id.split(':', limit = 2).takeIf { it.size == 2 } ?: return null
+                (if (vol == "primary") "/storage/emulated/0" else "/storage/$vol") + if (rest.isEmpty()) "" else "/$rest"
+            }
+            else -> return null
+        }
+        return dir.trimEnd('/').replace(Regex("^/sdcard(?=/|$)"), "/storage/emulated/0") + INI
+    }
+
+    /**
+     * Without root: among the [found] inis, only those PPSSPP can use now, inside a folder it holds a
+     * persisted grant on ([granted] tree ids; its memory stick since scoped storage) or [APP_INI]. A
+     * stick left by an earlier install has no grant: null rather than it (PPSSPP not set up yet).
+     * Of several, the most recently saved (PPSSPP writes its ini on exit), internal storage on a tie.
+     * shortcut: an old memory stick still granted and written after the real one (by an older Bolts)
+     * can win; root reads PPSSPP's own choice instead.
+     */
+    fun pick(found: Map<String, Long>, granted: Set<String>): String? =
+        found.filterKeys { p -> p == APP_INI || ArmsxFolders.treeId(p.removeSuffix(INI))?.let { UriGrants.covers(granted, it) } == true }.entries
+            .maxWithOrNull(compareBy<Map.Entry<String, Long>> { it.value }.thenBy { it.key.startsWith("/storage/emulated/0/") })?.key
 
     /** The newest `files/<version>/ppsspp.apk` on the download page. */
     fun apkUrl(page: String): String? =
