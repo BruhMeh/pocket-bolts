@@ -101,10 +101,12 @@ download any of these games.
 | AYANEO Pocket Micro Classic | ✅ | Shizuku with a root helper |
 | AYANEO Pocket Air Mini | ✅ | Shizuku |
 | Konkr Pocket Block | ✅ | Shizuku with a root helper |
-| AYANEO Pocket VERT | Earlier builds | Root (built in) |
-| AYANEO Pocket DS | Earlier builds (second screen included) | Root (built in) |
-| Konkr Pocket Advance | Earlier builds | Shizuku |
-| AYANEO Pocket S mini, ACE, EVO, AIR; Konkr Pocket FIT, FIT Elite | Not tested yet | |
+| AYANEO Pocket VERT | ✅ | Root (built in) |
+| AYANEO Pocket DS | ✅ (second screen included) | Root (built in) |
+| AYANEO Pocket S mini | ✅ | Root (built in) |
+| AYANEO Pocket ACE | ✅ | Root (built in) |
+| Konkr Pocket Advance | ✅ | Shizuku |
+| AYANEO Pocket EVO, AIR; Konkr Pocket FIT, FIT Elite | Not tested yet | |
 
 Recognized models get picks made for each. Any other Android handheld works too: Pocket Bolts picks by
 the chip's power. Treat untested devices as unverified and please tell us how it goes
