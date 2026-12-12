@@ -8,6 +8,8 @@ import com.brumeh.pocketbolts.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -137,15 +139,19 @@ fun BiosScreen(vm: ExtrasViewModel) {
             val blocked = missing(Need.FILES)
             blocked?.let { WarnLine(it) }
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS })
-            // Actions first: the rows below are not focusable, so a D-pad could not scroll down to them.
+            // Actions first, then the tiles and rows (focus stops of their own). The first action is the
+            // page's entry, so arrival and the refocus after a scan land on it, not on a tile.
+            val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+            com.brumeh.pocketbolts.ui.PageEntry(first, ui.busy == null && blocked == null)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (ui.bios.any { it.state == BiosState.FOUND_ELSEWHERE }) {
-                    AppButton(stringResource(R.string.bios_copy_in), vm::copyBiosIn, enabled = ui.busy == null && blocked == null, primary = true)
-                }
-                AppButton(stringResource(R.string.look_again), vm::scanBios, enabled = ui.busy == null && blocked == null)
+                val copyIn = ui.bios.any { it.state == BiosState.FOUND_ELSEWHERE }
+                if (copyIn) AppButton(stringResource(R.string.bios_copy_in), vm::copyBiosIn, Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null, primary = true)
+                AppButton(stringResource(R.string.look_again), vm::scanBios, if (copyIn) Modifier else Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null)
             }
         }
-        cardRows(ui.bios, 2) { st, m -> BiosTile(st, m) }
+        // Not focus stops while a scan runs: the first action is disabled then, and focus would fall to a
+        // tile; with nothing focusable, PageEntry hands focus to it once the scan ends.
+        cardRows(ui.bios, 2) { st, m -> BiosTile(st, m, ui.busy == null) }
         if (ui.emuFiles.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.size(4.dp))
@@ -158,16 +164,16 @@ fun BiosScreen(vm: ExtrasViewModel) {
                 }
             }
         }
-        items(ui.emuFiles) { f -> EmuFileRow(f) }
+        items(ui.emuFiles) { f -> EmuFileRow(f, ui.busy == null) }
     }
 }
 
 @Composable
-private fun EmuFileRow(f: EmuFile) {
+private fun EmuFileRow(f: EmuFile, focusable: Boolean) {
     val ok = f.state == EmuFileState.PLACED
     val warn = f.state == EmuFileState.READY || f.state == EmuFileState.OPEN_FIRST || f.state == EmuFileState.NOT_INSTALLED || f.state == EmuFileState.STEPS
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().focusRing(12).clip(MaterialTheme.shapes.small).focusable(focusable).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -196,13 +202,16 @@ private fun EmuFileRow(f: EmuFile) {
 }
 
 @Composable
-private fun BiosTile(st: com.brumeh.pocketbolts.bios.BiosStatus, modifier: Modifier) {
+private fun BiosTile(st: com.brumeh.pocketbolts.bios.BiosStatus, modifier: Modifier, focusable: Boolean) {
     // A missing file's expected names stay on one line; A (or a tap) shows them all.
     val missing = st.state == BiosState.MISSING
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Row(
-        modifier.clip(MaterialTheme.shapes.small)
-            .then(if (missing) Modifier.focusRing().clickable { open = !open } else Modifier)
+        // Every tile is a focus stop, as are the emulator rows below: the D-pad reaches the end of the
+        // page (the end-of-page scroll stops at the focused control), and the page scrolls to them.
+        // The ring before the clip: it is drawn outside the bounds, which the clip would cut away.
+        modifier.focusRing(12).clip(MaterialTheme.shapes.small)
+            .then(if (missing) Modifier.clickable(enabled = focusable) { open = !open } else Modifier.focusable(focusable))
             .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
