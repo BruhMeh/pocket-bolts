@@ -83,6 +83,15 @@ class TextBudgetTest {
             // "First: <step>" with the longest step a button can wait for.
             val first = listOf("step_access", "step_retroarch", "step_first_run").map { fill(all.getValue("setup_first"), all.getValue(it)) }
             first.forEach { if (lines(small, it, 176f) > 2) over += "$dir/setup_first: $it" }
+            // Restore on the emulator card: 287 dp of text on the Micro Classic (535 dp page, 193 dp systems pane, list and panel padding), with the
+            // longest label. The question is SemiBold, measured here in the regular weight.
+            val card = 287f
+            for ((key, max) in mapOf("confirm_emu_restore_ask" to 2, "confirm_emu_restore_detail" to 4, "emu_restored" to 2, "emu_restore_needs_root" to 2)) {
+                val text = fill(all.getValue(key), "WatermelonDS")
+                if (lines(body, text, card) > max) over += "$dir/$key: $text"
+            }
+            // The button, one line inside its 16 dp padding.
+            if (lines(body, all.getValue("emu_restore"), card - 32f) > 1) over += "$dir/emu_restore"
         }
         assertEquals("Over budget:\n" + over.joinToString("\n"), emptyList<String>(), over)
     }

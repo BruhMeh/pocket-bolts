@@ -331,6 +331,12 @@
     <string name="emu_duck_steps">Nas configurações do DuckStation, adicione a pasta de jogos (%2$s) e a pasta de BIOS (%1$s). O ES-DE abre os jogos por essa pasta, então use exatamente ela.</string>
     <string name="emu_apply_recommended">Aplicar configurações recomendadas</string>
     <string name="emu_applied">Feito. O %1$s usa as configurações recomendadas.</string>
+    <string name="emu_restore">Restaurar minhas configurações</string>
+    <string name="confirm_emu_restore_ask">Deixar o %1$s como estava antes do Bolts?</string>
+    <string name="confirm_emu_restore_detail">As mudanças nas configurações desde então se perdem, suas e do Bolts. O %1$s fecha antes.</string>
+    <string name="emu_restored">Feito. O %1$s voltou a ser como era antes do Bolts.</string>
+    <string name="emu_restore_needs_root">Para voltar é preciso root, que não está disponível agora.</string>
+    <string name="emu_restore_failed">Não deu para voltar o %1$s: %2$s. A cópia guardada continua lá.</string>
     <string name="emu_rec_auto">Recomendado para este chip: %1$s.</string>
     <string name="emu_rec_manual">Recomendado para este chip, nas configurações de vídeo dele: %1$s.</string>
     <string name="emu_armsx1_rec_high">Vulkan, renderizador por hardware, resolução 4x, PGXP ligado, controles de toque nunca visíveis</string>

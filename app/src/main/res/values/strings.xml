@@ -329,6 +329,12 @@
     <string name="emu_duck_steps">In DuckStation’s settings, add the games folder (%2$s) and the BIOS folder (%1$s). ES-DE starts games from that folder, so use that exact one.</string>
     <string name="emu_apply_recommended">Apply recommended settings</string>
     <string name="emu_applied">Done. %1$s uses the recommended settings.</string>
+    <string name="emu_restore">Restore my settings</string>
+    <string name="confirm_emu_restore_ask">Put %1$s back as it was before Bolts?</string>
+    <string name="confirm_emu_restore_detail">Changes to its settings since then are lost, yours and Bolts\'. %1$s closes first.</string>
+    <string name="emu_restored">Done. %1$s is back as it was before Bolts.</string>
+    <string name="emu_restore_needs_root">Putting it back needs root, which is not available now.</string>
+    <string name="emu_restore_failed">Could not put %1$s back: %2$s. The kept copy is still there.</string>
     <string name="emu_rec_auto">Recommended for this chip: %1$s.</string>
     <string name="emu_rec_manual">Recommended for this chip, in its video settings: %1$s.</string>
     <string name="emu_armsx1_rec_high">Vulkan, hardware renderer, 4x resolution, PGXP on, touch controls never shown</string>

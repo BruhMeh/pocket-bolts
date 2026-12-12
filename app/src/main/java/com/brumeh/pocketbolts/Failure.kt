@@ -59,7 +59,7 @@ object Secrets {
 }
 
 /** A failure whose message is already a translated sentence for the user (a missing step this app names). */
-class Told(message: String) : IllegalStateException(message)
+class Told(message: String, cause: Throwable? = null) : IllegalStateException(message, cause)
 
 /**
  * What the user sees after a failed action: what failed ([title]) and what to do ([hint]), with
