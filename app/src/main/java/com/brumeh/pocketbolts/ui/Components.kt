@@ -112,6 +112,8 @@ fun ScreenFrame(
     top: (@Composable () -> Unit)? = null,
     /** Two panes from this width whatever the page's shape (null: landscape pages from 480 dp). */
     sideFrom: androidx.compose.ui.unit.Dp? = null,
+    /** The page list's scroll, for a page that must scroll to a control the list has not composed yet. */
+    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
     // Only the title and the hint bar stay put; the intro scrolls away with the page, so small
@@ -127,7 +129,6 @@ fun ScreenFrame(
                 val introItem: LazyListScope.() -> Unit = {
                     intro?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                 }
-                val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                 val sideState = rememberScrollState()
                 val list: @Composable (Modifier) -> Unit = { m ->
                     // One list: Down still stays in it (the landscape rail overlaps the page's left edge and took
