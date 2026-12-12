@@ -24,8 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +55,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     val idle = ui.busy == null
     // Systems served by the same emulators share one entry (GameCube and Wii: Dolphin).
     val groups = Standalone.groupsFor(vm.offerTier)
-    var open by rememberSaveable { mutableIntStateOf(0) }
+    // In the view model: Systems and cores replaces this page, which would drop a remembered value.
+    var open by vm::openGroup
     val systems = groups.getOrNull(open) ?: groups.first()
     val system = systems.first()
     val emulators = Standalone.forSystem(system, vm.offerTier)

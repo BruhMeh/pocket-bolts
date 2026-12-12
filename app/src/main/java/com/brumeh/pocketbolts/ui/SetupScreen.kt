@@ -288,7 +288,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                 }
             }
         }
-        HintBar(stringResource(if (ui.padCheck?.let { it.outcome == null } == true) R.string.padcheck_hint else R.string.hint_bar), Modifier.padding(top = 4.dp))
+        HintBar(stringResource(if (ui.padCheck?.let { it.outcome == null } == true) R.string.padcheck_hint else R.string.hint_bar), Modifier.padding(top = 8.dp))
     }
 }
 

@@ -113,7 +113,7 @@ fun OnboardingScreen(vm: SetupViewModel, accessOnly: Boolean, onRecommended: () 
                 }
             }
         }
-        HintBar(stringResource(R.string.ob_hint), Modifier.padding(top = 4.dp))
+        HintBar(stringResource(R.string.ob_hint), Modifier.padding(top = 8.dp))
     }
 }
 

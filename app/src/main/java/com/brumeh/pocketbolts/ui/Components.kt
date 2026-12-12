@@ -148,7 +148,7 @@ fun ScreenFrame(
                     }
                 } else list(Modifier.fillMaxSize())
             }
-            HintBar(hint, Modifier.padding(top = 4.dp))
+            HintBar(hint, Modifier.padding(top = 8.dp))
         }
     }
 }
@@ -531,15 +531,24 @@ fun HintBar(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Makes [requester] the page's entry while [on]: focus goes there on arrival and when the page takes
- * focus back, instead of the first control. An open confirm keeps its Cancel as the entry.
+ * Makes [requester] the page's entry while [on]: focus goes there on arrival, when the page takes
+ * focus back, and when [on] turns true with nothing focused, instead of the first control. An open
+ * confirm keeps its Cancel as the entry.
  */
 @Composable
 fun PageEntry(requester: androidx.compose.ui.focus.FocusRequester, on: Boolean = true) {
     val entry = LocalPageEntry.current
+    val refocus = LocalRefocusPage.current
     androidx.compose.runtime.DisposableEffect(requester, on) {
         if (on && openConfirms.intValue == 0) entry.value = requester
         onDispose { if (entry.value === requester) entry.value = null }
+    }
+    // Enabled after arrival (the page came in busy, every control disabled): nothing took focus then,
+    // so the page takes it now. A no-op while anything on the page holds focus.
+    LaunchedEffect(requester, on) {
+        if (!on) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        refocus()
     }
 }
 

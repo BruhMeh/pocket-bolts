@@ -1,5 +1,7 @@
 package com.brumeh.pocketbolts.emulators
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.brumeh.pocketbolts.systems.picks
 
 import android.app.Application
@@ -77,6 +79,8 @@ data class Ps3Fw(
 const val RETROARCH = "RETROARCH"
 
 class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
+    /** The system group open on the Emulators page (or its Updates pane). */
+    var openGroup by androidx.compose.runtime.mutableIntStateOf(0)
     private val bolts = app as PocketBoltsApp
     private val setup = EmulatorSetup(app, bolts.shell, bolts.retroArch)
     private val prefs = app.getSharedPreferences("setup", 0)
