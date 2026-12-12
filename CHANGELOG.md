@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Restore my settings** on an emulator's card: before its first change to a standalone
+  emulator's settings, Bolts keeps the files as they were. The button puts them all back (the
+  emulator closes first) and shows while a copy is kept. Emulators that Bolts changed before this
+  version have no kept copy; Bolts keeps one from its next change.
 - **Fixed**: after an in-app update the app could stay closed instead of reopening.
 
 ## 0.9.1

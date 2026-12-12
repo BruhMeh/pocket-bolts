@@ -204,6 +204,41 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
 /** The Updates tile's index in place of a system's. */
 private const val UPDATES = -1
 
+/**
+ * "Restore my settings", last on the card and only while Bolts keeps [e]'s files from before its
+ * first change. Disabled with the reason above it when the route a file needs is missing (root for
+ * private data, else Shizuku); the confirm opens in place. Once used, the copy is gone, and so is
+ * the button: focus goes to Apply recommended settings above it.
+ */
+@Composable
+private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, applyFocus: androidx.compose.ui.focus.FocusRequester) {
+    val kept = e in ui.restorable
+    val had = androidx.compose.runtime.remember { booleanArrayOf(kept) }
+    LaunchedEffect(kept) {
+        if (had[0] && !kept) {
+            // After the removed button hands focus to the page.
+            repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+            runCatching { applyFocus.requestFocus() }
+        }
+        had[0] = kept
+    }
+    val needsRoot = ui.restorable[e] ?: return
+    val reason = when {
+        needsRoot && !ui.hasRoot -> stringResource(R.string.emu_restore_needs_root)
+        // A guided emulator already says it above its buttons.
+        !ui.hasShell && e !in EmulatorsViewModel.GUIDED -> stringResource(R.string.emu_needs_access)
+        else -> null
+    }
+    reason?.let { WarnLine(it) }
+    val confirm = com.brumeh.pocketbolts.ui.rememberConfirm()
+    if (confirm.open) com.brumeh.pocketbolts.ui.ConfirmBlock(
+        confirm, stringResource(R.string.confirm_emu_restore_ask, e.label), stringResource(R.string.confirm_emu_restore_detail, e.label),
+        // Four lines: the Spanish detail with the longest label takes them on the Micro Classic; cut, it loses "closes first".
+        stringResource(R.string.confirm_restore), { vm.restoreSettings(e) }, detailLines = 4,
+    )
+    else com.brumeh.pocketbolts.ui.ConfirmTrigger(confirm, stringResource(R.string.emu_restore), enabled = idle && reason == null && ui.hasShell, modifier = Modifier.fillMaxWidth())
+}
+
 /** The small white "something is newer" mark, as on the rail icon: a state, so not the accent. */
 @Composable
 fun NewerDot(modifier: Modifier = Modifier) = androidx.compose.foundation.layout.Box(
@@ -378,7 +413,9 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
             }
             }
             // A row of its own: its label is the longest and wrapped in a half-width cell.
-            if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.fillMaxWidth(), enabled = idle)
+            val applyFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+            if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.focusRequester(applyFocus).fillMaxWidth(), enabled = idle)
+            RestoreSettings(e, ui, idle, vm, applyFocus)
             if (e.source is Source.Store) Text(stringResource(R.string.emu_store_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val steps = when (e) {
                 Standalone.ARMSX1 -> stringResource(R.string.emu_armsx1_steps, bios, games)

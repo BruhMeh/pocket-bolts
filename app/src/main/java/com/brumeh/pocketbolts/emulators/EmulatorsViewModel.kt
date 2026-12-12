@@ -41,6 +41,9 @@ data class EmulatorsUi(
     val edenKeys: Boolean? = null,
     /** Shizuku or root is up: the guided setup needs it. */
     val hasShell: Boolean = false,
+    val hasRoot: Boolean = false,
+    /** Emulators with settings kept from before Bolts' first change; true when one of the files needs root. */
+    val restorable: Map<Standalone, Boolean> = emptyMap(),
     /** RetroArch and the installed emulators, with the last checked versions. */
     val updates: List<UpdateRow> = emptyList(),
     /** When the sources were last asked (epoch ms, 0 = never). */
@@ -121,6 +124,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             kept = Standalone.kept(tier, saved, installed).map { k -> k.second }.toSet(),
             configurable = Standalone.entries.filter(setup::canConfigure).toSet(),
             hasShell = bolts.shell.status.value.hasShell,
+            hasRoot = bolts.shell.status.value.hasRoot,
+            restorable = Standalone.entries.mapNotNull { e -> setup.keptFiles(e).takeIf { k -> k.isNotEmpty() }?.let { k -> e to k.any { f -> f.root } } }.toMap(),
             // Without Bolts' Folders, a BIOS folder beside the games folder (ES-DE's layout) stands in.
             biosDir = prefs.getString("bios", null) ?: roms?.let(com.brumeh.pocketbolts.retroarch.FrontendCores::biosBeside),
             romsDir = roms,
@@ -268,6 +273,20 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         setup.applyRecommended(e, tier)
         setUpDone(e)
         _ui.update { it.copy(done = str(R.string.emu_applied, e.label), doneFor = e) }
+    }
+
+    /** Puts [e]'s settings back as they were before Bolts' first change; a failure leaves the kept copy for another try. */
+    fun restoreSettings(e: Standalone) = run(str(R.string.busy_restoring), e) {
+        val store = com.brumeh.pocketbolts.achievements.TokenStore(getApplication())
+        try {
+            setup.restoreSettings(e, store.load(), store.hardcore)
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
+        } catch (t: Exception) {
+            val f = com.brumeh.pocketbolts.Failure.of(t)
+            throw com.brumeh.pocketbolts.Told(str(R.string.emu_restore_failed, e.label, str(f.title, f.arg.orEmpty()).trimEnd('.')), t)
+        }
+        _ui.update { it.copy(done = str(R.string.emu_restored, e.label), doneFor = e) }
     }
 
     /**

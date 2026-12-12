@@ -13,3 +13,13 @@ fun ownedLike(folder: String, file: String): String {
     val dir = sq(file.substringBeforeLast('/'))
     return " && { chown $(stat -c %u:%g ${sq(folder)}) $dir ${sq(file)} 2>/dev/null || { chmod 666 ${sq(file)}; chmod 2777 $dir; } 2>/dev/null; true; }"
 }
+
+/**
+ * Shell suffix, run as root, for a file just created in another app's private data: its folder's
+ * owner, mode 600 and the folder's SELinux label. restorecon can leave out the app's MLS categories
+ * (seen on the Pocket DS), so the label is copied.
+ */
+fun ownedLikePrivate(file: String): String {
+    val dir = sq(file.substringBeforeLast('/'))
+    return "; chown $(stat -c %u:%g $dir) ${sq(file)}; chmod 600 ${sq(file)}; chcon $(ls -dZ $dir | cut -d' ' -f1) ${sq(file)}"
+}

@@ -165,6 +165,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                 // The token file is read whole: no newline after it.
                 val path = ppssppToken(config)
                 val tokenFile = sq(path)
+                keep(e, path, root = false)
                 // Through a staging file: a command line is logged when it fails, and the token must not be.
                 val tmp = retroArch.stagingFile("ra-token")
                 try {
@@ -341,6 +342,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     /** Same as [rewriteAsRoot] for a file uid shell may write (an emulator's Android/data, mode 660). */
     private suspend fun rewriteShared(e: Standalone, path: String, change: (String) -> String) {
         if (!shell.exec(Privilege.SHELL, "[ -d ${sq(path.substringBeforeLast('/'))} ]").ok) throw com.brumeh.pocketbolts.NeverOpened(e.label)
+        keep(e, path, root = false)
         val read = shell.exec(Privilege.SHELL, "cat ${sq(path)}")
         val tmp = retroArch.stagingFile(path.substringAfterLast('/'))
         withContext(Dispatchers.IO) { tmp.writeText(change(if (read.ok) read.output else "")) }
@@ -379,17 +381,59 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     private suspend fun rewriteAsRoot(e: Standalone, path: String, create: Boolean = false, change: (String) -> String) {
         val read = shell.exec(Privilege.ROOT, "cat ${sq(path)}")
         if (!create && !(read.ok && read.output.isNotBlank())) throw com.brumeh.pocketbolts.NeverOpened(e.label)
+        keep(e, path, root = true)
         val tmp = retroArch.stagingFile(path.substringAfterLast('/'))
         withContext(Dispatchers.IO) { tmp.writeText(change(if (read.ok) read.output else "")) }
-        // restorecon can leave out the app's MLS categories (seen on the Pocket DS): copy the folder's label.
-        val dir = sq(path.substringBeforeLast('/'))
-        val owner = if (read.ok) "" else
-            "; chown $(stat -c %u:%g $dir) ${sq(path)}; chmod 600 ${sq(path)}; chcon $(ls -dZ $dir | cut -d' ' -f1) ${sq(path)}"
+        val owner = if (read.ok) "" else com.brumeh.pocketbolts.shell.ownedLikePrivate(path)
         val w = try { shell.exec(Privilege.ROOT, "cat ${sq(tmp.path)} > ${sq(path)}$owner") } finally { tmp.delete() }
         check(w.ok) { w.output.takeLast(200) }
     }
 
+    private val kept = KeptSettings(
+        java.io.File(context.getExternalFilesDir(null), "kept").path,
+        ShellFileOps(shell),
+        load = { context.getSharedPreferences(KEPT, 0).getString(it, null) },
+        save = { k, v -> context.getSharedPreferences(KEPT, 0).edit().apply { if (v == null) remove(k) else putString(k, v) }.apply() },
+    )
+
+    /** Off while a restore signs in to RetroAchievements again: that file was just put back as the user had it. */
+    private var keeping = true
+
+    /** The emulator's first install time: changes only when it is installed again, not on an update. */
+    private fun firstInstalled(e: Standalone): Long =
+        runCatching { context.packageManager.getPackageInfo(e.pkg, 0).firstInstallTime }.getOrDefault(0L)
+
+    private suspend fun keep(e: Standalone, path: String, root: Boolean) {
+        if (keeping) kept.keep(e.name, firstInstalled(e), path, root)
+    }
+
+    /** The files of [e] kept from before Bolts' first change; empty when there is nothing to put back. */
+    fun keptFiles(e: Standalone): List<KeptFile> = if (version(e) == null) emptyList() else kept.files(e.name, firstInstalled(e))
+
+    /**
+     * Puts [e]'s settings files back as they were before Bolts' first change, all or none, with [e]
+     * closed first (it writes its settings on exit). Then, with a [login], signs [e] in to
+     * RetroAchievements again, as the rest of the app expects while Bolts is signed in.
+     */
+    suspend fun restoreSettings(e: Standalone, login: RaLogin?, hardcore: Boolean) {
+        shell.exec(Privilege.SHELL, "am force-stop ${e.pkg}")
+        kept.restore(e.name, firstInstalled(e))
+        if (login == null) return
+        keeping = false
+        try {
+            setAchievements(e, login, hardcore)
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            // The settings are back; signing in again is the Achievements page's to retry.
+        } finally {
+            keeping = true
+        }
+    }
+
     private companion object {
+        const val KEPT = "kept_settings"
+
         /** Emulators whose settings we can write (in their private data, so with root). */
         val ROOT_CONFIGURABLE = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3, Standalone.WATERMELONDS)
 
@@ -401,4 +445,22 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
         val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.AZAHAR, Standalone.CEMU, Standalone.EDEN, Standalone.PPSSPP)
     }
+}
+
+/** [KeptFileOps] through the shell: `cat` copies byte for byte and keeps an existing file's owner, mode and label. */
+private class ShellFileOps(private val shell: ShellManager) : KeptFileOps {
+    private fun p(root: Boolean) = if (root) Privilege.ROOT else Privilege.SHELL
+
+    override suspend fun exists(path: String, root: Boolean) = shell.exec(p(root), "[ -f ${sq(path)} ]").ok
+
+    override suspend fun copy(from: String, to: String, root: Boolean, own: Boolean): Boolean {
+        val cmd = if (!own) "mkdir -p ${sq(to.substringBeforeLast('/'))} && cat ${sq(from)} > ${sq(to)}" else {
+            // Gone since (deleted by hand): made again with what the folder's app can read.
+            val owner = if (root) com.brumeh.pocketbolts.shell.ownedLikePrivate(to) else ownedLike(to.substringBefore("/files/") + "/files", to)
+            "if [ -f ${sq(to)} ]; then cat ${sq(from)} > ${sq(to)}; else cat ${sq(from)} > ${sq(to)}$owner; fi"
+        }
+        return shell.exec(p(root), cmd).ok
+    }
+
+    override suspend fun delete(path: String, root: Boolean) = shell.exec(p(root), "rm -f ${sq(path)}").ok
 }
