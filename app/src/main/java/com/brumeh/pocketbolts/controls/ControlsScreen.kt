@@ -93,8 +93,10 @@ fun ControlsScreen(vm: ControlsViewModel) {
     }
     val layout: @Composable (@Composable (Modifier) -> Unit) -> Unit = { options ->
         if (side) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            drawing(Modifier.weight(0.42f).fillMaxHeight().pane())
             val scroll = rememberScrollState()
+            // Down at the end of the drawing's chips scrolls the options beside it: the drawing never
+            // scrolls, and the options' last lines (the hotkeys) showed only with focus in that column.
+            drawing(Modifier.weight(0.42f).fillMaxHeight().pane().dpadScroll(scroll))
             options(Modifier.weight(0.58f).fillMaxHeight().pane().dpadScroll(scroll).verticalScroll(scroll))
         }
         // Stacked: one scrolling column, so the options can never be squeezed out by the drawing.

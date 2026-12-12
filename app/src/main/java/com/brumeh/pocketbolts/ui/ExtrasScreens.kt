@@ -8,6 +8,7 @@ import com.brumeh.pocketbolts.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -137,7 +138,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
             val blocked = missing(Need.FILES)
             blocked?.let { WarnLine(it) }
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS })
-            // Actions first: the rows below are not focusable, so a D-pad could not scroll down to them.
+            // Actions first, then the tiles and rows (focus stops of their own).
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ui.bios.any { it.state == BiosState.FOUND_ELSEWHERE }) {
                     AppButton(stringResource(R.string.bios_copy_in), vm::copyBiosIn, enabled = ui.busy == null && blocked == null, primary = true)
@@ -167,7 +168,7 @@ private fun EmuFileRow(f: EmuFile) {
     val ok = f.state == EmuFileState.PLACED
     val warn = f.state == EmuFileState.READY || f.state == EmuFileState.OPEN_FIRST || f.state == EmuFileState.NOT_INSTALLED || f.state == EmuFileState.STEPS
     Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).focusRing().focusable().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -202,7 +203,9 @@ private fun BiosTile(st: com.brumeh.pocketbolts.bios.BiosStatus, modifier: Modif
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Row(
         modifier.clip(MaterialTheme.shapes.small)
-            .then(if (missing) Modifier.focusRing().clickable { open = !open } else Modifier)
+            // Every tile is a focus stop, as are the emulator rows below: the D-pad reaches the end of the
+            // page (the end-of-page scroll stops at the focused control), and the page scrolls to them.
+            .then(if (missing) Modifier.focusRing().clickable { open = !open } else Modifier.focusRing().focusable())
             .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
