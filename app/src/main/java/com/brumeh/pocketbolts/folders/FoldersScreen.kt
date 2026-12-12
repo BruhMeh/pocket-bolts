@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,7 +44,7 @@ import com.brumeh.pocketbolts.ui.focusRing
 import com.brumeh.pocketbolts.ui.keepsFocus
 import com.brumeh.pocketbolts.ui.theme.OkColor
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -65,6 +66,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val apply = remember { androidx.compose.ui.focus.FocusRequester() }
     val applyComposed = remember { booleanArrayOf(false) }
+    val applyArea = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val entry = com.brumeh.pocketbolts.ui.LocalPageEntry.current
     androidx.compose.runtime.LaunchedEffect(folders != null) {
         if (folders == null) return@LaunchedEffect
@@ -75,8 +77,13 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
             if (listState.scrollBy(listState.layoutInfo.viewportSize.height * 0.8f) == 0f) break
             androidx.compose.runtime.withFrameNanos { }
         }
-        if (entry.value === apply) runCatching { apply.requestFocus() }
-        else if (steps > 0) listState.scrollToItem(0)
+        if (entry.value === apply) {
+            runCatching { apply.requestFocus() }
+            // The button and the lines under it (the done line), not only the button, which can leave
+            // that line cut by the list's edge.
+            androidx.compose.runtime.withFrameNanos { }
+            applyArea.bringIntoView()
+        } else if (steps > 0) listState.scrollToItem(0)
     }
 
     ScreenFrame(stringResource(R.string.step_folders), stringResource(R.string.folders_intro), stringResource(R.string.hint_bar), listState = listState) {
@@ -106,7 +113,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
               }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.bringIntoViewRequester(applyArea), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
                     val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH)
                     blocked?.let { WarnLine(it) }
