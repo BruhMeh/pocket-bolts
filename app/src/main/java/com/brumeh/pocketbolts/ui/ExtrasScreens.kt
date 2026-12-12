@@ -135,7 +135,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
         item {
             // Looking and copying in use this app's own file access; a shell is only needed to grant it.
             val blocked = missing(Need.FILES)
-            blocked?.let { Text(it, color = WarnColor) }
+            blocked?.let { WarnLine(it) }
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS })
             // Actions first: the rows below are not focusable, so a D-pad could not scroll down to them.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -153,7 +153,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
                 if (ui.emuFiles.any { it.state == EmuFileState.READY }) {
                     // The emulators' folders are only reachable through the shell.
                     val blocked = missing(Need.SHELL)
-                    blocked?.let { Text(it, color = WarnColor) }
+                    blocked?.let { WarnLine(it) }
                     AppButton(stringResource(R.string.emufile_place), vm::placeEmulatorFiles, enabled = ui.busy == null && blocked == null, primary = true)
                 }
             }
@@ -331,7 +331,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
                             val text: @Composable () -> Unit = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(stringResource(a.label), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                                    if (a == com.brumeh.pocketbolts.looks.Aspect.FIT) Text(stringResource(R.string.systems_our_pick), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                                    if (a == com.brumeh.pocketbolts.looks.Aspect.FIT) StateTag(stringResource(R.string.systems_our_pick), StateKind.OUR_PICK)
                                 }
                                 Text(stringResource(a.detail), style = MaterialTheme.typography.bodySmall)
                             }
@@ -354,7 +354,8 @@ fun LooksScreen(vm: ExtrasViewModel) {
                 fit.nearTv(pw, ph) -> R.string.aspect_note_same to muted
                 else -> R.string.aspect_note_bends to if (ui.aspect == com.brumeh.pocketbolts.looks.Aspect.STRETCHED) WarnColor else muted
             }
-            Text(stringResource(note.first), style = MaterialTheme.typography.bodySmall, color = note.second, modifier = Modifier.padding(top = 8.dp))
+            if (note.second == WarnColor) WarnLine(stringResource(note.first), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
+            else Text(stringResource(note.first), style = MaterialTheme.typography.bodySmall, color = note.second, modifier = Modifier.padding(top = 8.dp))
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.crop_overscan))
@@ -383,10 +384,10 @@ fun LooksScreen(vm: ExtrasViewModel) {
         }
         item {
             Text(stringResource(R.string.looks_menu), style = MaterialTheme.typography.titleMedium)
-            // 2x2 when four in a row would cut their names ("Materi…").
+            // 2x2 when four in a row would cut their names ("Materi…"); 146 dp holds the selected one's check too.
             val menus = com.brumeh.pocketbolts.looks.MenuDriver.entries
             androidx.compose.foundation.layout.BoxWithConstraints {
-                val perRow = if ((maxWidth - 8.dp * (menus.size - 1)) / menus.size < 120.dp) 2 else menus.size
+                val perRow = if ((maxWidth - 8.dp * (menus.size - 1)) / menus.size < 146.dp) 2 else menus.size
                 FlowRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = perRow) {
                     menus.forEach { m -> AppChip(ui.menu == m, { vm.setMenu(m) }, m.label, Modifier.weight(1f)) }
                 }

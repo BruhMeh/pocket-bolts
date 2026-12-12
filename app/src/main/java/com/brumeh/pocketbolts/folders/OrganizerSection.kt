@@ -1,5 +1,6 @@
 package com.brumeh.pocketbolts.folders
 
+import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.AppButton
 import com.brumeh.pocketbolts.ui.AppChip
 import android.text.format.Formatter
@@ -62,7 +63,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             Toggle(stringResource(R.string.organizer_console_folders), stringResource(R.string.organizer_console_folders_detail), ui.includeConsoleFolders, vm::setIncludeConsoleFolders, warn = true)
             Toggle(stringResource(R.string.organizer_copy), stringResource(R.string.organizer_copy_detail), ui.copy, vm::setCopy)
             val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.FILES)
-            blocked?.let { Text(it, color = WarnColor) }
+            blocked?.let { WarnLine(it) }
             val undoRun = com.brumeh.pocketbolts.ui.rememberConfirm()
             if (undoRun.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoRun, stringResource(R.string.confirm_undo_run_ask), stringResource(R.string.confirm_undo_run_detail), stringResource(R.string.confirm_undo), vm::undo)
             else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -94,7 +95,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             Text(list.joinToString(" · ") { it.path.substringAfterLast('/') }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
-    if (unknown.isNotEmpty()) item { Text(stringResource(R.string.organizer_pick_console), style = MaterialTheme.typography.titleSmall, color = WarnColor) }
+    if (unknown.isNotEmpty()) item { WarnLine(stringResource(R.string.organizer_pick_console), style = MaterialTheme.typography.titleSmall) }
     items(unknown, key = { "unk-" + it.path }) { f ->
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(f.path.substringAfterLast('/'), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -119,7 +120,8 @@ private fun Toggle(title: String, detail: String, on: Boolean, onChange: (Boolea
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = if (warn && on) WarnColor else MaterialTheme.colorScheme.onSurfaceVariant)
+            if (warn && on) WarnLine(detail, style = MaterialTheme.typography.bodySmall)
+            else Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(on, onChange, Modifier.focusRing())
     }

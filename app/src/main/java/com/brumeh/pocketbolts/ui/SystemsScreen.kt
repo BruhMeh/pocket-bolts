@@ -46,7 +46,6 @@ import com.brumeh.pocketbolts.retroarch.CoreTuning
 import com.brumeh.pocketbolts.retroarch.Tier
 import com.brumeh.pocketbolts.systems.Picks
 import com.brumeh.pocketbolts.ui.theme.Dimens
-import com.brumeh.pocketbolts.ui.theme.WarnColor
 
 /**
  * Systems and cores: per system, the emulator or RetroArch core it plays in and whether it is set
@@ -102,7 +101,7 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
                 val firstDone = ui.profileApplied
                 if (!firstDone || vm.picksPending() || !idle || ui.error != null) {
                     val gate = missing(Need.SHELL)?.let { stringResource(R.string.systems_needs_access) }
-                    gate?.let { Text(it, color = WarnColor) }
+                    gate?.let { WarnLine(it) }
                     AppButton(
                         stringResource(if (firstDone) R.string.systems_apply else R.string.recommended_go),
                         if (firstDone) onApply else onSetUp,
@@ -159,12 +158,12 @@ private fun SystemTile(selected: Boolean, title: String, line: String, changed: 
                 Spacer(Modifier.width(6.dp))
             }
             if (changed) {
-                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.systems_changed), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.systems_changed), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
             }
             Text(
                 line, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (changed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -180,7 +179,7 @@ private fun Option(selected: Boolean, title: String, line: String, tag: String?,
                 androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
             }
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            tag?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1) }
+            tag?.let { StateTag(it, StateKind.OUR_PICK) }
         }
         Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -208,7 +207,7 @@ private fun SystemPane(picks: Picks, system: String, name: String, was: String?,
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (changed) Text(stringResource(R.string.systems_changed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            if (changed) StateTag(stringResource(R.string.systems_changed), StateKind.CHANGED)
         }
         was?.let { Text(stringResource(R.string.systems_new_detail, it), color = com.brumeh.pocketbolts.ui.theme.OkColor) }
         if (!on) Text(stringResource(R.string.systems_skipped), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -236,7 +235,7 @@ private fun SystemPane(picks: Picks, system: String, name: String, was: String?,
                     }
                 }
                 Text(tuneLine(core.lib, picks.power), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (picks.achievements && core.lib in Picks.RA_UNSUPPORTED) Text(stringResource(R.string.ach_core_unsupported, core.name), color = WarnColor)
+                if (picks.achievements && core.lib in Picks.RA_UNSUPPORTED) WarnLine(stringResource(R.string.ach_core_unsupported, core.name))
             }
         }
         Row(
@@ -264,14 +263,14 @@ private fun PowerPane(picks: Picks, first: FocusRequester, choose: (Tier) -> Uni
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.power_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (picks.chosen != null) Text(stringResource(R.string.systems_changed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            if (picks.chosen != null) StateTag(stringResource(R.string.systems_changed), StateKind.CHANGED)
         }
         val forChip = stringResource(R.string.power_for_chip)
         Options(Tier.entries, { it == picks.power }, first) { t, m ->
             Option(t == picks.power, stringResource(labels.getValue(t)), stringResource(details.getValue(t)), forChip.takeIf { t == picks.chip }, m) { choose(t) }
         }
         picks.chosen?.let { c ->
-            Text(stringResource(if (c > picks.chip) R.string.power_warn_higher else R.string.power_warn_lower), color = WarnColor)
+            WarnLine(stringResource(if (c > picks.chip) R.string.power_warn_higher else R.string.power_warn_lower))
         }
         Text(stringResource(R.string.power_follow, stringResource(tierLabel(picks.power))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

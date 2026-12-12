@@ -1,6 +1,8 @@
 package com.brumeh.pocketbolts.folders
 
+import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.AppButton
+import androidx.compose.ui.focus.focusRequester
 import com.brumeh.pocketbolts.ui.AppChip
 import androidx.compose.ui.res.stringResource
 import com.brumeh.pocketbolts.R
@@ -86,8 +88,11 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
                     val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH)
-                    blocked?.let { Text(it, color = com.brumeh.pocketbolts.ui.theme.WarnColor) }
-                    Button(onClick = vm::applyFolders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && blocked == null)) {
+                    blocked?.let { WarnLine(it) }
+                    // The page's primary action takes focus on arrival while it can run.
+                    val apply = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                    com.brumeh.pocketbolts.ui.PageEntry(apply, ui.busy == null && blocked == null)
+                    Button(onClick = vm::applyFolders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRequester(apply).focusRing().keepsFocus(ui.busy == null && blocked == null)) {
                         Text(stringResource(R.string.folders_apply))
                     }
                     if (ui.foldersApplied) com.brumeh.pocketbolts.ui.ResultLine(stringResource(R.string.folders_done), ui.busy, ui.error)

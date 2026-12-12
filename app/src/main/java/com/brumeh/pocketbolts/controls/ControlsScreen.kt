@@ -140,7 +140,10 @@ fun ControlsScreen(vm: ControlsViewModel) {
                         if (ui.binds.isEmpty()) stringResource(R.string.controls_intro)
                         else stringResource(R.string.controls_test),
                     )
-                    AppButton(if (ui.binds.isEmpty()) stringResource(R.string.controls_start) else stringResource(R.string.controls_map_again), vm::start, primary = true)
+                    // The page's primary action takes focus on arrival, not the sticks' first chip.
+                    val start = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                    com.brumeh.pocketbolts.ui.PageEntry(start)
+                    AppButton(if (ui.binds.isEmpty()) stringResource(R.string.controls_start) else stringResource(R.string.controls_map_again), vm::start, Modifier.focusRequester(start), primary = true)
                     if (pad.sticks < 2) {
                         Text(
                             listOfNotNull(

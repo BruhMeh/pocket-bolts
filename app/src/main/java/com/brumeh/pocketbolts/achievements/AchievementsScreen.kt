@@ -1,5 +1,6 @@
 package com.brumeh.pocketbolts.achievements
 
+import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.AppButton
 import com.brumeh.pocketbolts.ui.AppChip
 import androidx.compose.foundation.background
@@ -86,7 +87,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
             Panel {
                 val login = ui.login
                 if (login == null || ui.expired) {
-                    if (ui.expired) Text(stringResource(R.string.ach_expired), color = WarnColor)
+                    if (ui.expired) WarnLine(stringResource(R.string.ach_expired))
                     SignInForm(login?.user.orEmpty(), enabled = ui.busy == null, failed = ui.error.takeIf { !ui.inGames }, onSignIn = vm::signIn)
                 } else {
                     Text(stringResource(R.string.ach_signed_in, login.user, login.score, login.softcore), style = MaterialTheme.typography.titleMedium)
@@ -126,7 +127,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     if (ui.proxyInstalled) AppButton(stringResource(R.string.ach_proxy_open), vm::openProxy)
                     else {
                         val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL)
-                        blocked?.let { Text(it, color = WarnColor) }
+                        blocked?.let { WarnLine(it) }
                         AppButton(stringResource(R.string.ach_proxy_install), vm::installProxy, enabled = ui.busy == null && blocked == null)
                     }
                 }
@@ -153,7 +154,7 @@ private fun MyGamesCard(vm: AchievementsViewModel, ui: AchievementsUi, myButton:
         // The scan help until the first look is done; then the count line takes its place.
         if (games == null || looking) Text(stringResource(R.string.ach_scan_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.FILES) ?: stringResource(R.string.ach_no_roms).takeIf { !ui.hasRoms }
-        blocked?.let { Text(it, color = WarnColor) }
+        blocked?.let { WarnLine(it) }
         if (ui.inGames) Busy(ui.busy, null, ui.error)
         ui.scan?.let { (i, n) -> Text(stringResource(R.string.ach_reading_games, i, n)) }
         when {
@@ -278,7 +279,7 @@ private fun TargetRow(t: AchTarget, onOpen: () -> Unit, onApply: (() -> Unit)?) 
             // ARMSX2 with its Custom folder on shared storage keeps the token there, readable by apps with file access.
             if (t.emulator == com.brumeh.pocketbolts.emulators.Standalone.ARMSX2 && t.state == AchState.ON &&
                 java.io.File(com.brumeh.pocketbolts.emulators.Armsx2.DATA, "achievements.ini").exists()
-            ) Text(stringResource(R.string.ach_armsx2_shared), style = MaterialTheme.typography.bodySmall, color = WarnColor)
+            ) WarnLine(stringResource(R.string.ach_armsx2_shared), style = MaterialTheme.typography.bodySmall)
         }
         if (t.state == AchState.SIGN_IN_INSIDE) AppButton(stringResource(R.string.open), onOpen)
         else if (t.state != AchState.ON && onApply != null) AppButton(stringResource(R.string.ach_apply_again), onApply)

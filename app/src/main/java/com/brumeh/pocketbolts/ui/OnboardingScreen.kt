@@ -299,7 +299,7 @@ private fun RootCard(vm: SetupViewModel, b: com.brumeh.pocketbolts.shell.Backend
         Text(stringResource(R.string.ob_rootsz_sub), style = MaterialTheme.typography.bodySmall)
         // The state line before the action, so it is never under the hint bar.
         saved?.let { Text(stringResource(R.string.ob_rootsz_steps, it), style = MaterialTheme.typography.bodyMedium) }
-        if (b.shizuku == ShizukuState.NOT_INSTALLED) Text(stringResource(R.string.ob_rootsz_need), color = WarnColor, style = MaterialTheme.typography.bodySmall)
+        if (b.shizuku == ShizukuState.NOT_INSTALLED) WarnLine(stringResource(R.string.ob_rootsz_need), style = MaterialTheme.typography.bodySmall)
         AppButton(
             stringResource(if (saved == null) R.string.ob_rootsz_save else R.string.ob_rootsz_again),
             { saved = vm.saveRootStarter() ?: saved },

@@ -20,9 +20,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.brumeh.pocketbolts.R
+import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.PadCheckUi
 import com.brumeh.pocketbolts.ui.theme.OkColor
-import com.brumeh.pocketbolts.ui.theme.WarnColor
 
 /**
  * Set up everything's first step on Setup's card: the pad drawing lights the bottom, then the top
@@ -69,12 +69,12 @@ private fun Texts(check: PadCheckUi, asking: Role?, onSkip: () -> Unit, modifier
                 }
                 Text(stringResource(if (asking == Role.SOUTH) R.string.padcheck_press_bottom else R.string.padcheck_press_top), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(if (asking == Role.SOUTH) R.string.padcheck_press_bottom_detail else R.string.padcheck_press_top_detail), color = muted)
-                if (check.wrong) Text(stringResource(R.string.padcheck_wrong), color = WarnColor)
+                if (check.wrong) WarnLine(stringResource(R.string.padcheck_wrong))
                 // Every pad key belongs to the check (Start skips): this one is for touch and takes no focus.
                 TextButton(onSkip, Modifier.focusProperties { canFocus = false }) { Text(stringResource(R.string.controls_skip)) }
             }
             is PadCheck.Outcome.Matched -> Text("✓ " + stringResource(R.string.padcheck_done, check.model), color = OkColor)
-            PadCheck.Outcome.NoMatch -> Text(stringResource(R.string.padcheck_no_match), color = WarnColor)
+            PadCheck.Outcome.NoMatch -> WarnLine(stringResource(R.string.padcheck_no_match))
             PadCheck.Outcome.Skipped -> Text(stringResource(R.string.padcheck_skipped), color = muted)
             PadCheck.Outcome.TimedOut -> Text(stringResource(R.string.padcheck_timeout), color = muted)
         }

@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.pocketbolts.R
 import com.brumeh.pocketbolts.retroarch.Catalog
 import com.brumeh.pocketbolts.retroarch.Tier
+import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.Busy
 import com.brumeh.pocketbolts.ui.ChoiceTile
 import com.brumeh.pocketbolts.ui.AppButton
@@ -140,6 +141,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                     }
                 }
                 if (shortPage) Text(stringResource(R.string.emu_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Arrival lands on the open system (or Updates), not on "Systems and cores" above them.
+                (if (open == UPDATES) updatesTile else tiles.getOrNull(open))?.let { com.brumeh.pocketbolts.ui.PageEntry(it) }
             }
         },
         // The systems beside the cards on near-square pages too (DMG, VERT): stacked, the cards
@@ -192,9 +195,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
         emulators.forEachIndexed { i, e ->
             val (inUse, ours) = PickTags.of(e.name, ui.preferred[system], ui.ours[system])
             item(key = e.name) {
-                val tag = listOfNotNull(stringResource(R.string.emu_in_use).takeIf { inUse }, stringResource(R.string.systems_our_pick).takeIf { ours })
-                    .joinToString(" · ").ifEmpty { null }
-                EmulatorCard(e, tag, ui = ui, idle = idle, vm = vm, first = if (i == 0) firstAction else null)
+                EmulatorCard(e, inUse, ours, ui = ui, idle = idle, vm = vm, first = if (i == 0) firstAction else null)
             }
         }
         }
@@ -204,10 +205,10 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
 /** The Updates tile's index in place of a system's. */
 private const val UPDATES = -1
 
-/** The small violet "something is newer" mark, as on the rail icon. */
+/** The small white "something is newer" mark, as on the rail icon: a state, so not the accent. */
 @Composable
 fun NewerDot(modifier: Modifier = Modifier) = androidx.compose.foundation.layout.Box(
-    modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primary),
+    modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.onSurface),
 )
 
 /**
@@ -231,7 +232,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
             val newer = ui.updates.filter { it.newer }
             if (newer.isNotEmpty()) {
                 // Above the button: a disabled button takes no D-pad focus, so its reason must be in view.
-                gate?.let { Text(it, color = com.brumeh.pocketbolts.ui.theme.WarnColor) }
+                gate?.let { WarnLine(it) }
                 AppButton(stringResource(R.string.upd_all, newer.size), { vm.updateRows(newer) }, Modifier.fillMaxWidth().focusRequester(first), primary = true, enabled = idle && gate == null)
             }
         }
@@ -293,8 +294,8 @@ private fun Ps3FirmwareRows(fw: Ps3Fw, ui: EmulatorsUi, idle: Boolean, vm: Emula
     val context = androidx.compose.ui.platform.LocalContext.current
     // Writing to internal storage: all-files access, or a shell that moves the file.
     val gate = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.FILES)
-    if (fw.noSpace) Text(stringResource(R.string.ps3fw_space, android.text.format.Formatter.formatShortFileSize(context, Ps3Firmware.needs(fw.size))), color = com.brumeh.pocketbolts.ui.theme.WarnColor)
-    else gate?.let { Text(it, color = com.brumeh.pocketbolts.ui.theme.WarnColor) }
+    if (fw.noSpace) WarnLine(stringResource(R.string.ps3fw_space, android.text.format.Formatter.formatShortFileSize(context, Ps3Firmware.needs(fw.size))))
+    else gate?.let { WarnLine(it) }
     fw.error?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
     if (fw.downloading) Busy(ui.busy, ui.progress, null)
     else AppButton(
@@ -305,7 +306,7 @@ private fun Ps3FirmwareRows(fw: Ps3Fw, ui: EmulatorsUi, idle: Boolean, vm: Emula
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun EmulatorCard(e: Standalone, tag: String?, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester? = null) {
+private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester? = null) {
     val version = ui.versions[e]
     val bios = ui.biosDir ?: stringResource(R.string.emu_your_bios)
     val games = ui.romsDir?.let { "$it/${e.systems.first()}" } ?: stringResource(R.string.emu_your_games)
@@ -314,7 +315,10 @@ private fun EmulatorCard(e: Standalone, tag: String?, ui: EmulatorsUi, idle: Boo
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 // What is true for this system: the one in use, and our pick (the same card can be both).
-                tag?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (inUse) com.brumeh.pocketbolts.ui.StateTag(stringResource(R.string.emu_in_use), com.brumeh.pocketbolts.ui.StateKind.IN_USE)
+                    if (ours) com.brumeh.pocketbolts.ui.StateTag(stringResource(R.string.systems_our_pick), com.brumeh.pocketbolts.ui.StateKind.OUR_PICK)
+                }
             }
             if (ui.doneFor == e) ui.done?.let { Text(it, color = OkColor) }
             Text(
@@ -343,9 +347,9 @@ private fun EmulatorCard(e: Standalone, tag: String?, ui: EmulatorsUi, idle: Boo
             LaunchedEffect(eden, idle) { if (eden && idle) vm.checkEdenKeys() }
             val keysMissing = eden && ui.edenKeys == false
             // Above the buttons: a disabled button takes no D-pad focus, so its reason must be in view.
-            if (version != null && e in EmulatorsViewModel.GUIDED && !ui.hasShell) Text(stringResource(R.string.emu_needs_access), color = com.brumeh.pocketbolts.ui.theme.WarnColor)
-            else if (fw != null && fwBlocks && !fw.wanted) Text(stringResource(R.string.ps3fw_need_off), color = com.brumeh.pocketbolts.ui.theme.WarnColor)
-            else if (keysMissing) Text(stringResource(R.string.emu_guided_need_keys), color = com.brumeh.pocketbolts.ui.theme.WarnColor)
+            if (version != null && e in EmulatorsViewModel.GUIDED && !ui.hasShell) WarnLine(stringResource(R.string.emu_needs_access))
+            else if (fw != null && fwBlocks && !fw.wanted) WarnLine(stringResource(R.string.ps3fw_need_off))
+            else if (keysMissing) WarnLine(stringResource(R.string.emu_guided_need_keys))
             // Right above the buttons: when focus comes back to the one that failed, this is in view with it.
             if (ui.errorFor == e) ui.error?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
             // Equal widths, two a row; the primary action first, an odd last one takes the row.

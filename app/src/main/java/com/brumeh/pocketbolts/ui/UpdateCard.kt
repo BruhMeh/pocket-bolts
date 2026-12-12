@@ -25,7 +25,6 @@ import com.brumeh.pocketbolts.BuildConfig
 import com.brumeh.pocketbolts.PocketBoltsApp
 import com.brumeh.pocketbolts.R
 import com.brumeh.pocketbolts.ui.theme.Dimens
-import com.brumeh.pocketbolts.ui.theme.WarnColor
 import com.brumeh.pocketbolts.update.UpdateState
 import kotlinx.coroutines.launch
 
@@ -60,13 +59,12 @@ fun UpdateCard(modifier: Modifier = Modifier) {
                     if (p != null) LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 is UpdateState.Installing -> Text(stringResource(R.string.update_installing))
-                is UpdateState.Failed -> Text(
+                is UpdateState.Failed -> WarnLine(
                     when {
                         s.rejected -> stringResource(R.string.update_rejected)
                         s.offline -> stringResource(R.string.update_offline)
                         else -> stringResource(R.string.update_failed, s.reason)
                     },
-                    color = WarnColor,
                 )
                 else -> {}
             }
