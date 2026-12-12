@@ -1,11 +1,26 @@
 # Changelog
 
-## Unreleased
+## 0.9.2
 
 - **Restore my settings** on an emulator's card: before its first change to a standalone
   emulator's settings, Bolts keeps the files as they were. The button puts them all back (the
-  emulator closes first) and shows while a copy is kept. Emulators that Bolts changed before this
-  version have no kept copy; Bolts keeps one from its next change.
+  emulator closes first) and shows while a copy is kept. If you are signed in to
+  RetroAchievements in Bolts, the emulator is signed in again after the restore. Emulators that
+  Bolts changed before this version have no kept copy; Bolts keeps one from its next change.
+- **Clearer screens**: brighter edges on chips and outlined buttons; states no longer in the
+  accent colour ("In use" green with a check, "Our pick" with a star, "Changed by you" with a
+  pencil, a white dot for a newer version); every warning shows its warning icon; a selected chip
+  always shows its check; the hint bar keeps the space between its items and shows that B cancels
+  while a question is open.
+- **Focus lands on the main control** when a page opens, however you get there (L1/R1, the side
+  rail, or while the page is still loading): Start in Controls, Create folders in Folders, the
+  open system in Emulators, Apply again in Achievements, Look again in BIOS. Focus stays on Apply
+  after Apply or Restore.
+- **Fixed**: the D-pad could not reach the last rows of the BIOS page or the last hotkey lines in
+  Controls on small screens.
+- **Fixed**: back from Systems and cores, Emulators opened on PlayStation instead of the system
+  that was open; on near-square screens an emulator's name could break in the middle next to its
+  tags; the last line of a page could sit on the hint bar.
 - **Fixed**: after an in-app update the app could stay closed instead of reopening.
 
 ## 0.9.1

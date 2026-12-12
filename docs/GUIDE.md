@@ -77,7 +77,8 @@ part. The highlighted ones still need you:
   [Map your controls](#4-map-your-controls)).
 - **Next: set up** an emulator: it opens **Emulators**, where **Set it up for me** fills in that
   emulator's first screens (its folders, BIOS and GPU driver) while you watch. If a step stops, the
-  card shows the steps to finish by hand.
+  card shows the steps to finish by hand. Once Pocket Bolts has changed a standalone emulator's
+  settings, **Restore my settings** on its card puts back the settings it had before.
 
 To set up only some parts, press **Choose what to set up** instead: each part has its own tile
 (**RetroArch**, **Cores**, **Folders**, **Controls**, **Screen filters**, **Looks**, **BIOS**,
