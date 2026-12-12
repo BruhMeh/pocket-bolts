@@ -230,11 +230,18 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Focus moving into the page by a D-pad move (A or Right on the rail, Down from the tabs) lands
-     * on the page's entry, as a request does; without one, on the nearest control.
+     * on the page's entry; without one, on the nearest control. Only directional moves: a request
+     * for a control while nothing on the page has focus (a button enabled again after its run) also
+     * passes through the page's enter, as FocusDirection.Enter, and must reach that control.
      */
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     private fun Modifier.enterAt(entry: androidx.compose.runtime.State<androidx.compose.ui.focus.FocusRequester?>): Modifier =
-        focusProperties { enter = { entry.value ?: androidx.compose.ui.focus.FocusRequester.Default } }
+        focusProperties {
+            enter = { dir ->
+                if (dir == androidx.compose.ui.focus.FocusDirection.Enter) androidx.compose.ui.focus.FocusRequester.Default
+                else entry.value ?: androidx.compose.ui.focus.FocusRequester.Default
+            }
+        }
 
     /** Set by the open page: whether nothing on it holds focus, and how to give it focus. */
     private var focusLost: () -> Boolean = { false }

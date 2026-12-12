@@ -3,6 +3,7 @@ package com.brumeh.pocketbolts.ui
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.setValue
@@ -83,6 +84,8 @@ fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit,
     val requesters = androidx.compose.runtime.remember { SECTIONS.associate { it.first to androidx.compose.ui.focus.FocusRequester() } }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     var chosen by androidx.compose.runtime.remember { mutableStateOf(false) }
+    // Read at once, not at the next recomposition: the new page may take focus itself first.
+    val railFocused = androidx.compose.runtime.remember { booleanArrayOf(false) }
     val open by androidx.compose.runtime.rememberUpdatedState(expanded)
     val width by androidx.compose.animation.core.animateDpAsState(
         if (expanded) 204.dp else 64.dp, androidx.compose.animation.core.tween(if (expanded) 160 else 120), label = "rail",
@@ -96,9 +99,11 @@ fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit,
             // it loads): try for about a second, then let go of the rail so the next press enters the page.
             repeat(60) {
                 androidx.compose.runtime.withFrameNanos { }
-                if (!open || focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)) return@LaunchedEffect
+                // Gone from the rail already (the page focused its own control): a move Right would
+                // go from that control to its neighbour.
+                if (!open || !railFocused[0] || focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)) return@LaunchedEffect
             }
-            focus.clearFocus()
+            if (railFocused[0]) focus.clearFocus()
         } else if (expanded) runCatching { requesters.getValue(selected).requestFocus() }
     }
     // The rail fits its height: 42 dp items, shrinking to 36 dp (padding 12 → 8 dp) on short screens
@@ -109,6 +114,7 @@ fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit,
     val item = ((maxHeight - pad * 2 - gaps) / SECTIONS.size).coerceIn(36.dp, 42.dp)
     Column(
         Modifier.fillMaxHeight().width(width)
+            .onFocusChanged { railFocused[0] = it.hasFocus }
             .background(if (expanded) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent)
             // Only a D-pad move enters the rail (onto the open section); the window's first focus
             // goes to the page instead, so the rail does not open by itself.
