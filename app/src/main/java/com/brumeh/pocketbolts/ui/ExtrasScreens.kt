@@ -149,7 +149,9 @@ fun BiosScreen(vm: ExtrasViewModel) {
                 AppButton(stringResource(R.string.look_again), vm::scanBios, if (copyIn) Modifier else Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null)
             }
         }
-        cardRows(ui.bios, 2) { st, m -> BiosTile(st, m) }
+        // Not focus stops while a scan runs: the first action is disabled then, and focus would fall to a
+        // tile; with nothing focusable, PageEntry hands focus to it once the scan ends.
+        cardRows(ui.bios, 2) { st, m -> BiosTile(st, m, ui.busy == null) }
         if (ui.emuFiles.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.size(4.dp))
@@ -162,16 +164,16 @@ fun BiosScreen(vm: ExtrasViewModel) {
                 }
             }
         }
-        items(ui.emuFiles) { f -> EmuFileRow(f) }
+        items(ui.emuFiles) { f -> EmuFileRow(f, ui.busy == null) }
     }
 }
 
 @Composable
-private fun EmuFileRow(f: EmuFile) {
+private fun EmuFileRow(f: EmuFile, focusable: Boolean) {
     val ok = f.state == EmuFileState.PLACED
     val warn = f.state == EmuFileState.READY || f.state == EmuFileState.OPEN_FIRST || f.state == EmuFileState.NOT_INSTALLED || f.state == EmuFileState.STEPS
     Row(
-        Modifier.fillMaxWidth().focusRing(12).clip(MaterialTheme.shapes.small).focusable().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().focusRing(12).clip(MaterialTheme.shapes.small).focusable(focusable).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -200,7 +202,7 @@ private fun EmuFileRow(f: EmuFile) {
 }
 
 @Composable
-private fun BiosTile(st: com.brumeh.pocketbolts.bios.BiosStatus, modifier: Modifier) {
+private fun BiosTile(st: com.brumeh.pocketbolts.bios.BiosStatus, modifier: Modifier, focusable: Boolean) {
     // A missing file's expected names stay on one line; A (or a tap) shows them all.
     val missing = st.state == BiosState.MISSING
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -209,7 +211,7 @@ private fun BiosTile(st: com.brumeh.pocketbolts.bios.BiosStatus, modifier: Modif
         // page (the end-of-page scroll stops at the focused control), and the page scrolls to them.
         // The ring before the clip: it is drawn outside the bounds, which the clip would cut away.
         modifier.focusRing(12).clip(MaterialTheme.shapes.small)
-            .then(if (missing) Modifier.clickable { open = !open } else Modifier.focusable())
+            .then(if (missing) Modifier.clickable(enabled = focusable) { open = !open } else Modifier.focusable(focusable))
             .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
