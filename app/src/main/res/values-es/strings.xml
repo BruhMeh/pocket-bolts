@@ -2,7 +2,7 @@
 <resources>
     <string name="setup_title">Configurar RetroArch</string>
     <string name="setup_tier">Potencia del dispositivo: %1$s</string>
-    <string name="hint_bar">Ⓐ Seleccionar    Ⓑ Atrás    L1/R1 Secciones</string>
+    <string name="hint_bar">"Ⓐ Seleccionar    Ⓑ Atrás    L1/R1 Secciones"</string>
 
     <string name="step_access">Acceso al sistema</string>
     <string name="access_root">Acceso root listo</string>
@@ -348,8 +348,8 @@
     <string name="ui_ready">Listo</string>
     <string name="ui_to_do">Pendiente</string>
     <string name="ui_bios_found">%1$d de %2$d BIOS encontradas</string>
-    <string name="ui_hint_cycle">Ⓐ Seleccionar o cambiar    Ⓑ Atrás    L1/R1 Secciones</string>
-    <string name="ui_hint_controls">Cualquier botón: probarlo    Ⓑ Atrás</string>
+    <string name="ui_hint_cycle">"Ⓐ Seleccionar o cambiar    Ⓑ Atrás    L1/R1 Secciones"</string>
+    <string name="ui_hint_controls">"Cualquier botón: probarlo    Ⓑ Atrás"</string>
     <string name="ui_hint_mapping">Todos los botones están escuchando: toca Saltar, Anterior o Cancelar</string>
     <string name="ui_backup_load">Cargar</string>
     <string name="ui_backup_load_detail">De un amigo o de otro dispositivo. Tú eliges qué entra; tus archivos se quedan.</string>
@@ -527,7 +527,7 @@
     <string name="ra_folder_allow">Permitir acceso a la carpeta de RetroArch</string>
     <string name="ra_folder_wrong">Esa no es la carpeta de RetroArch.</string>
     <string name="ra_folder_wrong_hint">Elige Android › data › com.retroarch.aarch64 › files, o inicia Shizuku en Configurar (primera fila).</string>
-    <string name="ob_hint">Ⓐ Seleccionar    Ⓑ Atrás</string>
+    <string name="ob_hint">"Ⓐ Seleccionar    Ⓑ Atrás"</string>
     <string name="setup_access_go">Configurar acceso</string>
     <string name="ob_found">Encontramos tu dispositivo</string>
     <string name="ob_not_listed">Aún no está en nuestra lista</string>
@@ -720,8 +720,9 @@
     <string name="ach_progress_old">Mostrando el progreso de la última búsqueda.</string>
     <string name="ach_set_empty">Este juego aún no tiene logros.</string>
     <string name="ach_try_again">Reintentar</string>
-    <string name="ui_hint_open_jump">Ⓐ Abrir    Ⓑ Atrás    L2/R2 Saltar    L1/R1 Secciones</string>
-    <string name="ui_hint_back">Ⓑ Atrás    L1/R1 Secciones</string>
+    <string name="ui_hint_open_jump">"Ⓐ Abrir    Ⓑ Atrás    L2/R2 Saltar    L1/R1 Secciones"</string>
+    <string name="ui_hint_back">"Ⓑ Atrás    L1/R1 Secciones"</string>
+    <string name="ui_hint_confirm">"Ⓐ Seleccionar    Ⓑ Cancelar    L1/R1 Secciones"</string>
     <plurals name="ach_summary">
         <item quantity="one">%1$d juego con logros · %2$d empezados</item>
         <item quantity="other">%1$d juegos con logros · %2$d empezados</item>
@@ -752,7 +753,7 @@
     <string name="padcheck_no_match">No coincide con este modelo. Asigna tus botones en Controles después.</string>
     <string name="padcheck_skipped">Lo saltamos. Asigna tus botones en Controles después.</string>
     <string name="padcheck_timeout">Sin botón: lo saltamos. Asígnalos en Controles después.</string>
-    <string name="padcheck_hint">Botón de abajo, luego el de arriba    Start salta este paso</string>
+    <string name="padcheck_hint">"Botón de abajo, luego el de arriba    Start salta este paso"</string>
     <string name="controls_auto">Listo para este %1$s. Asignar de nuevo cambia un botón.</string>
     <string name="controls_yours">Guardado por ti.</string>
     <string name="controls_done_auto">Listo para este modelo</string>

@@ -4,6 +4,10 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -346,8 +350,14 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
     // gives the page focus, and it must land on Cancel, not on the page's first control.
     val entry = LocalPageEntry.current
     androidx.compose.runtime.DisposableEffect(cancel) {
+        // The page's own entry (its primary control) comes back once the confirm closes.
+        val before = entry.value
         entry.value = cancel
-        onDispose { if (entry.value === cancel) entry.value = null }
+        openConfirms.intValue++
+        onDispose {
+            if (entry.value === cancel) entry.value = before
+            openConfirms.intValue--
+        }
     }
     val cancelText = stringResource(R.string.cancel)
     // The wider label on one line, with AppButton's 16 dp padding each side and a little for rounding.
@@ -356,7 +366,7 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
     val need = listOf(cancelText, action).maxOf { measurer.measure(it, style, softWrap = false).size.width } +
         with(LocalDensity.current) { 34.dp.roundToPx() }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(ask, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = com.brumeh.pocketbolts.ui.theme.WarnColor)
+        WarnLine(ask, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         Text(detail, style = MaterialTheme.typography.bodyMedium, maxLines = detailLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         androidx.compose.ui.layout.Layout({
             AppButton(cancelText, c::cancel, Modifier.focusRequester(cancel))
@@ -383,10 +393,10 @@ fun confirmSideBySide(width: Int, need: Int, gap: Int) = (width - gap) / 2 >= ne
 
 /**
  * Every chip: 48 dp, stadium, centred label. One-choice groups give each `weight(1f)` in a Row.
- * With [check] the selected chip also shows a leading check, so a row of names reads as a choice.
+ * The selected chip shows a leading check, so a row of names reads as a choice; [check] false drops it.
  */
 @Composable
-fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, check: Boolean = false) {
+fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, check: Boolean = true) {
     androidx.compose.material3.FilterChip(
         selected, onClick,
         { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
@@ -508,13 +518,67 @@ fun AppMark(size: Dp = 72.dp) {
     )
 }
 
-/** The buttons that work on this screen, at its foot. */
+/** How many [ConfirmBlock]s are open: one screen shows at a time, so one count for the app. */
+private val openConfirms = androidx.compose.runtime.mutableIntStateOf(0)
+
+/** The buttons that work on this screen, at its foot; while a confirm is open, B cancels it. */
 @Composable
 fun HintBar(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+    Text(
+        if (openConfirms.intValue > 0) stringResource(R.string.ui_hint_confirm) else text,
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier,
+    )
 }
 
-/** What an action needs at the moment it runs. FILES: all-files access, or a shell to grant it. */
+/**
+ * Makes [requester] the page's entry while [on]: focus goes there on arrival and when the page takes
+ * focus back, instead of the first control. An open confirm keeps its Cancel as the entry.
+ */
+@Composable
+fun PageEntry(requester: androidx.compose.ui.focus.FocusRequester, on: Boolean = true) {
+    val entry = LocalPageEntry.current
+    androidx.compose.runtime.DisposableEffect(requester, on) {
+        if (on && openConfirms.intValue == 0) entry.value = requester
+        onDispose { if (entry.value === requester) entry.value = null }
+    }
+}
+
+enum class StateKind { IN_USE, OUR_PICK, CHANGED }
+
+/**
+ * A state beside a name, never in the accent (that is for actions, selection and focus): in use is
+ * green with the check; our pick (star) and changed by you (pencil) are neutral.
+ */
+@Composable
+fun StateTag(text: String, kind: StateKind, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelMedium) {
+    val (icon, color) = when (kind) {
+        StateKind.IN_USE -> androidx.compose.material.icons.Icons.Rounded.CheckCircle to com.brumeh.pocketbolts.ui.theme.OkColor
+        StateKind.OUR_PICK -> androidx.compose.material.icons.Icons.Rounded.Star to MaterialTheme.colorScheme.onSurfaceVariant
+        StateKind.CHANGED -> androidx.compose.material.icons.Icons.Rounded.Edit to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        androidx.compose.material3.Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = color)
+        Text(text, style = style, color = color, maxLines = 1)
+    }
+}
+
+/** Every amber warning: the warning icon, then [text] in amber beside it. */
+@Composable
+fun WarnLine(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = androidx.compose.material3.LocalTextStyle.current,
+    fontWeight: androidx.compose.ui.text.font.FontWeight? = null,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.Rounded.WarningAmber, contentDescription = null,
+            modifier = Modifier.padding(top = 1.dp).size(18.dp), tint = com.brumeh.pocketbolts.ui.theme.WarnColor,
+        )
+        Text(text, style = style, fontWeight = fontWeight, color = com.brumeh.pocketbolts.ui.theme.WarnColor)
+    }
+}
+
 /**
  * What an action needs at the moment it runs. FILES: all-files access, or a shell to grant it.
  * RA_CFG: RetroArch's retroarch.cfg, through the shell or the folder grant.
@@ -566,7 +630,7 @@ fun missing(vararg needs: Need): String? {
 @Composable
 fun gated(vararg needs: Need): Boolean {
     val reason = missing(*needs) ?: return false
-    androidx.compose.material3.Text(reason, color = com.brumeh.pocketbolts.ui.theme.WarnColor)
+    WarnLine(reason)
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.pocketbolts.PocketBoltsApp
     val status by app.shell.status.collectAsStateWithLifecycle()
     val granted by app.retroArch.folder.granted.collectAsStateWithLifecycle()

@@ -1,5 +1,6 @@
 package com.brumeh.pocketbolts.backup
 
+import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.AppButton
 import com.brumeh.pocketbolts.ui.AppChip
 import androidx.compose.ui.res.stringResource
@@ -32,7 +33,6 @@ import com.brumeh.pocketbolts.ui.ScreenFrame
 import com.brumeh.pocketbolts.ui.focusRing
 import com.brumeh.pocketbolts.ui.keepsFocus
 import com.brumeh.pocketbolts.ui.theme.OkColor
-import com.brumeh.pocketbolts.ui.theme.WarnColor
 import java.time.LocalDate
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -77,7 +77,7 @@ fun BackupScreen(vm: BackupViewModel) {
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                if (ui.signIns) Text(stringResource(R.string.backup_signins_warning), color = WarnColor)
+                                if (ui.signIns) WarnLine(stringResource(R.string.backup_signins_warning))
                                 // The reason, and the folder grant where it can stand in for the shell.
                                 com.brumeh.pocketbolts.ui.gated(*saveNeeds)
                                 if (ui.inSave) Status(ui, gated = saveBlocked)
@@ -96,7 +96,7 @@ fun BackupScreen(vm: BackupViewModel) {
                             }) {
                                 Text(stringResource(R.string.ui_backup_load), style = MaterialTheme.typography.titleMedium)
                                 Text(stringResource(R.string.ui_backup_load_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                loadBlocked?.let { Text(it, color = WarnColor) }
+                                loadBlocked?.let { WarnLine(it) }
                                 if (!ui.inSave) Status(ui, gated = loadBlocked != null)
                             }
                         }
@@ -110,9 +110,9 @@ fun BackupScreen(vm: BackupViewModel) {
                         Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                             AppChip(section in ui.chosen, { vm.toggle(section) }, stringResource(section.label))
                             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (section == Section.SIGN_INS) Text(stringResource(R.string.backup_replaces_logins), style = MaterialTheme.typography.bodySmall, color = WarnColor)
+                            if (section == Section.SIGN_INS) WarnLine(stringResource(R.string.backup_replaces_logins), style = MaterialTheme.typography.bodySmall)
                             if (section == Section.CONTROLS && preview.otherPad != null) {
-                                Text(stringResource(R.string.backup_other_pad, preview.otherPad), style = MaterialTheme.typography.bodySmall, color = WarnColor)
+                                WarnLine(stringResource(R.string.backup_other_pad, preview.otherPad), style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -121,7 +121,7 @@ fun BackupScreen(vm: BackupViewModel) {
             }
             item {
                 val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL)
-                blocked?.let { Text(it, color = WarnColor) }
+                blocked?.let { WarnLine(it) }
                 Status(ui)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppButton(stringResource(R.string.backup_import), vm::import, enabled = idle && ui.chosen.isNotEmpty() && blocked == null, primary = true)

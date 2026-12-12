@@ -301,8 +301,8 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
             val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 520
             Text(stringResource(if (short) R.string.recommended_detail_short else R.string.recommended_detail), style = MaterialTheme.typography.bodyMedium)
             // The user's own picks go into "Set up everything" too.
-            if (changed > 0) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.recommended_yours, changed, changed), color = MaterialTheme.colorScheme.primary)
-            if (!access) Text(stringResource(R.string.recommended_needs_access), color = WarnColor)
+            if (changed > 0) StateTag(androidx.compose.ui.res.pluralStringResource(R.plurals.recommended_yours, changed, changed), StateKind.CHANGED, MaterialTheme.typography.bodyMedium)
+            if (!access) WarnLine(stringResource(R.string.recommended_needs_access))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppButton(stringResource(R.string.recommended_go), onRecommended, enabled = idle && access, primary = true)
                 AppButton(stringResource(R.string.recommended_choose), onChoose, Modifier.focusRequester(chooseFocus), enabled = idle)
