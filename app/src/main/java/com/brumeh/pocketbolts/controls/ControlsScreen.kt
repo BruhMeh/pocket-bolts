@@ -191,7 +191,7 @@ fun ControlsScreen(vm: ControlsViewModel) {
             ui.message?.let { Text(it, color = if (it == stringResource(R.string.controls_saved_msg)) OkColor else MaterialTheme.colorScheme.error) }
         }
     }
-    HintBar(stringResource(if (ui.asking != null || ui.askingHotkey) R.string.ui_hint_mapping else R.string.ui_hint_controls), Modifier.padding(top = 6.dp))
+    HintBar(stringResource(if (ui.asking != null || ui.askingHotkey) R.string.ui_hint_mapping else R.string.ui_hint_controls), Modifier.padding(top = 8.dp))
     }
     }
 }

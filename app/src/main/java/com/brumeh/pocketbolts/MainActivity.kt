@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
                             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                                 androidx.compose.foundation.layout.Row {
                                     androidx.compose.foundation.layout.Spacer(Modifier.width(64.dp))
-                                    androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.then(lostFocus).focusGroup()) {
+                                    androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.then(lostFocus).enterAt(entry).focusGroup()) {
                                         androidx.compose.runtime.CompositionLocalProvider(
                                             com.brumeh.pocketbolts.ui.LocalRefocusPage provides { if (!pageFocused && !railOpen) runCatching { (entry.value ?: page).requestFocus() } },
                                             com.brumeh.pocketbolts.ui.LocalPageEntry provides entry,
@@ -144,7 +144,7 @@ class MainActivity : ComponentActivity() {
                                 var pageFocused by androidx.compose.runtime.remember { mutableStateOf(false) }
                                 val entry = androidx.compose.runtime.remember { mutableStateOf<androidx.compose.ui.focus.FocusRequester?>(null) }
                                 val lostFocus = pageFocusLost({ entry.value ?: page }, { pageFocused }, { tabsFocused })
-                                androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.then(lostFocus).focusGroup()) {
+                                androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.then(lostFocus).enterAt(entry).focusGroup()) {
                                     androidx.compose.runtime.CompositionLocalProvider(
                                         com.brumeh.pocketbolts.ui.LocalRefocusPage provides { if (!pageFocused) runCatching { (entry.value ?: page).requestFocus() } },
                                         com.brumeh.pocketbolts.ui.LocalPageEntry provides entry,
@@ -227,6 +227,21 @@ class MainActivity : ComponentActivity() {
         screen = to
         setup.refresh()
     }
+
+    /**
+     * Focus moving into the page by a D-pad move (A or Right on the rail, Down from the tabs) lands
+     * on the page's entry; without one, on the nearest control. Only directional moves: a request
+     * for a control while nothing on the page has focus (a button enabled again after its run) also
+     * passes through the page's enter, as FocusDirection.Enter, and must reach that control.
+     */
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    private fun Modifier.enterAt(entry: androidx.compose.runtime.State<androidx.compose.ui.focus.FocusRequester?>): Modifier =
+        focusProperties {
+            enter = { dir ->
+                if (dir == androidx.compose.ui.focus.FocusDirection.Enter) androidx.compose.ui.focus.FocusRequester.Default
+                else entry.value ?: androidx.compose.ui.focus.FocusRequester.Default
+            }
+        }
 
     /** Set by the open page: whether nothing on it holds focus, and how to give it focus. */
     private var focusLost: () -> Boolean = { false }

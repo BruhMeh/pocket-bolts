@@ -113,7 +113,7 @@ fun MyAchievementsPage(vm: AchievementsViewModel, ui: AchievementsUi) {
                 }
             }
         }
-        HintBar(stringResource(if (ui.page == AchPage.GAME) R.string.ui_hint_back else R.string.ui_hint_open_jump), Modifier.padding(top = 4.dp))
+        HintBar(stringResource(if (ui.page == AchPage.GAME) R.string.ui_hint_back else R.string.ui_hint_open_jump), Modifier.padding(top = 8.dp))
     }
 }
 

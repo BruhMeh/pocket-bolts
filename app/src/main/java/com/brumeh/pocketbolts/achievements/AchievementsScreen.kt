@@ -96,7 +96,10 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     val signOut = com.brumeh.pocketbolts.ui.rememberConfirm()
                     if (signOut.open) com.brumeh.pocketbolts.ui.ConfirmBlock(signOut, stringResource(R.string.confirm_sign_out_ask), stringResource(R.string.confirm_sign_out_detail), stringResource(R.string.ach_sign_out), vm::signOut)
                     else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppButton(stringResource(R.string.ach_apply_again), vm::applyAgain, enabled = ui.busy == null && !blocked)
+                        // First focus, also when the page arrives busy (finding games) and enables it later.
+                        val apply = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                        com.brumeh.pocketbolts.ui.PageEntry(apply, ui.busy == null && !blocked)
+                        AppButton(stringResource(R.string.ach_apply_again), vm::applyAgain, Modifier.focusRequester(apply), enabled = ui.busy == null && !blocked)
                         com.brumeh.pocketbolts.ui.ConfirmTrigger(signOut, stringResource(R.string.ach_sign_out), enabled = ui.busy == null)
                     }
                 }

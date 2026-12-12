@@ -24,8 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +55,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     val idle = ui.busy == null
     // Systems served by the same emulators share one entry (GameCube and Wii: Dolphin).
     val groups = Standalone.groupsFor(vm.offerTier)
-    var open by rememberSaveable { mutableIntStateOf(0) }
+    // In the view model: Systems and cores replaces this page, which would drop a remembered value.
+    var open by vm::openGroup
     val systems = groups.getOrNull(open) ?: groups.first()
     val system = systems.first()
     val emulators = Standalone.forSystem(system, vm.offerTier)
@@ -312,10 +311,11 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
     val games = ui.romsDir?.let { "$it/${e.systems.first()}" } ?: stringResource(R.string.emu_your_games)
     com.brumeh.pocketbolts.ui.Panel(Modifier.fillMaxWidth()) {
         run {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(e.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            // The tags follow the title, on their own line when both do not fit: a title never breaks inside a word.
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(e.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.CenterVertically))
                 // What is true for this system: the one in use, and our pick (the same card can be both).
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (inUse || ours) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (inUse) com.brumeh.pocketbolts.ui.StateTag(stringResource(R.string.emu_in_use), com.brumeh.pocketbolts.ui.StateKind.IN_USE)
                     if (ours) com.brumeh.pocketbolts.ui.StateTag(stringResource(R.string.systems_our_pick), com.brumeh.pocketbolts.ui.StateKind.OUR_PICK)
                 }
