@@ -9,6 +9,9 @@
 - **GPU drivers** on Emulators: the driver that suits this handheld's GPU for each emulator that
   downloads drivers itself, and where its menu is. Bolts downloads none.
 - Controls now says that the Gambatte core (Game Boy) fast-forwards on its own while R2 is held.
+- **Rename games** on Folders: cartridge games in the ROMs folder get their database names (No-Intro,
+  recognized by checksum), and their RetroArch saves, states, settings, playlists and box art, DS
+  saves beside the game and ES-DE's entries follow. **Put the old names back** undoes it.
 
 ## 0.9.2
 

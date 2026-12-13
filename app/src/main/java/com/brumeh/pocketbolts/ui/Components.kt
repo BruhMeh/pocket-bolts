@@ -344,7 +344,7 @@ fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifie
  * here (BoxWithConstraints, [ButtonGroup]), or opening it crashes the app.
  */
 @Composable
-fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit, detailLines: Int = 3) {
+fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit, detailLines: Int = 3, danger: Boolean = true) {
     androidx.activity.compose.BackHandler { c.cancel() }
     val cancel = remember { androidx.compose.ui.focus.FocusRequester() }
     // Opened by a tap, the focus request below is dropped (touch mode): the first pad press then
@@ -371,7 +371,7 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
         Text(detail, style = MaterialTheme.typography.bodyMedium, maxLines = detailLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         androidx.compose.ui.layout.Layout({
             AppButton(cancelText, c::cancel, Modifier.focusRequester(cancel))
-            AppButton(action, { c.confirm(onConfirm) }, danger = true)
+            AppButton(action, { c.confirm(onConfirm) }, danger = danger)
         }, Modifier.fillMaxWidth()) { buttons, constraints ->
             val gap = 8.dp.roundToPx()
             // Measured for its intrinsic size the width can be unbounded: then side by side at their need.

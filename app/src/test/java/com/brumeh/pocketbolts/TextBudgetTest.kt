@@ -107,6 +107,14 @@ class TextBudgetTest {
                 val text = dup(plural.getValue(key))
                 if (lines(body, text, card - if (key.endsWith("_n")) 32f else 0f) > max) over += "$dir/$key: $text"
             }
+            // Rename games' in-place confirms on the same pane: the question two lines, what it says three, buttons one.
+            for ((key, max) in mapOf("ren_close_first" to 2, "ren_close_why" to 3, "ren_confirm_closing" to 2)) {
+                val text = dup(all.getValue(key))
+                if (lines(body, text, card) > max) over += "$dir/$key: $text"
+            }
+            if (lines(body, dup(plural.getValue("ren_confirm_ask")), card) > 2) over += "$dir/ren_confirm_ask"
+            if (lines(body, dup(plural.getValue("ren_go")), card - 32f) > 1) over += "$dir/ren_go"
+            for (key in listOf("ren_closed", "ren_rename", "ren_undo")) if (lines(body, all.getValue(key), card - 32f) > 1) over += "$dir/$key"
             for ((key, style) in mapOf("confirm_dup_gone_detail" to body, "dup_holding_detail" to small)) {
                 val text = dup(all.getValue(key))
                 if (lines(style, text, card) > 3) over += "$dir/$key: $text"

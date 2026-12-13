@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private val backup: com.brumeh.pocketbolts.backup.BackupViewModel by viewModels()
     private val organizer: com.brumeh.pocketbolts.folders.OrganizerViewModel by viewModels()
     private val duplicates: com.brumeh.pocketbolts.folders.DuplicatesViewModel by viewModels()
+    private val renamer: com.brumeh.pocketbolts.folders.RenamerViewModel by viewModels()
     private val achievements: com.brumeh.pocketbolts.achievements.AchievementsViewModel by viewModels()
     private val emulators: com.brumeh.pocketbolts.emulators.EmulatorsViewModel by viewModels()
     private var screen by mutableStateOf(Screen.SETUP)
@@ -208,7 +209,7 @@ class MainActivity : ComponentActivity() {
                 systemsStart = null
                 systemsFrom = Screen.EMULATORS
             }
-            Screen.FOLDERS -> FoldersScreen(setup, organizer, duplicates)
+            Screen.FOLDERS -> FoldersScreen(setup, organizer, duplicates, renamer)
             Screen.CONTROLS -> ControlsScreen(controls)
             Screen.SHADERS -> com.brumeh.pocketbolts.ui.ShadersScreen(extras)
             Screen.BIOS -> com.brumeh.pocketbolts.ui.BiosScreen(extras)
