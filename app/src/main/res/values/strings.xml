@@ -526,7 +526,10 @@
     <string name="dup_recognized">Recognized %1$d · %2$d unknown</string>
     <string name="dup_exact_n">Exact copies: %1$d · %2$s</string>
     <string name="dup_regions_n">Other regions: %1$d · %2$s</string>
-    <string name="dup_left_alone">Left alone: %1$d games Bolts does not recognize (hacks, homebrew, translations) and %2$d kept for their save.</string>
+    <plurals name="dup_left_alone">
+        <item quantity="one">Left alone: %1$d game Bolts does not recognize (a hack, homebrew or translation) and %2$d kept for their save.</item>
+        <item quantity="other">Left alone: %1$d games Bolts does not recognize (hacks, homebrew, translations) and %2$d kept for their save.</item>
+    </plurals>
     <string name="dup_regions">Other regions</string>
     <string name="dup_no_usa">No American version: %1$s kept</string>
     <string name="dup_region_save_kept">A version that would go has a save: all kept until you choose.</string>

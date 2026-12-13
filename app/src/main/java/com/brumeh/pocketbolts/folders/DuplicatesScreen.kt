@@ -3,8 +3,11 @@ package com.brumeh.pocketbolts.folders
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
@@ -72,12 +75,18 @@ fun LazyListScope.duplicatesItems(vm: DuplicatesViewModel, ui: DuplicatesUi, fol
             Text(stringResource(R.string.dup_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.dup_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.dup_only_roms), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // The whole row is the switch: full width, Down from the panel above lands on it, and TalkBack reads its label.
+            Row(
+                Modifier.focusRing(12).fillMaxWidth().clip(MaterialTheme.shapes.small)
+                    .toggleable(ui.oneVersion, enabled = !ui.busy, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = vm::setOneVersion)
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.dup_1g1r))
                     Text(stringResource(R.string.dup_1g1r_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                androidx.compose.material3.Switch(ui.oneVersion, vm::setOneVersion, Modifier.focusRing(), enabled = !ui.busy)
+                androidx.compose.material3.Switch(ui.oneVersion, null, enabled = !ui.busy)
             }
             val blocked = missing(Need.FILES)
             blocked?.let { WarnLine(it) }
@@ -289,7 +298,7 @@ private fun SummaryPanel(vm: DuplicatesViewModel, ui: DuplicatesUi, groups: List
                 val goes = list.flatMap { it.going }
                 Text(stringResource(key, goes.size, size(goes.sumOf { it.size })), style = MaterialTheme.typography.bodySmall)
             }
-            Text(stringResource(R.string.dup_left_alone, ui.unknown, forSaves), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(pluralStringResource(R.plurals.dup_left_alone, ui.unknown, ui.unknown, forSaves), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (forSaves > 0) Text(pluralStringResource(R.plurals.dup_left_saves, forSaves, forSaves), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // One per row: side by side, the pt-BR labels were cut.
         AppChip(!ui.deleteNow, { vm.setDeleteNow(false) }, stringResource(R.string.dup_to_holding), Modifier.fillMaxWidth(), enabled = !ui.busy)

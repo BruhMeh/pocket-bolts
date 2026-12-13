@@ -531,7 +531,11 @@
     <string name="dup_recognized">Reconocidos %1$d · %2$d desconocidos</string>
     <string name="dup_exact_n">Copias idénticas: %1$d · %2$s</string>
     <string name="dup_regions_n">Otras regiones: %1$d · %2$s</string>
-    <string name="dup_left_alone">Se quedan: %1$d juegos que Bolts no reconoce (hacks, homebrew, traducciones) y %2$d conservados por su guardado.</string>
+    <plurals name="dup_left_alone">
+        <item quantity="one">Se quedan: %1$d juego que Bolts no reconoce (hack, homebrew o traducción) y %2$d conservados por su guardado.</item>
+        <item quantity="many">Se quedan: %1$d juegos que Bolts no reconoce (hacks, homebrew, traducciones) y %2$d conservados por su guardado.</item>
+        <item quantity="other">Se quedan: %1$d juegos que Bolts no reconoce (hacks, homebrew, traducciones) y %2$d conservados por su guardado.</item>
+    </plurals>
     <string name="dup_regions">Otras regiones</string>
     <string name="dup_no_usa">Sin versión americana: se queda la de %1$s</string>
     <string name="dup_region_save_kept">Una versión que saldría tiene guardado: se quedan todas hasta que elijas.</string>
