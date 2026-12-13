@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.3
 
 - **Find duplicates** on Folders: finds exact copies of a game in the ROMs folder (the same file,
   a zip and the loose file, two CHDs of the same disc). You choose which copy stays; a copy with a
