@@ -108,6 +108,11 @@ stay when an update brings new picks: Setup then shows **Our picks changed**, wi
 **Max**. It decides which cores are picked and how much rewind and run-ahead each one gets. You can
 change it; above this chip's power games can slow down or heat the device.
 
+**GPU drivers**, a tile on **Emulators**, names this handheld's GPU and, for each installed
+emulator that downloads drivers itself (ARMSX1, ARMSX2, ARMSX3, Eden), the driver that suits it and
+where that emulator's driver menu is. Bolts downloads no drivers. If a game stops starting after a
+driver change, pick the system driver again in the same menu.
+
 ## 4. Map your controls
 
 <p align="center"><img src="media/controls.png" width="800" alt="Controls: the pad drawing, Analog sticks, Bottom button confirms, the hotkey and the hotkey list"></p>

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.pocketbolts.R
 import com.brumeh.pocketbolts.retroarch.Catalog
@@ -62,6 +64,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     val emulators = Standalone.forSystem(system, vm.offerTier)
     val title = { g: List<String> -> g.joinToString(" / ") { id -> Catalog.systems.firstOrNull { it.id == id }?.name ?: Standalone.SYSTEM_NAMES[id] ?: id } }
     val updatesTile = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val driversTile = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     // Updating installs through the shell, as each card's Update does.
     val updateGate = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL)
 
@@ -69,6 +72,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     val firstAction = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     val tiles = androidx.compose.runtime.remember(groups.size) { List(groups.size) { androidx.compose.ui.focus.FocusRequester() } }
     var jump by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val sideTile = { if (open == UPDATES) updatesTile else if (open == DRIVERS) driversTile else tiles.getOrNull(open) }
     // Another system opened: the last emulator's "is set up" line stays with it.
     val shown = androidx.compose.runtime.remember { intArrayOf(open) }
     // The pick just made, said under the chips until another system opens.
@@ -77,6 +81,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
         if (open != shown[0]) { shown[0] = open; vm.clearDone(); picked = null }
         // Any pane: the Updates tile and the cards' buttons read the same check, at most an hour old.
         vm.checkUpdates(EmulatorsViewModel.HOUR_MS)
+        if (open == DRIVERS) vm.readDrivers()
     }
     LaunchedEffect(open, jump) {
         if (jump) {
@@ -96,7 +101,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
             // D-pad Left from the emulators lands back on the open system.
             @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
             Column(
-                Modifier.focusProperties { enter = { if (open == UPDATES) updatesTile else tiles.getOrNull(open) ?: androidx.compose.ui.focus.FocusRequester.Default } },
+                Modifier.focusProperties { enter = { sideTile() ?: androidx.compose.ui.focus.FocusRequester.Default } },
                 verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
             ) {
                 // It leaves the page: a button, not a tile.
@@ -117,6 +122,14 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+                // The driver for this GPU, as each emulator's own download offers it.
+                ChoiceTile(open == DRIVERS, { open = DRIVERS; jump = true }, Modifier.focusRequester(driversTile)) {
+                    Text(stringResource(R.string.drv_tile), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        ui.gpu?.let { stringResource(R.string.drv_tile_line, it.family, it.name) } ?: stringResource(R.string.drv_tile_unknown),
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 groups.forEachIndexed { i, g ->
                     val chosen = ui.preferred[g.first()]
@@ -141,7 +154,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 }
                 if (shortPage) Text(stringResource(R.string.emu_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // Arrival lands on the open system (or Updates), not on "Systems and cores" above them.
-                (if (open == UPDATES) updatesTile else tiles.getOrNull(open))?.let { com.brumeh.pocketbolts.ui.PageEntry(it) }
+                sideTile()?.let { com.brumeh.pocketbolts.ui.PageEntry(it) }
             }
         },
         // The systems beside the cards on near-square pages too (DMG, VERT): stacked, the cards
@@ -158,7 +171,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 topDone?.let { Text(it, color = OkColor) }
             }
         }
-        if (open == UPDATES) updatesPane(ui, idle, updateGate, vm, firstAction) else {
+        if (open == DRIVERS) driversPane(ui, vm.drivers, idle, vm, firstAction)
+        else if (open == UPDATES) updatesPane(ui, idle, updateGate, vm, firstAction) else {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
                 // The words of Systems and cores: the row completes a sentence, so it reads as a choice, not as tabs.
@@ -203,6 +217,86 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
 
 /** The Updates tile's index in place of a system's. */
 private const val UPDATES = -1
+
+/** The GPU drivers tile's index in place of a system's. */
+private const val DRIVERS = -2
+
+/**
+ * GPU drivers: this handheld's GPU, then one card per installed emulator with its own driver
+ * download (the driver for this chip, where its menu is, Open), then one line for those that only
+ * take the system driver. Bolts downloads nothing.
+ */
+private fun androidx.compose.foundation.lazy.LazyListScope.driversPane(
+    ui: EmulatorsUi, drivers: GpuDrivers, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester,
+) {
+    val gpu = ui.gpu
+    item {
+        com.brumeh.pocketbolts.ui.Panel(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.drv_this, gpu?.name ?: ui.gpuRenderer ?: "?"), style = MaterialTheme.typography.titleMedium)
+            gpu?.let { Text(it.chip, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (gpu == null) Text(stringResource(R.string.drv_unknown_chip))
+            else {
+                Text(stringResource(R.string.drv_intro))
+                Text(stringResource(R.string.drv_no_bolts_download), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    if (gpu == null) return
+    fun installed(name: String) = Standalone.entries.firstOrNull { it.name == name && ui.versions[it] != null }
+    val cards = drivers.emulators.keys.mapNotNull(::installed)
+    val plain = drivers.noDownload.mapNotNull(::installed)
+    if (cards.isEmpty() && plain.isEmpty()) item {
+        Text(stringResource(R.string.drv_none_installed), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    // Right from the tile lands on the first Open.
+    val firstOpen = cards.firstOrNull { gpu.picks[it.name] != null }
+    cards.forEach { e ->
+        item(key = "drv_" + e.name) { DriverCard(e, drivers.emulators.getValue(e.name), gpu.picks[e.name], ui, idle, vm, first.takeIf { e == firstOpen }) }
+    }
+    if (plain.isNotEmpty()) item {
+        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+        val names = android.icu.text.ListFormatter.getInstance(locale).format(plain.map { it.label })
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.material3.Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 1.dp).size(18.dp))
+            Text(
+                stringResource(if (plain.size == 1) R.string.drv_no_download_one else R.string.drv_no_download, names),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** One emulator's driver: its pick for this GPU (or the system driver), where its menu is, what is in use, Open. */
+@Composable
+private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester?) {
+    val system = stringResource(R.string.drv_system)
+    com.brumeh.pocketbolts.ui.Panel(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+            Text(e.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            // Only where Bolts can read it (Eden's config over the shell); the pick in use is a done state, anything else a plain fact.
+            val inUse = if (e == Standalone.EDEN) ui.edenDriver else null
+            if (inUse != null) {
+                if (inUse.equals(pick ?: "", ignoreCase = true)) com.brumeh.pocketbolts.ui.StateTag(stringResource(R.string.emu_in_use), com.brumeh.pocketbolts.ui.StateKind.IN_USE)
+                else Text(stringResource(R.string.drv_in_use_name, inUse.ifEmpty { system }), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (pick == null) {
+            Text(stringResource(R.string.drv_pick, system), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.drv_nothing_better), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Panel
+        }
+        Text(stringResource(R.string.drv_pick, if (meta.ownPick) stringResource(R.string.drv_own_pick, pick) else pick), style = MaterialTheme.typography.titleSmall)
+        // The menu in the emulator's own words where Bolts reads its texts (ARMSX), else in English.
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val texts by androidx.compose.runtime.produceState(com.brumeh.pocketbolts.automation.AppTexts.ENGLISH, e) {
+            if (meta.armsxTexts) value = withContext(kotlinx.coroutines.Dispatchers.IO) { com.brumeh.pocketbolts.automation.AppTexts.armsx(context, e.pkg) }
+        }
+        val path = meta.path.joinToString(" › ") { s -> s.key?.let { texts.t(it, s.en) } ?: s.en }
+        Text(stringResource(R.string.drv_where, e.label, if (meta.thenPick) stringResource(R.string.drv_then_pick, path) else path), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (meta.guided) Text(stringResource(R.string.drv_guided, stringResource(R.string.emu_guided)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.fillMaxWidth().then(first?.let { Modifier.focusRequester(it) } ?: Modifier), enabled = idle)
+    }
+}
 
 /**
  * "Restore my settings", last on the card and only while Bolts keeps [e]'s files from before its
