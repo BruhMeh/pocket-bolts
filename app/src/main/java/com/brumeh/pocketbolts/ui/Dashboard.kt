@@ -219,7 +219,7 @@ fun AboutScreen() {
                             stringResource(if (known != null) R.string.report_detail_known else R.string.report_detail_unknown),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(onClick = { DeviceReport.saveAndShare(context) }, modifier = Modifier.focusRing()) { Text(stringResource(R.string.report_share)) }
+                    ReportShare(primary = true)
                 }
                 // Text only, but a focus stop each: the D-pad reaches them, and the page scrolls to them.
                 Panel(Modifier.widthIn(min = 280.dp).weight(1f).focusRing(16).focusable()) {
