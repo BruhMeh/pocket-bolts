@@ -21,7 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.focusable
+import com.brumeh.pocketbolts.ui.focusRing
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -92,6 +93,14 @@ fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi) {
                     if (ui.changes == 0) stringResource(R.string.hk_save) else pluralStringResource(R.plurals.hk_save_n, ui.changes, ui.changes),
                     vm::save, Modifier.fillMaxWidth(), primary = true, enabled = ui.changes > 0 && !ui.busy && !blocked,
                 )
+                // Saved: the line stays under the button, and focus goes to the first action (the button is disabled now).
+                if (ui.changes == 0) ui.done?.let { Text(it, color = OkColor, style = MaterialTheme.typography.bodySmall) }
+                ui.error?.let { ErrorNote(it) }
+                androidx.compose.runtime.LaunchedEffect(ui.saves) {
+                    if (ui.saves == 0) return@LaunchedEffect
+                    androidx.compose.runtime.withFrameNanos { }
+                    runCatching { first.requestFocus() }
+                }
                 HotkeyGroup.entries.forEach { g ->
                     val head = stringResource(g.label)
                     Text(if (g == HotkeyGroup.MOST_USED) head else stringResource(R.string.hk_g_ra_only, head), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -119,18 +128,30 @@ fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi) {
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys) {
     val a = ui.selected
     val mine = ui.combos[a]
-    Panel {
+    val header = remember { FocusRequester() }
+    val keys = remember { (listOf<Role?>(null) + Role.entries).associateWith { FocusRequester() } }
+    // A pick that added a line here (swap, none, Gambatte): focus on this header, which scrolls it into view.
+    androidx.compose.runtime.LaunchedEffect(ui.noted) {
+        if (ui.noted == 0) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { header.requestFocus() }
+    }
+    // Right from an action enters at its current key (only D-pad moves; direct requests keep their target).
+    val shown: List<Role?> = Hotkeys.GRID.flatMap { it.second }.filter { it in saved.binds } + (if (a != HotkeyAction.MENU) listOf(null) else emptyList())
+    Panel(Modifier.focusProperties {
+        enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Enter || mine !in shown) FocusRequester.Default else keys.getValue(mine) }
+    }) {
+        // Text only, but a focus stop: Up from the grid reaches the title and the lines under it.
+        Column(Modifier.focusRequester(header).focusRing(12).focusable(), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(a.label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
             Text(comboText(mine), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        ui.done?.let { Text(it, color = OkColor) }
-        ui.error?.let { ErrorNote(it) }
         if (ui.lineFor == a) ui.line?.let { line ->
             if (ui.swapped) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = OkColor, modifier = Modifier.size(16.dp))
@@ -150,18 +171,19 @@ private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys)
             Info(stringResource(R.string.hk_armsx_too))
             mine?.takeIf { saved.binds[it]?.let { b -> b.isAxis || b.value.startsWith("h") } == true }?.let { Info(stringResource(R.string.hk_armsx_axis, keyName(it))) }
         } else Info(stringResource(R.string.hk_ra_only))
+        }
 
         BoxWithConstraints {
             val perRow = (maxWidth / 100.dp).toInt().coerceIn(2, 4)
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
-                if (a != HotkeyAction.MENU) KeyTile(null, ui, saved, Modifier.fillMaxWidth(1f / perRow), vm)
+                if (a != HotkeyAction.MENU) KeyTile(null, ui, saved, Modifier.fillMaxWidth(1f / perRow).focusRequester(keys.getValue(null)), vm)
                 Hotkeys.GRID.forEach { (heading, roles) ->
                     // Buttons this pad lacks would write nothing.
                     val here = roles.filter { it in saved.binds }
                     if (here.isEmpty()) return@forEach
                     Text(stringResource(heading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.gap), verticalArrangement = Arrangement.spacedBy(Dimens.gap), maxItemsInEachRow = perRow) {
-                        here.forEach { KeyTile(it, ui, saved, Modifier.weight(1f), vm) }
+                        here.forEach { KeyTile(it, ui, saved, Modifier.weight(1f).focusRequester(keys.getValue(it)), vm) }
                         repeat((perRow - here.size % perRow) % perRow) { Spacer(Modifier.weight(1f)) }
                     }
                 }
@@ -181,8 +203,11 @@ private fun KeyTile(role: Role?, ui: HotkeysUi, saved: SavedHotkeys, modifier: M
     val isHotkey = role != null && role == saved.hotkeyRole
     val owner = role?.let { r -> ui.combos.entries.firstOrNull { it.key != a && it.value == r }?.key }
     val pickable = !isHotkey && Hotkeys.canPick(ui.combos, a, role, saved.hotkeyRole)
-    ChoiceTile(mine, { vm.pick(role) }, modifier.heightIn(min = 52.dp).let { if (owner != null || isHotkey || !pickable) it.alpha(0.6f) else it }, enabled = pickable && !ui.busy) {
-        Text(role?.let { keyName(it) } ?: stringResource(R.string.hk_none), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // Dimmed by its text, not the whole tile, so the focus ring keeps its full colour.
+    val dim = owner != null || isHotkey || !pickable
+    val color = if (dim) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f) else androidx.compose.ui.graphics.Color.Unspecified
+    ChoiceTile(mine, { vm.pick(role) }, modifier.heightIn(min = 52.dp), enabled = pickable && !ui.busy) {
+        Text(role?.let { keyName(it) } ?: stringResource(R.string.hk_none), style = MaterialTheme.typography.titleSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val second = when {
             mine -> stringResource(R.string.hk_this_one)
             isHotkey -> stringResource(R.string.hk_is_hotkey)
@@ -190,6 +215,6 @@ private fun KeyTile(role: Role?, ui: HotkeysUi, saved: SavedHotkeys, modifier: M
             role == null -> stringResource(R.string.hk_no_button)
             else -> null
         }
-        second?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        second?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }

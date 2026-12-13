@@ -24,8 +24,12 @@ data class HotkeysUi(
     val line: String? = null,
     val lineFor: HotkeyAction? = null,
     val swapped: Boolean = false,
+    /** Counts picks that added a line under the title (swap, none, Gambatte note), so the page shows them. */
+    val noted: Int = 0,
     val busy: Boolean = false,
+    /** "Saved…", under Save hotkeys; [saves] counts saves so focus goes back to the first action. */
     val done: String? = null,
+    val saves: Int = 0,
     val error: com.brumeh.pocketbolts.Failure? = null,
 ) {
     val changes: Int get() = saved?.let { Hotkeys.changes(it.combos, combos) } ?: 0
@@ -49,7 +53,7 @@ class HotkeysViewModel(app: Application) : AndroidViewModel(app) {
 
     fun close() = _ui.update { it.copy(open = false) }
 
-    fun select(a: HotkeyAction) = _ui.update { if (it.selected == a) it else it.copy(selected = a, done = null) }
+    fun select(a: HotkeyAction) = _ui.update { if (it.selected == a) it else it.copy(selected = a) }
 
     /** A in the grid: [role] (null = None) for the selected action, swapping with its owner. */
     fun pick(role: Role?) = _ui.update { u ->
@@ -59,7 +63,8 @@ class HotkeysViewModel(app: Application) : AndroidViewModel(app) {
             if (r.otherGot != null) app.getString(R.string.hk_swapped, app.getString(o.label), keyName(r.otherGot))
             else app.getString(R.string.hk_left_none, app.getString(o.label))
         }
-        u.copy(combos = r.combos, line = line, lineFor = u.selected, swapped = r.otherGot != null, done = null)
+        val gambatte = role == Role.R2 && !u.selected.fastForward
+        u.copy(combos = r.combos, line = line, lineFor = u.selected, swapped = r.otherGot != null, done = null, noted = if (line != null || gambatte) u.noted + 1 else u.noted)
     }
 
     /** Back to Bolts' buttons, marked as changed; a default on the hotkey button gives way as on Controls. */
@@ -78,7 +83,7 @@ class HotkeysViewModel(app: Application) : AndroidViewModel(app) {
             }
             _ui.update {
                 if (failure != null) it.copy(busy = false, error = failure)
-                else it.copy(busy = false, saved = s.copy(combos = u.combos), line = null, selected = HotkeyAction.MENU, done = getApplication<Application>().getString(R.string.hk_saved))
+                else it.copy(busy = false, saved = s.copy(combos = u.combos), line = null, selected = HotkeyAction.MENU, done = getApplication<Application>().getString(R.string.hk_saved), saves = it.saves + 1)
             }
         }
     }
