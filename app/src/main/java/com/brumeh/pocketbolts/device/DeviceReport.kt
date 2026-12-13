@@ -20,6 +20,8 @@ object DeviceReport {
         appendLine("manufacturer=${Build.MANUFACTURER} model=${Build.MODEL} device=${Build.DEVICE} product=${Build.PRODUCT}")
         appendLine("build=${Build.DISPLAY} android=${Build.VERSION.RELEASE} (sdk ${Build.VERSION.SDK_INT})")
         appendLine("soc=${if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else "?"} board=${Build.BOARD} hardware=${Build.HARDWARE}")
+        val renderer = com.brumeh.pocketbolts.emulators.Gpu.renderer
+        appendLine("gpu=${renderer ?: "?"} driver_picks=${com.brumeh.pocketbolts.emulators.GpuDrivers.load(context).match(com.brumeh.pocketbolts.emulators.Gpu.socNames(), renderer)?.key ?: "none"}")
         appendLine("tier=${DeviceTier.current()} power_chosen=${context.getSharedPreferences("setup", 0).getString("power", null) ?: "none"} known_as=${runCatching { DeviceCatalog.thisDevice(context)?.id }.getOrNull() ?: "none"}")
         val b = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
         appendLine("screen=${b.width()}x${b.height()} density=${context.resources.displayMetrics.densityDpi}")

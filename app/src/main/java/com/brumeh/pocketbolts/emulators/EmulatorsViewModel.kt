@@ -56,6 +56,12 @@ data class EmulatorsUi(
     /** "2 updated, 1 failed" after Update all. */
     val updateSummary: String? = null,
     val ps3: Ps3Fw = Ps3Fw(),
+    /** This handheld's entry in the GPU drivers table, null when Bolts has no picks for it (or not read yet). */
+    val gpu: GpuEntry? = null,
+    /** The GL renderer Android reports, named on the GPU drivers page when the table has no entry. */
+    val gpuRenderer: String? = null,
+    /** Eden's custom driver ("" the system driver), null when it could not be read. */
+    val edenDriver: String? = null,
 ) {
     /** Without the last action's result: a new action or choice starts clean. */
     fun cleared() = copy(error = null, errorFor = null, done = null, doneFor = null)
@@ -101,7 +107,15 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(EmulatorsUi())
     val ui: StateFlow<EmulatorsUi> = _ui.asStateFlow()
 
+    /** The GPU driver picks, assets/gpu_drivers.json. */
+    val drivers: GpuDrivers = GpuDrivers.load(app)
+
     init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val renderer = Gpu.renderer
+            val gpu = drivers.match(Gpu.socNames(), renderer)
+            _ui.update { it.copy(gpu = gpu, gpuRenderer = renderer) }
+        }
         // Root shows up after the first access check: what can be configured follows it.
         viewModelScope.launch { bolts.shell.status.collect { refresh() } }
         // The same age as the Updates view: the summary tile is never older than what that view shows.
@@ -253,6 +267,17 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun open(e: Standalone) = setup.open(e)
+
+    /** On opening the GPU drivers page: which driver Eden uses, read from its config over the shell. Unreadable: no tag. */
+    fun readDrivers() {
+        viewModelScope.launch {
+            val eden = if (_ui.value.versions[Standalone.EDEN] == null || !bolts.shell.status.value.hasShell) null else runCatching {
+                bolts.shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "cat ${com.brumeh.pocketbolts.shell.sq(Eden.CONFIG)}")
+                    .takeIf { it.ok }?.output?.let { GpuDrivers.edenDriver(it) ?: "" }
+            }.getOrNull()
+            _ui.update { it.copy(edenDriver = eden) }
+        }
+    }
 
     fun openStore(e: Standalone) {
         if (!setup.openStore(e)) noBrowser(setup.storeUrl(e))

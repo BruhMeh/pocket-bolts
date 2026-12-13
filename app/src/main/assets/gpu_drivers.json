@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "emulators": {
+    "ARMSX2": {
+      "path": [{"key": "action.settings", "en": "Settings"}, {"en": "Renderer"}, {"key": "setup.page.driver.title", "en": "GPU Driver"}, {"en": "Download"}],
+      "armsxTexts": true, "ownPick": true, "guided": true
+    },
+    "ARMSX1": {
+      "path": [{"key": "action.settings", "en": "Settings"}, {"en": "Renderer"}, {"key": "setup.page.driver.title", "en": "GPU Driver"}, {"en": "Download"}],
+      "armsxTexts": true, "ownPick": true
+    },
+    "ARMSX3": {
+      "path": [{"key": "action.settings", "en": "Settings"}, {"en": "Renderer"}, {"key": "setup.page.driver.title", "en": "GPU Driver"}, {"en": "Download"}],
+      "armsxTexts": true, "ownPick": true
+    },
+    "EDEN": {
+      "path": [{"en": "Settings"}, {"en": "GPU driver manager"}, {"en": "Fetch"}],
+      "thenPick": true
+    }
+  },
+  "noDownload": ["CEMU", "AZAHAR", "DOLPHIN", "PPSSPP", "WATERMELONDS", "HAKUX", "XENDROID"],
+  "gpus": [
+    {
+      "key": "adreno-a32", "name": "Adreno A32", "chip": "Snapdragon G3x Gen 2", "family": "Turnip",
+      "soc": ["sg8275"],
+      "picks": {"ARMSX2": "ARMSX2 Turnip", "ARMSX1": "ARMSX2 Turnip", "ARMSX3": "ARMSX2 Turnip", "EDEN": null}
+    },
+    {
+      "key": "adreno-650", "name": "Adreno 650", "chip": "Snapdragon 865", "family": "Turnip",
+      "soc": ["sm8250", "kona"], "renderer": ["Adreno (TM) 650"],
+      "picks": {"ARMSX2": "ARMSX2 Turnip", "ARMSX1": "ARMSX2 Turnip", "ARMSX3": "ARMSX2 Turnip", "EDEN": null}
+    },
+    {
+      "key": "adreno-730", "name": "Adreno 730", "chip": "Snapdragon 8+ Gen 1", "family": "Turnip",
+      "soc": ["sm8475", "cape"], "renderer": ["Adreno (TM) 730"],
+      "picks": {"ARMSX2": "ARMSX2 Turnip", "ARMSX1": "ARMSX2 Turnip", "ARMSX3": "ARMSX2 Turnip", "EDEN": null}
+    },
+    {
+      "key": "adreno-750", "name": "Adreno 750", "chip": "Snapdragon G3 Gen 3", "family": "Turnip",
+      "soc": ["sm8650", "pineapple"], "renderer": ["Adreno (TM) 750"],
+      "picks": {"ARMSX2": "ARMSX2 Turnip", "ARMSX1": "ARMSX2 Turnip", "ARMSX3": "ARMSX2 Turnip", "EDEN": null}
+    },
+    {
+      "key": "adreno-830", "name": "Adreno 830", "chip": "Snapdragon 8 Elite", "family": "Turnip",
+      "soc": ["sm8750", "sun"], "renderer": ["Adreno (TM) 830"],
+      "picks": {"ARMSX2": "ARMSX2 Turnip", "ARMSX1": "ARMSX2 Turnip", "ARMSX3": "ARMSX2 Turnip", "EDEN": null}
+    },
+    {
+      "key": "mali-g76", "name": "Mali-G76", "chip": "MediaTek MT6785", "family": "malisx2",
+      "soc": ["mt6785"], "renderer": ["Mali-G76"],
+      "picks": {"ARMSX2": "malisx2", "ARMSX1": "malisx2", "ARMSX3": "malisx2", "EDEN": null}
+    },
+    {
+      "key": "mali-g57", "name": "Mali-G57", "chip": "MediaTek MT8781", "family": "malisx2",
+      "soc": ["mt8781"], "renderer": ["Mali-G57"],
+      "picks": {"ARMSX2": "malisx2", "ARMSX1": "malisx2", "ARMSX3": "malisx2", "EDEN": null}
+    },
+    {
+      "key": "mali-g52", "name": "Mali-G52", "chip": "MediaTek MT8786", "family": "malisx2",
+      "soc": ["mt8786"], "renderer": ["Mali-G52"],
+      "picks": {"ARMSX2": "malisx2", "ARMSX1": "malisx2", "ARMSX3": "malisx2", "EDEN": null}
+    },
+    {
+      "key": "mali-g77", "name": "Mali-G77", "chip": "MediaTek Dimensity 1200", "family": "malisx2",
+      "soc": ["mt6893"], "renderer": ["Mali-G77"],
+      "picks": {"ARMSX2": "malisx2", "ARMSX1": "malisx2", "ARMSX3": "malisx2", "EDEN": null}
+    }
+  ]
+}
