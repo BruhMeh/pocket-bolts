@@ -175,6 +175,18 @@ at the top of the same storage, or are deleted straight away if you choose **Del
 **Put them back** on Folders returns everything in the holding folder; **Empty it** deletes it for
 good. ES-DE keeps showing a removed copy until it scans your games again.
 
+**Rename games:** under **Rename games** on **Folders**, press **Look for names**. Cartridge games in
+the `ROMs` folder that Bolts recognizes by their checksum get their database name, such as
+`Super Mario World (USA).sfc`; each file keeps its own extension, and disc and arcade games keep
+their names. Each game shows its new name, its old one and what follows it; press **A** to leave a
+game out. RetroArch's saves, states, per-game settings, remaps, cheats, playlists, box art and play
+time take the new name too, as do saves and states that WatermelonDS and SeedlessDS keep beside the
+game (not those in a folder of their own chosen in WatermelonDS), and ES-DE's game list, media and
+custom collections. A game whose new name is already taken
+is skipped whole. RetroArch and ES-DE must be closed while names change: with system access Bolts
+closes them. **Put the old names back** on Folders undoes every rename Bolts made, saves made since
+included.
+
 **BIOS:** open **BIOS**. Each system lists its files as **Needed** or **Optional**. Files are
 recognized by their content, wherever they are and whatever they are called.
 

@@ -617,6 +617,100 @@
         <item quantity="many">%1$d juegos · %2$s</item>
         <item quantity="other">%1$d juegos · %2$s</item>
     </plurals>
+    <string name="ren_title">Renombrar juegos</string>
+    <string name="ren_intro">Da a los juegos de ROMs sus nombres de la base de datos, como \"Super Mario World (USA)\". Sus partidas, states y ajustes reciben el nombre nuevo también. Solo consolas de cartucho; los juegos de disco y arcade conservan su nombre.</string>
+    <string name="ren_scan">Buscar nombres</string>
+    <string name="ren_log_detail">Sus nombres anteriores se guardan, puedes volver.</string>
+    <string name="ren_undo">Volver a los nombres anteriores</string>
+    <string name="ren_undo_done">Hecho. Nombres anteriores de vuelta: %1$d · Omitidos: %2$d</string>
+    <string name="ren_listing">Listando juegos en ROMs</string>
+    <string name="ren_recognizing">Reconociendo juegos</string>
+    <string name="ren_companions">Buscando partidas y ajustes</string>
+    <string name="ren_progress_short">%1$d de %2$d</string>
+    <string name="ren_with">Con ellos: %1$s.</string>
+    <string name="ren_left_alone">Se quedan igual: %1$d ya con el nombre correcto, %2$d no reconocidos (hacks, homebrew, traducciones, juegos de DS recortados), discos y arcade.</string>
+    <string name="ren_thumbs">Las carátulas de RetroArch encuentran los juegos por estos nombres.</string>
+    <string name="ren_all_detail">%1$d para renombrar · %2$d omitidos</string>
+    <string name="ren_was">era %1$s</string>
+    <string name="ren_follow">%1$s lo siguen</string>
+    <string name="ren_follow_none">Nada más que mover</string>
+    <string name="ren_skip_taken">Omitido: %1$s ya existe.</string>
+    <string name="ren_seedless_prefs">SeedlessDS guarda los ajustes de este juego con el nombre anterior (necesita root).</string>
+    <string name="ren_confirm_closing">RetroArch y ES-DE se cierran antes.</string>
+    <string name="ren_close_first">Cierra RetroArch y ES-DE antes</string>
+    <string name="ren_close_why">Abiertos, vuelven a escribir los nombres anteriores. Sin acceso al sistema Bolts no puede cerrarlos.</string>
+    <string name="ren_closed">Están cerrados</string>
+    <string name="ren_rename">Renombrar</string>
+    <string name="ren_running">Renombrando juegos</string>
+    <string name="ren_progress">%1$d de %2$d · %3$s</string>
+    <string name="ren_whole">Cada juego se renombra entero o no se toca. Detener termina el juego actual.</string>
+    <string name="ren_done">Hecho. Renombrados: %1$d · Omitidos: %2$d</string>
+    <string name="ren_none">Todos los juegos que Bolts reconoce ya tienen su nombre de la base de datos.</string>
+    <plurals name="ren_log">
+        <item quantity="one">Renombrado por Bolts: %1$d juego</item>
+        <item quantity="many">Renombrados por Bolts: %1$d juegos</item>
+        <item quantity="other">Renombrados por Bolts: %1$d juegos</item>
+    </plurals>
+    <plurals name="ren_count">
+        <item quantity="one">%1$d juego recibe su nombre de la base de datos</item>
+        <item quantity="many">%1$d juegos reciben su nombre de la base de datos</item>
+        <item quantity="other">%1$d juegos reciben su nombre de la base de datos</item>
+    </plurals>
+    <plurals name="ren_skipped_n">
+        <item quantity="one">Omitido: %1$d, ya hay un archivo con el nombre nuevo.</item>
+        <item quantity="many">Omitidos: %1$d, ya hay un archivo con el nombre nuevo.</item>
+        <item quantity="other">Omitidos: %1$d, ya hay un archivo con el nombre nuevo.</item>
+    </plurals>
+    <plurals name="ren_go">
+        <item quantity="one">Renombrar %1$d juego</item>
+        <item quantity="many">Renombrar %1$d juegos</item>
+        <item quantity="other">Renombrar %1$d juegos</item>
+    </plurals>
+    <plurals name="ren_all">
+        <item quantity="one">%1$d juego</item>
+        <item quantity="many">Los %1$d juegos</item>
+        <item quantity="other">Los %1$d juegos</item>
+    </plurals>
+    <plurals name="ren_confirm_ask">
+        <item quantity="one">¿Renombrar %1$d juego?</item>
+        <item quantity="many">¿Renombrar %1$d juegos?</item>
+        <item quantity="other">¿Renombrar %1$d juegos?</item>
+    </plurals>
+    <plurals name="ren_summary_tile">
+        <item quantity="one">%1$d juego · %2$d archivos lo siguen</item>
+        <item quantity="many">%1$d juegos · %2$d archivos los siguen</item>
+        <item quantity="other">%1$d juegos · %2$d archivos los siguen</item>
+    </plurals>
+    <plurals name="ren_console_tile">
+        <item quantity="one">%1$d juego</item>
+        <item quantity="many">%1$d juegos</item>
+        <item quantity="other">%1$d juegos</item>
+    </plurals>
+    <plurals name="ren_n_saves">
+        <item quantity="one">%1$d partida</item>
+        <item quantity="many">%1$d partidas</item>
+        <item quantity="other">%1$d partidas</item>
+    </plurals>
+    <plurals name="ren_n_states">
+        <item quantity="one">%1$d state</item>
+        <item quantity="many">%1$d states</item>
+        <item quantity="other">%1$d states</item>
+    </plurals>
+    <plurals name="ren_n_settings">
+        <item quantity="one">%1$d ajuste o remap</item>
+        <item quantity="many">%1$d ajustes y remaps</item>
+        <item quantity="other">%1$d ajustes y remaps</item>
+    </plurals>
+    <plurals name="ren_n_playlists">
+        <item quantity="one">%1$d lista</item>
+        <item quantity="many">%1$d listas</item>
+        <item quantity="other">%1$d listas</item>
+    </plurals>
+    <plurals name="ren_n_other">
+        <item quantity="one">%1$d archivo más</item>
+        <item quantity="many">%1$d archivos más</item>
+        <item quantity="other">%1$d archivos más</item>
+    </plurals>
     <string name="emufile_title">Emuladores standalone</string>
     <string name="emufile_place">Copiar a los emuladores</string>
     <string name="emufile_ps1_bios">BIOS de PS1</string>

@@ -46,10 +46,11 @@ import com.brumeh.pocketbolts.ui.theme.OkColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates: DuplicatesViewModel) {
+fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates: DuplicatesViewModel, renamer: RenamerViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val org by organizer.ui.collectAsStateWithLifecycle()
     val dup by duplicates.ui.collectAsStateWithLifecycle()
+    val ren by renamer.ui.collectAsStateWithLifecycle()
     val folders = ui.folders
     var editing by remember { mutableStateOf<((String) -> Folders)?>(null) }
     var pickError by remember { mutableStateOf(false) }
@@ -70,10 +71,10 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
     val applyArea = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val entry = com.brumeh.pocketbolts.ui.LocalPageEntry.current
     androidx.compose.runtime.LaunchedEffect(folders != null) {
-        // Arriving on the kept Duplicates page: the list is not shown, so its scroll would wait for the
-        // list's first layout (after B) and then take focus from the duplicates panel. The page's way back
-        // brings focus to that panel instead.
-        if (folders == null || duplicates.ui.value.open) return@LaunchedEffect
+        // Arriving on a kept Duplicates or Rename games page: the list is not shown, so its scroll would wait
+        // for the list's first layout (after B) and then take focus from that panel. The page's way back
+        // brings focus to its panel instead.
+        if (folders == null || duplicates.ui.value.open || renamer.ui.value.open) return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
         var steps = 0
         while (!applyComposed[0] && steps < 6) {
@@ -89,22 +90,26 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
             applyArea.bringIntoView()
         } else if (steps > 0) listState.scrollToItem(0)
     }
-    // Back from the Duplicates page after Folders was left and opened again (the list starts at the top):
-    // the duplicates panel is the list's last item, so scroll to it once the list is laid out; composed,
-    // it takes focus. Scrolling by steps stopped short of it on 427 dp pages.
+    // Back from the Duplicates or Rename games page after Folders was left and opened again (the list starts
+    // at the top): the rename panel is the list's last item and the duplicates panel the one before, so
+    // scroll to it once the list is laid out; composed, it takes focus. Steps stopped short on 427 dp pages.
     val dupComposed = remember { booleanArrayOf(false) }
-    androidx.compose.runtime.LaunchedEffect(dup.open) {
-        if (dup.open || !duplicates.backToPanel) return@LaunchedEffect
-        repeat(30) {
-            androidx.compose.runtime.withFrameNanos { }
-            if (dupComposed[0]) return@LaunchedEffect
-            val items = listState.layoutInfo.totalItemsCount
-            if (items > 0) { listState.scrollToItem(items - 1); return@LaunchedEffect }
-        }
+    val renComposed = remember { booleanArrayOf(false) }
+    suspend fun backTo(composed: BooleanArray, fromEnd: Int) = repeat(30) {
+        androidx.compose.runtime.withFrameNanos { }
+        if (composed[0]) return
+        val items = listState.layoutInfo.totalItemsCount
+        if (items > 0) { listState.scrollToItem((items - fromEnd).coerceAtLeast(0)); return }
     }
-    // The Duplicates page replaces Folders while open; the list keeps its place for the way back.
+    androidx.compose.runtime.LaunchedEffect(dup.open) { if (!dup.open && duplicates.backToPanel) backTo(dupComposed, 2) }
+    androidx.compose.runtime.LaunchedEffect(ren.open) { if (!ren.open && renamer.backToPanel) backTo(renComposed, 1) }
+    // Those pages replace Folders while open; the list keeps its place for the way back.
     if (dup.open && folders != null) {
         DuplicatesPage(duplicates, dup, folders.roms)
+        return
+    }
+    if (ren.open && folders != null) {
+        RenamerPage(renamer, ren, folders)
         return
     }
 
@@ -152,6 +157,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
             }
             organizerItems(organizer, org, folders)
             duplicatesItems(duplicates, dup, folders, ui.volumes, dupComposed)
+            renamerItems(renamer, ren, folders, renComposed)
         }
     }
 }

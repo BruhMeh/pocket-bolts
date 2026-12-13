@@ -597,6 +597,87 @@
         <item quantity="one">%1$d game · %2$s</item>
         <item quantity="other">%1$d games · %2$s</item>
     </plurals>
+    <string name="ren_title">Rename games</string>
+    <string name="ren_intro">Gives games in ROMs their database names, like \"Super Mario World (USA)\". Their saves, states and settings get the new name too. Cartridge consoles only; disc and arcade games keep their names.</string>
+    <string name="ren_scan">Look for names</string>
+    <string name="ren_log_detail">Their old names are kept, so you can go back.</string>
+    <string name="ren_undo">Put the old names back</string>
+    <string name="ren_undo_done">Done. Old names back: %1$d · Skipped: %2$d</string>
+    <string name="ren_listing">Listing games in ROMs</string>
+    <string name="ren_recognizing">Recognizing games</string>
+    <string name="ren_companions">Finding saves and settings</string>
+    <string name="ren_progress_short">%1$d of %2$d</string>
+    <string name="ren_with">With them: %1$s.</string>
+    <string name="ren_left_alone">Left alone: %1$d already named right, %2$d not recognized (hacks, homebrew, translations, trimmed DS games), discs and arcade.</string>
+    <string name="ren_thumbs">RetroArch\'s box art finds games by these names.</string>
+    <string name="ren_all_detail">%1$d to rename · %2$d skipped</string>
+    <string name="ren_was">was %1$s</string>
+    <string name="ren_follow">%1$s follow</string>
+    <string name="ren_follow_none">Nothing else to move</string>
+    <string name="ren_skip_taken">Skipped: %1$s is already there.</string>
+    <string name="ren_seedless_prefs">SeedlessDS keeps this game\'s settings under the old name (needs root).</string>
+    <string name="ren_confirm_closing">RetroArch and ES-DE are closed first.</string>
+    <string name="ren_close_first">Close RetroArch and ES-DE first</string>
+    <string name="ren_close_why">Running, they write the old names back. Without system access Bolts can\'t close them for you.</string>
+    <string name="ren_closed">They\'re closed</string>
+    <string name="ren_rename">Rename</string>
+    <string name="ren_running">Renaming games</string>
+    <string name="ren_progress">%1$d of %2$d · %3$s</string>
+    <string name="ren_whole">Each game is renamed whole or not at all. Stop finishes the game in hand.</string>
+    <string name="ren_done">Done. Renamed: %1$d · Skipped: %2$d</string>
+    <string name="ren_none">Every game Bolts recognizes already has its database name.</string>
+    <plurals name="ren_log">
+        <item quantity="one">Renamed by Bolts: %1$d game</item>
+        <item quantity="other">Renamed by Bolts: %1$d games</item>
+    </plurals>
+    <plurals name="ren_count">
+        <item quantity="one">%1$d game gets its database name</item>
+        <item quantity="other">%1$d games get their database names</item>
+    </plurals>
+    <plurals name="ren_skipped_n">
+        <item quantity="one">Skipped: %1$d, a file with the new name is already there.</item>
+        <item quantity="other">Skipped: %1$d, a file with the new name is already there.</item>
+    </plurals>
+    <plurals name="ren_go">
+        <item quantity="one">Rename %1$d game</item>
+        <item quantity="other">Rename %1$d games</item>
+    </plurals>
+    <plurals name="ren_all">
+        <item quantity="one">All %1$d game</item>
+        <item quantity="other">All %1$d games</item>
+    </plurals>
+    <plurals name="ren_confirm_ask">
+        <item quantity="one">Rename %1$d game?</item>
+        <item quantity="other">Rename %1$d games?</item>
+    </plurals>
+    <plurals name="ren_summary_tile">
+        <item quantity="one">%1$d game · %2$d files follow</item>
+        <item quantity="other">%1$d games · %2$d files follow</item>
+    </plurals>
+    <plurals name="ren_console_tile">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <plurals name="ren_n_saves">
+        <item quantity="one">%1$d save</item>
+        <item quantity="other">%1$d saves</item>
+    </plurals>
+    <plurals name="ren_n_states">
+        <item quantity="one">%1$d state</item>
+        <item quantity="other">%1$d states</item>
+    </plurals>
+    <plurals name="ren_n_settings">
+        <item quantity="one">%1$d setting or remap</item>
+        <item quantity="other">%1$d settings and remaps</item>
+    </plurals>
+    <plurals name="ren_n_playlists">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <plurals name="ren_n_other">
+        <item quantity="one">%1$d other file</item>
+        <item quantity="other">%1$d other files</item>
+    </plurals>
     <string name="emufile_title">Standalone emulators</string>
     <string name="emufile_place">Copy to the emulators</string>
     <string name="emufile_ps1_bios">PS1 BIOS</string>

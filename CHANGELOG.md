@@ -15,6 +15,9 @@
   actions (fast-forward while held, slow motion, pause, state slots, screenshot, mute, shaders, discs,
   reset). A taken button swaps; the menu always keeps one.
 - Controls now says that the Gambatte core (Game Boy) fast-forwards on its own while R2 is held.
+- **Rename games** on Folders: cartridge games in the ROMs folder get their database names (No-Intro,
+  recognized by checksum), and their RetroArch saves, states, settings, playlists and box art, DS
+  saves beside the game and ES-DE's entries follow. **Put the old names back** undoes it.
 - Fixed: **Share a report** no longer jumps straight into Bluetooth on handhelds where it is the
   only app to share to; with fewer than two, it offers Copy and Save as a file instead.
 
