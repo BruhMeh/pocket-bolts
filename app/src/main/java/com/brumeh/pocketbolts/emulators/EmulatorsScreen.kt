@@ -41,6 +41,8 @@ import com.brumeh.pocketbolts.ui.ChoiceTile
 import com.brumeh.pocketbolts.ui.AppButton
 import com.brumeh.pocketbolts.ui.AppChip
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.style.TextOverflow
 import com.brumeh.pocketbolts.ui.ScreenFrame
@@ -83,10 +85,18 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
         vm.checkUpdates(EmulatorsViewModel.HOUR_MS)
         if (open == DRIVERS) vm.readDrivers()
     }
+    val driversTop = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(open, jump) {
         if (jump) {
-            androidx.compose.runtime.withFrameNanos { }
-            runCatching { firstAction.requestFocus() }
+            // The drivers pane's cards come with the GPU match, read in the background: wait a little for
+            // its first Open, else land on its top card (no Open at all: nothing better for this chip).
+            var tries = if (open == DRIVERS) 30 else 1
+            var focused = false
+            while (!focused && tries-- > 0) {
+                androidx.compose.runtime.withFrameNanos { }
+                focused = runCatching { firstAction.requestFocus() }.isSuccess
+            }
+            if (!focused && open == DRIVERS) runCatching { driversTop.requestFocus() }
             jump = false
         }
     }
@@ -101,7 +111,10 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
             // D-pad Left from the emulators lands back on the open system.
             @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
             Column(
-                Modifier.focusProperties { enter = { sideTile() ?: androidx.compose.ui.focus.FocusRequester.Default } },
+                // Only D-pad moves: a direct focus request (back to Systems and cores) keeps its target.
+                Modifier.focusProperties {
+                    enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Enter) androidx.compose.ui.focus.FocusRequester.Default else sideTile() ?: androidx.compose.ui.focus.FocusRequester.Default }
+                }.focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
             ) {
                 // It leaves the page: a button, not a tile.
@@ -171,7 +184,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 topDone?.let { Text(it, color = OkColor) }
             }
         }
-        if (open == DRIVERS) driversPane(ui, vm.drivers, idle, vm, firstAction)
+        if (open == DRIVERS) driversPane(ui, vm.drivers, idle, vm, firstAction, driversTop)
         else if (open == UPDATES) updatesPane(ui, idle, updateGate, vm, firstAction) else {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
@@ -228,10 +241,12 @@ private const val DRIVERS = -2
  */
 private fun androidx.compose.foundation.lazy.LazyListScope.driversPane(
     ui: EmulatorsUi, drivers: GpuDrivers, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester,
+    top: androidx.compose.ui.focus.FocusRequester,
 ) {
     val gpu = ui.gpu
     item {
-        com.brumeh.pocketbolts.ui.Panel(Modifier.fillMaxWidth()) {
+        // Text only, but a focus stop: Up from the first Open brings the GPU's full name into view on short screens.
+        com.brumeh.pocketbolts.ui.Panel(Modifier.fillMaxWidth().focusRequester(top).focusRing(16).focusable()) {
             Text(stringResource(R.string.drv_this, gpu?.name ?: ui.gpuRenderer ?: "?"), style = MaterialTheme.typography.titleMedium)
             gpu?.let { Text(it.chip, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (gpu == null) Text(stringResource(R.string.drv_unknown_chip))
