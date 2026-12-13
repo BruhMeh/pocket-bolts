@@ -279,7 +279,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             val recommended = if (e == Standalone.ARMSX2) Armsx2.applyToPrefs(x, Armsx2.recommended(tier)) else x
             // Prefs without config.global yet keep everything else; the chain waits for the next run.
             val base = crt?.let { preset -> runCatching { Armsx1.shaderChain(recommended, preset) }.getOrDefault(recommended) } ?: recommended
-            ArmsxTouch.hide(pad?.let { (profile, hotkey) -> ArmsxPad.apply(base, profile, hotkey) } ?: base)
+            ArmsxTouch.hide(pad?.let { (profile, hotkey, combos) -> ArmsxPad.apply(base, profile, hotkey, combos) } ?: base)
         }
     }
 
@@ -316,11 +316,12 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     suspend fun eastButton(): Int = ownProfile()?.let { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(it)["input_a_btn"]?.toIntOrNull() }
         ?: android.view.KeyEvent.KEYCODE_BUTTON_B
 
-    /** The Controls profile and the hotkey button set there (retroarch.cfg; null = Select). */
-    private suspend fun armsxPad(): Pair<String, Int?>? {
+    /** The Controls profile, the hotkey button set there (retroarch.cfg; null = Select) and the combos retroarch.cfg holds. */
+    private suspend fun armsxPad(): Triple<String, Int?, com.brumeh.pocketbolts.controls.Combos>? {
         val profile = ownProfile() ?: return null
-        val hotkey = runCatching { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())["input_enable_hotkey_btn"]?.toIntOrNull() }.getOrNull()
-        return profile to hotkey
+        val cfg = runCatching { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()) }.getOrDefault(emptyMap())
+        val combos = com.brumeh.pocketbolts.controls.Hotkeys.fromCfg(cfg, com.brumeh.pocketbolts.controls.Hotkeys.binds(profile))
+        return Triple(profile, cfg["input_enable_hotkey_btn"]?.toIntOrNull(), combos)
     }
 
     /**

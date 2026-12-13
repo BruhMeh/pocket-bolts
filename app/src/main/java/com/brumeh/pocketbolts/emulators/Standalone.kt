@@ -309,6 +309,10 @@ object SharedPrefsXml {
         return if (existing.containsMatchIn(xml)) xml.replace(existing, Regex.escapeReplacement(entry)) else xml.replace("</map>", "    $entry\n</map>")
     }
 
+    /** Removes an `<int>` entry and its line. */
+    fun removeInt(xml: String, name: String): String =
+        xml.replace(Regex("[ \\t]*<int name=\"${Regex.escape(name)}\" value=\"-?\\d+\" />\\r?\\n?"), "")
+
     /** Sets an `<int>` entry, adding it when missing. */
     fun putInt(xml: String, name: String, value: Int): String {
         val entry = "<int name=\"$name\" value=\"$value\" />"
@@ -425,12 +429,6 @@ object ArmsxPad {
         "select" to "select", "start" to "start",
     )
 
-    /** Hotkey + this RetroArch button → ARMSX action, as in Controls' hotkey list. */
-    private val HOTKEYS = mapOf(
-        "x" to "menu", "start" to "quitapp", "r" to "savestate", "l" to "loadstate",
-        "r2" to "fastforwardtoggle", "l2" to "rewind", "up" to "toggleosd",
-    )
-
     private fun keys(autoconfig: String): Map<String, Int> {
         val v = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(autoconfig)
         return BUTTONS.keys.mapNotNull { k -> v["input_${k}_btn"]?.toIntOrNull()?.let { k to it } }.toMap()
@@ -439,17 +437,30 @@ object ArmsxPad {
     /** The button mapping, as ARMSX stores it and as its profiles carry it. */
     fun buttons(autoconfig: String): Map<String, Int> = keys(autoconfig).map { (k, code) -> "pad.map.${BUTTONS.getValue(k)}" to code }.toMap()
 
-    /** Hotkeys held with [hotkey] (a keycode; Select when null). */
-    fun hotkeys(autoconfig: String, hotkey: Int?): Map<String, Int> {
+    /**
+     * The hotkeys ARMSX has (Controls' Most used), held with [hotkey] (a keycode; Select when null),
+     * on the buttons [combos] gives them. Only keycode binds carry over: on a hat or axis button the
+     * action keeps ARMSX's own default.
+     */
+    fun hotkeys(autoconfig: String, hotkey: Int?, combos: com.brumeh.pocketbolts.controls.Combos = com.brumeh.pocketbolts.controls.Hotkeys.DEFAULTS): Map<String, Int> {
         val keys = keys(autoconfig)
         val mod = hotkey ?: keys["select"] ?: return emptyMap()
-        return HOTKEYS.mapNotNull { (k, action) -> keys[k]?.takeIf { it != mod }?.let { action to it } }
-            .flatMap { (action, code) -> listOf("pad.$action.keycode" to code, "pad.$action.keycode.mod" to mod) }.toMap()
+        return com.brumeh.pocketbolts.controls.HotkeyAction.entries.mapNotNull { a ->
+            val action = a.armsx ?: return@mapNotNull null
+            combos[a]?.let { keys[it.key] }?.takeIf { it != mod }?.let { action to it }
+        }.flatMap { (action, code) -> listOf("pad.$action.keycode" to code, "pad.$action.keycode.mod" to mod) }.toMap()
     }
 
+    /** The prefs keys of ARMSX hotkeys the user set to no button: removed. */
+    fun cleared(combos: com.brumeh.pocketbolts.controls.Combos): List<String> =
+        com.brumeh.pocketbolts.controls.HotkeyAction.entries.filter { it.armsx != null && combos[it] == null }
+            .flatMap { listOf("pad.${it.armsx}.keycode", "pad.${it.armsx}.keycode.mod") }
+
     /** [prefs] (ARMSX2.xml) with the mapping and hotkeys set. */
-    fun apply(prefs: String, autoconfig: String, hotkey: Int?): String =
-        (buttons(autoconfig) + hotkeys(autoconfig, hotkey)).entries.fold(prefs) { x, (k, v) -> SharedPrefsXml.putInt(x, k, v) }
+    fun apply(prefs: String, autoconfig: String, hotkey: Int?, combos: com.brumeh.pocketbolts.controls.Combos = com.brumeh.pocketbolts.controls.Hotkeys.DEFAULTS): String {
+        val set = (buttons(autoconfig) + hotkeys(autoconfig, hotkey, combos)).entries.fold(prefs) { x, (k, v) -> SharedPrefsXml.putInt(x, k, v) }
+        return cleared(combos).fold(set) { x, k -> SharedPrefsXml.removeInt(x, k) }
+    }
 
     /** A profile file ARMSX lists when dropped in its `inputprofiles` folder (as NAME.pad.json). */
     fun profile(name: String, autoconfig: String): String =

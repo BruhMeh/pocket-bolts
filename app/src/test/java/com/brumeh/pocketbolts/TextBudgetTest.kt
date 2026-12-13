@@ -98,6 +98,12 @@ class TextBudgetTest {
             }
             // The button, one line inside its 16 dp padding.
             if (lines(body, all.getValue("emu_restore"), card - 32f) > 1) over += "$dir/emu_restore"
+            // Hotkeys' confirms (details capped at 3 lines): leaving, in the right pane; back to Bolts' buttons, in
+            // the 177 dp side column of the Micro Classic.
+            val hkPlural = Regex("""<plurals name="hk_leave_detail">.*?<item quantity="other">(.*?)</item>""", RegexOption.DOT_MATCHES_ALL)
+                .find(File(res, "$dir/strings.xml").readText())!!.groupValues[1].replace("%1\$d", "18")
+            if (lines(body, hkPlural, card) > 3) over += "$dir/hk_leave_detail: $hkPlural"
+            if (lines(body, all.getValue("hk_defaults_detail"), 177f) > 3) over += "$dir/hk_defaults_detail"
             // Duplicates' Summary on the same pane: the chips one line beside their check (about 50 dp of chip
             // padding and icon), the totals and the delete confirm. Counts and sizes at their longest.
             val plural = plurals(dir)

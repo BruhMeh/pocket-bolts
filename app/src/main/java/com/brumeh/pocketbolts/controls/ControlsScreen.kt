@@ -43,9 +43,25 @@ import com.brumeh.pocketbolts.ui.theme.OkColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun ControlsScreen(vm: ControlsViewModel) {
+fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val hk by hotkeys.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.detect(); vm.reload() }
+    // Back from the Hotkeys page: the combos may have changed, and focus returns to Edit hotkeys.
+    val editHotkeys = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val wasOpen = androidx.compose.runtime.remember { booleanArrayOf(false) }
+    LaunchedEffect(hk.open) {
+        if (hk.open) { wasOpen[0] = true; return@LaunchedEffect }
+        if (!wasOpen[0]) return@LaunchedEffect
+        wasOpen[0] = false
+        vm.reload()
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { editHotkeys.requestFocus() }
+    }
+    if (hk.open) {
+        HotkeysPage(hotkeys, hk)
+        return
+    }
     // When a mapping ends, its buttons go away: focus goes to Save, the next thing to do.
     val save = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     var mapping by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -171,19 +187,23 @@ fun ControlsScreen(vm: ControlsViewModel) {
                             AppButton(stringResource(R.string.hotkey_select), vm::useSelectAsHotkey)
                         }
                     }
-                    // One line per combo in two columns, plain text: nothing here takes focus, so nothing
-                    // looks pressable. The translated list is " · "-separated in every language.
+                    Text(stringResource(R.string.hk_hotkey_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ui.hotkeyNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    // Your combos, one per line in two columns, plain text: nothing here takes focus, so
+                    // nothing looks pressable. Edit hotkeys below changes them.
                     androidx.compose.foundation.layout.FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         maxItemsInEachRow = 2,
                     ) {
-                        stringResource(R.string.controls_hotkeys_list).split(" · ").forEach {
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        HotkeyAction.entries.forEach { a ->
+                            val role = ui.combos[a] ?: return@forEach
+                            Text(stringResource(R.string.hk_combo_line, keyName(role), stringResource(a.label)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         }
                     }
                     // The core's own fast-forward on R2, not one of our binds.
                     Text(stringResource(R.string.controls_hotkeys_gambatte), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppButton(stringResource(R.string.hk_edit), hotkeys::open, Modifier.focusRequester(editHotkeys))
                     if (ui.binds.isNotEmpty()) {
                         // retroarch.cfg through the shell or RetroArch's folder grant; profiles and remaps need file access.
                         val blocked = com.brumeh.pocketbolts.ui.gated(com.brumeh.pocketbolts.ui.Need.RA_CFG, com.brumeh.pocketbolts.ui.Need.FILES, com.brumeh.pocketbolts.ui.Need.RETROARCH)
