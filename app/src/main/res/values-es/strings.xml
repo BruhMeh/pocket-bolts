@@ -526,6 +526,17 @@
     <string name="dup_delete_now">Borrarlas</string>
     <string name="dup_holding_detail">Van a Pocket Bolts duplicates en el mismo almacenamiento. Devolverlas, en Carpetas, lo deshace.</string>
     <string name="dup_exact">Copias idénticas</string>
+    <string name="dup_1g1r">Una versión por juego</string>
+    <string name="dup_1g1r_detail">Se queda la versión americana; las otras regiones salen. Solo juegos que Bolts reconoce.</string>
+    <string name="dup_recognized">Reconocidos %1$d · %2$d desconocidos</string>
+    <string name="dup_exact_n">Copias idénticas: %1$d · %2$s</string>
+    <string name="dup_regions_n">Otras regiones: %1$d · %2$s</string>
+    <string name="dup_left_alone">Se quedan: %1$d juegos que Bolts no reconoce (hacks, homebrew, traducciones) y %2$d conservados por su guardado.</string>
+    <string name="dup_regions">Otras regiones</string>
+    <string name="dup_no_usa">Sin versión americana: se queda la de %1$s</string>
+    <string name="dup_region_save_kept">Una versión que saldría tiene guardado: se quedan todas hasta que elijas.</string>
+    <string name="region_europe">Europa</string>
+    <string name="region_japan">Japón</string>
     <string name="dup_stays">Se queda</string>
     <string name="dup_goes">Sale</string>
     <string name="dup_keep_all">Conservar todas</string>

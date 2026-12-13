@@ -26,10 +26,21 @@ data class Copy(val path: String, val files: List<Part>, val system: String?, va
 }
 
 /**
- * Copies with the same content. The copy at [stays] stays; with [keepAll] none goes. [savesBoth]:
- * it started as Keep all because more than one copy has a save.
+ * Copies with the same content, or with [regions] releases of one game from other regions ([names]
+ * beside [copies], [game] its title). The copy at [stays] stays; with [keepAll] none goes.
+ * [savesBoth]: it started as Keep all because a copy that would go has a save.
  */
-data class Group(val copies: List<Copy>, val stays: Int, val keepAll: Boolean = false, val savesBoth: Boolean = false) {
+data class Group(
+    val copies: List<Copy>,
+    val stays: Int,
+    val keepAll: Boolean = false,
+    val savesBoth: Boolean = false,
+    val regions: Boolean = false,
+    val names: List<GameName> = emptyList(),
+    val game: String? = null,
+) {
+    /** No release of this game is American: the card says which region it keeps. */
+    val noAmerican: Boolean get() = regions && names.none { it.regionRank == 0 }
     val going: List<Copy> get() = if (keepAll) emptyList() else copies.filterIndexed { i, _ -> i != stays }
     val system: String? get() = copies[stays].system ?: copies.firstNotNullOfOrNull { it.system }
 }
@@ -98,6 +109,46 @@ object Duplicates {
         val both = copies.count { it.hasSave } > 1
         return Group(copies, order.first().index, keepAll = both, savesBoth = both)
     }
+
+    /** The release in [c], a single cartridge file or a zip of one, by checksum in the game names tables; null otherwise. */
+    fun recognize(names: GameNames, c: Copy): GameName? {
+        val system = c.system ?: return null
+        if (c.isFolder || c.files.size != 1 || names.table(system) == null) return null
+        val f = File(c.path)
+        return runCatching {
+            if (!f.extension.equals("zip", true)) names.identify(system, f)
+            else ZipFile(f).use { z ->
+                val e = z.entries().asSequence().filterNot { it.isDirectory }.toList().singleOrNull() ?: return null
+                names.identify(system, e.size, e.crc.toInt()) { z.getInputStream(e) }
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * Which release of a game stays: a retail one before a beta, prototype, demo or re-release; then
+     * USA or World (a list with USA counts), Europe, Japan, any other; the latest revision; one with
+     * English; the shorter path.
+     */
+    val ORDER: Comparator<Pair<Copy, GameName>> = compareBy<Pair<Copy, GameName>>({ it.second.belowRetail }, { it.second.regionRank })
+        .thenComparator { a, b -> GameName.compareRevisions(b.second.revision, a.second.revision) }
+        .thenBy { !it.second.english }
+        .thenBy { it.first.path.length }
+        .thenBy { it.first.path }
+
+    /**
+     * Other regions: [versions] (one copy per content, with its release) of one console that are
+     * the same game by the table's group. Pirate, unlicensed and aftermarket releases stay out. The
+     * first in [ORDER] stays; if one that would go has a save, the group starts as Keep all.
+     */
+    fun regionGroups(versions: List<Pair<Copy, GameName>>): List<Group> =
+        versions.filterNot { it.second.leaveAlone }
+            .groupBy { (c, n) -> c.system to n.groupKey }.values
+            .filter { g -> g.map { it.second.name }.distinct().size > 1 }
+            .map { g ->
+                val sorted = g.sortedWith(ORDER)
+                val saved = sorted.drop(1).any { it.first.hasSave }
+                Group(sorted.map { it.first }, 0, keepAll = saved, savesBoth = saved, regions = true, names = sorted.map { it.second }, game = sorted.first().second.title)
+            }
 
     /** The SHA-1 of a CHD's raw data from its header (v3 to v5): two CHDs compare without reading them. */
     fun chdDataHash(head: ByteArray): String? {

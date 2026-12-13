@@ -8,6 +8,8 @@ import com.brumeh.pocketbolts.PocketBoltsApp
 import com.brumeh.pocketbolts.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +24,11 @@ data class DuplicatesUi(
     val scanning: Boolean = false,
     /** Games listed in ROMs so far; then the comparing step: bytes read of bytes to read, and whose. */
     val listed: Int = 0,
+    /** One version per game (1G1R): its switch, and the Recognizing games step with its counts. */
+    val oneVersion: Boolean = false,
+    val recognizing: Boolean = false,
+    val recognized: Int = 0,
+    val unknown: Int = 0,
     val comparing: Boolean = false,
     val read: Long = 0,
     val toRead: Long = 0,
@@ -46,6 +53,7 @@ data class DuplicatesUi(
 class DuplicatesViewModel(app: Application) : AndroidViewModel(app) {
     private val retroArch = (app as PocketBoltsApp).retroArch
     private val finder = DuplicateFinder(File(app.filesDir, "duplicates-cache.json"))
+    private val names = GameNames { runCatching { app.assets.open(it) }.getOrNull() }
     private val _ui = MutableStateFlow(DuplicatesUi())
     val ui: StateFlow<DuplicatesUi> = _ui.asStateFlow()
     private var job: Job? = null
@@ -70,7 +78,8 @@ class DuplicatesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun scan(folders: Folders) {
         if (job?.isActive == true || _ui.value.busy || _ui.value.heldBusy) return
-        _ui.update { DuplicatesUi(open = true, scanning = true, deleteNow = it.deleteNow, held = it.held) }
+        _ui.update { DuplicatesUi(open = true, scanning = true, deleteNow = it.deleteNow, held = it.held, oneVersion = it.oneVersion) }
+        val oneVersion = _ui.value.oneVersion
         job = viewModelScope.launch {
             val failure = com.brumeh.pocketbolts.attempt(context, "Duplicates") {
                 retroArch.grantOwnStorage()
@@ -80,10 +89,25 @@ class DuplicatesViewModel(app: Application) : AndroidViewModel(app) {
                         .scan(listOf(folders.roms), emptySet(), includeConsoleFolders = true, skipNames = emptySet()) { n -> _ui.update { it.copy(listed = n) } }
                     val saveDirs = listOf(File(folders.saves), File(folders.states))
                     val copies = s.found.map { Duplicates.copyOf(it, saveDirs) }
-                    _ui.update { it.copy(listed = copies.size, comparing = true) }
-                    finder.find(copies) { read, total, system -> _ui.update { it.copy(read = read, toRead = total, readingSystem = system) } }
+                    // One version per game: cartridge games recognized by checksum (a zip's CRC from its directory).
+                    val known = HashMap<Copy, GameName>()
+                    if (oneVersion) {
+                        _ui.update { it.copy(listed = copies.size, recognizing = true) }
+                        var unknown = 0
+                        for (c in copies) {
+                            currentCoroutineContext().ensureActive()
+                            if (c.system == null || names.table(c.system) == null || c.isFolder || c.files.size != 1) continue
+                            Duplicates.recognize(names, c)?.let { known[c] = it } ?: unknown++
+                            _ui.update { it.copy(recognized = known.size, unknown = unknown) }
+                        }
+                    }
+                    _ui.update { it.copy(listed = copies.size, recognizing = false, comparing = true) }
+                    val exact = finder.find(copies) { read, total, system -> _ui.update { it.copy(read = read, toRead = total, readingSystem = system) } }
                         .map { Duplicates.choose(it, folders.roms) }
-                        .sortedBy { g -> g.copies[g.stays].path.substringAfterLast('/').lowercase() }
+                    // Other regions among one copy per content: an exact group's copy that stays, or the only copy.
+                    val going = exact.flatMap { g -> g.copies.filterIndexed { i, _ -> i != g.stays } }.toSet()
+                    val regions = if (!oneVersion) emptyList() else Duplicates.regionGroups(known.filterKeys { it !in going }.toList())
+                    (exact + regions).sortedBy { g -> (g.game ?: g.copies[g.stays].path.substringAfterLast('/')).lowercase() }
                 }
                 _ui.update { it.copy(groups = groups, tile = null) }
             }
@@ -110,6 +134,8 @@ class DuplicatesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setDeleteNow(on: Boolean) = _ui.update { it.copy(deleteNow = on) }
+
+    fun setOneVersion(on: Boolean) = _ui.update { it.copy(oneVersion = on) }
 
     /** Moves the copies that go to the holding folder, or deletes them with [DuplicatesUi.deleteNow]. */
     fun act() {
