@@ -9,6 +9,8 @@
 - **GPU drivers** on Emulators: the driver that suits this handheld's GPU for each emulator that
   downloads drivers itself, and where its menu is. Bolts downloads none.
 - Controls now says that the Gambatte core (Game Boy) fast-forwards on its own while R2 is held.
+- Fixed: **Share a report** no longer jumps straight into Bluetooth on handhelds where it is the
+  only app to share to; with fewer than two, it offers Copy and Save as a file instead.
 
 ## 0.9.2
 
