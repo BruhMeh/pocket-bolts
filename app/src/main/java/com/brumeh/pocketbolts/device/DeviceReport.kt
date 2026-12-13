@@ -64,6 +64,26 @@ object DeviceReport {
         null,
     )
 
+    /**
+     * The share sheet's own list targets among [targets] (package to activity class): Google's Nearby
+     * (Quick Share) shows as a button of its own, not in the list. With one list target the sheet opens
+     * it by itself (the Micro Classic's Bluetooth, even after a tap); with none it shows nothing to pick.
+     */
+    fun listTargets(targets: List<Pair<String, String>>): Int =
+        targets.count { (pkg, cls) -> !(pkg == "com.google.android.gms" && cls.contains("nearby", ignoreCase = true)) }
+
+    /** Whether the share sheet would let the user choose: two list targets or more for the report. */
+    fun canChoose(context: Context): Boolean = listTargets(
+        context.packageManager.queryIntentActivities(Intent(Intent.ACTION_SEND).setType("text/plain"), 0)
+            .map { it.activityInfo.packageName to it.activityInfo.name },
+    ) >= 2
+
+    /** The report on the clipboard, for devices where nothing can receive it. */
+    fun copy(context: Context) {
+        val clip = android.content.ClipData.newPlainText("Pocket Bolts device report", build(context))
+        context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
+    }
+
     /** Saves the report to Download (devices with nothing to share to) and opens the share sheet. */
     fun saveAndShare(context: Context) {
         val report = build(context)

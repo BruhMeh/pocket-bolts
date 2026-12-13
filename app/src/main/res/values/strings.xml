@@ -64,6 +64,10 @@
     <string name="report_detail_unknown">This device is not in our list yet. A report tells us what it has, so we can add it.</string>
     <string name="report_share">Share a report</string>
     <string name="report_saved">Report saved to %1$s</string>
+    <string name="report_no_target">Copy the report or save it as a file in Download, then send it from wherever you can.</string>
+    <string name="report_copy">Copy to clipboard</string>
+    <string name="report_save">Save as a file</string>
+    <string name="report_copied">Report copied to the clipboard.</string>
     <string name="step_backup">Backup</string>
     <string name="backup_detail">Save or load your setup</string>
     <string name="step_looks">Looks</string>

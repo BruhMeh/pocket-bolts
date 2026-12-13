@@ -188,7 +188,7 @@ private fun Welcome(wide: Boolean, onNext: () -> Unit) {
                 Panel {
                     Text(stringResource(R.string.step_report), style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(R.string.report_detail_unknown), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    AppButton(stringResource(R.string.report_share), { com.brumeh.pocketbolts.device.DeviceReport.saveAndShare(context) })
+                    ReportShare()
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

@@ -1,0 +1,49 @@
+package com.brumeh.pocketbolts.ui
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.brumeh.pocketbolts.R
+import com.brumeh.pocketbolts.device.DeviceReport
+import com.brumeh.pocketbolts.ui.theme.OkColor
+
+/**
+ * Share a report: the share sheet when it lets the user choose; otherwise, in place, Copy and Save
+ * as a file, since a sheet with a single target opens it by itself and one with none offers nothing.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun ReportShare(modifier: Modifier = Modifier, primary: Boolean = false) {
+    val context = LocalContext.current
+    var offer by remember { mutableStateOf(false) }
+    var done by remember { mutableStateOf<String?>(null) }
+    AppButton(stringResource(R.string.report_share), {
+        done = null
+        if (DeviceReport.canChoose(context)) DeviceReport.saveAndShare(context) else offer = true
+    }, modifier, primary = primary)
+    if (!offer) return
+    val copy = remember { FocusRequester() }
+    androidx.activity.compose.BackHandler { offer = false }
+    Text(stringResource(R.string.report_no_target), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val copyText = stringResource(R.string.report_copy)
+    val saveText = stringResource(R.string.report_save)
+    val copied = stringResource(R.string.report_copied)
+    ButtonGroup(listOf(copyText, saveText)) {
+        AppButton(copyText, { runCatching { DeviceReport.copy(context) }.onSuccess { done = copied } }, Modifier.weight(1f).focusRequester(copy))
+        AppButton(saveText, {
+            runCatching { DeviceReport.saveToDownloads(context, DeviceReport.build(context)) }.onSuccess { done = context.getString(R.string.report_saved, it) }
+        }, Modifier.weight(1f))
+    }
+    done?.let { Text(it, color = OkColor) }
+    LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { }; runCatching { copy.requestFocus() } }
+}

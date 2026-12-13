@@ -62,6 +62,10 @@
     <string name="report_detail_unknown">Este aparelho ainda não está na nossa lista. Um relatório nos diz o que ele tem, para podermos adicioná-lo.</string>
     <string name="report_share">Compartilhar relatório</string>
     <string name="report_saved">Relatório salvo em %1$s</string>
+    <string name="report_no_target">Copie o relatório ou salve como arquivo em Download e envie de onde puder.</string>
+    <string name="report_copy">Copiar para a área de transferência</string>
+    <string name="report_save">Salvar como arquivo</string>
+    <string name="report_copied">Relatório copiado para a área de transferência.</string>
     <string name="step_backup">Backup</string>
     <string name="backup_detail">Salve ou carregue sua configuração</string>
     <string name="step_looks">Visual</string>
