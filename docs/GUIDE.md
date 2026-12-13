@@ -139,7 +139,10 @@ you**, and setup never writes over it.
 
 **Hotkeys** (hold the hotkey button, then press): **Start** quits, **Top button** opens RetroArch's
 menu, **D-pad up** shows FPS, **R1**/**L1** save and load a state, **R2** fast-forwards and **L2**
-rewinds.
+rewinds. **Edit hotkeys** puts any of them, and 11 more RetroArch actions (pause, screenshot, next
+disc and others), on the button you choose. A button another action uses is swapped with it; the
+menu always keeps a button. Press **Save hotkeys** when done. The ARMSX apps take the first seven
+the next time Bolts sets them up.
 
 ## 5. Organize ROMs and BIOS files
 

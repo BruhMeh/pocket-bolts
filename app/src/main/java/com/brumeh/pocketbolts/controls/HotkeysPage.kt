@@ -1,0 +1,195 @@
+package com.brumeh.pocketbolts.controls
+
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.brumeh.pocketbolts.R
+import com.brumeh.pocketbolts.ui.AppButton
+import com.brumeh.pocketbolts.ui.ChoiceTile
+import com.brumeh.pocketbolts.ui.ConfirmBlock
+import com.brumeh.pocketbolts.ui.ConfirmTrigger
+import com.brumeh.pocketbolts.ui.ErrorNote
+import com.brumeh.pocketbolts.ui.PageEntry
+import com.brumeh.pocketbolts.ui.Panel
+import com.brumeh.pocketbolts.ui.ScreenFrame
+import com.brumeh.pocketbolts.ui.WarnLine
+import com.brumeh.pocketbolts.ui.rememberConfirm
+import com.brumeh.pocketbolts.ui.theme.Dimens
+import com.brumeh.pocketbolts.ui.theme.OkColor
+
+@Composable
+fun keyName(role: Role): String = Hotkeys.keyLabel(role)?.let { stringResource(it) } ?: Hotkeys.keyText(role)
+
+@Composable
+private fun comboText(role: Role?) = role?.let { stringResource(R.string.hk_combo, keyName(it)) } ?: stringResource(R.string.hk_no_button)
+
+@Composable
+private fun Info(text: String) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 1.dp).size(18.dp))
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/**
+ * Hotkeys, over Controls: the actions in groups (Most used first) beside the selected action's
+ * buttons, a grid laid out like the pad's parts. A taken button names its action and swaps on A;
+ * the hotkey button takes no press. Save hotkeys writes retroarch.cfg; B with changes asks first.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi) {
+    val leave = rememberConfirm()
+    androidx.activity.compose.BackHandler { if (ui.changes > 0 && !leave.open) leave.ask() else if (!leave.open) vm.close() }
+    val title = stringResource(R.string.hk_page)
+    val saved = ui.saved
+    if (saved == null) {
+        ScreenFrame(title, null, stringResource(R.string.ui_hint_back)) {
+            item { Panel { if (ui.loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) else Info(stringResource(R.string.hk_needs_profile)) } }
+        }
+        return
+    }
+    val first = remember { FocusRequester() }
+    val tiles = remember { HotkeyAction.entries.associateWith { FocusRequester() } }
+    ScreenFrame(
+        title, null, stringResource(R.string.hint_bar),
+        side = {
+            @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+            Column(
+                Modifier.focusProperties {
+                    enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Enter) FocusRequester.Default else tiles.getValue(ui.selected) }
+                }.focusGroup(),
+                verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+            ) {
+                // Disabled until something changes, so arrival lands on the first action.
+                val blocked = com.brumeh.pocketbolts.ui.gated(com.brumeh.pocketbolts.ui.Need.RA_CFG, com.brumeh.pocketbolts.ui.Need.FILES, com.brumeh.pocketbolts.ui.Need.RETROARCH)
+                AppButton(
+                    if (ui.changes == 0) stringResource(R.string.hk_save) else pluralStringResource(R.plurals.hk_save_n, ui.changes, ui.changes),
+                    vm::save, Modifier.fillMaxWidth(), primary = true, enabled = ui.changes > 0 && !ui.busy && !blocked,
+                )
+                HotkeyGroup.entries.forEach { g ->
+                    val head = stringResource(g.label)
+                    Text(if (g == HotkeyGroup.MOST_USED) head else stringResource(R.string.hk_g_ra_only, head), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    HotkeyAction.entries.filter { it.group == g }.forEach { a ->
+                        val m = Modifier.focusRequester(tiles.getValue(a)).onFocusChanged { if (it.isFocused) vm.select(a) }
+                        ChoiceTile(ui.selected == a, { vm.select(a) }, if (a == HotkeyAction.MENU) m.focusRequester(first) else m) {
+                            Text(stringResource(a.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(comboText(ui.combos[a]), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                val reset = rememberConfirm()
+                if (reset.open) ConfirmBlock(reset, stringResource(R.string.hk_defaults_ask), stringResource(R.string.hk_defaults_detail), stringResource(R.string.hk_defaults), vm::defaults, danger = false)
+                else ConfirmTrigger(reset, stringResource(R.string.hk_defaults), enabled = !ui.busy, modifier = Modifier.fillMaxWidth())
+                PageEntry(first, !leave.open)
+            }
+        },
+        sideFrom = 420.dp,
+    ) {
+        item {
+            if (leave.open) Panel {
+                ConfirmBlock(leave, stringResource(R.string.hk_leave_ask), pluralStringResource(R.plurals.hk_leave_detail, ui.changes, ui.changes), stringResource(R.string.hk_leave), vm::close)
+            } else ActionPane(vm, ui, saved)
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys) {
+    val a = ui.selected
+    val mine = ui.combos[a]
+    Panel {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(a.label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
+            Text(comboText(mine), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ui.done?.let { Text(it, color = OkColor) }
+        ui.error?.let { ErrorNote(it) }
+        if (ui.lineFor == a) ui.line?.let { line ->
+            if (ui.swapped) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = OkColor, modifier = Modifier.size(16.dp))
+                Text(line, style = MaterialTheme.typography.bodySmall, color = OkColor)
+            } else Text(line, style = MaterialTheme.typography.bodySmall)
+        }
+        // Game Boy's Gambatte core fast-forwards on R2 by itself.
+        if (mine == Role.R2) {
+            if (a.fastForward) Info(stringResource(R.string.controls_hotkeys_gambatte))
+            else WarnLine(stringResource(R.string.hk_gambatte_clash), style = MaterialTheme.typography.bodySmall)
+        }
+        when {
+            a == HotkeyAction.MENU -> Info(stringResource(R.string.hk_menu_needs))
+            mine == null && ui.combos[HotkeyAction.MENU] != null -> Info(stringResource(R.string.hk_menu_keep))
+        }
+        if (a.armsx != null) {
+            Info(stringResource(R.string.hk_armsx_too))
+            mine?.takeIf { saved.binds[it]?.let { b -> b.isAxis || b.value.startsWith("h") } == true }?.let { Info(stringResource(R.string.hk_armsx_axis, keyName(it))) }
+        } else Info(stringResource(R.string.hk_ra_only))
+
+        BoxWithConstraints {
+            val perRow = (maxWidth / 100.dp).toInt().coerceIn(2, 4)
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
+                if (a != HotkeyAction.MENU) KeyTile(null, ui, saved, Modifier.fillMaxWidth(1f / perRow), vm)
+                Hotkeys.GRID.forEach { (heading, roles) ->
+                    // Buttons this pad lacks would write nothing.
+                    val here = roles.filter { it in saved.binds }
+                    if (here.isEmpty()) return@forEach
+                    Text(stringResource(heading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.gap), verticalArrangement = Arrangement.spacedBy(Dimens.gap), maxItemsInEachRow = perRow) {
+                        here.forEach { KeyTile(it, ui, saved, Modifier.weight(1f), vm) }
+                        repeat((perRow - here.size % perRow) % perRow) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One button of the grid: this action's (the selection, "This one"), free, another action's
+ * (dimmed, named; A swaps), the hotkey button (no press) or Menu's when a swap would leave it empty.
+ */
+@Composable
+private fun KeyTile(role: Role?, ui: HotkeysUi, saved: SavedHotkeys, modifier: Modifier, vm: HotkeysViewModel) {
+    val a = ui.selected
+    val mine = ui.combos[a] == role
+    val isHotkey = role != null && role == saved.hotkeyRole
+    val owner = role?.let { r -> ui.combos.entries.firstOrNull { it.key != a && it.value == r }?.key }
+    val pickable = !isHotkey && Hotkeys.canPick(ui.combos, a, role, saved.hotkeyRole)
+    ChoiceTile(mine, { vm.pick(role) }, modifier.heightIn(min = 52.dp).let { if (owner != null || isHotkey || !pickable) it.alpha(0.6f) else it }, enabled = pickable && !ui.busy) {
+        Text(role?.let { keyName(it) } ?: stringResource(R.string.hk_none), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val second = when {
+            mine -> stringResource(R.string.hk_this_one)
+            isHotkey -> stringResource(R.string.hk_is_hotkey)
+            owner != null -> stringResource(owner.label)
+            role == null -> stringResource(R.string.hk_no_button)
+            else -> null
+        }
+        second?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}

@@ -40,6 +40,7 @@ enum class Screen { SETUP, EMULATORS, FOLDERS, CONTROLS, SHADERS, BIOS, ACHIEVEM
 class MainActivity : ComponentActivity() {
     private val setup: SetupViewModel by viewModels()
     private val controls: ControlsViewModel by viewModels()
+    private val hotkeys: com.brumeh.pocketbolts.controls.HotkeysViewModel by viewModels()
     private val extras: com.brumeh.pocketbolts.ui.ExtrasViewModel by viewModels()
     private val backup: com.brumeh.pocketbolts.backup.BackupViewModel by viewModels()
     private val organizer: com.brumeh.pocketbolts.folders.OrganizerViewModel by viewModels()
@@ -209,7 +210,7 @@ class MainActivity : ComponentActivity() {
                 systemsFrom = Screen.EMULATORS
             }
             Screen.FOLDERS -> FoldersScreen(setup, organizer, duplicates)
-            Screen.CONTROLS -> ControlsScreen(controls)
+            Screen.CONTROLS -> ControlsScreen(controls, hotkeys)
             Screen.SHADERS -> com.brumeh.pocketbolts.ui.ShadersScreen(extras)
             Screen.BIOS -> com.brumeh.pocketbolts.ui.BiosScreen(extras)
             Screen.ACHIEVEMENTS -> com.brumeh.pocketbolts.achievements.AchievementsScreen(achievements)

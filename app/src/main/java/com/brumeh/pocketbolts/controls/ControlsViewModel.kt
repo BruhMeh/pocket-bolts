@@ -57,6 +57,10 @@ data class ControlsUi(
     val saved: Boolean = false,
     /** The profile was set by Set up everything's check for this model (short name); null otherwise. */
     val autoModel: String? = null,
+    /** Which button each hotkey action uses (retroarch.cfg's, or Bolts' defaults). */
+    val combos: Combos = Hotkeys.DEFAULTS,
+    /** Combos the new hotkey button took from: "Save state had Select: it has no button now." */
+    val hotkeyNote: String? = null,
 )
 
 /**
@@ -82,7 +86,26 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
         ?.let { PadLayouts.shortName(it.name) }
 
     /** Setup's check may have set the profile meanwhile. */
-    fun reload() = _ui.update { it.copy(saved = prefs.getBoolean(KEY_SAVED, false), autoModel = autoModel()) }
+    fun reload() {
+        _ui.update { it.copy(saved = prefs.getBoolean(KEY_SAVED, false), autoModel = autoModel()) }
+        viewModelScope.launch { HotkeyStore.load(retroArch)?.let { s -> _ui.update { it.copy(combos = s.combos) } } }
+    }
+
+    /** A button's short name for messages ("Up", "R1"). */
+    private fun keyName(role: Role): String = Hotkeys.keyLabel(role)?.let { getApplication<Application>().getString(it) } ?: Hotkeys.keyText(role)
+
+    /**
+     * The hotkey button becomes [bind] (null = Select): combos on that button lose it, except Menu,
+     * which takes the old hotkey button; a line says which.
+     */
+    private fun moveHotkey(bind: Bind?) = _ui.update { u ->
+        val old = Hotkeys.roleOf(u.hotkey, u.binds) ?: Role.SELECT.takeIf { u.hotkey == null }
+        val new = if (bind == null) Role.SELECT else Hotkeys.roleOf(bind, u.binds)
+        val (combos, lost) = Hotkeys.hotkeyMoved(u.combos, old, new)
+        val app = getApplication<Application>()
+        val note = new?.let { n -> lost.joinToString(" ") { app.getString(R.string.hk_hotkey_took, app.getString(it.label), keyName(n)) } }?.ifEmpty { null }
+        u.copy(hotkey = bind, askingHotkey = false, combos = combos, hotkeyNote = note)
+    }
 
     /** Sticks the model is known to have; Android cannot tell (the Xbox 360 driver always declares them). */
     private val knownSticks = device?.sticks
@@ -133,7 +156,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
     /** Hotkey is Select unless the user picks another button (AYANEO / Home key, for example). */
     fun askHotkey() = _ui.update { it.copy(askingHotkey = true, message = null) }
 
-    fun useSelectAsHotkey() = _ui.update { it.copy(hotkey = null) }
+    fun useSelectAsHotkey() = moveHotkey(null)
 
     fun setBottomConfirms(on: Boolean) = _ui.update { it.copy(bottomConfirms = on) }
 
@@ -146,7 +169,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
         if (!capturing) return false
         if (e.repeatCount > 0) return true
         if (_ui.value.askingHotkey) {
-            if (e.action == KeyEvent.ACTION_DOWN) _ui.update { it.copy(hotkey = bind, askingHotkey = false) }
+            if (e.action == KeyEvent.ACTION_DOWN) moveHotkey(bind)
             return true
         }
         val c = capture ?: return true
@@ -171,7 +194,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
     fun save() {
         val u = _ui.value
         val pad = u.pad ?: return
-        val mapping = PadMapping(pad.name, pad.vendorId, pad.productId, u.binds, pad.leftStick, pad.rightStick, u.hotkey, u.bottomConfirms, u.analog, model = device?.id)
+        val mapping = PadMapping(pad.name, pad.vendorId, pad.productId, u.binds, pad.leftStick, pad.rightStick, u.hotkey, u.bottomConfirms, u.analog, model = device?.id, combos = u.combos)
         _ui.update { it.copy(busy = true, message = null, failure = null) }
         viewModelScope.launch {
             val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Controls") {

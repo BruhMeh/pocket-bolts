@@ -8,6 +8,9 @@
   deleted straight away after a question.
 - **GPU drivers** on Emulators: the driver that suits this handheld's GPU for each emulator that
   downloads drivers itself, and where its menu is. Bolts downloads none.
+- **Edit hotkeys** on Controls: every hotkey can go on the button you choose, plus 11 more RetroArch
+  actions (fast-forward while held, slow motion, pause, state slots, screenshot, mute, shaders, discs,
+  reset). A taken button swaps; the menu always keeps one.
 - Controls now says that the Gambatte core (Game Boy) fast-forwards on its own while R2 is held.
 
 ## 0.9.2

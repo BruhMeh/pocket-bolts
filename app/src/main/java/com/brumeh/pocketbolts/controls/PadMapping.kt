@@ -81,6 +81,8 @@ data class PadMapping(
     val model: String? = null,
     /** Set by the two-press check, not saved by the user in Controls. */
     val auto: Boolean = false,
+    /** Which button each hotkey action uses with the hotkey button. */
+    val combos: Combos = Hotkeys.DEFAULTS,
 ) {
     /** RetroArch autoconfig file for this pad (written to joypad_autoconfig_dir/android/). */
     fun autoconfig(): String = buildString {
@@ -106,24 +108,13 @@ data class PadMapping(
     }
 
     /**
-     * retroarch.cfg hotkeys: hotkey + Start quits, + top button opens the menu, + D-pad up shows
-     * FPS, + R1/L1 save/load a state, + R2 toggles fast-forward, + L2 rewinds.
+     * retroarch.cfg hotkeys: the hotkey button, and each action of [combos] on its button's bind
+     * (by default + Start quits, + top button opens the menu, + D-pad up shows FPS, + R1/L1
+     * save/load a state, + R2 toggles fast-forward, + L2 rewinds). An action with no button, or
+     * on a button the pad lacks, is cleared ("nul"). Triggers read as axes go to `_axis`.
      */
     fun hotkeys(): Map<String, String> {
-        val out = linkedMapOf<String, String>()
-        fun put(name: String, bind: Bind?) {
-            if (bind == null) return
-            out["${name}_btn"] = if (bind.isAxis) "nul" else bind.value
-            out["${name}_axis"] = if (bind.isAxis) bind.value else "nul"
-        }
-        put("input_enable_hotkey", hotkey ?: binds[Role.SELECT])
-        put("input_exit_emulator", binds[Role.START])
-        put("input_menu_toggle", binds[Role.NORTH])
-        put("input_fps_toggle", binds[Role.UP])
-        put("input_save_state", binds[Role.R1])
-        put("input_load_state", binds[Role.L1])
-        put("input_toggle_fast_forward", binds[Role.R2])
-        put("input_rewind", binds[Role.L2])
+        val out = LinkedHashMap(Hotkeys.cfg(binds, hotkey ?: binds[Role.SELECT], combos))
         out["menu_swap_ok_cancel_buttons"] = if (bottomConfirms) "true" else "false"
         return out
     }
