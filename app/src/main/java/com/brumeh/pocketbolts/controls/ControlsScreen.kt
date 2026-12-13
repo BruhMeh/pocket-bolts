@@ -43,7 +43,7 @@ import com.brumeh.pocketbolts.ui.theme.OkColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel) {
+fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.lifecycle.viewmodel.compose.viewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val hk by hotkeys.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.detect(); vm.reload() }
