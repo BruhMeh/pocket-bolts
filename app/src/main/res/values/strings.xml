@@ -521,6 +521,20 @@
     <string name="dup_delete_now">Delete them</string>
     <string name="dup_holding_detail">They go to Pocket Bolts duplicates on the same storage. Put them back on Folders undoes it.</string>
     <string name="dup_exact">Exact copies</string>
+    <string name="dup_1g1r">One version per game</string>
+    <string name="dup_1g1r_detail">Keeps the American release and takes the other regions out. Only games Bolts recognizes.</string>
+    <string name="dup_recognized">Recognized %1$d · %2$d unknown</string>
+    <string name="dup_exact_n">Exact copies: %1$d · %2$s</string>
+    <string name="dup_regions_n">Other regions: %1$d · %2$s</string>
+    <plurals name="dup_left_alone">
+        <item quantity="one">Left alone: %1$d game Bolts does not recognize (a hack, homebrew or translation) and %2$d kept for their save.</item>
+        <item quantity="other">Left alone: %1$d games Bolts does not recognize (hacks, homebrew, translations) and %2$d kept for their save.</item>
+    </plurals>
+    <string name="dup_regions">Other regions</string>
+    <string name="dup_no_usa">No American version: %1$s kept</string>
+    <string name="dup_region_save_kept">A version that would go has a save: all kept until you choose.</string>
+    <string name="region_europe">Europe</string>
+    <string name="region_japan">Japan</string>
     <string name="dup_stays">Stays</string>
     <string name="dup_goes">Goes</string>
     <string name="dup_keep_all">Keep all</string>

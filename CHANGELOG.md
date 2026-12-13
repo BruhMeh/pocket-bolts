@@ -6,6 +6,9 @@
   a zip and the loose file, two CHDs of the same disc). You choose which copy stays; a copy with a
   save stays by default. The others go to a holding folder that **Put them back** undoes, or are
   deleted straight away after a question.
+- **One version per game** in Find duplicates: keeps one release of each cartridge game Bolts
+  recognizes (American, then European, then Japanese; the latest revision; retail before beta or
+  demo) and offers the other regions to the holding folder. A release with a save keeps the game whole.
 - **GPU drivers** on Emulators: the driver that suits this handheld's GPU for each emulator that
   downloads drivers itself, and where its menu is. Bolts downloads none.
 - **Edit hotkeys** on Controls: every hotkey can go on the button you choose, plus 11 more RetroArch

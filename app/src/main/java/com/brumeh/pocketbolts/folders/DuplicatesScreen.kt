@@ -3,8 +3,11 @@ package com.brumeh.pocketbolts.folders
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
@@ -13,6 +16,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -52,6 +56,7 @@ import com.brumeh.pocketbolts.ui.Panel
 import com.brumeh.pocketbolts.ui.ScreenFrame
 import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.missing
+import com.brumeh.pocketbolts.ui.focusRing
 import com.brumeh.pocketbolts.ui.rememberConfirm
 import com.brumeh.pocketbolts.ui.theme.Dimens
 import com.brumeh.pocketbolts.ui.theme.OkColor
@@ -70,6 +75,19 @@ fun LazyListScope.duplicatesItems(vm: DuplicatesViewModel, ui: DuplicatesUi, fol
             Text(stringResource(R.string.dup_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.dup_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.dup_only_roms), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The whole row is the switch: full width, Down from the panel above lands on it, and TalkBack reads its label.
+            Row(
+                Modifier.focusRing(12).fillMaxWidth().clip(MaterialTheme.shapes.small)
+                    .toggleable(ui.oneVersion, enabled = !ui.busy, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = vm::setOneVersion)
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.dup_1g1r))
+                    Text(stringResource(R.string.dup_1g1r_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Switch(ui.oneVersion, null, enabled = !ui.busy)
+            }
             val blocked = missing(Need.FILES)
             blocked?.let { WarnLine(it) }
             val idle = !ui.busy && !ui.heldBusy && blocked == null
@@ -205,9 +223,17 @@ fun DuplicatesPage(vm: DuplicatesViewModel, ui: DuplicatesUi, roms: String) {
         val open = ui.tile?.let { t -> consoles.firstOrNull { it.first == t } }
         if (open == null) item { SummaryPanel(vm, ui, groups, going, act, confirm) }
         else {
-            item { Text(stringResource(R.string.dup_exact), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            open.second.forEachIndexed { n, i ->
-                item(key = groups[i].copies.first().path) { GameCard(vm, i, groups[i], roms, if (n == 0) firstCopy else null) }
+            // Exact copies first, then other regions (one version per game), each under its heading.
+            val (regions, exact) = open.second.partition { groups[it].regions }
+            var first = true
+            for ((heading, list) in listOf(R.string.dup_exact to exact, R.string.dup_regions to regions)) {
+                if (list.isEmpty()) continue
+                item(key = "h-$heading") { Text(stringResource(heading), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                list.forEach { i ->
+                    val focus = if (first) firstCopy else null
+                    first = false
+                    item(key = groups[i].copies.first().path + groups[i].regions) { GameCard(vm, i, groups[i], roms, focus) }
+                }
             }
         }
     }
@@ -220,7 +246,8 @@ private fun consoleName(system: String) = if (system.isEmpty()) stringResource(R
 private fun ScanPanel(vm: DuplicatesViewModel, ui: DuplicatesUi) {
     Panel {
         Text(stringResource(R.string.dup_looking), style = MaterialTheme.typography.titleMedium)
-        ScanStep(pluralStringResource(R.plurals.dup_listed, ui.listed, ui.listed), done = ui.comparing || !ui.scanning, current = !ui.comparing && ui.scanning)
+        ScanStep(pluralStringResource(R.plurals.dup_listed, ui.listed, ui.listed), done = ui.recognizing || ui.comparing || !ui.scanning, current = !ui.recognizing && !ui.comparing && ui.scanning)
+        if (ui.oneVersion) ScanStep(stringResource(R.string.dup_recognized, ui.recognized, ui.unknown), done = ui.comparing || !ui.scanning, current = ui.recognizing)
         ScanStep(stringResource(R.string.dup_comparing), done = false, current = ui.comparing)
         if (ui.comparing) {
             if (ui.toRead > 0) {
@@ -264,7 +291,15 @@ private fun SummaryPanel(vm: DuplicatesViewModel, ui: DuplicatesUi, groups: List
         val bytes = size(going.sumOf { it.size })
         Text(pluralStringResource(R.plurals.dup_can_go, going.size, going.size, bytes), style = MaterialTheme.typography.titleMedium)
         val forSaves = groups.count { it.savesBoth && it.keepAll }
-        if (forSaves > 0) Text(pluralStringResource(R.plurals.dup_left_saves, forSaves, forSaves), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (ui.oneVersion) {
+            // Split into exact copies and other regions, and what was left alone: unrecognized games and those kept for a save.
+            val (regionGroups, exactGroups) = groups.partition { it.regions }
+            for ((key, list) in listOf(R.string.dup_exact_n to exactGroups, R.string.dup_regions_n to regionGroups)) {
+                val goes = list.flatMap { it.going }
+                Text(stringResource(key, goes.size, size(goes.sumOf { it.size })), style = MaterialTheme.typography.bodySmall)
+            }
+            Text(pluralStringResource(R.plurals.dup_left_alone, ui.unknown, ui.unknown, forSaves), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (forSaves > 0) Text(pluralStringResource(R.plurals.dup_left_saves, forSaves, forSaves), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // One per row: side by side, the pt-BR labels were cut.
         AppChip(!ui.deleteNow, { vm.setDeleteNow(false) }, stringResource(R.string.dup_to_holding), Modifier.fillMaxWidth(), enabled = !ui.busy)
         AppChip(ui.deleteNow, { vm.setDeleteNow(true) }, stringResource(R.string.dup_delete_now), Modifier.fillMaxWidth(), enabled = !ui.busy)
@@ -290,10 +325,18 @@ private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: St
     Panel {
         val stays = group.copies[group.stays]
         Text(
-            "${stays.path.substringAfterLast('/').substringBeforeLast('.')} · ${size(stays.size)}",
+            group.game ?: "${stays.path.substringAfterLast('/').substringBeforeLast('.')} · ${size(stays.size)}",
             style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
-        if (group.savesBoth && group.keepAll) Text(stringResource(R.string.dup_saves_kept), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (group.noAmerican) {
+            val region = group.names.getOrNull(group.stays)?.regions?.firstOrNull()
+            val name = when (region) { "Europe" -> stringResource(R.string.region_europe); "Japan" -> stringResource(R.string.region_japan); else -> region ?: "?" }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Text(stringResource(R.string.dup_no_usa, name), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (group.savesBoth && group.keepAll) Text(stringResource(if (group.regions) R.string.dup_region_save_kept else R.string.dup_saves_kept), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val top = roms.substringBeforeLast('/') + "/"
         val copies = remember(group.copies.size) { List(group.copies.size) { FocusRequester() } }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
