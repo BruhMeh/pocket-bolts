@@ -29,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusGroup
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -58,9 +61,11 @@ private fun size(bytes: Long) = Formatter.formatShortFileSize(LocalContext.curre
 
 /** "Find duplicates" on Folders, under Organize ROMs: the scan, and the holding folder's Put back and Empty. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun LazyListScope.duplicatesItems(vm: DuplicatesViewModel, ui: DuplicatesUi, folders: Folders, volumes: List<Volume>) {
+fun LazyListScope.duplicatesItems(vm: DuplicatesViewModel, ui: DuplicatesUi, folders: Folders, volumes: List<Volume>, composed: BooleanArray) {
     item {
         LaunchedEffect(Unit) { vm.refreshHeld() }
+        // Folders scrolls until this panel is composed when focus must come back to it.
+        androidx.compose.runtime.DisposableEffect(Unit) { composed[0] = true; onDispose { composed[0] = false } }
         Panel {
             Text(stringResource(R.string.dup_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.dup_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -76,7 +81,14 @@ fun LazyListScope.duplicatesItems(vm: DuplicatesViewModel, ui: DuplicatesUi, fol
                 androidx.compose.runtime.withFrameNanos { }
                 runCatching { scan.requestFocus() }
             }
-            AppButton(stringResource(R.string.dup_scan), { vm.scan(folders) }, Modifier.focusRequester(scan), enabled = idle, primary = true)
+            // Put them back and Empty it can remove the holding row with the button that has focus: focus
+            // moves here when they start, so it stays in this panel (a scan waits until they are done).
+            LaunchedEffect(ui.heldBusy) {
+                if (!ui.heldBusy) return@LaunchedEffect
+                androidx.compose.runtime.withFrameNanos { }
+                runCatching { scan.requestFocus() }
+            }
+            AppButton(stringResource(R.string.dup_scan), { vm.scan(folders) }, Modifier.focusRequester(scan), enabled = !ui.busy && blocked == null, primary = true)
             val held = ui.held
             if (held.copies > 0) {
                 HorizontalDivider()
@@ -164,16 +176,17 @@ fun DuplicatesPage(vm: DuplicatesViewModel, ui: DuplicatesUi, roms: String) {
             // D-pad Left from the games lands back on the open tile.
             @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
             Column(
-                Modifier.focusProperties { enter = { ui.tile?.let { tiles[it] } ?: summary } },
+                Modifier.focusProperties { enter = { ui.tile?.let { tiles[it] } ?: summary } }.focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(Dimens.gap),
             ) {
                 // Its button is one press away: Right goes straight to it.
-                ChoiceTile(ui.tile == null, { vm.openTile(null) }, Modifier.focusRequester(summary).focusProperties { if (ui.tile == null && canAct) right = act }) {
+                // The right pane follows focus; A on a console also jumps to its first game.
+                ChoiceTile(ui.tile == null, { vm.openTile(null) }, Modifier.focusRequester(summary).onFocusChanged { if (it.isFocused) vm.openTile(null) }.focusProperties { if (ui.tile == null && canAct) right = act }) {
                     Text(stringResource(R.string.dup_summary), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(pluralStringResource(R.plurals.dup_summary_tile, going.size, going.size, size(going.sumOf { it.size })), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 consoles.forEach { (system, indices) ->
-                    ChoiceTile(ui.tile == system, { vm.openTile(system); jump = true }, Modifier.focusRequester(tiles.getValue(system))) {
+                    ChoiceTile(ui.tile == system, { vm.openTile(system); jump = true }, Modifier.focusRequester(tiles.getValue(system)).onFocusChanged { if (it.isFocused) vm.openTile(system) }) {
                         Text(consoleName(system), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val bytes = indices.sumOf { i -> groups[i].going.sumOf { it.size } }
                         Text(pluralStringResource(R.plurals.dup_console_tile, indices.size, indices.size, size(bytes)), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -277,10 +290,12 @@ private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: St
         )
         if (group.savesBoth && group.keepAll) Text(stringResource(R.string.dup_saves_kept), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val top = roms.substringBeforeLast('/') + "/"
+        val copies = remember(group.copies.size) { List(group.copies.size) { FocusRequester() } }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
         group.copies.forEachIndexed { i, c ->
             val staying = group.keepAll || i == group.stays
             val m = if (i == 0 && first != null) Modifier.focusRequester(first) else Modifier
-            ChoiceTile(staying, { vm.stay(index, i) }, m.fillMaxWidth()) {
+            ChoiceTile(staying, { vm.stay(index, i) }, m.focusRequester(copies[i]).fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(
                         if (staying) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.Logout,
@@ -301,6 +316,11 @@ private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: St
                 }
             }
         }
-        AppButton(stringResource(R.string.dup_keep_all), { vm.keepAll(index) }, Modifier.fillMaxWidth(), enabled = !group.keepAll)
+        // Keep all turns itself off: focus goes to the copy that was staying, so it stays on this game.
+        AppButton(stringResource(R.string.dup_keep_all), {
+            val stays = group.stays
+            vm.keepAll(index)
+            scope.launch { androidx.compose.runtime.withFrameNanos { }; runCatching { copies[stays].requestFocus() } }
+        }, Modifier.fillMaxWidth(), enabled = !group.keepAll)
     }
 }

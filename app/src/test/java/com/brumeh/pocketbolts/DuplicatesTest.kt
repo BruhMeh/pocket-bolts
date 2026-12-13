@@ -150,6 +150,41 @@ class DuplicatesTest {
         assertFalse("another game's name", Duplicates.hasSave("$roms/gba/B.gba", false, listOf(saves, states)))
     }
 
+    @Test fun standaloneSavesBesideTheRomCount() {
+        fun has(rel: String) = Duplicates.hasSave("$roms/$rel", false, listOf(File(root, "Saves"), File(root, "States")))
+        file("ROMs/nds/dup/BlimpChicken.nds", "N")
+        file("ROMs/nds/dup/BlimpChicken.sav", "s")
+        file("ROMs/nds/BlimpChicken.nds", "N")
+        assertTrue("WatermelonDS / melonDS: <name>.sav", has("nds/dup/BlimpChicken.nds"))
+        assertFalse("no save beside this copy", has("nds/BlimpChicken.nds"))
+        file("ROMs/nds/a/Game.nds", "N")
+        file("ROMs/nds/a/Game.nds.sav", "s")
+        assertTrue("<file name>.sav", has("nds/a/Game.nds"))
+        file("ROMs/nds/b/Game.nds", "N")
+        file("ROMs/nds/b/Game.dsv", "s")
+        assertTrue("SeedlessDS / DeSmuME: .dsv", has("nds/b/Game.nds"))
+        file("ROMs/nds/c/Game.nds", "N")
+        file("ROMs/nds/c/Game_2.dss", "s")
+        assertTrue("SeedlessDS state <name>_<slot>.dss", has("nds/c/Game.nds"))
+        file("ROMs/nds/d/Game.nds", "N")
+        file("ROMs/nds/d/Game.ml3", "s")
+        assertTrue("WatermelonDS state .ml0-.ml8", has("nds/d/Game.nds"))
+        file("ROMs/nds/e/Game.nds", "N")
+        file("ROMs/nds/e/Game2.sav", "s")
+        file("ROMs/nds/e/Game.txt", "s")
+        assertFalse("another game's save, or not a save", has("nds/e/Game.nds"))
+    }
+
+    @Test fun theCopyWithASaveBesideItStays() {
+        file("ROMs/nds/BlimpChicken.nds", "NDS ROM")
+        file("ROMs/nds/dup/BlimpChicken.nds", "NDS ROM")
+        file("ROMs/nds/dup/BlimpChicken.sav", "save")
+        val group = runBlocking { DuplicateFinder(File(tmp.root, "cache.json")).find(copies()) }.single()
+        val g = Duplicates.choose(group, roms)
+        assertEquals("$roms/nds/dup/BlimpChicken.nds", g.copies[g.stays].path)
+        assertEquals(listOf("$roms/nds/BlimpChicken.nds"), g.going.map { it.path })
+    }
+
     @Test fun holdingMovesPutsBackAndEmpties() {
         file("ROMs/gba/A.gba", "AAAA")
         file("ROMs/gba/old/A.gba", "AAAA")

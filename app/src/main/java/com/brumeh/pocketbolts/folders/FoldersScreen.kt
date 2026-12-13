@@ -86,6 +86,18 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
             applyArea.bringIntoView()
         } else if (steps > 0) listState.scrollToItem(0)
     }
+    // Back from the Duplicates page after Folders was left and opened again (the list starts at the top):
+    // scroll until its panel is composed, which then takes focus.
+    val dupComposed = remember { booleanArrayOf(false) }
+    androidx.compose.runtime.LaunchedEffect(dup.open) {
+        if (dup.open || !duplicates.backToPanel) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        var steps = 0
+        while (!dupComposed[0] && steps++ < 12) {
+            if (listState.scrollBy(listState.layoutInfo.viewportSize.height * 0.8f) == 0f) break
+            androidx.compose.runtime.withFrameNanos { }
+        }
+    }
     // The Duplicates page replaces Folders while open; the list keeps its place for the way back.
     if (dup.open && folders != null) {
         DuplicatesPage(duplicates, dup, folders.roms)
@@ -135,7 +147,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                 }
             }
             organizerItems(organizer, org, folders)
-            duplicatesItems(duplicates, dup, folders, ui.volumes)
+            duplicatesItems(duplicates, dup, folders, ui.volumes, dupComposed)
         }
     }
 }

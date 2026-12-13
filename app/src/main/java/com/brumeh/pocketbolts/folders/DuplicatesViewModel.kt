@@ -69,7 +69,7 @@ class DuplicatesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun scan(folders: Folders) {
-        if (job?.isActive == true || _ui.value.busy) return
+        if (job?.isActive == true || _ui.value.busy || _ui.value.heldBusy) return
         _ui.update { DuplicatesUi(open = true, scanning = true, deleteNow = it.deleteNow, held = it.held) }
         job = viewModelScope.launch {
             val failure = com.brumeh.pocketbolts.attempt(context, "Duplicates") {

@@ -57,15 +57,26 @@ object Duplicates {
         return Copy(found.path, files, found.system, hasSave(found.path, folder, saveDirs), folder)
     }
 
+    /** What standalone emulators keep beside the ROM (WatermelonDS, SeedlessDS, melonDS): saves and states. */
+    private val BESIDE = Regex("""(sav|dsv|srm|ml\d|dss|_\d+\.dss)""", RegexOption.IGNORE_CASE)
+
     /**
      * Whether a save or state exists for the game at [path]. Bolts' RetroArch profile sorts both by
-     * content folder: <saves>/<folder the game is in>/<name>.srm. An m3u folder is its own content folder.
+     * content folder: <saves>/<folder the game is in>/<name>.srm; an m3u folder is its own content
+     * folder. Standalone DS emulators keep theirs beside the ROM: <name>.sav, or <file name>.sav.
      */
     fun hasSave(path: String, isFolder: Boolean, saveDirs: List<File>): Boolean {
         val name = path.substringAfterLast('/')
         val folder = if (isFolder) name else path.substringBeforeLast('/').substringAfterLast('/')
         val base = name.substringBeforeLast('.')
-        return saveDirs.any { d -> File(d, folder).list()?.any { it.startsWith("$base.") && SAVE.matches(it.substring(base.length + 1)) } == true }
+        fun named(n: String, stem: String, rule: Regex): Boolean {
+            if (!n.startsWith(stem, ignoreCase = true)) return false
+            val rest = n.substring(stem.length)
+            return (rest.startsWith(".") && rule.matches(rest.drop(1))) || (rest.startsWith("_") && rule.matches(rest))
+        }
+        if (saveDirs.any { d -> File(d, folder).list()?.any { named(it, base, SAVE) } == true }) return true
+        if (isFolder) return false
+        return File(path).parentFile?.list()?.any { it != name && (named(it, base, BESIDE) || named(it, name, BESIDE)) } == true
     }
 
     /**
