@@ -408,6 +408,90 @@
         <item quantity="one">Undone: %1$d file back where it was.</item>
         <item quantity="other">Undone: %1$d files back where they were.</item>
     </plurals>
+    <string name="dup_title">Find duplicates</string>
+    <string name="dup_intro">Finds games that are in ROMs more than once, also inside zips. You choose what stays.</string>
+    <string name="dup_only_roms">Looks only in the ROMs folder. Games somewhere else? Organize ROMs moves or copies them there by system.</string>
+    <string name="dup_scan">Look for duplicates</string>
+    <string name="dup_holding_where">Pocket Bolts duplicates, on %1$s. Space comes back when you empty it.</string>
+    <string name="dup_put_back">Put them back</string>
+    <string name="dup_empty">Empty it</string>
+    <string name="confirm_dup_gone_detail">%1$s is freed. Deleted files can\'t be brought back.</string>
+    <string name="delete">Delete</string>
+    <string name="dup_put_back_done">Done. Back in place: %1$d · Already there: %2$d</string>
+    <string name="dup_emptied">Done. %1$s freed.</string>
+    <string name="dup_page">Duplicates</string>
+    <string name="dup_looking">Looking for duplicates</string>
+    <string name="dup_comparing">Comparing files of the same size</string>
+    <string name="dup_bytes">%1$s of %2$s · %3$s</string>
+    <string name="dup_slow">Big disc images take the longest. Next time only new files are read.</string>
+    <string name="stop">Stop</string>
+    <string name="dup_summary">Summary</string>
+    <string name="dup_to_holding">Move to the holding folder</string>
+    <string name="dup_delete_now">Delete them</string>
+    <string name="dup_holding_detail">They go to Pocket Bolts duplicates on the same storage. Put them back on Folders undoes it.</string>
+    <string name="dup_exact">Exact copies</string>
+    <string name="dup_stays">Stays</string>
+    <string name="dup_goes">Goes</string>
+    <string name="dup_keep_all">Keep all</string>
+    <string name="dup_has_save">Has a save</string>
+    <string name="dup_saves_kept">Two copies have saves: all kept until you choose.</string>
+    <string name="dup_other_system">Other</string>
+    <plurals name="dup_holding">
+        <item quantity="one">Holding folder: %1$d copy · %2$s</item>
+        <item quantity="other">Holding folder: %1$d copies · %2$s</item>
+    </plurals>
+    <plurals name="confirm_dup_empty_ask">
+        <item quantity="one">Delete the %1$d copy in the holding folder?</item>
+        <item quantity="other">Delete the %1$d copies in the holding folder?</item>
+    </plurals>
+    <plurals name="dup_listed">
+        <item quantity="one">Listed %1$d game in ROMs</item>
+        <item quantity="other">Listed %1$d games in ROMs</item>
+    </plurals>
+    <plurals name="dup_none">
+        <item quantity="one">No duplicates. %1$d game checked.</item>
+        <item quantity="other">No duplicates. %1$d games checked.</item>
+    </plurals>
+    <plurals name="dup_summary_tile">
+        <item quantity="one">%1$d copy · %2$s</item>
+        <item quantity="other">%1$d copies · %2$s</item>
+    </plurals>
+    <plurals name="dup_can_go">
+        <item quantity="one">%1$d copy can go · %2$s</item>
+        <item quantity="other">%1$d copies can go · %2$s</item>
+    </plurals>
+    <plurals name="dup_left_saves">
+        <item quantity="one">Left alone: %1$d game kept for its saves.</item>
+        <item quantity="other">Left alone: %1$d games kept for their saves.</item>
+    </plurals>
+    <plurals name="dup_move_n">
+        <item quantity="one">Move %1$d copy</item>
+        <item quantity="other">Move %1$d copies</item>
+    </plurals>
+    <plurals name="dup_delete_n">
+        <item quantity="one">Delete %1$d copy</item>
+        <item quantity="other">Delete %1$d copies</item>
+    </plurals>
+    <plurals name="confirm_dup_delete_ask">
+        <item quantity="one">Delete %1$d copy for good?</item>
+        <item quantity="other">Delete %1$d copies for good?</item>
+    </plurals>
+    <plurals name="dup_moved">
+        <item quantity="one">Done. %1$d copy is in the holding folder. Space comes back when you empty it.</item>
+        <item quantity="other">Done. %1$d copies are in the holding folder. Space comes back when you empty it.</item>
+    </plurals>
+    <plurals name="dup_deleted">
+        <item quantity="one">Done. %1$d copy deleted, %2$s freed.</item>
+        <item quantity="other">Done. %1$d copies deleted, %2$s freed.</item>
+    </plurals>
+    <plurals name="dup_not_done">
+        <item quantity="one">%1$d copy was left where it is: it changed since the scan, or the storage refused.</item>
+        <item quantity="other">%1$d copies were left where they are: they changed since the scan, or the storage refused.</item>
+    </plurals>
+    <plurals name="dup_console_tile">
+        <item quantity="one">%1$d game · %2$s</item>
+        <item quantity="other">%1$d games · %2$s</item>
+    </plurals>
     <string name="emufile_title">Standalone emulators</string>
     <string name="emufile_place">Copy to the emulators</string>
     <string name="emufile_ps1_bios">PS1 BIOS</string>

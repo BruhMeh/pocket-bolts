@@ -154,6 +154,15 @@ where the emulators look.
 ES-DE shows each one once. Games end up in `ROMs/<system>`, named as ES-DE names them (`psx`,
 `snes`, `gba`…): choose that `ROMs` folder as ES-DE's games folder.
 
+**Duplicates:** under **Find duplicates** on **Folders**, press **Look for duplicates**. Bolts looks
+only in the `ROMs` folder (use Organize ROMs first for games elsewhere) and finds exact copies: the
+same file twice, a zip holding the same game as a loose file, or two CHDs of the same disc. Each
+game shows the copy that stays; press **A** on another copy to keep that one instead, or **Keep
+all**. A copy with a save stays. The others go to the holding folder, `Pocket Bolts duplicates`
+at the top of the same storage, or are deleted straight away if you choose **Delete them**.
+**Put them back** on Folders returns everything in the holding folder; **Empty it** deletes it for
+good. ES-DE keeps showing a removed copy until it scans your games again.
+
 **BIOS:** open **BIOS**. Each system lists its files as **Needed** or **Optional**. Files are
 recognized by their content, wherever they are and whatever they are called.
 

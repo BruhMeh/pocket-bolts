@@ -46,9 +46,10 @@ import com.brumeh.pocketbolts.ui.theme.OkColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
+fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates: DuplicatesViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val org by organizer.ui.collectAsStateWithLifecycle()
+    val dup by duplicates.ui.collectAsStateWithLifecycle()
     val folders = ui.folders
     var editing by remember { mutableStateOf<((String) -> Folders)?>(null) }
     var pickError by remember { mutableStateOf(false) }
@@ -84,6 +85,11 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
             androidx.compose.runtime.withFrameNanos { }
             applyArea.bringIntoView()
         } else if (steps > 0) listState.scrollToItem(0)
+    }
+    // The Duplicates page replaces Folders while open; the list keeps its place for the way back.
+    if (dup.open && folders != null) {
+        DuplicatesPage(duplicates, dup, folders.roms)
+        return
     }
 
     ScreenFrame(stringResource(R.string.step_folders), stringResource(R.string.folders_intro), stringResource(R.string.hint_bar), listState = listState) {
@@ -129,6 +135,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
                 }
             }
             organizerItems(organizer, org, folders)
+            duplicatesItems(duplicates, dup, folders, ui.volumes)
         }
     }
 }

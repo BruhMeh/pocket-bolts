@@ -22,15 +22,16 @@ class RomMover(private val logFile: File) {
     /**
      * Games under [roots], [maxDepth] folders deep. [skip]: the app's own folders. Folders named
      * after a console are listed in [Scan.consoleFolders] and left out unless [includeConsoleFolders].
+     * [skipNames]: folder names never entered (lowercase); [onFound] gets the count after each folder.
      */
-    fun scan(roots: List<String>, skip: Set<String>, includeConsoleFolders: Boolean, maxDepth: Int = 4): Scan {
+    fun scan(roots: List<String>, skip: Set<String>, includeConsoleFolders: Boolean, maxDepth: Int = 4, skipNames: Set<String> = SKIP, onFound: (Int) -> Unit = {}): Scan {
         val found = mutableListOf<Found>()
         val consoleFolders = mutableListOf<String>()
         fun visit(dir: File, depth: Int) {
             val entries = dir.listFiles() ?: return
             for (d in entries.filter { it.isDirectory }.sortedBy { it.name.lowercase() }) {
                 val name = d.name
-                if (name.startsWith(".") || name.lowercase() in SKIP || d.invariantSeparatorsPath in skip || (depth == 0 && name.equals("Android", true))) continue
+                if (name.startsWith(".") || name.lowercase() in skipNames || d.invariantSeparatorsPath in skip || (depth == 0 && name.equals("Android", true))) continue
                 if (Organizer.systemOf(name) != null && !includeConsoleFolders) { consoleFolders += d.invariantSeparatorsPath; continue }
                 val whole = whole(d)
                 if (whole != null) { found += whole; continue }
@@ -44,6 +45,7 @@ class RomMover(private val logFile: File) {
                 zipNames = { n -> runCatching { ZipFile(File(dir, n)).use { z -> z.entries().asSequence().map { it.name }.toList() } }.getOrNull() },
                 head = { n -> runCatching { java.io.RandomAccessFile(File(dir, n), "r").use { f -> ByteArray(minOf(Organizer.HEAD.toLong(), f.length()).toInt()).also(f::readFully) } }.getOrNull() },
             )
+            onFound(found.size)
         }
         // A picked folder that is itself one game moves whole, as it would inside another folder.
         roots.distinct().map(::File).filter { it.isDirectory }.forEach { root -> whole(root)?.let { found += it } ?: visit(root, 0) }
@@ -137,7 +139,7 @@ class RomMover(private val logFile: File) {
             "retroarch", "es-de", "es-de companion", "psp", "armsx2", "armsx3", "duckstation", "dolphin-emu",
             "citra-emu", "azahar", "eden", "yuzu", "cemu", "dcim", "pictures", "music", "movies", "alarms",
             "notifications", "podcasts", "ringtones", "recordings", "audiobooks", "lost.dir", "bios",
-            "saves", "states", "thumbnails",
+            "saves", "states", "thumbnails", Duplicates.HOLDING.lowercase(),
         )
     }
 }
