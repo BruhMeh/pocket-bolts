@@ -49,6 +49,19 @@ SameBoy palettes
   Game Boy colour values taken from SameBoy (Core/display.c), Copyright (c) Lior Halphon.
   MIT License (Expat). https://github.com/LIJI32/SameBoy
 
+Game names tables (app/src/main/assets/names): libretro-database
+  No-Intro names, CRC32 and sizes from metadat/no-intro of https://github.com/libretro/libretro-database
+  (commit 29aed41f31ce2d31447f5d0f4ac137e67d7c6333), which takes them from No-Intro (https://no-intro.org).
+  Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
+  Changed: reduced by scripts/build_game_names.py to one table per console (crc, size, name, group).
+  The tables are shared under CC BY-SA 4.0; this covers the data only, not the app's code.
+
+Retool clone lists
+  Copyright (c) 2022, unexpectedpanda
+  BSD 3-Clause License (app/src/main/assets/licenses/Retool-clonelists-BSD-3-Clause.txt).
+  https://github.com/unexpectedpanda/retool-clonelists-metadata (commit 8a5886607ac437dc6a6f54efaeb1a5b2571aab41)
+  Its title groups, which say which releases are the same game, are the group column of the tables above.
+
 Preview frames: Forty, RAM Rush and The Night Shift (app/src/main/assets/preview)
   © Fourshade. All rights reserved. Used in Pocket Bolts with permission; not covered by the GPL.
 

@@ -271,6 +271,7 @@
     <string name="credit_libretro">RetroArch, its cores, slang shaders and controller profiles: the libretro team</string>
     <string name="credit_rc">Retro Crisis GDV-NTSC shaders: Retro Crisis</string>
     <string name="credit_sameboy">Game Boy palettes from SameBoy</string>
+    <string name="credit_game_names">Game names: libretro-database (CC BY-SA 4.0), from No-Intro, made into tables. Version groups: Retool clone lists (BSD-3-Clause).</string>
     <string name="credit_shizuku">Shizuku: RikkaApps</string>
     <string name="credit_previews">Preview frames: Forty, RAM Rush and The Night Shift, Game Boy games by Fourshade</string>
     <string name="credit_homebrew">Screenshots of free homebrew games on the install screen:\n%1$s\nThe screenshots of CC BY-SA games are shared under CC BY-SA 4.0.</string>

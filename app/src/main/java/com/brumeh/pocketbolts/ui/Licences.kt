@@ -18,4 +18,6 @@ val THIRD_PARTY = listOf(
     "Inter" to "SIL OFL 1.1",
     "Chakra Petch" to "SIL OFL 1.1",
     "SameBoy" to "MIT",
+    "libretro-database" to "CC BY-SA 4.0",
+    "Retool clone lists" to "BSD 3-Clause",
 )

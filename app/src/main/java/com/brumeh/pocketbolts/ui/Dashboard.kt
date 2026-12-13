@@ -228,6 +228,7 @@ fun AboutScreen() {
                         stringResource(R.string.credit_libretro),
                         stringResource(R.string.credit_rc),
                         stringResource(R.string.credit_sameboy),
+                        stringResource(R.string.credit_game_names),
                         stringResource(R.string.credit_shizuku),
                         stringResource(R.string.credit_previews),
                         stringResource(R.string.credit_homebrew, InstallCover.credits),
