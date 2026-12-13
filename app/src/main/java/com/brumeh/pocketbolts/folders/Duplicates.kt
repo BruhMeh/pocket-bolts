@@ -61,9 +61,9 @@ object Duplicates {
     private val BESIDE = Regex("""(sav|dsv|srm|ml\d|dss|_\d+\.dss)""", RegexOption.IGNORE_CASE)
 
     /**
-     * Whether a save or state exists for the game at [path]. Bolts' RetroArch profile sorts both by
-     * content folder: <saves>/<folder the game is in>/<name>.srm; an m3u folder is its own content
-     * folder. Standalone DS emulators keep theirs beside the ROM: <name>.sav, or <file name>.sav.
+     * Whether a save or state exists for the game at [path]. RetroArch sorts both by content folder
+     * and, as set up here, by core: <saves>/<folder the game is in>/<core>/<name>.srm; an m3u folder is
+     * its own content folder. Standalone DS emulators keep theirs beside the ROM: <name>.sav, or <file name>.sav.
      */
     fun hasSave(path: String, isFolder: Boolean, saveDirs: List<File>): Boolean {
         val name = path.substringAfterLast('/')
@@ -74,7 +74,10 @@ object Duplicates {
             val rest = n.substring(stem.length)
             return (rest.startsWith(".") && rule.matches(rest.drop(1))) || (rest.startsWith("_") && rule.matches(rest))
         }
-        if (saveDirs.any { d -> File(d, folder).list()?.any { named(it, base, SAVE) } == true }) return true
+        // Sorted by content folder (Bolts' profile), and by core too when RetroArch's sort_*_enable is on:
+        // <dir>/<folder>/ and <dir>/<folder>/<core>/. Other content folders are other copies' saves.
+        fun has(d: File) = d.list()?.any { named(it, base, SAVE) } == true
+        if (saveDirs.any { d -> val c = File(d, folder); has(c) || c.listFiles()?.any { it.isDirectory && has(it) } == true }) return true
         if (isFolder) return false
         return File(path).parentFile?.list()?.any { it != name && (named(it, base, BESIDE) || named(it, name, BESIDE)) } == true
     }

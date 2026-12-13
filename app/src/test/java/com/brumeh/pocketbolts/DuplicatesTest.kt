@@ -150,6 +150,16 @@ class DuplicatesTest {
         assertFalse("another game's name", Duplicates.hasSave("$roms/gba/B.gba", false, listOf(saves, states)))
     }
 
+    @Test fun savesSortedByCoreToo() {
+        fun has(rel: String) = Duplicates.hasSave("$roms/$rel", false, listOf(File(root, "Saves"), File(root, "States")))
+        file("Saves/nes/FCEUmm/Donkey Kong (Japan).srm", "s")
+        file("States/snes/Snes9x/Mario.state1", "s")
+        assertTrue("<saves>/<folder>/<core>/", has("nes/Donkey Kong (Japan).nes"))
+        assertTrue("<states>/<folder>/<core>/", has("snes/Mario.sfc"))
+        assertFalse(has("nes/Donkey Kong (USA).nes"))
+        assertFalse("another content folder's core folder is another copy's", has("nes/sub/Donkey Kong (Japan).nes"))
+    }
+
     @Test fun standaloneSavesBesideTheRomCount() {
         fun has(rel: String) = Duplicates.hasSave("$roms/$rel", false, listOf(File(root, "Saves"), File(root, "States")))
         file("ROMs/nds/dup/BlimpChicken.nds", "N")
