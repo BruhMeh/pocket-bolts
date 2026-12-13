@@ -75,11 +75,16 @@ fun LazyListScope.duplicatesItems(vm: DuplicatesViewModel, ui: DuplicatesUi, fol
             val idle = !ui.busy && !ui.heldBusy && blocked == null
             // Back from the Duplicates page, focus returns here.
             val scan = remember { FocusRequester() }
+            var scanFocused by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 if (!vm.backToPanel) return@LaunchedEffect
                 vm.backToPanel = false
-                androidx.compose.runtime.withFrameNanos { }
-                runCatching { scan.requestFocus() }
+                // The page's own entry (its first button) can take focus in these first frames too: ask until it holds.
+                repeat(20) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    if (scanFocused) return@LaunchedEffect
+                    runCatching { scan.requestFocus() }
+                }
             }
             // Put them back and Empty it can remove the holding row with the button that has focus: focus
             // moves here when they start, so it stays in this panel (a scan waits until they are done).
@@ -88,7 +93,7 @@ fun LazyListScope.duplicatesItems(vm: DuplicatesViewModel, ui: DuplicatesUi, fol
                 androidx.compose.runtime.withFrameNanos { }
                 runCatching { scan.requestFocus() }
             }
-            AppButton(stringResource(R.string.dup_scan), { vm.scan(folders) }, Modifier.focusRequester(scan), enabled = !ui.busy && blocked == null, primary = true)
+            AppButton(stringResource(R.string.dup_scan), { vm.scan(folders) }, Modifier.focusRequester(scan).onFocusChanged { scanFocused = it.isFocused }, enabled = !ui.busy && blocked == null, primary = true)
             val held = ui.held
             if (held.copies > 0) {
                 HorizontalDivider()
