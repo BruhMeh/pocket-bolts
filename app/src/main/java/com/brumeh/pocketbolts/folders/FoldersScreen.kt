@@ -70,7 +70,10 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
     val applyArea = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val entry = com.brumeh.pocketbolts.ui.LocalPageEntry.current
     androidx.compose.runtime.LaunchedEffect(folders != null) {
-        if (folders == null) return@LaunchedEffect
+        // Arriving on the kept Duplicates page: the list is not shown, so its scroll would wait for the
+        // list's first layout (after B) and then take focus from the duplicates panel. The page's way back
+        // brings focus to that panel instead.
+        if (folders == null || duplicates.ui.value.open) return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
         var steps = 0
         while (!applyComposed[0] && steps < 6) {
