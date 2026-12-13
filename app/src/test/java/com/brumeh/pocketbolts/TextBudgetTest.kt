@@ -49,6 +49,12 @@ class TextBudgetTest {
             .findAll(File(res, "$dir/strings.xml").readText())
             .associate { it.groupValues[1] to it.groupValues[2].replace("\\\"", "\"").replace("\\'", "'").replace("&amp;", "&") }
 
+    /** Each plural's "other" form, the longest. */
+    private fun plurals(dir: String): Map<String, String> =
+        Regex("""<plurals name="([^"]+)">.*?<item quantity="other">(.*?)</item>""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(File(res, "$dir/strings.xml").readText())
+            .associate { it.groupValues[1] to it.groupValues[2].replace("\\'", "'") }
+
     /** Format arguments at their longest realistic value. */
     private fun fill(s: String, arg: String = "1.22.2_GIT") = s.replace("%1\$s", arg).replace("%1\$d", "35")
 
@@ -92,6 +98,19 @@ class TextBudgetTest {
             }
             // The button, one line inside its 16 dp padding.
             if (lines(body, all.getValue("emu_restore"), card - 32f) > 1) over += "$dir/emu_restore"
+            // Duplicates' Summary on the same pane: the chips one line beside their check (about 50 dp of chip
+            // padding and icon), the totals and the delete confirm. Counts and sizes at their longest.
+            val plural = plurals(dir)
+            fun dup(s: String) = s.replace("%1\$d", "1240").replace("%1\$s", "12,8 GB").replace("%2\$s", "12,8 GB")
+            for (key in listOf("dup_to_holding", "dup_delete_now")) if (lines(small, all.getValue(key), card - 50f) > 1) over += "$dir/$key"
+            for ((key, max) in mapOf("dup_can_go" to 2, "confirm_dup_delete_ask" to 2, "dup_delete_n" to 1, "dup_move_n" to 1)) {
+                val text = dup(plural.getValue(key))
+                if (lines(body, text, card - if (key.endsWith("_n")) 32f else 0f) > max) over += "$dir/$key: $text"
+            }
+            for ((key, style) in mapOf("confirm_dup_gone_detail" to body, "dup_holding_detail" to small)) {
+                val text = dup(all.getValue(key))
+                if (lines(style, text, card) > 3) over += "$dir/$key: $text"
+            }
         }
         assertEquals("Over budget:\n" + over.joinToString("\n"), emptyList<String>(), over)
     }

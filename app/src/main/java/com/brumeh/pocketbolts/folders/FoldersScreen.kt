@@ -46,9 +46,10 @@ import com.brumeh.pocketbolts.ui.theme.OkColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
+fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates: DuplicatesViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val org by organizer.ui.collectAsStateWithLifecycle()
+    val dup by duplicates.ui.collectAsStateWithLifecycle()
     val folders = ui.folders
     var editing by remember { mutableStateOf<((String) -> Folders)?>(null) }
     var pickError by remember { mutableStateOf(false) }
@@ -69,7 +70,10 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
     val applyArea = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val entry = com.brumeh.pocketbolts.ui.LocalPageEntry.current
     androidx.compose.runtime.LaunchedEffect(folders != null) {
-        if (folders == null) return@LaunchedEffect
+        // Arriving on the kept Duplicates page: the list is not shown, so its scroll would wait for the
+        // list's first layout (after B) and then take focus from the duplicates panel. The page's way back
+        // brings focus to that panel instead.
+        if (folders == null || duplicates.ui.value.open) return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
         var steps = 0
         while (!applyComposed[0] && steps < 6) {
@@ -84,6 +88,24 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
             androidx.compose.runtime.withFrameNanos { }
             applyArea.bringIntoView()
         } else if (steps > 0) listState.scrollToItem(0)
+    }
+    // Back from the Duplicates page after Folders was left and opened again (the list starts at the top):
+    // the duplicates panel is the list's last item, so scroll to it once the list is laid out; composed,
+    // it takes focus. Scrolling by steps stopped short of it on 427 dp pages.
+    val dupComposed = remember { booleanArrayOf(false) }
+    androidx.compose.runtime.LaunchedEffect(dup.open) {
+        if (dup.open || !duplicates.backToPanel) return@LaunchedEffect
+        repeat(30) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (dupComposed[0]) return@LaunchedEffect
+            val items = listState.layoutInfo.totalItemsCount
+            if (items > 0) { listState.scrollToItem(items - 1); return@LaunchedEffect }
+        }
+    }
+    // The Duplicates page replaces Folders while open; the list keeps its place for the way back.
+    if (dup.open && folders != null) {
+        DuplicatesPage(duplicates, dup, folders.roms)
+        return
     }
 
     ScreenFrame(stringResource(R.string.step_folders), stringResource(R.string.folders_intro), stringResource(R.string.hint_bar), listState = listState) {
@@ -129,6 +151,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel) {
                 }
             }
             organizerItems(organizer, org, folders)
+            duplicatesItems(duplicates, dup, folders, ui.volumes, dupComposed)
         }
     }
 }

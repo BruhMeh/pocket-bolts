@@ -411,6 +411,104 @@
         <item quantity="many">Deshecho: %1$d archivos de vuelta en su lugar.</item>
         <item quantity="other">Deshecho: %1$d archivos de vuelta en su lugar.</item>
     </plurals>
+    <string name="dup_title">Buscar duplicados</string>
+    <string name="dup_intro">Busca juegos que están más de una vez en ROMs, también dentro de zips. Tú eliges qué se queda.</string>
+    <string name="dup_only_roms">Busca solo en la carpeta ROMs. ¿Juegos en otro sitio? Organizar ROMs los mueve o copia allí, por sistema.</string>
+    <string name="dup_scan">Buscar duplicados</string>
+    <string name="dup_holding_where">Pocket Bolts duplicates, en %1$s. El espacio vuelve cuando la vacíes.</string>
+    <string name="dup_put_back">Devolverlas</string>
+    <string name="dup_empty">Vaciar</string>
+    <string name="confirm_dup_gone_detail">Se liberan %1$s. Los archivos borrados no se pueden recuperar.</string>
+    <string name="delete">Borrar</string>
+    <string name="dup_put_back_done">Hecho. De vuelta: %1$d · Ya estaban: %2$d</string>
+    <string name="dup_emptied">Hecho. %1$s liberados.</string>
+    <string name="dup_page">Duplicados</string>
+    <string name="dup_looking">Buscando duplicados</string>
+    <string name="dup_comparing">Comparando archivos del mismo tamaño</string>
+    <string name="dup_bytes">%1$s de %2$s · %3$s</string>
+    <string name="dup_slow">Las imágenes de disco grandes tardan más. La próxima vez solo se leen los archivos nuevos.</string>
+    <string name="stop">Detener</string>
+    <string name="dup_summary">Resumen</string>
+    <string name="dup_to_holding">Mover a la carpeta de espera</string>
+    <string name="dup_delete_now">Borrarlas</string>
+    <string name="dup_holding_detail">Van a Pocket Bolts duplicates en el mismo almacenamiento. Devolverlas, en Carpetas, lo deshace.</string>
+    <string name="dup_exact">Copias idénticas</string>
+    <string name="dup_stays">Se queda</string>
+    <string name="dup_goes">Sale</string>
+    <string name="dup_keep_all">Conservar todas</string>
+    <string name="dup_has_save">Tiene guardado</string>
+    <string name="dup_saves_kept">Dos copias tienen guardado: se quedan todas hasta que elijas.</string>
+    <string name="dup_other_system">Otros</string>
+    <plurals name="dup_holding">
+        <item quantity="one">Carpeta de espera: %1$d copia · %2$s</item>
+        <item quantity="many">Carpeta de espera: %1$d copias · %2$s</item>
+        <item quantity="other">Carpeta de espera: %1$d copias · %2$s</item>
+    </plurals>
+    <plurals name="confirm_dup_empty_ask">
+        <item quantity="one">¿Borrar la %1$d copia de la carpeta de espera?</item>
+        <item quantity="many">¿Borrar las %1$d copias de la carpeta de espera?</item>
+        <item quantity="other">¿Borrar las %1$d copias de la carpeta de espera?</item>
+    </plurals>
+    <plurals name="dup_listed">
+        <item quantity="one">%1$d juego listado en ROMs</item>
+        <item quantity="many">%1$d juegos listados en ROMs</item>
+        <item quantity="other">%1$d juegos listados en ROMs</item>
+    </plurals>
+    <plurals name="dup_none">
+        <item quantity="one">Ningún duplicado. %1$d juego revisado.</item>
+        <item quantity="many">Ningún duplicado. %1$d juegos revisados.</item>
+        <item quantity="other">Ningún duplicado. %1$d juegos revisados.</item>
+    </plurals>
+    <plurals name="dup_summary_tile">
+        <item quantity="one">%1$d copia · %2$s</item>
+        <item quantity="many">%1$d copias · %2$s</item>
+        <item quantity="other">%1$d copias · %2$s</item>
+    </plurals>
+    <plurals name="dup_can_go">
+        <item quantity="one">%1$d copia puede salir · %2$s</item>
+        <item quantity="many">%1$d copias pueden salir · %2$s</item>
+        <item quantity="other">%1$d copias pueden salir · %2$s</item>
+    </plurals>
+    <plurals name="dup_left_saves">
+        <item quantity="one">Se quedan: %1$d juego conservado por sus guardados.</item>
+        <item quantity="many">Se quedan: %1$d juegos conservados por sus guardados.</item>
+        <item quantity="other">Se quedan: %1$d juegos conservados por sus guardados.</item>
+    </plurals>
+    <plurals name="dup_move_n">
+        <item quantity="one">Mover %1$d copia</item>
+        <item quantity="many">Mover %1$d copias</item>
+        <item quantity="other">Mover %1$d copias</item>
+    </plurals>
+    <plurals name="dup_delete_n">
+        <item quantity="one">Borrar %1$d copia</item>
+        <item quantity="many">Borrar %1$d copias</item>
+        <item quantity="other">Borrar %1$d copias</item>
+    </plurals>
+    <plurals name="confirm_dup_delete_ask">
+        <item quantity="one">¿Borrar %1$d copia para siempre?</item>
+        <item quantity="many">¿Borrar %1$d copias para siempre?</item>
+        <item quantity="other">¿Borrar %1$d copias para siempre?</item>
+    </plurals>
+    <plurals name="dup_moved">
+        <item quantity="one">Hecho. %1$d copia está en la carpeta de espera. El espacio vuelve cuando la vacíes.</item>
+        <item quantity="many">Hecho. %1$d copias están en la carpeta de espera. El espacio vuelve cuando la vacíes.</item>
+        <item quantity="other">Hecho. %1$d copias están en la carpeta de espera. El espacio vuelve cuando la vacíes.</item>
+    </plurals>
+    <plurals name="dup_deleted">
+        <item quantity="one">Hecho. %1$d copia borrada, %2$s liberados.</item>
+        <item quantity="many">Hecho. %1$d copias borradas, %2$s liberados.</item>
+        <item quantity="other">Hecho. %1$d copias borradas, %2$s liberados.</item>
+    </plurals>
+    <plurals name="dup_not_done">
+        <item quantity="one">%1$d copia se quedó donde estaba: cambió desde la búsqueda o el almacenamiento lo rechazó.</item>
+        <item quantity="many">%1$d copias se quedaron donde estaban: cambiaron desde la búsqueda o el almacenamiento lo rechazó.</item>
+        <item quantity="other">%1$d copias se quedaron donde estaban: cambiaron desde la búsqueda o el almacenamiento lo rechazó.</item>
+    </plurals>
+    <plurals name="dup_console_tile">
+        <item quantity="one">%1$d juego · %2$s</item>
+        <item quantity="many">%1$d juegos · %2$s</item>
+        <item quantity="other">%1$d juegos · %2$s</item>
+    </plurals>
     <string name="emufile_title">Emuladores standalone</string>
     <string name="emufile_place">Copiar a los emuladores</string>
     <string name="emufile_ps1_bios">BIOS de PS1</string>

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Find duplicates** on Folders: finds exact copies of a game in the ROMs folder (the same file,
+  a zip and the loose file, two CHDs of the same disc). You choose which copy stays; a copy with a
+  save stays by default. The others go to a holding folder that **Put them back** undoes, or are
+  deleted straight away after a question.
+
 ## 0.9.2
 
 - **Restore my settings** on an emulator's card: before its first change to a standalone
