@@ -174,7 +174,8 @@ the `ROMs` folder that Bolts recognizes by their checksum get their database nam
 their names. Each game shows its new name, its old one and what follows it; press **A** to leave a
 game out. RetroArch's saves, states, per-game settings, remaps, cheats, playlists, box art and play
 time take the new name too, as do saves and states that WatermelonDS and SeedlessDS keep beside the
-game, and ES-DE's game list, media and custom collections. A game whose new name is already taken
+game (not those in a folder of their own chosen in WatermelonDS), and ES-DE's game list, media and
+custom collections. A game whose new name is already taken
 is skipped whole. RetroArch and ES-DE must be closed while names change: with system access Bolts
 closes them. **Put the old names back** on Folders undoes every rename Bolts made, saves made since
 included.
