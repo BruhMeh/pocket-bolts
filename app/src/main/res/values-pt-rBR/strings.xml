@@ -177,6 +177,7 @@
     <string name="hotkey_button">botão %1$s</string>
     <string name="change">Mudar</string>
     <string name="controls_hotkeys_list">Hotkey + Start sai · + botão de cima abre o menu · + D-pad para cima mostra FPS · + R1/L1 salva/carrega state · + R2 acelera · + L2 volta no tempo</string>
+    <string name="controls_hotkeys_gambatte">Game Boy (core Gambatte): R2 sozinho também acelera enquanto estiver pressionado.</string>
     <string name="controls_saving">Salvando…</string>
     <string name="controls_save">Salvar no RetroArch</string>
     <string name="controls_saved_msg">Salvo. O RetroArch usa estes botões a partir de agora.</string>

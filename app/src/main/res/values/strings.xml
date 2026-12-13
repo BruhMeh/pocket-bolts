@@ -177,6 +177,7 @@
     <string name="hotkey_button">button %1$s</string>
     <string name="change">Change</string>
     <string name="controls_hotkeys_list">Hotkey + Start quits · + Top button menu · + D-pad up FPS · + R1/L1 save/load state · + R2 fast-forward · + L2 rewind</string>
+    <string name="controls_hotkeys_gambatte">Game Boy (Gambatte core): R2 on its own also fast-forwards while held.</string>
     <string name="controls_saving">Saving…</string>
     <string name="controls_save">Save to RetroArch</string>
     <string name="controls_saved_msg">Saved. RetroArch uses these buttons from now on.</string>

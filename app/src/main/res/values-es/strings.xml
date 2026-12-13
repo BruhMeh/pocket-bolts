@@ -177,6 +177,7 @@
     <string name="hotkey_button">botón %1$s</string>
     <string name="change">Cambiar</string>
     <string name="controls_hotkeys_list">Atajo + Start sale · + botón de arriba abre el menú · + cruceta arriba muestra FPS · + R1/L1 guarda/carga state · + R2 avance rápido · + L2 rebobinar</string>
+    <string name="controls_hotkeys_gambatte">Game Boy (core Gambatte): R2 solo también hace avance rápido mientras se mantiene pulsado.</string>
     <string name="controls_saving">Guardando…</string>
     <string name="controls_save">Guardar en RetroArch</string>
     <string name="controls_saved_msg">Guardado. RetroArch usa estos botones a partir de ahora.</string>

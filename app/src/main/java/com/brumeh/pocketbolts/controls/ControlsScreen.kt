@@ -182,6 +182,8 @@ fun ControlsScreen(vm: ControlsViewModel) {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         }
                     }
+                    // The core's own fast-forward on R2, not one of our binds.
+                    Text(stringResource(R.string.controls_hotkeys_gambatte), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (ui.binds.isNotEmpty()) {
                         // retroarch.cfg through the shell or RetroArch's folder grant; profiles and remaps need file access.
                         val blocked = com.brumeh.pocketbolts.ui.gated(com.brumeh.pocketbolts.ui.Need.RA_CFG, com.brumeh.pocketbolts.ui.Need.FILES, com.brumeh.pocketbolts.ui.Need.RETROARCH)
