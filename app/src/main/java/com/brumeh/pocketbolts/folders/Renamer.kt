@@ -22,6 +22,19 @@ enum class TextKind { PLAYLIST, GAMELIST, COLLECTION }
 /** Replace [old] by [new] where [file] names the game ([oldLabel] → [newLabel] for playlist labels). */
 data class Rewrite(val file: String, val kind: TextKind, val old: String, val new: String, val oldLabel: String? = null, val newLabel: String? = null)
 
+/** What [plans] touch, each file once (a save two ROMs share, a playlist naming two games): files per kind, and in all. */
+fun followCounts(plans: List<GamePlan>): Map<Follow, Int> {
+    val follows = plans.flatMap { it.follows }.distinctBy { it.from }
+    val texts = plans.flatMap { it.rewrites }.distinctBy { it.file }
+    return Follow.entries.associateWith { k ->
+        follows.count { it.kind == k } + when (k) {
+            Follow.PLAYLIST -> texts.count { it.kind == TextKind.PLAYLIST }
+            Follow.OTHER -> texts.count { it.kind != TextKind.PLAYLIST }
+            else -> 0
+        }
+    }
+}
+
 /** Everything one game's rename touches. [taken]: the first target name already there; then nothing happens. */
 data class GamePlan(val rom: Move, val follows: List<Move>, val rewrites: List<Rewrite>, val taken: String? = null) {
     fun count(kind: Follow) = follows.count { it.kind == kind } + if (kind == Follow.PLAYLIST) rewrites.count { it.kind == TextKind.PLAYLIST } else 0
@@ -64,7 +77,8 @@ class RenameIndex(private val dirs: FollowDirs) {
     val playlists: Map<String, List<Triple<File, String?, String?>>> by lazy {
         val out = HashMap<String, MutableList<Triple<File, String?, String?>>>()
         dirs.playlists?.let { pl ->
-            for (f in list(File(pl)).filter { it.isFile && it.name.endsWith(".lpl") }) {
+            // Every playlist, in subfolders too: History is builtin/content_history.lpl.
+            for (f in File(pl).walkTopDown().filter { it.isFile && it.name.endsWith(".lpl") }) {
                 for ((path, label, db) in Renamer.playlistEntries(text(f) ?: continue)) out.getOrPut(path.substringBefore('#')) { mutableListOf() } += Triple(f, label, db)
             }
         }

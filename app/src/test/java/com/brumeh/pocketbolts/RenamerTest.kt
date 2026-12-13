@@ -153,6 +153,31 @@ class RenamerTest {
         assertEquals(listOf("Super Mario World (USA).sfc"), File(root, "ROMs/snes").list()!!.toList())
     }
 
+    @Test fun historyInPlaylistSubfoldersIsRewritten() {
+        f("ROMs/gb/t.gb")
+        val history = File(root, "RetroArch/playlists/builtin/content_history.lpl").apply { parentFile!!.mkdirs() }
+        history.writeText("""{"items":[{"path":"$vol/ROMs/gb/t.gb","label":"t"}]}""")
+        val plan = Renamer.plan("$vol/ROMs/gb/t.gb", "Tetris (World).gb", dirs)
+        assertEquals(listOf(history.invariantSeparatorsPath), plan.rewrites.map { it.file })
+        assertEquals(Renamer.Outcome.DONE, Renamer.run(plan, File(root, "b")))
+        assertEquals("$vol/ROMs/gb/Tetris (World).gb", Renamer.playlistEntries(history.readText())[0].first)
+    }
+
+    @Test fun sharedFilesCountOnce() {
+        f("ROMs/nds/Game.nds")
+        f("ROMs/nds/Game.zip")
+        f("ROMs/nds/Game.sav")
+        File(root, "RetroArch/playlists/DS.lpl").apply { parentFile!!.mkdirs() }
+            .writeText("""{"items":[{"path":"$vol/ROMs/nds/Game.nds","label":"Game"},{"path":"$vol/ROMs/nds/Game.zip","label":"Game"}]}""")
+        val plans = listOf(
+            Renamer.plan("$vol/ROMs/nds/Game.nds", "Game (USA).nds", dirs, shared = true),
+            Renamer.plan("$vol/ROMs/nds/Game.zip", "Game (USA).zip", dirs, shared = true),
+        )
+        val c = com.brumeh.pocketbolts.folders.followCounts(plans)
+        assertEquals("the save both ROMs share", 1, c[Follow.SAVE])
+        assertEquals("one playlist with both games", 1, c[Follow.PLAYLIST])
+    }
+
     @Test fun playlistPathsKeepTheirInnerFile() {
         val text = """{"items":[{"path":"/r/pack.zip#inner.sfc","label":"Inner Label"}]}"""
         val out = Renamer.rewrite(text, TextKind.PLAYLIST, "/r/pack.zip", "/r/Game (USA).zip", "pack", "Game (USA)")

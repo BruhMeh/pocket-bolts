@@ -66,10 +66,9 @@ private fun followText(saves: Int, states: Int, settings: Int, playlists: Int, o
 }
 
 @Composable
-private fun followText(plans: List<GamePlan>) = followText(
-    plans.sumOf { it.count(Follow.SAVE) }, plans.sumOf { it.count(Follow.STATE) }, plans.sumOf { it.count(Follow.SETTING) },
-    plans.sumOf { it.count(Follow.PLAYLIST) }, plans.sumOf { it.count(Follow.OTHER) + it.rewrites.count { r -> r.kind != TextKind.PLAYLIST } },
-)
+private fun followText(plans: List<GamePlan>) = followCounts(plans).let { c ->
+    followText(c.getValue(Follow.SAVE), c.getValue(Follow.STATE), c.getValue(Follow.SETTING), c.getValue(Follow.PLAYLIST), c.getValue(Follow.OTHER))
+}
 
 /** "Close RetroArch and ES-DE first", in place, when Bolts cannot close them itself; else straight to [action]. */
 @Composable
@@ -189,7 +188,7 @@ fun RenamerPage(vm: RenamerViewModel, ui: RenamerUi, folders: Folders) {
             ) {
                 ChoiceTile(ui.tile == null, { vm.openTile(null) }, Modifier.focusRequester(summary).onFocusChanged { if (it.isFocused) vm.openTile(null) }.focusProperties { if (ui.tile == null && canAct) right = act }) {
                     Text(stringResource(R.string.dup_summary), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(pluralStringResource(R.plurals.ren_summary_tile, chosen.size, chosen.size, chosen.sumOf { it.plan.files }), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(pluralStringResource(R.plurals.ren_summary_tile, chosen.size, chosen.size, followCounts(chosen.map { it.plan }).values.sum()), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 consoles.forEach { (system, indices) ->
                     ChoiceTile(ui.tile == system, { vm.openTile(system); jump = true }, Modifier.focusRequester(tiles.getValue(system)).onFocusChanged { if (it.isFocused) vm.openTile(system) }) {
@@ -237,7 +236,11 @@ private fun GameTile(vm: RenamerViewModel, index: Int, g: RenameGame, idle: Bool
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tick(g.selected)
             Column {
-                Text(g.newFile, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // The name ellipsizes, the extension stays: it tells .sfc from .smc or .zip.
+                Row {
+                    Text(g.newFile.substringBeforeLast('.'), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if ('.' in g.newFile) Text("." + g.newFile.substringAfterLast('.'), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                }
                 Text(stringResource(R.string.ren_was, g.path.substringAfterLast('/')), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (skipped) WarnLine(stringResource(R.string.ren_skip_taken, g.plan.taken!!), style = MaterialTheme.typography.bodySmall)
                 else {
