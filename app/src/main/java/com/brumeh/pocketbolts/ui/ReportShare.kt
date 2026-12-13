@@ -1,5 +1,6 @@
 package com.brumeh.pocketbolts.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,7 +22,6 @@ import com.brumeh.pocketbolts.ui.theme.OkColor
  * Share a report: the share sheet when it lets the user choose; otherwise, in place, Copy and Save
  * as a file, since a sheet with a single target opens it by itself and one with none offers nothing.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ReportShare(modifier: Modifier = Modifier, primary: Boolean = false) {
     val context = LocalContext.current
@@ -29,7 +29,7 @@ fun ReportShare(modifier: Modifier = Modifier, primary: Boolean = false) {
     var done by remember { mutableStateOf<String?>(null) }
     AppButton(stringResource(R.string.report_share), {
         done = null
-        if (DeviceReport.canChoose(context)) DeviceReport.saveAndShare(context) else offer = true
+        if (DeviceReport.canChoose(context)) DeviceReport.share(context) else offer = true
     }, modifier, primary = primary)
     if (!offer) return
     val copy = remember { FocusRequester() }
@@ -38,12 +38,12 @@ fun ReportShare(modifier: Modifier = Modifier, primary: Boolean = false) {
     val copyText = stringResource(R.string.report_copy)
     val saveText = stringResource(R.string.report_save)
     val copied = stringResource(R.string.report_copied)
-    ButtonGroup(listOf(copyText, saveText)) {
-        AppButton(copyText, { runCatching { DeviceReport.copy(context) }.onSuccess { done = copied } }, Modifier.weight(1f).focusRequester(copy))
-        AppButton(saveText, {
-            runCatching { DeviceReport.saveToDownloads(context, DeviceReport.build(context)) }.onSuccess { done = context.getString(R.string.report_saved, it) }
-        }, Modifier.weight(1f))
-    }
+    // Stacked, no ButtonGroup: About's panels sit in a row that measures intrinsic sizes, which a
+    // subcomposing layout cannot answer (it crashed).
+    AppButton(copyText, { runCatching { DeviceReport.copy(context) }.onSuccess { done = copied } }, Modifier.fillMaxWidth().focusRequester(copy))
+    AppButton(saveText, {
+        runCatching { DeviceReport.saveToDownloads(context, DeviceReport.build(context)) }.onSuccess { done = context.getString(R.string.report_saved, it) }
+    }, Modifier.fillMaxWidth())
     done?.let { Text(it, color = OkColor) }
     LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { }; runCatching { copy.requestFocus() } }
 }

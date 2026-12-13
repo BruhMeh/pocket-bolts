@@ -42,17 +42,26 @@ object DeviceReport {
         appendLine("== end ==")
     }
 
-    /** Keeps a copy in Download (MediaStore: no permission needed), for devices with nothing to share to. */
+    /**
+     * Saves the report in Download (MediaStore: no permission needed), for devices with nothing to
+     * share to. One file per model: a report saved before by this install is overwritten, not
+     * joined by "(1)", "(2)"... copies.
+     */
     fun saveToDownloads(context: Context, report: String): String {
         val name = "PocketBolts-report-" + Build.MODEL.replace(Regex("[^A-Za-z0-9]+"), "-") + ".txt"
-        val values = android.content.ContentValues().apply {
+        val downloads = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val resolver = context.contentResolver
+        val existing = resolver.query(
+            downloads, arrayOf(android.provider.MediaStore.MediaColumns._ID),
+            "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} = ?",
+            arrayOf(name, android.os.Environment.DIRECTORY_DOWNLOADS + "/"), null,
+        )?.use { c -> if (c.moveToFirst()) android.content.ContentUris.withAppendedId(downloads, c.getLong(0)) else null }
+        val uri = existing ?: resolver.insert(downloads, android.content.ContentValues().apply {
             put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain")
             put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
-        }
-        val uri = context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: error("cannot write to Download")
-        context.contentResolver.openOutputStream(uri)!!.use { it.write(report.toByteArray()) }
+        }) ?: error("cannot write to Download")
+        resolver.openOutputStream(uri, "wt")!!.use { it.write(report.toByteArray()) }
         return "Download/$name"
     }
 
@@ -84,12 +93,8 @@ object DeviceReport {
         context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
     }
 
-    /** Saves the report to Download (devices with nothing to share to) and opens the share sheet. */
-    fun saveAndShare(context: Context) {
-        val report = build(context)
-        runCatching { saveToDownloads(context, report) }.onSuccess {
-            android.widget.Toast.makeText(context, context.getString(com.brumeh.pocketbolts.R.string.report_saved, it), android.widget.Toast.LENGTH_LONG).show()
-        }
-        runCatching { context.startActivity(shareIntent(report)) }
+    /** Opens the share sheet with the report. Devices where it cannot let the user choose get Copy and Save instead. */
+    fun share(context: Context) {
+        runCatching { context.startActivity(shareIntent(build(context))) }
     }
 }
