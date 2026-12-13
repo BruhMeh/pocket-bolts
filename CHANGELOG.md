@@ -6,6 +6,9 @@
   a zip and the loose file, two CHDs of the same disc). You choose which copy stays; a copy with a
   save stays by default. The others go to a holding folder that **Put them back** undoes, or are
   deleted straight away after a question.
+- **GPU drivers** on Emulators: the driver that suits this handheld's GPU for each emulator that
+  downloads drivers itself, and where its menu is. Bolts downloads none.
+- Controls now says that the Gambatte core (Game Boy) fast-forwards on its own while R2 is held.
 
 ## 0.9.2
 
