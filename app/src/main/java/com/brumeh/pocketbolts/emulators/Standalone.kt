@@ -481,10 +481,9 @@ object ArmsxPad {
 object Device {
     val sdk: Int get() = android.os.Build.VERSION.SDK_INT
 
-    /** ARMv8.2: half-precision float and DC CVAP in the CPU features. */
-    val armv82: Boolean by lazy {
-        runCatching { java.io.File("/proc/cpuinfo").readText() }.getOrDefault("")
-            .lineSequence().firstOrNull { it.startsWith("Features") }.orEmpty()
-            .let { "fphp" in it && "dcpop" in it }
-    }
+    val armv82: Boolean by lazy { armv82(runCatching { java.io.File("/proc/cpuinfo").readText() }.getOrDefault("")) }
+
+    /** FP16 and DotProd, which ARMSX2's and ARMSX3's armv8.2 builds are compiled for: both are optional in ARMv8.2. */
+    internal fun armv82(cpuinfo: String) = cpuinfo.lineSequence().firstOrNull { it.startsWith("Features") }.orEmpty()
+        .let { "asimdhp" in it && "asimddp" in it }
 }
