@@ -20,6 +20,7 @@
   failed install leaves nothing, and files left by earlier versions are removed.
 - Fixed: **GPU drivers** named a driver for ARMSX1 that its list does not have. It now says the system
   driver. The tile says so too when none of the installed emulators has a driver to fetch.
+- Fixed: on a small screen the D-pad could not scroll **GPU drivers** when none of its cards had a button.
 - Fixed: **Next: set up …** on Setup opens that emulator's card, not the system last open on Emulators.
 
 ## 0.9.3

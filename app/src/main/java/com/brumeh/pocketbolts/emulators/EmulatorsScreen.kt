@@ -302,18 +302,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.driversPane(
     fun installed(name: String) = Standalone.entries.firstOrNull { it.name == name && ui.versions[it] != null }
     val cards = drivers.emulators.keys.mapNotNull(::installed)
     val plain = drivers.noDownload.mapNotNull(::installed)
-    if (cards.isEmpty() && plain.isEmpty()) item {
-        Text(stringResource(R.string.drv_none_installed), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
     // Right from the tile lands on the first Open.
     val firstOpen = cards.firstOrNull { gpu.picks[it.name] != null }
+    // No Open at all: the D-pad scrolls no further than the focused control, so each text is a focus stop.
+    val stop = if (firstOpen == null) Modifier.focusRing(16).focusable() else Modifier
+    if (cards.isEmpty() && plain.isEmpty()) item {
+        Text(stringResource(R.string.drv_none_installed), stop, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     cards.forEach { e ->
-        item(key = "drv_" + e.name) { DriverCard(e, drivers.emulators.getValue(e.name), gpu.picks[e.name], ui, idle, vm, first.takeIf { e == firstOpen }) }
+        item(key = "drv_" + e.name) { DriverCard(e, drivers.emulators.getValue(e.name), gpu.picks[e.name], ui, idle, vm, first.takeIf { e == firstOpen }, stop) }
     }
     if (plain.isNotEmpty()) item {
         val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         val names = android.icu.text.ListFormatter.getInstance(locale).format(plain.map { it.label })
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(stop, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             androidx.compose.material3.Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 1.dp).size(18.dp))
             Text(
                 stringResource(if (plain.size == 1) R.string.drv_no_download_one else R.string.drv_no_download, names),
@@ -325,9 +327,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.driversPane(
 
 /** One emulator's driver: its pick for this GPU (or the system driver), where its menu is, what is in use, Open. */
 @Composable
-private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester?) {
+private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester?, modifier: Modifier) {
     val system = stringResource(R.string.drv_system)
-    com.brumeh.pocketbolts.ui.Panel(Modifier.fillMaxWidth()) {
+    com.brumeh.pocketbolts.ui.Panel(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
             Text(e.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             // Only where Bolts can read it (Eden's config over the shell); the pick in use is a done state, anything else a plain fact.
