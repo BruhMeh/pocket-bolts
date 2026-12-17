@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.4
 
 - Fixed: Eden's **Set it up for me** named the PS3 firmware and waited five minutes after the Switch
   firmware was already installed. It now goes on when the install ends, and says so if Eden does not
