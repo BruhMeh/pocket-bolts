@@ -387,6 +387,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                     "data" -> R.string.emu_guided_step_data
                     "bios" -> R.string.emu_guided_step_bios
                     "firmware" -> R.string.emu_guided_step_firmware
+                    "switch_firmware" -> R.string.emu_guided_step_switch_firmware
                     "games" -> R.string.emu_guided_step_games
                     "driver" -> R.string.emu_guided_step_driver
                     "controls" -> R.string.emu_guided_step_controls
@@ -395,6 +396,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             }
             // The emulator was already as the guide would leave it: said in green, not as a stop.
             var already = false
+            var firmwareRefused = false
             when (e) {
                 Standalone.AZAHAR -> com.brumeh.pocketbolts.automation.AzaharGuide(app, screen, onStep)
                     .run(AZAHAR_USER, "$roms/n3ds".takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } }) {
@@ -423,7 +425,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 Standalone.SEEDLESSDS -> com.brumeh.pocketbolts.automation.SeedlessGuide(app, screen, onStep).run(games)
                 Standalone.HAKUX -> com.brumeh.pocketbolts.automation.HakuxGuide(app, screen, onStep).run(games)
                 Standalone.XENDROID -> already = !com.brumeh.pocketbolts.automation.XenDroidGuide(app, screen, onStep).run(games)
-                Standalone.EDEN -> com.brumeh.pocketbolts.automation.EdenGuide(app, screen, onStep)
+                Standalone.EDEN -> firmwareRefused = !com.brumeh.pocketbolts.automation.EdenGuide(app, screen, onStep)
                     .run(keys!!, switchFiles[com.brumeh.pocketbolts.bios.EmuFileKind.SWITCH_FIRMWARE], games.takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } })
                 Standalone.DOLPHIN -> com.brumeh.pocketbolts.automation.DolphinGuide(app, screen, onStep)
                     .run(withContext(Dispatchers.IO) { e.systems.map { "$roms/$it" }.filter { java.io.File(it).isDirectory } })
@@ -465,6 +467,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 store.load()?.let { login -> runCatching { setup.setAchievements(e, login, store.hardcore) } }
             }
             setUpDone(e)
+            if (firmwareRefused) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_firmware_refused, e.label))
             _ui.update { it.copy(done = when {
                 already -> str(R.string.emu_guided_already, e.label)
                 e == Standalone.ARMSX3 -> str(R.string.emu_guided_done_ps3)

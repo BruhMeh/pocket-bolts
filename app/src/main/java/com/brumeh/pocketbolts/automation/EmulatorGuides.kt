@@ -161,11 +161,13 @@ class CemuGuide(private val context: Context, private val screen: Screen, privat
 class EdenGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
 
-    suspend fun run(keys: String, firmware: String?, games: String?) {
+    /** False when Eden refused the firmware zip; the rest is set up all the same. */
+    suspend fun run(keys: String, firmware: String?, games: String?): Boolean {
         launch(context, "dev.eden.eden_emulator")
         screen.wait(20_000) { screen.findId("get_started") ?: screen.findId("button_next") } ?: throw GuidedSetupStopped("Eden's setup did not show (already set up?)")
         var keysDone = false
         var firmwareDone = firmware == null
+        var firmwareOk = true
         var gamesDone = games == null
         var idle = 0
         repeat(40) {
@@ -182,11 +184,15 @@ class EdenGuide(private val context: Context, private val screen: Screen, privat
                     keysDone = true
                 }
                 !firmwareDone && screen.findId("firmware") != null -> {
-                    onStep("firmware")
+                    onStep("switch_firmware")
                     screen.click(screen.findId("firmware")!!)
                     picker.open(firmware!!)
-                    // Unpacking the firmware takes a while; its result dialog (with OK) ends it.
-                    screen.wait(5 * 60_000L) { screen.findId("button1") }
+                    val watch = EdenFirmwareWatch()
+                    val result = screen.wait(5 * 60_000L) {
+                        watch.look(dialog = screen.findId("progress_bar") != null || screen.findId("alertTitle") != null, ok = screen.findId("button1") != null)
+                    }
+                    trace("eden: firmware installed=$result")
+                    firmwareOk = result != false
                     firmwareDone = true
                 }
                 !gamesDone && screen.findId("games") != null -> {
@@ -197,11 +203,29 @@ class EdenGuide(private val context: Context, private val screen: Screen, privat
                 }
                 screen.findId("button_next") != null -> screen.findId("button_next")?.let(screen::click)
                 screen.findId("text_continue") != null -> screen.findId("text_continue")?.let(screen::click)
-                screen.findId("setup_root") == null -> if (++idle >= 4) return else return@repeat
+                screen.findId("setup_root") == null -> if (++idle >= 4) return firmwareOk else return@repeat
             }
             idle = 0
         }
         throw GuidedSetupStopped("Eden's setup did not finish")
+    }
+}
+
+/**
+ * Tells when Eden's firmware install ended, one look at the screen every 250 ms. Eden shows a
+ * progress dialog with no button and closes it: a toast follows, or a dialog with OK when the zip
+ * was refused. An install that failed on an error also ends in a toast, so it reads as installed.
+ */
+internal class EdenFirmwareWatch {
+    private var seen = false
+    private var quiet = 0
+
+    /** True: ended. False: refused. Null: look again. */
+    fun look(dialog: Boolean, ok: Boolean): Boolean? {
+        if (ok) return false
+        if (dialog) { seen = true; quiet = 0; return null }
+        // 1 s without it, as the refusal opens just after the progress closes; 5 s if it never showed (a fast install).
+        return if (++quiet >= if (seen) 4 else 20) true else null
     }
 }
 

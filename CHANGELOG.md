@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: Eden's **Set it up for me** named the PS3 firmware and waited five minutes after the Switch
+  firmware was already installed. It now goes on when the install ends, and says so if Eden does not
+  accept the firmware zip.
+
 ## 0.9.3
 
 - **Find duplicates** on Folders: finds exact copies of a game in the ROMs folder (the same file,

@@ -786,6 +786,8 @@
     <string name="emu_guided_step_data">Escolhendo a pasta de dados…</string>
     <string name="emu_guided_step_bios">Escolhendo a BIOS…</string>
     <string name="emu_guided_step_firmware">Instalando o firmware do PS3 (leva alguns minutos)…</string>
+    <string name="emu_guided_step_switch_firmware">Instalando o firmware do Switch…</string>
+    <string name="emu_guided_firmware_refused">%1$s está configurado, mas não aceitou o zip do firmware. Tente outro no %1$s.</string>
     <string name="emu_guided_need_ps2_bios">Coloque antes a BIOS de PS2 em BIOS/ps2 (tela de BIOS).</string>
     <string name="emu_guided_need_keys">Coloque antes o seu prod.keys do Switch no aparelho (tela de BIOS).</string>
     <string name="emu_guided_step_games">Escolhendo a pasta de jogos…</string>
