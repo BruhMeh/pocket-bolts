@@ -59,11 +59,13 @@ class InstallCover(private val context: Context) {
         // Not focusable: keys still reach the app below. Touchable on purpose: Android 12L+ caps an
         // untrusted FLAG_NOT_TOUCHABLE overlay at 0.8 alpha, so the page below would show through.
         // The guided setup clicks through accessibility nodes, which a cover does not block.
+        // The screen stays on: with it off the device sleeps and the steps under the cover stall.
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
             PixelFormat.OPAQUE,
         ).apply {
             // Fill the bar and cutout areas too while the bars are hidden.

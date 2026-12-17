@@ -317,7 +317,7 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
                         browseTo(firmware)
                         // Unpacking the PUP and compiling the system modules takes minutes. Every failure (bad file,
                         // core not loaded, CPU not supported) is a dialog, and only that dialog has an OK here.
-                        screen.wait(15 * 60_000L) { screen.find(firmwareDone) ?: screen.find(ok) }
+                        screen.waitIn(pkg, "ARMSX3", 15 * 60_000L) { screen.find(firmwareDone) ?: screen.find(ok) }
                         if (!screen.has(firmwareDone)) { screen.click(ok); throw GuidedSetupStopped("the firmware did not install") }
                     }
                     biosDone = true

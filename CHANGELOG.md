@@ -7,6 +7,9 @@
   accept the firmware zip.
 - Fixed: ARMSX3's **Set it up for me** could wait fifteen minutes when the PS3 firmware could not be
   installed because the emulator did not start on this device. It now stops right away.
+- Fixed: the screen stays on while cores install and while **Set it up for me** runs, so the device no
+  longer sleeps in the middle of a long step. If Eden or ARMSX3 closes while its firmware
+  installs, the setup stops and says so instead of waiting to the end.
 - Fixed: **Next: set up …** on Setup opens that emulator's card, not the system last open on Emulators.
 
 ## 0.9.3

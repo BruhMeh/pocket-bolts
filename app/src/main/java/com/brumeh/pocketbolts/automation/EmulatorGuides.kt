@@ -163,7 +163,7 @@ class EdenGuide(private val context: Context, private val screen: Screen, privat
 
     /** False when Eden refused the firmware zip; the rest is set up all the same. */
     suspend fun run(keys: String, firmware: String?, games: String?): Boolean {
-        launch(context, "dev.eden.eden_emulator")
+        launch(context, PKG)
         screen.wait(20_000) { screen.findId("get_started") ?: screen.findId("button_next") } ?: throw GuidedSetupStopped("Eden's setup did not show (already set up?)")
         var keysDone = false
         var firmwareDone = firmware == null
@@ -188,7 +188,7 @@ class EdenGuide(private val context: Context, private val screen: Screen, privat
                     screen.click(screen.findId("firmware")!!)
                     picker.open(firmware!!)
                     val watch = EdenFirmwareWatch()
-                    val result = screen.wait(5 * 60_000L) {
+                    val result = screen.waitIn(PKG, "Eden", 5 * 60_000L) {
                         watch.look(dialog = screen.findId("progress_bar") != null || screen.findId("alertTitle") != null, ok = screen.findId("button1") != null)
                     }
                     trace("eden: firmware installed=$result")
@@ -208,6 +208,10 @@ class EdenGuide(private val context: Context, private val screen: Screen, privat
             idle = 0
         }
         throw GuidedSetupStopped("Eden's setup did not finish")
+    }
+
+    private companion object {
+        const val PKG = "dev.eden.eden_emulator"
     }
 }
 
