@@ -382,6 +382,7 @@
     <string name="upd_tile">Actualizaciones</string>
     <string name="drv_tile">Controladores de GPU</string>
     <string name="drv_tile_line">%1$s para %2$s</string>
+    <string name="drv_tile_system">Controlador del sistema para %1$s</string>
     <string name="drv_tile_unknown">Sin recomendaciones para este chip todavía</string>
     <string name="drv_this">Esta consola: %1$s</string>
     <string name="drv_intro">Un controlador más nuevo puede hacer los juegos más rápidos o corregir fallos. Si un juego deja de abrir, vuelve al controlador del sistema en el mismo menú.</string>

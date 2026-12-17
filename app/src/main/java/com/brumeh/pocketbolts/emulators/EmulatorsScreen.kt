@@ -154,7 +154,10 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 ChoiceTile(open == DRIVERS, { open = DRIVERS; jump = true }, Modifier.focusRequester(driversTile)) {
                     Text(stringResource(R.string.drv_tile), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        ui.gpu?.let { stringResource(R.string.drv_tile_line, it.family, it.name) } ?: stringResource(R.string.drv_tile_unknown),
+                        ui.gpu?.let { g ->
+                            if (g.hasPick(ui.versions.filterValues { it != null }.keys.map { it.name })) stringResource(R.string.drv_tile_line, g.family, g.name)
+                            else stringResource(R.string.drv_tile_system, g.name)
+                        } ?: stringResource(R.string.drv_tile_unknown),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }

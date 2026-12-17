@@ -382,6 +382,7 @@
     <string name="upd_tile">Atualizações</string>
     <string name="drv_tile">Drivers de GPU</string>
     <string name="drv_tile_line">%1$s para %2$s</string>
+    <string name="drv_tile_system">Driver do sistema para %1$s</string>
     <string name="drv_tile_unknown">Sem indicações para este chip ainda</string>
     <string name="drv_this">Este portátil: %1$s</string>
     <string name="drv_intro">Um driver mais novo pode deixar os jogos mais rápidos ou corrigir falhas. Se um jogo parar de abrir, volte ao driver do sistema no mesmo menu.</string>

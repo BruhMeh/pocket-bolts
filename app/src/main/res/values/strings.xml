@@ -379,6 +379,7 @@
     <string name="upd_tile">Updates</string>
     <string name="drv_tile">GPU drivers</string>
     <string name="drv_tile_line">%1$s for %2$s</string>
+    <string name="drv_tile_system">System driver for %1$s</string>
     <string name="drv_tile_unknown">No picks for this chip yet</string>
     <string name="drv_this">This handheld: %1$s</string>
     <string name="drv_intro">A newer driver can make games run faster or fix glitches. If a game stops starting, go back to the system driver in the same menu.</string>

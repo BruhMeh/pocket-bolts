@@ -40,7 +40,10 @@ data class GpuEntry(
     val soc: List<String> = emptyList(),
     val renderer: List<String> = emptyList(),
     val picks: Map<String, String?> = emptyMap(),
-)
+) {
+    /** Whether any of the [installed] emulators has a driver to fetch; if not, the system driver is the answer. */
+    fun hasPick(installed: Collection<String>): Boolean = installed.any { picks[it] != null }
+}
 
 /** The picks table, assets/gpu_drivers.json: it ships with app updates, so a better pick is one line. */
 @Serializable

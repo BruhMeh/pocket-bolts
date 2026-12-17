@@ -15,6 +15,8 @@
   again or follow the steps.
 - Fixed: on Android 11 to 12L, ARMSX3 1.9.2 and later installed as the build for older processors.
   Bolts now picks the one for the device's processor again.
+- Fixed: **GPU drivers** named a driver for ARMSX1 that its list does not have. It now says the system
+  driver. The tile says so too when none of the installed emulators has a driver to fetch.
 - Fixed: **Next: set up …** on Setup opens that emulator's card, not the system last open on Emulators.
 
 ## 0.9.3
