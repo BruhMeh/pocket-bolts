@@ -90,6 +90,15 @@ const val RETROARCH = "RETROARCH"
 class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     /** The system group open on the Emulators page (or its Updates pane). */
     var openGroup by androidx.compose.runtime.mutableIntStateOf(0)
+
+    /** The emulator Setup's "Next: set up…" opened the page for: its card takes focus until another system opens or the page closes. */
+    var next by androidx.compose.runtime.mutableStateOf<Standalone?>(null)
+
+    fun showNext(e: Standalone) {
+        openGroup = Standalone.groupOf(e, offerTier).coerceAtLeast(0)
+        next = e
+    }
+
     private val bolts = app as PocketBoltsApp
     private val setup = EmulatorSetup(app, bolts.shell, bolts.retroArch)
     private val prefs = app.getSharedPreferences("setup", 0)

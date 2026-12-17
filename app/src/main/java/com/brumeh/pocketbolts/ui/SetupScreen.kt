@@ -44,7 +44,7 @@ import com.brumeh.pocketbolts.ui.theme.WarnColor
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 /** [onSystems] opens the Systems page, on a system or null; [backFromSystems]: B just closed it, its button takes focus. */
-fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: (String?) -> Unit, onApplyNew: () -> Unit, backFromSystems: Boolean = false, onBackHandled: () -> Unit = {}) {
+fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: (String?) -> Unit, onApplyNew: () -> Unit, backFromSystems: Boolean = false, onBackHandled: () -> Unit = {}) {
     val systemsButton = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(backFromSystems) {
         if (!backFromSystems) return@LaunchedEffect
@@ -276,7 +276,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onRecommended: () 
                     when {
                         // The run's two-press check (above) takes the place of this card while the run lasts.
                         ui.padCheck != null -> Unit
-                        ui.autoDone -> Picked(ui, idle, onOpen, { onSystems(null) }, systemsButton)
+                        ui.autoDone -> Picked(ui, idle, onOpen, onEmulator, { onSystems(null) }, systemsButton)
                         !ui.manual -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton)
                         done == total -> AllSet()
                     }
@@ -351,7 +351,7 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
 /** After the setup: what was picked, a way to change each part, and what still needs the user. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester) {
+private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
             Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
@@ -364,7 +364,7 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onSyste
                 stringResource(R.string.systems_title) to null,
                 (stringResource(R.string.picked_controls) to Screen.CONTROLS).takeIf { !padSet },
                 // A standalone the setup installed: its first opening and settings are in Emulators.
-                ui.standaloneTodo?.let { stringResource(R.string.picked_standalone, it) to Screen.EMULATORS },
+                ui.standaloneTodo?.let { stringResource(R.string.picked_standalone, it.label) to Screen.EMULATORS },
                 stringResource(R.string.step_folders) to Screen.FOLDERS,
                 stringResource(R.string.step_shaders) to Screen.SHADERS,
                 stringResource(R.string.step_looks) to Screen.LOOKS,
@@ -374,7 +374,13 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onSyste
             )
             ButtonGroup(buttons.map { it.first }, gap = com.brumeh.pocketbolts.ui.theme.Dimens.gap) {
                 buttons.forEach { (label, to) ->
-                    AppButton(label, { if (to == null) onSystems() else onOpen(to) }, Modifier.weight(1f).then(if (to == null) Modifier.focusRequester(systemsFocus) else Modifier), enabled = idle, primary = to in next)
+                    AppButton(label, {
+                        when (to) {
+                            null -> onSystems()
+                            Screen.EMULATORS -> ui.standaloneTodo?.let(onEmulator)
+                            else -> onOpen(to)
+                        }
+                    }, Modifier.weight(1f).then(if (to == null) Modifier.focusRequester(systemsFocus) else Modifier), enabled = idle, primary = to in next)
                 }
             }
         }

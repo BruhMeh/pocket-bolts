@@ -195,7 +195,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         when (screen) {
-            Screen.SETUP -> SetupScreen(setup, onOpen = ::go, onRecommended = {
+            Screen.SETUP -> SetupScreen(setup, onOpen = ::go, onEmulator = { emulators.showNext(it); go(Screen.EMULATORS) }, onRecommended = {
                 setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() }
             }, onAccess = {
                 accessOnly = true

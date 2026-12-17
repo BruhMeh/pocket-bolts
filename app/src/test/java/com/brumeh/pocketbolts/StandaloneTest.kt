@@ -45,6 +45,14 @@ class StandaloneTest {
         assertEquals(false, Standalone.groupsFor(Tier.LOW).any { "wiiu" in it || "switch" in it })
     }
 
+    @Test fun everyOfferedEmulatorHasItsGroup() {
+        for (tier in Tier.entries) for (e in Standalone.entries) {
+            val group = Standalone.groupsFor(tier).getOrNull(Standalone.groupOf(e, tier))
+            if (tier >= e.minTier) assertEquals("$e at $tier", true, e in Standalone.forSystem(group!!.first(), tier))
+            else assertEquals("$e at $tier", null, group)
+        }
+    }
+
     @Test fun weakChipsGetTheLightDsEmulatorFirst() {
         assertEquals(listOf(Standalone.WATERMELONDS, Standalone.SEEDLESSDS), Standalone.forSystem("nds", Tier.HIGH))
         assertEquals(listOf(Standalone.SEEDLESSDS, Standalone.WATERMELONDS), Standalone.forSystem("nds", Tier.LOW))
