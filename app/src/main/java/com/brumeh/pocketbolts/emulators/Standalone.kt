@@ -160,8 +160,8 @@ object Armsx1 {
 }
 
 /**
- * ARMSX2 ships one APK per Android level for ARMv8.2 CPUs (a11 sdk30, a13 sdk33, a15 sdk35) and a
- * legacy ARMv8.0 build. Its settings live in shared_prefs `ARMSX2.xml` as the JSON string
+ * ARMSX2 ships one APK per Android version for ARMv8.2 CPUs (a11, a13, a15) and a legacy build for
+ * older CPUs; ARMSX3 does the same. Its settings live in shared_prefs `ARMSX2.xml` as the JSON string
  * `config.global`; ARMSX2 rewrites `PCSX2-Android.ini` from it whenever a game starts.
  */
 object Armsx2 {
@@ -176,11 +176,16 @@ object Armsx2 {
      */
     const val DATA = "/storage/emulated/0/ARMSX2"
 
+    /** By the Android label: the sdkNN in a name is the build's minimum and moves (ARMSX3's a11 went from sdk30 to sdk29). */
     fun pickAsset(names: List<String>, sdk: Int, armv82: Boolean): String? {
         val apks = names.filter { it.endsWith(".apk", true) }
-        if (!armv82) return apks.firstOrNull { "legacy" in it }
-        val level = listOf(35, 33, 30).firstOrNull { sdk >= it } ?: return apks.firstOrNull { "legacy" in it }
-        return apks.firstOrNull { "sdk$level" in it } ?: apks.firstOrNull { "legacy" in it }
+        val label = if (!armv82) null else when {
+            sdk >= 35 -> "-a15-"
+            sdk >= 33 -> "-a13-"
+            sdk >= 30 -> "-a11-"
+            else -> null
+        }
+        return label?.let { l -> apks.firstOrNull { l in it } } ?: apks.firstOrNull { "legacy" in it }
     }
 
     /**
