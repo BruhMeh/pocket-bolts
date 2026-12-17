@@ -13,7 +13,8 @@ data class PathStep(val key: String? = null, val en: String)
 
 /**
  * An emulator with its own driver download. [ownPick]: its list already offers the driver for the
- * chip (ARMSX); [guided]: Bolts' guided setup installs it; [thenPick]: the download does not select it.
+ * chip (ARMSX); [guided]: Bolts' guided setup installs it; [thenPick]: the download does not select it;
+ * [api]: the setting that must be on Vulkan for the path's driver section to show.
  */
 @Serializable
 data class DriverEmulator(
@@ -22,7 +23,11 @@ data class DriverEmulator(
     val ownPick: Boolean = false,
     val guided: Boolean = false,
     val thenPick: Boolean = false,
-)
+    val api: PathStep? = null,
+) {
+    /** The driver section on the way to the download, the path's last step. */
+    val section get() = path[path.size - 2]
+}
 
 /**
  * A GPU Bolts has picks for, matched by chip names ([soc], as [com.brumeh.pocketbolts.device.DeviceTier]

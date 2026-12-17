@@ -2,7 +2,8 @@
   "version": 1,
   "emulators": {
     "ARMSX2": {
-      "path": [{"key": "action.settings", "en": "Settings"}, {"en": "Renderer"}, {"key": "setup.page.driver.title", "en": "GPU Driver"}, {"en": "Download"}],
+      "path": [{"key": "action.settings", "en": "Settings"}, {"key": "tab.renderer", "en": "Renderer"}, {"key": "backend.gpuDriver.label", "en": "GPU Driver"}, {"key": "backend.driver.download", "en": "Download"}],
+      "api": {"key": "backend.graphicsApi.label", "en": "Graphics API"},
       "armsxTexts": true, "ownPick": true, "guided": true
     },
     "ARMSX1": {
@@ -10,7 +11,8 @@
       "armsxTexts": true
     },
     "ARMSX3": {
-      "path": [{"key": "action.settings", "en": "Settings"}, {"en": "Renderer"}, {"key": "setup.page.driver.title", "en": "GPU Driver"}, {"en": "Download"}],
+      "path": [{"key": "action.settings", "en": "Settings"}, {"key": "tab.renderer", "en": "Renderer"}, {"key": "backend.gpuDriver.label", "en": "GPU Driver"}, {"key": "backend.driver.download", "en": "Download"}],
+      "api": {"key": "backend.graphicsApi.label", "en": "Graphics API"},
       "armsxTexts": true, "ownPick": true
     },
     "EDEN": {

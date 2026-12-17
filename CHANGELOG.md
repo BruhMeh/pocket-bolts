@@ -20,6 +20,8 @@
   failed install leaves nothing, and files left by earlier versions are removed.
 - Fixed: **GPU drivers** named a driver for ARMSX1 that its list does not have. It now says the system
   driver. The tile says so too when none of the installed emulators has a driver to fetch.
+- Fixed: **GPU drivers** sent ARMSX2 and ARMSX3 users to a menu that those apps hide until Vulkan is
+  chosen. The card now says so, and names the whole path in the emulator's own language.
 - Fixed: on a small screen the D-pad could not scroll **GPU drivers** when none of its cards had a button.
 - Fixed: **Next: set up …** on Setup opens that emulator's card, not the system last open on Emulators.
 

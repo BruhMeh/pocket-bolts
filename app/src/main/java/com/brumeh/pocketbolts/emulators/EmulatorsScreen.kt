@@ -350,8 +350,10 @@ private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: E
         val texts by androidx.compose.runtime.produceState(com.brumeh.pocketbolts.automation.AppTexts.ENGLISH, e) {
             if (meta.armsxTexts) value = withContext(kotlinx.coroutines.Dispatchers.IO) { com.brumeh.pocketbolts.automation.AppTexts.armsx(context, e.pkg) }
         }
-        val path = meta.path.joinToString(" › ") { s -> s.key?.let { texts.t(it, s.en) } ?: s.en }
+        val label = { s: PathStep -> s.key?.let { texts.t(it, s.en) } ?: s.en }
+        val path = meta.path.joinToString(" › ", transform = label)
         Text(stringResource(R.string.drv_where, e.label, if (meta.thenPick) stringResource(R.string.drv_then_pick, path) else path), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        meta.api?.let { Text(stringResource(R.string.drv_needs_vulkan, label(meta.section), label(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (meta.guided) Text(stringResource(R.string.drv_guided, stringResource(R.string.emu_guided)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.fillMaxWidth().then(first?.let { Modifier.focusRequester(it) } ?: Modifier), enabled = idle)
     }

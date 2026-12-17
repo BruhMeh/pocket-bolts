@@ -391,6 +391,7 @@
     <string name="drv_own_pick">%1$s, su elección para este chip</string>
     <string name="drv_where">En %1$s: %2$s</string>
     <string name="drv_then_pick">%1$s, y elígelo</string>
+    <string name="drv_needs_vulkan">Si no aparece %1$s, cambia antes %2$s a Vulkan.</string>
     <string name="drv_guided">%1$s lo instala.</string>
     <string name="drv_in_use_name">En uso: %1$s</string>
     <string name="drv_system">controlador del sistema</string>

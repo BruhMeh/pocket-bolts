@@ -388,6 +388,7 @@
     <string name="drv_own_pick">%1$s, its own pick for this chip</string>
     <string name="drv_where">In %1$s: %2$s</string>
     <string name="drv_then_pick">%1$s, then pick it</string>
+    <string name="drv_needs_vulkan">If %1$s isn\'t there, set %2$s to Vulkan first.</string>
     <string name="drv_guided">%1$s installs it.</string>
     <string name="drv_in_use_name">In use: %1$s</string>
     <string name="drv_system">system driver</string>

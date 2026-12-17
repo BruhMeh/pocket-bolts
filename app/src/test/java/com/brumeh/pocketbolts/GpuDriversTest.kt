@@ -48,6 +48,16 @@ class GpuDriversTest {
         assertEquals(listOf("adreno-a32", "adreno-650", "adreno-730", "adreno-750", "adreno-830", "mali-g76", "mali-g57", "mali-g52", "mali-g77"), table.gpus.map { it.key })
     }
 
+    @Test fun theVulkanLineNamesTheDriverSection() {
+        // Both hide it unless their Graphics API is Vulkan.
+        for (e in listOf("ARMSX2", "ARMSX3")) {
+            val meta = table.emulators.getValue(e)
+            assertEquals(e, "backend.gpuDriver.label", meta.section.key)
+            assertEquals(e, "backend.graphicsApi.label", meta.api?.key)
+        }
+        assertNull(table.emulators.getValue("EDEN").api)
+    }
+
     @Test fun theTileNamesADriverOnlyWhenAnInstalledEmulatorHasOne() {
         for (g in table.gpus) {
             assertTrue(g.key, !g.hasPick(listOf("ARMSX1", "EDEN", "PPSSPP")))
