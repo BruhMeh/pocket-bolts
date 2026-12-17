@@ -49,6 +49,17 @@ class SetupAutomation : AccessibilityService() {
     }
 }
 
+/** Counts the looks in a row (one every 250 ms) with an app off the screen. */
+internal class AwayCount {
+    private var looks = 0
+
+    /** True once it was away for 20 looks in a row, about 5 s. */
+    fun look(on: Boolean): Boolean {
+        looks = if (on) 0 else looks + 1
+        return looks >= 20
+    }
+}
+
 /** What is on screen now, across every window (the setup app and the system's folder picker). */
 class Screen(private val service: SetupAutomation) {
     // Bolts' own windows are skipped: the install cover is touchable, so it can be listed, and its caption names the emulator.
@@ -175,6 +186,26 @@ class Screen(private val service: SetupAutomation) {
         var r: T? = check()
         while (r == null) { delay(250); r = check() }
         r
+    }
+
+    /**
+     * [wait] for a long step of the app [pkg], called [name]. While the app is off the screen [check]
+     * is not asked (what it looks for is gone with the app), and after about 5 s of that the run stops:
+     * it crashed or was closed. Shorter is the file picker closing over it.
+     */
+    suspend fun <T : Any> waitIn(pkg: String, name: String, ms: Long, check: () -> T?): T? {
+        val away = AwayCount()
+        return wait(ms) {
+            val on = isOn(pkg)
+            if (away.look(on)) throw GuidedSetupStopped("$name closed or left the screen")
+            if (on) check() else null
+        }
+    }
+
+    /** True too when an app's window can't be read: one busy loading answers nothing, and may be [pkg]. */
+    private fun isOn(pkg: String): Boolean {
+        if (runCatching { service.windows.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.root == null } }.getOrDefault(true)) return true
+        return packages().let { it.isEmpty() || pkg in it }
     }
 
     /** Finds [text], scrolling the list when it is not on screen yet. */

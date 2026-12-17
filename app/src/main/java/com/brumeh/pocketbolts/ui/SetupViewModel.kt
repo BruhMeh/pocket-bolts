@@ -46,7 +46,7 @@ data class SetupUi(
     /** What the setup picked, in words, for the "We picked" card. */
     val picks: List<String> = emptyList(),
     /** A picked standalone to open once and set up in Emulators: the "We picked" card's next step. */
-    val standaloneTodo: String? = null,
+    val standaloneTodo: com.brumeh.pocketbolts.emulators.Standalone? = null,
     /** The pad profile was set by the two-press check (and not saved by the user since). */
     val padAuto: Boolean = false,
     /** The two-press check of this run, while it asks and until the run ends. */
@@ -140,7 +140,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                     // The first picked standalone still to open and set up, installed and still picked.
                     standaloneTodo = prefs.getString(KEY_STANDALONE_TODO, null).orEmpty().split(',')
                         .mapNotNull { n -> com.brumeh.pocketbolts.emulators.Standalone.entries.firstOrNull { it.name == n } }
-                        .firstOrNull { emulators.version(it) != null && it in systemPicks().standalones() }?.label,
+                        .firstOrNull { emulators.version(it) != null && it in systemPicks().standalones() },
                 )
             }
         }

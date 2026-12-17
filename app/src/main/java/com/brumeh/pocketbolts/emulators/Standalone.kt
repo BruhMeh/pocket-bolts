@@ -101,6 +101,9 @@ enum class Standalone(
         /** [groups] that have an emulator for this chip tier. */
         fun groupsFor(tier: Tier) = groups.filter { forSystem(it.first(), tier).isNotEmpty() }
 
+        /** Where [e]'s systems are in [groupsFor]; -1 when the tier is not offered it. */
+        fun groupOf(e: Standalone, tier: Tier) = groupsFor(tier).indexOfFirst { e.systems.first() in it }
+
         /** [systems] grouped when the same emulators serve them, in order. */
         val groups: List<List<String>> get() = systems.groupBy { forSystem(it) }.values.toList()
     }

@@ -64,6 +64,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     val systems = groups.getOrNull(open) ?: groups.first()
     val system = systems.first()
     val emulators = Standalone.forSystem(system, vm.offerTier)
+    val next = vm.next?.takeIf { open >= 0 && it in emulators }
     val title = { g: List<String> -> g.joinToString(" / ") { id -> Catalog.systems.firstOrNull { it.id == id }?.name ?: Standalone.SYSTEM_NAMES[id] ?: id } }
     val updatesTile = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     val driversTile = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
@@ -80,7 +81,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     // The pick just made, said under the chips until another system opens.
     var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     LaunchedEffect(open) {
-        if (open != shown[0]) { shown[0] = open; vm.clearDone(); picked = null }
+        if (open != shown[0]) { shown[0] = open; vm.clearDone(); picked = null; vm.next = null }
         // Any pane: the Updates tile and the cards' buttons read the same check, at most an hour old.
         vm.checkUpdates(EmulatorsViewModel.HOUR_MS)
         if (open == DRIVERS) vm.readDrivers()
@@ -100,6 +101,19 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
             jump = false
         }
     }
+
+    // Opened for one emulator: focus its card as a pick does. Under the fold the list has not composed
+    // it yet; the cards are the list's last items.
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(Unit) {
+        if (next == null) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        if (runCatching { firstAction.requestFocus() }.isSuccess) return@LaunchedEffect
+        listState.scrollToItem((listState.layoutInfo.totalItemsCount - emulators.size + emulators.indexOf(next)).coerceAtLeast(0))
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { firstAction.requestFocus() }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.next = null } }
 
     // Short pages (DMG, VERT): the intro goes under the systems, so the first card starts at the top.
     val shortPage = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 520
@@ -166,13 +180,15 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                     }
                 }
                 if (shortPage) Text(stringResource(R.string.emu_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // Arrival lands on the open system (or Updates), not on "Systems and cores" above them.
-                sideTile()?.let { com.brumeh.pocketbolts.ui.PageEntry(it) }
+                // Arrival lands on the open system (or Updates), not on "Systems and cores" above them;
+                // opened for one emulator, on its card.
+                (if (next != null) firstAction else sideTile())?.let { com.brumeh.pocketbolts.ui.PageEntry(it) }
             }
         },
         // The systems beside the cards on near-square pages too (DMG, VERT): stacked, the cards
         // sat under all eleven system tiles.
         sideFrom = 420.dp,
+        listState = listState,
     ) {
         val topDone = ui.done?.takeIf { ui.doneFor == null }
         // The PS3 firmware download shows its progress on the ARMSX3 card instead.
@@ -218,10 +234,10 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 picked?.let { Text(stringResource(R.string.emu_picked, it, title(systems)), color = OkColor) }
             }
         }
-        emulators.forEachIndexed { i, e ->
+        emulators.forEach { e ->
             val (inUse, ours) = PickTags.of(e.name, ui.preferred[system], ui.ours[system])
             item(key = e.name) {
-                EmulatorCard(e, inUse, ours, ui = ui, idle = idle, vm = vm, first = if (i == 0) firstAction else null)
+                EmulatorCard(e, inUse, ours, ui = ui, idle = idle, vm = vm, first = if (e == (next ?: emulators.first())) firstAction else null)
             }
         }
         }
