@@ -288,17 +288,65 @@ class WatermelonGuide(private val context: Context, private val screen: Screen, 
     }
 }
 
-/** SeedlessDS: "Add folder" in its library bar, then the system picker. English-only texts. */
+/**
+ * SeedlessDS: "Add folder" in its library bar, then the system picker. Then its touch buttons, shown
+ * over the game since 1.0.4: Settings, On-screen controls, "Hide all when a gamepad is connected".
+ * Texts from its own resources.
+ */
 class SeedlessGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
 
     suspend fun run(games: String) {
-        launch(context, "com.seedlessds.app")
-        val add = screen.wait(20_000) { screen.find("Add folder") } ?: throw GuidedSetupStopped("no 'Add folder' in SeedlessDS")
+        launch(context, PKG)
+        val tx = AppTexts.resources(context, PKG, listOf("library_add_folder", "common_settings", "settings_on_screen_controls", "common_back") + HIDE_PRESSES.map { it.first })
+        val addFolder = tx.t("library_add_folder", "Add folder")
+        val add = screen.wait(20_000) { screen.find(addFolder) } ?: throw GuidedSetupStopped("no 'Add folder' in SeedlessDS")
         onStep("games")
         screen.click(add)
         picker.pick(games)
         delay(1_000)
+        onStep("finish")
+        hideTouchButtons(tx, addFolder)
+    }
+
+    private suspend fun hideTouchButtons(tx: AppTexts, addFolder: String) {
+        val settings = tx.t("common_settings", "Settings")
+        screen.wait(10_000) { screen.find(addFolder)?.let { screen.find(settings) } } ?: throw GuidedSetupStopped("no Settings in SeedlessDS")
+        screen.click(settings)
+        val controls = tx.t("settings_on_screen_controls", "On-screen controls")
+        screen.wait(8_000) { screen.find(controls) } ?: screen.findScrolling(controls) ?: throw GuidedSetupStopped("no 'On-screen controls' in SeedlessDS")
+        screen.click(controls)
+        val (mapped, all) = HIDE_PRESSES.map { (key, en) -> tx.t(key, en) }
+        screen.wait(8_000) { screen.find(all) } ?: throw GuidedSetupStopped("no 'Hide all when a gamepad is connected' in SeedlessDS")
+        // Up to 1.0.3 the other switch is on another page, and this one is on by default.
+        if (screen.findScrolling(mapped) != null) for (label in listOf(mapped, all)) {
+            if (!screen.click(label)) throw GuidedSetupStopped("SeedlessDS did not take '$label'")
+            // The second switch must see the first one's change.
+            delay(1_000)
+        } else trace("SeedlessDS hides its buttons by default")
+        // It saves on the way out of Settings, not at each switch.
+        val back = tx.t("common_back", "Back")
+        repeat(2) {
+            screen.click(back)
+            delay(1_000)
+        }
+        screen.wait(8_000) { screen.find(addFolder) } ?: throw GuidedSetupStopped("SeedlessDS did not save its settings")
+        delay(1_000)
+    }
+
+    internal companion object {
+        const val PKG = "com.seedlessds.app"
+
+        /**
+         * The switches to press, in order (its string name, the English text). They show no on or off to
+         * accessibility, so "Hide all" can't be read first. But each turns the other off: pressing "Hide
+         * already-mapped" leaves "Hide all" off whatever it was, and the next press turns it on.
+         * shortcut: holds while SeedlessDS keeps the two exclusive (1.0.4); recheck when that page changes.
+         */
+        val HIDE_PRESSES = listOf(
+            "settings_hide_already_mapped_buttons" to "Hide already-mapped buttons and actions when a gamepad is connected",
+            "settings_hide_when_a_gamepad_is_connected" to "Hide all when a gamepad is connected",
+        )
     }
 }
 
