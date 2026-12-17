@@ -22,7 +22,9 @@
   driver. The tile says so too when none of the installed emulators has a driver to fetch.
 - Fixed: **GPU drivers** sent ARMSX2 and ARMSX3 users to a menu that those apps hide until Vulkan is
   chosen. The card now says so, and names the whole path in the emulator's own language.
-- Fixed: on a small screen the D-pad could not scroll **GPU drivers** when none of its cards had a button.
+- Fixed: on a small screen the D-pad could not reach the end of **GPU drivers**.
+- Fixed: opening another system, **Updates** or **GPU drivers** on Emulators could show it from the
+  middle. It now starts at the top.
 - Fixed: **Next: set up …** on Setup opens that emulator's card, not the system last open on Emulators.
 
 ## 0.9.3

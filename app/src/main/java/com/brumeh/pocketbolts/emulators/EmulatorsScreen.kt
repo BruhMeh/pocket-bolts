@@ -81,11 +81,15 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     val shown = androidx.compose.runtime.remember { intArrayOf(open) }
     // The pick just made, said under the chips until another system opens.
     var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(open) {
-        if (open != shown[0]) { shown[0] = open; vm.clearDone(); picked = null; vm.next = null }
+        val another = open != shown[0]
+        if (another) { shown[0] = open; vm.clearDone(); picked = null; vm.next = null }
         // Any pane: the Updates tile and the cards' buttons read the same check, at most an hour old.
         vm.checkUpdates(EmulatorsViewModel.HOUR_MS)
         if (open == DRIVERS) vm.readDrivers()
+        // The panes share one list, which would keep the last one's scroll. Last: a drag cancels this effect.
+        if (another) listState.scrollToItem(0)
     }
     // Access lost while an action ran: its button stays disabled and cannot take focus back, so the page does.
     val refocusPage = com.brumeh.pocketbolts.ui.LocalRefocusPage.current
@@ -112,7 +116,6 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
 
     // Opened for one emulator: focus its card as a pick does. Under the fold the list has not composed
     // it yet; the cards are the list's last items.
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(Unit) {
         if (next == null) return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
@@ -304,8 +307,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.driversPane(
     val plain = drivers.noDownload.mapNotNull(::installed)
     // Right from the tile lands on the first Open.
     val firstOpen = cards.firstOrNull { gpu.picks[it.name] != null }
-    // No Open at all: the D-pad scrolls no further than the focused control, so each text is a focus stop.
-    val stop = if (firstOpen == null) Modifier.focusRing(16).focusable() else Modifier
+    // The D-pad scrolls no further than the focused control, so a text with no button is a focus stop of its own.
+    val stop = Modifier.focusRing(16).focusable()
     if (cards.isEmpty() && plain.isEmpty()) item {
         Text(stringResource(R.string.drv_none_installed), stop, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -327,9 +330,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.driversPane(
 
 /** One emulator's driver: its pick for this GPU (or the system driver), where its menu is, what is in use, Open. */
 @Composable
-private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester?, modifier: Modifier) {
+private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester?, stop: Modifier) {
     val system = stringResource(R.string.drv_system)
-    com.brumeh.pocketbolts.ui.Panel(modifier.fillMaxWidth()) {
+    // Not with an Open inside: the D-pad moves between siblings, so a focusable card would hide its button.
+    com.brumeh.pocketbolts.ui.Panel((if (pick == null) stop else Modifier).fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
             Text(e.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             // Only where Bolts can read it (Eden's config over the shell); the pick in use is a done state, anything else a plain fact.
