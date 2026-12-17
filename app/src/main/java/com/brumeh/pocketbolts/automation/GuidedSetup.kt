@@ -274,7 +274,6 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
             delay(900)
             // An error dialog (a folder or file it could not use): stop, the user takes over.
             screen.findWhere { l -> biosErrors.any { l.startsWith(it) } }?.let { screen.click(ok); throw GuidedSetupStopped("no usable BIOS in $bios") }
-            screen.findWhere { l -> "could not be installed" in l || l.startsWith("The emulator core did not load") }?.let { screen.click(ok); throw GuidedSetupStopped("the firmware did not install") }
             when {
                 screen.has(tx.t("setup.restart.now", "Restart now")) -> screen.click(tx.t("setup.restart.now", "Restart now"))
                 // The welcome page lists the steps by name ("App Data Folder"...): just go on.
@@ -316,9 +315,10 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
                         // The page title says the same: press the card that can be pressed.
                         if (!screen.click(tx.t("setup.bios.selectTitle", "Install PS3 firmware"))) throw GuidedSetupStopped("no firmware button")
                         browseTo(firmware)
-                        // Unpacking the PUP and compiling the system modules takes minutes.
-                        screen.wait(15 * 60_000L) { screen.find(firmwareDone) ?: screen.findWhere { "could not be installed" in it } }
-                        if (!screen.has(firmwareDone)) throw GuidedSetupStopped("the firmware did not install")
+                        // Unpacking the PUP and compiling the system modules takes minutes. Every failure (bad file,
+                        // core not loaded, CPU not supported) is a dialog, and only that dialog has an OK here.
+                        screen.wait(15 * 60_000L) { screen.find(firmwareDone) ?: screen.find(ok) }
+                        if (!screen.has(firmwareDone)) { screen.click(ok); throw GuidedSetupStopped("the firmware did not install") }
                     }
                     biosDone = true
                     screen.click(next)

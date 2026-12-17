@@ -5,6 +5,8 @@
 - Fixed: Eden's **Set it up for me** named the PS3 firmware and waited five minutes after the Switch
   firmware was already installed. It now goes on when the install ends, and says so if Eden does not
   accept the firmware zip.
+- Fixed: ARMSX3's **Set it up for me** could wait fifteen minutes when the PS3 firmware could not be
+  installed because the emulator did not start on this device. It now stops right away.
 
 ## 0.9.3
 
