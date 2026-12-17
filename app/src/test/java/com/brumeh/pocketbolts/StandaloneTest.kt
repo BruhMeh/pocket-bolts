@@ -2,6 +2,7 @@ package com.brumeh.pocketbolts
 
 import com.brumeh.pocketbolts.emulators.Armsx1
 import com.brumeh.pocketbolts.emulators.Armsx2
+import com.brumeh.pocketbolts.emulators.Device
 import com.brumeh.pocketbolts.emulators.Standalone
 import com.brumeh.pocketbolts.retroarch.Tier
 import org.junit.Assert.assertEquals
@@ -145,6 +146,33 @@ class StandaloneTest {
         assertEquals("ARMSX2-3.0.2-a11-armv8.2-sdk30.apk", Armsx2.pickAsset(armsx2Assets, sdk = 31, armv82 = true)) // KPA, Block
         assertEquals("ARMSX2-3.0.2-a15-armv8.2-sdk35.apk", Armsx2.pickAsset(armsx2Assets, sdk = 36, armv82 = true))
         assertEquals("ARMSX2-3.0.2-legacy-armv8.0-sdk26.apk", Armsx2.pickAsset(armsx2Assets, sdk = 33, armv82 = false))
+    }
+
+    @Test fun armv82NeedsFp16AndDotProd() {
+        fun check(features: String) = Device.armv82("processor\t: 0\nBogoMIPS\t: 26.00\nFeatures\t: $features\nCPU implementer\t: 0x41\n")
+        // The kernel's lists from real chips. Helio G90T (MT6785) and Snapdragon 865 are the same; 8 Gen 2.
+        assertTrue(check("fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm lrcpc dcpop asimddp"))
+        assertTrue(check("fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 asimdfhm dit uscat ilrcpc flagm ssbs sb paca pacg dcpodp flagm2 frint i8mm bf16 bti"))
+        // FP16 without DotProd: Tegra Xavier, Snapdragon 845.
+        assertFalse(check("fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm dcpop"))
+        assertFalse(check("fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp"))
+        assertFalse("unreadable", Device.armv82(""))
+    }
+
+    @Test fun armsx3BuildGoesByTheAndroidLabelNotTheSdkNumber() {
+        // 1.9.2 on: a11 and legacy are both sdk29. Up to 1.8.2 both were sdk30.
+        for ((v, low) in listOf("1.9.3" to 29, "1.8.2" to 30)) {
+            val a11 = "ARMSX3-$v-a11-armv8.2-sdk$low.apk"
+            val a13 = "ARMSX3-$v-a13-armv8.2-sdk33.apk"
+            val a15 = "ARMSX3-$v-a15-armv8.2-sdk35.apk"
+            val legacy = "ARMSX3-$v-legacy-armv8.1-sdk$low.apk"
+            // Legacy first: the release's order must not matter.
+            val names = listOf(legacy, a11, a13, a15)
+            for (sdk in 30..32) assertEquals(a11, Armsx2.pickAsset(names, sdk, armv82 = true))
+            for (sdk in 33..34) assertEquals(a13, Armsx2.pickAsset(names, sdk, armv82 = true))
+            for (sdk in 35..37) assertEquals(a15, Armsx2.pickAsset(names, sdk, armv82 = true))
+            for (sdk in 30..37) assertEquals(legacy, Armsx2.pickAsset(names, sdk, armv82 = false))
+        }
     }
 
     @Test fun armsx2SettingsGoInsideItsPrefsJson() {

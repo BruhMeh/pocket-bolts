@@ -47,6 +47,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.style.TextOverflow
 import com.brumeh.pocketbolts.ui.ScreenFrame
 import com.brumeh.pocketbolts.ui.focusRing
+import com.brumeh.pocketbolts.ui.keepsFocus
 import com.brumeh.pocketbolts.ui.theme.OkColor
 
 
@@ -80,11 +81,22 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     val shown = androidx.compose.runtime.remember { intArrayOf(open) }
     // The pick just made, said under the chips until another system opens.
     var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(open) {
-        if (open != shown[0]) { shown[0] = open; vm.clearDone(); picked = null; vm.next = null }
+        val another = open != shown[0]
+        if (another) { shown[0] = open; vm.clearDone(); picked = null; vm.next = null }
         // Any pane: the Updates tile and the cards' buttons read the same check, at most an hour old.
         vm.checkUpdates(EmulatorsViewModel.HOUR_MS)
         if (open == DRIVERS) vm.readDrivers()
+        // The panes share one list, which would keep the last one's scroll. Last: a drag cancels this effect.
+        if (another) listState.scrollToItem(0)
+    }
+    // Access lost while an action ran: its button stays disabled and cannot take focus back, so the page does.
+    val refocusPage = com.brumeh.pocketbolts.ui.LocalRefocusPage.current
+    LaunchedEffect(idle, ui.hasShell) {
+        if (!idle || ui.hasShell) return@LaunchedEffect
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        refocusPage()
     }
     val driversTop = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(open, jump) {
@@ -104,7 +116,6 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
 
     // Opened for one emulator: focus its card as a pick does. Under the fold the list has not composed
     // it yet; the cards are the list's last items.
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(Unit) {
         if (next == null) return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
@@ -154,7 +165,10 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 ChoiceTile(open == DRIVERS, { open = DRIVERS; jump = true }, Modifier.focusRequester(driversTile)) {
                     Text(stringResource(R.string.drv_tile), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        ui.gpu?.let { stringResource(R.string.drv_tile_line, it.family, it.name) } ?: stringResource(R.string.drv_tile_unknown),
+                        ui.gpu?.let { g ->
+                            if (g.hasPick(ui.versions.filterValues { it != null }.keys.map { it.name })) stringResource(R.string.drv_tile_line, g.family, g.name)
+                            else stringResource(R.string.drv_tile_system, g.name)
+                        } ?: stringResource(R.string.drv_tile_unknown),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -244,6 +258,21 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     }
 }
 
+/** What focus lands on when an emulator's card opens: its first action that works now, else the reason none does. */
+internal enum class CardLead {
+    OPEN, STORE, INSTALL, REASON;
+
+    companion object {
+        fun of(installed: Boolean, current: Boolean, store: Boolean, hasShell: Boolean) = when {
+            current -> OPEN
+            store -> STORE
+            hasShell -> INSTALL
+            installed -> OPEN
+            else -> REASON
+        }
+    }
+}
+
 /** The Updates tile's index in place of a system's. */
 private const val UPDATES = -1
 
@@ -276,18 +305,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.driversPane(
     fun installed(name: String) = Standalone.entries.firstOrNull { it.name == name && ui.versions[it] != null }
     val cards = drivers.emulators.keys.mapNotNull(::installed)
     val plain = drivers.noDownload.mapNotNull(::installed)
-    if (cards.isEmpty() && plain.isEmpty()) item {
-        Text(stringResource(R.string.drv_none_installed), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
     // Right from the tile lands on the first Open.
     val firstOpen = cards.firstOrNull { gpu.picks[it.name] != null }
+    // The D-pad scrolls no further than the focused control, so a text with no button is a focus stop of its own.
+    val stop = Modifier.focusRing(16).focusable()
+    if (cards.isEmpty() && plain.isEmpty()) item {
+        Text(stringResource(R.string.drv_none_installed), stop, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     cards.forEach { e ->
-        item(key = "drv_" + e.name) { DriverCard(e, drivers.emulators.getValue(e.name), gpu.picks[e.name], ui, idle, vm, first.takeIf { e == firstOpen }) }
+        item(key = "drv_" + e.name) { DriverCard(e, drivers.emulators.getValue(e.name), gpu.picks[e.name], ui, idle, vm, first.takeIf { e == firstOpen }, stop) }
     }
     if (plain.isNotEmpty()) item {
         val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         val names = android.icu.text.ListFormatter.getInstance(locale).format(plain.map { it.label })
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(stop, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             androidx.compose.material3.Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 1.dp).size(18.dp))
             Text(
                 stringResource(if (plain.size == 1) R.string.drv_no_download_one else R.string.drv_no_download, names),
@@ -299,9 +330,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.driversPane(
 
 /** One emulator's driver: its pick for this GPU (or the system driver), where its menu is, what is in use, Open. */
 @Composable
-private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester?) {
+private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester?, stop: Modifier) {
     val system = stringResource(R.string.drv_system)
-    com.brumeh.pocketbolts.ui.Panel(Modifier.fillMaxWidth()) {
+    // Not with an Open inside: the D-pad moves between siblings, so a focusable card would hide its button.
+    com.brumeh.pocketbolts.ui.Panel((if (pick == null) stop else Modifier).fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
             Text(e.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             // Only where Bolts can read it (Eden's config over the shell); the pick in use is a done state, anything else a plain fact.
@@ -322,8 +354,10 @@ private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: E
         val texts by androidx.compose.runtime.produceState(com.brumeh.pocketbolts.automation.AppTexts.ENGLISH, e) {
             if (meta.armsxTexts) value = withContext(kotlinx.coroutines.Dispatchers.IO) { com.brumeh.pocketbolts.automation.AppTexts.armsx(context, e.pkg) }
         }
-        val path = meta.path.joinToString(" › ") { s -> s.key?.let { texts.t(it, s.en) } ?: s.en }
+        val label = { s: PathStep -> s.key?.let { texts.t(it, s.en) } ?: s.en }
+        val path = meta.path.joinToString(" › ", transform = label)
         Text(stringResource(R.string.drv_where, e.label, if (meta.thenPick) stringResource(R.string.drv_then_pick, path) else path), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        meta.api?.let { Text(stringResource(R.string.drv_needs_vulkan, label(meta.section), label(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (meta.guided) Text(stringResource(R.string.drv_guided, stringResource(R.string.emu_guided)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.fillMaxWidth().then(first?.let { Modifier.focusRequester(it) } ?: Modifier), enabled = idle)
     }
@@ -336,7 +370,7 @@ private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: E
  * the button: focus goes to Apply recommended settings above it.
  */
 @Composable
-private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, applyFocus: androidx.compose.ui.focus.FocusRequester) {
+private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, accessSaid: Boolean, vm: EmulatorsViewModel, applyFocus: androidx.compose.ui.focus.FocusRequester) {
     val kept = e in ui.restorable
     val had = androidx.compose.runtime.remember { booleanArrayOf(kept) }
     LaunchedEffect(kept) {
@@ -350,8 +384,8 @@ private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, vm: E
     val needsRoot = ui.restorable[e] ?: return
     val reason = when {
         needsRoot && !ui.hasRoot -> stringResource(R.string.emu_restore_needs_root)
-        // A guided emulator already says it above its buttons.
-        !ui.hasShell && e !in EmulatorsViewModel.GUIDED -> stringResource(R.string.emu_needs_access)
+        // Said once a card: above its first buttons when one of those needs it too.
+        !ui.hasShell && !accessSaid -> stringResource(R.string.emu_needs_access)
         else -> null
     }
     reason?.let { WarnLine(it) }
@@ -506,14 +540,24 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
             val eden = e == Standalone.EDEN && version != null
             LaunchedEffect(eden, idle) { if (eden && idle) vm.checkEdenKeys() }
             val keysMissing = eden && ui.edenKeys == false
+            // As new as its source (the Updates check): Open leads, no Update with nothing to fetch.
+            val current = version != null && ui.updates.any { it.app == e && it.current }
+            val store = e.source is Source.Store
+            // Installing and the guided setup go through the shell.
+            val needsAccess = !ui.hasShell && ((!store && !current) || (version != null && e in EmulatorsViewModel.GUIDED))
+            val lead = CardLead.of(installed = version != null, current, store, ui.hasShell)
+            val lands = { at: CardLead -> if (first != null && at == lead) Modifier.focusRequester(first) else Modifier }
             // Above the buttons: a disabled button takes no D-pad focus, so its reason must be in view.
-            if (version != null && e in EmulatorsViewModel.GUIDED && !ui.hasShell) WarnLine(stringResource(R.string.emu_needs_access))
+            // With no button to land on, the reason itself is the focus stop.
+            if (needsAccess) WarnLine(
+                stringResource(R.string.emu_needs_access),
+                if (lead == CardLead.REASON) Modifier.focusRing(12).keepsFocus(true).then(lands(CardLead.REASON)).focusable() else Modifier,
+            )
             else if (fw != null && fwBlocks && !fw.wanted) WarnLine(stringResource(R.string.ps3fw_need_off))
             else if (keysMissing) WarnLine(stringResource(R.string.emu_guided_need_keys))
             // Right above the buttons: when focus comes back to the one that failed, this is in view with it.
-            if (ui.errorFor == e) ui.error?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
+            if (ui.errorFor == e) Busy(null, null, ui.error, gated = needsAccess)
             // Equal widths, two a row; the primary action first, an odd last one takes the row.
-            val firstMod = first?.let { Modifier.focusRequester(it) } ?: Modifier
             // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
             androidx.compose.foundation.layout.BoxWithConstraints {
             FlowRow(
@@ -521,26 +565,24 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                 verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
                 maxItemsInEachRow = if (maxWidth < 320.dp) 1 else 2,
             ) {
-                // As new as its source (the Updates check): Open leads, no Update with nothing to fetch.
-                val current = version != null && ui.updates.any { it.app == e && it.current }
-                if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, firstMod.weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
+                if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
                 when (val src = e.source) {
                     is Source.GitHub, is Source.Feed -> if (!current)
-                        AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, firstMod.weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
+                        AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, lands(CardLead.INSTALL).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle && ui.hasShell)
                     // The official beta is the newer build (DuckStation): it comes first, the store second.
                     is Source.Store -> {
-                        if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, firstMod.weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
-                        AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) firstMod else Modifier).weight(1f).fillMaxRowHeight(), primary = src.betaPage == null, enabled = idle)
+                        if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, lands(CardLead.STORE).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
+                        AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) lands(CardLead.STORE) else Modifier).weight(1f).fillMaxRowHeight(), primary = src.betaPage == null, enabled = idle)
                     }
                 }
                 if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.focusRequester(guided).weight(1f).fillMaxRowHeight(), enabled = idle && ui.hasShell && !fwBlocks && !keysMissing)
-                if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, Modifier.weight(1f).fillMaxRowHeight(), enabled = idle)
+                if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN).weight(1f).fillMaxRowHeight(), enabled = idle)
             }
             }
             // A row of its own: its label is the longest and wrapped in a half-width cell.
             val applyFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
             if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.focusRequester(applyFocus).fillMaxWidth(), enabled = idle)
-            RestoreSettings(e, ui, idle, vm, applyFocus)
+            RestoreSettings(e, ui, idle, needsAccess, vm, applyFocus)
             if (e.source is Source.Store) Text(stringResource(R.string.emu_store_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val steps = when (e) {
                 Standalone.ARMSX1 -> stringResource(R.string.emu_armsx1_steps, bios, games)

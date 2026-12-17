@@ -128,9 +128,7 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.IO) {
             val release = com.brumeh.pocketbolts.shell.Github.newest(PROXY_REPO)
             val asset = release.assets.firstOrNull { it.name.endsWith(".apk", true) } ?: throw com.brumeh.pocketbolts.DownloadFailed()
-            val apk = bolts.retroArch.stagingFile("raofflineproxy.apk")
-            com.brumeh.pocketbolts.shell.Apk.download(asset.browser_download_url, apk) {}
-            bolts.retroArch.installApk(apk) { has(PROXY) }
+            bolts.retroArch.installApk(asset.browser_download_url, "raofflineproxy.apk") { has(PROXY) }
         }
         _ui.update { it.copy(proxyInstalled = has(PROXY)) }
     }

@@ -22,5 +22,7 @@ class PocketBoltsApp : Application() {
         shizukuInstaller = ShizukuInstaller(this, shell)
         retroArch = RetroArch(this, shell)
         updater = com.brumeh.pocketbolts.update.AppUpdater(this, shell)
+        // Before anything can install: an APK still here is a leftover.
+        kotlin.concurrent.thread { retroArch.clearStagedApks() }
     }
 }

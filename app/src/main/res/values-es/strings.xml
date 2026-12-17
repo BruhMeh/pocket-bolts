@@ -382,6 +382,7 @@
     <string name="upd_tile">Actualizaciones</string>
     <string name="drv_tile">Controladores de GPU</string>
     <string name="drv_tile_line">%1$s para %2$s</string>
+    <string name="drv_tile_system">Controlador del sistema para %1$s</string>
     <string name="drv_tile_unknown">Sin recomendaciones para este chip todavía</string>
     <string name="drv_this">Esta consola: %1$s</string>
     <string name="drv_intro">Un controlador más nuevo puede hacer los juegos más rápidos o corregir fallos. Si un juego deja de abrir, vuelve al controlador del sistema en el mismo menú.</string>
@@ -390,6 +391,7 @@
     <string name="drv_own_pick">%1$s, su elección para este chip</string>
     <string name="drv_where">En %1$s: %2$s</string>
     <string name="drv_then_pick">%1$s, y elígelo</string>
+    <string name="drv_needs_vulkan">Si no aparece %1$s, cambia antes %2$s a Vulkan.</string>
     <string name="drv_guided">%1$s lo instala.</string>
     <string name="drv_in_use_name">En uso: %1$s</string>
     <string name="drv_system">controlador del sistema</string>
@@ -459,7 +461,7 @@
     <string name="emu_watermelon_rec_high">OpenGL, resolución 4x, controles táctiles ocultos</string>
     <string name="emu_watermelon_rec_mid">OpenGL, resolución 2x, controles táctiles ocultos</string>
     <string name="emu_watermelon_rec_low">Renderizador por software, resolución nativa, controles táctiles ocultos</string>
-    <string name="emu_seedless_steps">En SeedlessDS, toca el botón de añadir carpeta y elige la carpeta de DS (%1$s). Más ligero que WatermelonDS, para chips más débiles. Sus valores por defecto ya sirven: los controles táctiles se ocultan con el mando conectado y usa las dos pantallas cuando las hay.</string>
+    <string name="emu_seedless_steps">En SeedlessDS, toca el botón de añadir carpeta y elige la carpeta de DS (%1$s). Para ocultar los botones táctiles: Settings, On-screen controls, activa Hide all when a gamepad is connected y vuelve hasta la biblioteca, que es cuando lo guarda. Más ligero que WatermelonDS, para chips más débiles.</string>
     <string name="emu_azahar_steps">En la primera configuración de Azahar, elige la carpeta Azahar del almacenamiento interno como User Folder y la carpeta de 3DS (%1$s) en Applications. Luego asigna tu mando: Settings, Gamepad, Auto-Map Controller, y pulsa A. Para ocultar los controles táctiles (con root, Pocket Bolts ya lo hace): en un juego, abre el menú, Overlay Options, Show Controller Overlay. Los juegos deben ser volcados descifrados.</string>
     <string name="emu_azahar_rec_high">Vulkan, resolución 4x</string>
     <string name="emu_azahar_rec_mid">Vulkan, resolución 2x</string>

@@ -10,6 +10,21 @@
 - Fixed: the screen stays on while cores install and while **Set it up for me** runs, so the device no
   longer sleeps in the middle of a long step. If Eden or ARMSX3 closes while its firmware
   installs, the setup stops and says so instead of waiting to the end.
+- Fixed: SeedlessDS 1.0.4 shows its touch buttons over the game even with a controller. **Set it up
+  for me** now turns them off, and the steps on its card say how. If you set it up before, run it
+  again or follow the steps.
+- Fixed: on Android 11 to 12L, ARMSX3 1.9.2 and later installed as the build for older processors.
+  Bolts now picks the one for the device's processor again.
+- Fixed: without system access, **Install** and **Update** on an emulator's card downloaded the whole
+  app before failing, and left the file behind. They are now disabled with the reason above them, a
+  failed install leaves nothing, and files left by earlier versions are removed.
+- Fixed: **GPU drivers** named a driver for ARMSX1 that its list does not have. It now says the system
+  driver. The tile says so too when none of the installed emulators has a driver to fetch.
+- Fixed: **GPU drivers** sent ARMSX2 and ARMSX3 users to a menu that those apps hide until Vulkan is
+  chosen. The card now says so, and names the whole path in the emulator's own language.
+- Fixed: on a small screen the D-pad could not reach the end of **GPU drivers**.
+- Fixed: opening another system, **Updates** or **GPU drivers** on Emulators could show it from the
+  middle. It now starts at the top.
 - Fixed: **Next: set up …** on Setup opens that emulator's card, not the system last open on Emulators.
 
 ## 0.9.3

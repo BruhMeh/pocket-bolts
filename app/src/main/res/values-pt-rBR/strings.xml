@@ -382,6 +382,7 @@
     <string name="upd_tile">Atualizações</string>
     <string name="drv_tile">Drivers de GPU</string>
     <string name="drv_tile_line">%1$s para %2$s</string>
+    <string name="drv_tile_system">Driver do sistema para %1$s</string>
     <string name="drv_tile_unknown">Sem indicações para este chip ainda</string>
     <string name="drv_this">Este portátil: %1$s</string>
     <string name="drv_intro">Um driver mais novo pode deixar os jogos mais rápidos ou corrigir falhas. Se um jogo parar de abrir, volte ao driver do sistema no mesmo menu.</string>
@@ -390,6 +391,7 @@
     <string name="drv_own_pick">%1$s, a escolha dele para este chip</string>
     <string name="drv_where">No %1$s: %2$s</string>
     <string name="drv_then_pick">%1$s e escolha</string>
+    <string name="drv_needs_vulkan">Se %1$s não aparecer, mude %2$s para Vulkan antes.</string>
     <string name="drv_guided">O %1$s instala.</string>
     <string name="drv_in_use_name">Em uso: %1$s</string>
     <string name="drv_system">driver do sistema</string>
@@ -459,7 +461,7 @@
     <string name="emu_watermelon_rec_high">OpenGL, resolução 4x, controles de toque ocultos</string>
     <string name="emu_watermelon_rec_mid">OpenGL, resolução 2x, controles de toque ocultos</string>
     <string name="emu_watermelon_rec_low">Renderizador por software, resolução nativa, controles de toque ocultos</string>
-    <string name="emu_seedless_steps">No SeedlessDS, toque no botão de adicionar pasta e escolha a pasta do DS (%1$s). Mais leve que o WatermelonDS, para chips mais fracos. O padrão dele já serve: os controles de toque somem com o controle conectado, e ele usa as duas telas quando existem.</string>
+    <string name="emu_seedless_steps">No SeedlessDS, toque no botão de adicionar pasta e escolha a pasta do DS (%1$s). Para esconder os botões de toque: Settings, On-screen controls, ligue Hide all when a gamepad is connected e volte até a biblioteca, que é quando ele salva. Mais leve que o WatermelonDS, para chips mais fracos.</string>
     <string name="emu_azahar_steps">Na primeira configuração do Azahar, escolha a pasta Azahar do armazenamento interno como User Folder e a pasta do 3DS (%1$s) em Applications. Depois mapeie o controle: Settings, Gamepad, Auto-Map Controller, e aperte A. Para esconder os controles de toque (com root, o Pocket Bolts já faz isso): num jogo, abra o menu, Overlay Options, Show Controller Overlay. Os jogos precisam ser dumps descriptografados.</string>
     <string name="emu_azahar_rec_high">Vulkan, resolução 4x</string>
     <string name="emu_azahar_rec_mid">Vulkan, resolução 2x</string>

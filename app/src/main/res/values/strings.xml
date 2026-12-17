@@ -379,6 +379,7 @@
     <string name="upd_tile">Updates</string>
     <string name="drv_tile">GPU drivers</string>
     <string name="drv_tile_line">%1$s for %2$s</string>
+    <string name="drv_tile_system">System driver for %1$s</string>
     <string name="drv_tile_unknown">No picks for this chip yet</string>
     <string name="drv_this">This handheld: %1$s</string>
     <string name="drv_intro">A newer driver can make games run faster or fix glitches. If a game stops starting, go back to the system driver in the same menu.</string>
@@ -387,6 +388,7 @@
     <string name="drv_own_pick">%1$s, its own pick for this chip</string>
     <string name="drv_where">In %1$s: %2$s</string>
     <string name="drv_then_pick">%1$s, then pick it</string>
+    <string name="drv_needs_vulkan">If %1$s isn\'t there, set %2$s to Vulkan first.</string>
     <string name="drv_guided">%1$s installs it.</string>
     <string name="drv_in_use_name">In use: %1$s</string>
     <string name="drv_system">system driver</string>
@@ -455,7 +457,7 @@
     <string name="emu_watermelon_rec_high">OpenGL, 4x resolution, touch controls hidden</string>
     <string name="emu_watermelon_rec_mid">OpenGL, 2x resolution, touch controls hidden</string>
     <string name="emu_watermelon_rec_low">Software renderer, native resolution, touch controls hidden</string>
-    <string name="emu_seedless_steps">In SeedlessDS, tap the add folder button and pick the DS folder (%1$s). Lighter than WatermelonDS for weaker chips. Its defaults already fit: touch controls hide while your controller is connected, and two screens are used when there are two.</string>
+    <string name="emu_seedless_steps">In SeedlessDS, tap the add folder button and pick the DS folder (%1$s). To hide its touch buttons: Settings, On-screen controls, turn on Hide all when a gamepad is connected, then go back to the library, which saves it. Lighter than WatermelonDS for weaker chips.</string>
     <string name="emu_azahar_steps">In Azahar’s first setup, pick the Azahar folder in internal storage as User Folder and the 3DS folder (%1$s) for Applications. Then map your controller: Settings, Gamepad, Auto-Map Controller, and press A. To hide the touch controls (Pocket Bolts does this for you with root): in a game, open the menu, Overlay Options, Show Controller Overlay. Games must be decrypted dumps.</string>
     <string name="emu_azahar_rec_high">Vulkan, 4x resolution</string>
     <string name="emu_azahar_rec_mid">Vulkan, 2x resolution</string>

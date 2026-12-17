@@ -39,13 +39,31 @@ class GpuDriversTest {
         val blobs = listOf("k11mch1", "stevenmxz", "gamehub", "kimchi", "qualcomm")
         for (g in table.gpus) {
             assertTrue("${g.key}: picks only for emulators with a download", g.picks.keys.all { it in table.emulators })
-            // Eden stays on the system driver until its picks are measured.
-            assertTrue("${g.key}: Eden", g.picks.containsKey("EDEN") && g.picks["EDEN"] == null)
-            for (e in listOf("ARMSX1", "ARMSX2", "ARMSX3")) assertTrue("${g.key}: $e", g.picks[e] != null)
+            // Eden's picks are not measured; ARMSX1's list has neither of these drivers.
+            for (e in listOf("EDEN", "ARMSX1")) assertTrue("${g.key}: $e", g.picks.containsKey(e) && g.picks[e] == null)
+            for (e in listOf("ARMSX2", "ARMSX3")) assertTrue("${g.key}: $e", g.picks[e] != null)
             assertEquals(g.key, if (g.key.startsWith("mali")) "malisx2" else "Turnip", g.family)
             g.picks.values.filterNotNull().forEach { p -> assertTrue("${g.key}: $p", blobs.none { p.contains(it, ignoreCase = true) }) }
         }
         assertEquals(listOf("adreno-a32", "adreno-650", "adreno-730", "adreno-750", "adreno-830", "mali-g76", "mali-g57", "mali-g52", "mali-g77"), table.gpus.map { it.key })
+    }
+
+    @Test fun theVulkanLineNamesTheDriverSection() {
+        // Both hide it unless their Graphics API is Vulkan.
+        for (e in listOf("ARMSX2", "ARMSX3")) {
+            val meta = table.emulators.getValue(e)
+            assertEquals(e, "backend.gpuDriver.label", meta.section.key)
+            assertEquals(e, "backend.graphicsApi.label", meta.api?.key)
+        }
+        assertNull(table.emulators.getValue("EDEN").api)
+    }
+
+    @Test fun theTileNamesADriverOnlyWhenAnInstalledEmulatorHasOne() {
+        for (g in table.gpus) {
+            assertTrue(g.key, !g.hasPick(listOf("ARMSX1", "EDEN", "PPSSPP")))
+            assertTrue(g.key, !g.hasPick(emptyList()))
+            assertTrue(g.key, g.hasPick(listOf("ARMSX1", "ARMSX2")))
+        }
     }
 
     @Test fun readsEdensDriverFromItsConfig() {
