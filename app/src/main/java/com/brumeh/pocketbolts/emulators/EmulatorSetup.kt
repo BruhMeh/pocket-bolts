@@ -52,10 +52,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                 is Source.Feed -> src.pick(Apk.get(src.url)) ?: throw com.brumeh.pocketbolts.DownloadFailed()
                 is Source.Store -> error("${e.label} installs from its store page")
             }
-            val apk = retroArch.stagingFile("${e.name.lowercase()}.apk")
-            Apk.download(url, apk, onProgress)
-            onProgress(null)
-            retroArch.installApk(apk) { version(e) != null }
+            retroArch.installApk(url, "${e.name.lowercase()}.apk", onProgress) { version(e) != null }
             // Azahar, ARMSX3 and XenDroid ask for all-files access in their first setup; the
             // shell can grant it. Azahar's steps point to an Azahar user folder, made here.
             if (e in ALL_FILES) shell.exec(Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")

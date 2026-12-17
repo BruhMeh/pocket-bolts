@@ -75,32 +75,37 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
      */
     suspend fun installStable(nightly: Boolean = false, onProgress: (Float?) -> Unit) = withContext(Dispatchers.IO) {
         val version = if (nightly) null else latestStable(Apk.get(STABLE_INDEX)) ?: throw com.brumeh.pocketbolts.DownloadFailed()
-        val apk = File(staging, "RetroArch_aarch64.apk")
-        Apk.download(version?.let { "https://buildbot.libretro.com/stable/$it/android/RetroArch_aarch64.apk" } ?: NIGHTLY_APK, apk, onProgress)
-        onProgress(null)
-        installApk(apk) { version != null && state().version?.startsWith(version) == true }
+        val url = version?.let { "https://buildbot.libretro.com/stable/$it/android/RetroArch_aarch64.apk" } ?: NIGHTLY_APK
+        installApk(url, "RetroArch_aarch64.apk", onProgress) { version != null && state().version?.startsWith(version) == true }
     }
 
     /** A file in our own external files dir: we write it without permissions and uid shell can read it. */
     fun stagingFile(name: String) = File(staging, name)
 
     /**
-     * Installs [apk] through the shell and deletes it. pm reads the file as system_server, so it goes
-     * through /data/local/tmp. Play Protect may show "Unsafe app blocked" for older targetSdks and pm
-     * then waits for the user, possibly past our timeout: [installed] checks the package instead.
+     * Downloads the APK at [url] (as [name] in the staging folder) and installs it through the shell.
+     * pm reads the file as system_server, so it goes through /data/local/tmp. Play Protect may show
+     * "Unsafe app blocked" for older targetSdks and pm then waits for the user, possibly past our
+     * timeout: [installed] checks the package instead.
      */
-    suspend fun installApk(apk: File, installed: () -> Boolean) {
-        val r = shell.exec(
-            Privilege.SHELL,
-            "cp ${sq(apk.path)} $TMP/install.apk && pm install -r $TMP/install.apk; rm -f $TMP/install.apk",
-            INSTALL_TIMEOUT_MS,
-            timeoutOk = true,
-        )
-        apk.delete()
+    suspend fun installApk(url: String, name: String, onProgress: (Float?) -> Unit = {}, installed: () -> Boolean) = withContext(Dispatchers.IO) {
+        val apk = File(staging, name)
+        val r = fetchAndInstall(apk, { shell.shellFor(Privilege.SHELL) != null }, { Apk.download(url, apk, onProgress) }) {
+            onProgress(null)
+            shell.exec(
+                Privilege.SHELL,
+                "cp ${sq(apk.path)} $TMP/install.apk && pm install -r $TMP/install.apk; rm -f $TMP/install.apk",
+                INSTALL_TIMEOUT_MS,
+                timeoutOk = true,
+            )
+        }
         if (!r.output.contains("Success") && !installed()) {
             throw com.brumeh.pocketbolts.InstallFailed(if (r.timedOut) "the install was not confirmed in time" else r.output.ifBlank { "pm install failed" }.takeLast(300))
         }
     }
+
+    /** Deletes APKs an install left behind: older versions kept a failed one, and a killed app still does. */
+    fun clearStagedApks() = staging.listFiles().orEmpty().filter { it.extension == "apk" }.forEach { it.delete() }
 
     /**
      * Grants storage (so RetroArch never asks) and opens it once: that run creates the cores folder
@@ -426,6 +431,17 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         /** First line of the controller profiles we write (PadMapping.autoconfig). */
         const val OWN_MARK = Marks.MARK
         private const val INSTALL_TIMEOUT_MS = 600_000L
+
+        /** [fetch] then [install] [apk], only with system access ([ready]); the file goes whatever happens. */
+        internal suspend fun <T> fetchAndInstall(apk: File, ready: suspend () -> Boolean, fetch: () -> Unit, install: suspend () -> T): T {
+            if (!ready()) throw NoBackendException(Privilege.SHELL)
+            try {
+                fetch()
+                return install()
+            } finally {
+                apk.delete()
+            }
+        }
 
         /** Highest `x.y.z` linked from the buildbot's stable index page. */
         fun latestStable(indexHtml: String): String? =
