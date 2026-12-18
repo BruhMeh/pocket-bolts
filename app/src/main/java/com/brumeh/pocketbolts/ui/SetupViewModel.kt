@@ -331,6 +331,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         if (missingCores().isNotEmpty()) installCoresNow()
         writeEsdeLabels()
         if (!prefs.getBoolean(KEY_FOLDERS, false)) { step(str(R.string.busy_creating_folders)); applyFoldersNow() }
+        // Systems turned on or new in this version since: their games folders.
+        else _ui.value.folders?.let { f -> val p = systemPicks(); retroArch.createFolders(f.toCreate(p.systems().filter(p::enabled))) }
         if (!prefs.getBoolean(KEY_PROFILE, false)) { step(str(R.string.busy_recommended_settings)); applyProfileNow() }
         if (!prefs.getBoolean("shaders_applied", false)) shaders { label, p -> step(label, p) }
         if (!prefs.getBoolean("looks_applied", false)) { step(str(R.string.busy_applying_looks)); looks() }

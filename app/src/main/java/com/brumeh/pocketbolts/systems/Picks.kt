@@ -170,14 +170,14 @@ class Picks(
 
         /**
          * What changed between curations [old] and [new] for systems the user left on our picks:
-         * the pick (a standalone's name, else the core) before and after, or only its settings.
+         * the pick (a standalone's name, else the core) before and after, or only its settings. A
+         * system [old] lacks is new in this version.
          */
         fun curationChanges(old: Map<String, String>, new: Map<String, String>, changed: (String) -> Boolean): List<CurationChange> =
             new.mapNotNull { (s, now) ->
-                val was = old[s] ?: return@mapNotNull null
-                if (was == now || changed(s)) return@mapNotNull null
+                if (old[s] == now || changed(s)) return@mapNotNull null
                 fun pick(line: String) = line.split('|').let { (emu, core) -> if (emu != RETROARCH) emu else core }
-                CurationChange(s, pick(was), pick(now))
+                CurationChange(s, old[s]?.let(::pick).orEmpty(), pick(now))
             }
 
         const val POWER = "power"
@@ -189,7 +189,11 @@ class Picks(
     }
 }
 
-/** Our pick for [system] moved from [was] to [now] (a Standalone name or a core's lib); equal when only its settings changed. */
+/**
+ * Our pick for [system] moved from [was] to [now] (a Standalone name or a core's lib); equal when only
+ * its settings changed, [was] empty for a system new in this version.
+ */
 data class CurationChange(val system: String, val was: String, val now: String) {
     val settingsOnly get() = was == now
+    val added get() = was.isEmpty()
 }

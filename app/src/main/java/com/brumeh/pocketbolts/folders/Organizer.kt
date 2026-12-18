@@ -34,6 +34,7 @@ object Organizer {
         "gdi" to "dreamcast", "cdi" to "dreamcast",
         "a26" to "atari2600", "lnx" to "atarilynx", "ngp" to "ngp", "ngc" to "ngp",
         "ws" to "wonderswan", "wsc" to "wonderswan", "vb" to "virtualboy",
+        "dosz" to "dos",
     )
 
     /** Disc images several consoles use: the folder names decide, or the user. */
@@ -54,6 +55,9 @@ object Organizer {
 
     /** Inside a game zip, ".md" is a Mega Drive ROM: a zip holding one Markdown file is not a game set. */
     private val ZIPPED = mapOf("md" to "megadrive")
+
+    /** A zip holding one of these, and nothing of another console, is a DOS game (its data files can be of any kind). */
+    private val DOS_PROGRAMS = setOf("exe", "com", "bat")
 
     /** How many bytes of a file [headerSystem] reads. */
     const val HEAD = 0x200
@@ -98,6 +102,8 @@ object Organizer {
         "ngp" to listOf("ngp", "ngpc", "neo geo pocket", "neogeo pocket"),
         "wonderswan" to listOf("wonderswan", "ws", "wsc"),
         "virtualboy" to listOf("virtualboy", "virtual boy", "vb"),
+        "dos" to listOf("dos", "ms dos", "msdos", "pc dos", "dosbox", "dos games"),
+        "scummvm" to listOf("scummvm", "scumm"),
         "ps2" to listOf("ps2", "playstation 2"),
         "gc" to listOf("gc", "gamecube", "ngc"),
         "wii" to listOf("wii"),
@@ -117,6 +123,9 @@ object Organizer {
     /** BIOS files that look like games (syscard3.pce): the BIOS screen handles them. */
     private val BIOS_NAMES = com.brumeh.pocketbolts.bios.Bios.needs.flatMap { it.names }.map { it.substringAfterLast('/').lowercase() }.toSet()
 
+    /** "dos" is a word in Portuguese and Spanish ("Jogos dos anos 90"): it names DOS only as a folder's whole name. */
+    private val WHOLE_NAME_ONLY = setOf("dos")
+
     private fun tokens(s: String) = s.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
 
     /** The console a folder is named after (longest name wins: "Playstation 2" is ps2, not psx). */
@@ -126,7 +135,7 @@ object Organizer {
         var best: Pair<String, Int>? = null
         for ((system, names) in ALIASES) for (alias in names) {
             val a = tokens(alias)
-            val hit = compact == a.joinToString("") || t.windowed(a.size).any { it == a }
+            val hit = compact == a.joinToString("") || (alias !in WHOLE_NAME_ONLY && t.windowed(a.size).any { it == a })
             if (hit && a.size > (best?.second ?: 0)) best = system to a.size
         }
         return best?.first
@@ -135,7 +144,7 @@ object Organizer {
     /** The console of the nearest folder on [dir] named after one. */
     fun hint(dir: String): String? = dir.split('/').asReversed().firstNotNullOfOrNull { if (it.isEmpty()) null else systemOf(it) }
 
-    /** A folder that is one game, by what it holds: Wii U (code, content, meta), PS3, Xbox, Xbox 360. */
+    /** A folder that is one game, by what it holds: Wii U (code, content, meta), PS3, Xbox, Xbox 360, ScummVM (a .scummvm file). */
     fun gameFolder(names: Collection<String>): String? {
         val n = names.map { it.lowercase() }.toSet()
         return when {
@@ -143,6 +152,7 @@ object Organizer {
             "ps3_game" in n || ("param.sfo" in n && "usrdir" in n) -> "ps3"
             "default.xbe" in n -> "xbox"
             "default.xex" in n -> "xbox360"
+            n.any { it.endsWith(".scummvm") } -> "scummvm"
             else -> null
         }
     }
@@ -214,6 +224,7 @@ object Organizer {
             // A game zip holds games of one console and maybe a readme or cover; anything else is not one.
             val systems = inside.filterNot { it in ZIP_EXTRAS }.map { UNIQUE[it] ?: ZIPPED[it] }.distinct()
             systems.singleOrNull()?.let { return Found(path, system = it) }
+            if (inside.any { it in DOS_PROGRAMS } && systems.all { it == null }) return Found(path, system = "dos")
         }
         return hint?.let { Found(path, system = it) }
     }

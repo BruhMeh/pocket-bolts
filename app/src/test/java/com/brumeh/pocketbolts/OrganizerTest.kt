@@ -62,7 +62,33 @@ class OrganizerTest {
         assertEquals(mapOf("/sd/Download/a.zip" to "nes"), found.associate { it.path to it.system })
     }
 
+    @Test fun dosGamesAreDoszOrZipsHoldingAProgram() {
+        val found = identify(
+            "/sd/Download", mapOf("Doom.dosz" to "", "Keen.zip" to "", "Win.zip" to "", "Mixed.zip" to "", "Data.zip" to "", "KEEN4E.EXE" to ""),
+            mapOf(
+                "Keen.zip" to listOf("KEEN4E.EXE", "EGAGRAPH.CK4", "readme.txt"),
+                "Win.zip" to listOf("setup.exe", "x.nca"),
+                "Mixed.zip" to listOf("GAME.EXE", "Zelda.gba"),
+                "Data.zip" to listOf("level.dat"),
+            ),
+        )
+        // A loose program is not a game: nothing says which files go with it.
+        assertEquals(mapOf("/sd/Download/Doom.dosz" to "dos", "/sd/Download/Keen.zip" to "dos"), found.associate { it.path to it.system })
+    }
+
+    @Test fun dosNamesAFolderOnlyAsItsWholeName() {
+        assertEquals("dos", Organizer.systemOf("DOS"))
+        assertEquals("dos", Organizer.systemOf("MS-DOS"))
+        assertEquals("dos", Organizer.systemOf("DOSBox"))
+        assertEquals("dos", Organizer.systemOf("DOS Games"))
+        assertEquals("scummvm", Organizer.systemOf("ScummVM"))
+        assertNull(Organizer.systemOf("Jogos dos anos 90"))
+        assertEquals("dos", identify("/sd/DOS", mapOf("Prince.zip" to ""), mapOf("Prince.zip" to listOf("PRINCE.DAT"))).single().system)
+    }
+
     @Test fun gameFoldersByWhatTheyHold() {
+        assertEquals("scummvm", Organizer.gameFolder(listOf("sky.scummvm", "sky.dnr", "sky.dsk")))
+        assertNull(Organizer.gameFolder(listOf("sky.dnr", "sky.dsk")))
         assertEquals("wiiu", Organizer.gameFolder(listOf("code", "Content", "meta")))
         assertEquals("ps3", Organizer.gameFolder(listOf("PS3_GAME", "PS3_DISC.SFB")))
         assertNull(Organizer.gameFolder(listOf("code")))

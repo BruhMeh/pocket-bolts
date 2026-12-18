@@ -947,6 +947,11 @@
     <string name="curation_review">Review</string>
     <string name="systems_new">New</string>
     <string name="systems_new_detail">Our pick changed: was %1$s.</string>
+    <string name="trait_mouse">Plays with the controller or a mouse</string>
+    <string name="systems_games_dos">Games: one .zip per game (or .dosz). The first time, pick the game\'s program in DOSBox Pure\'s start menu.</string>
+    <string name="systems_games_scummvm">Games: one folder per game, with a .scummvm file inside that holds the game\'s ScummVM ID (for example, sky).</string>
+    <string name="curation_new_systems">New systems: %1$s.</string>
+    <string name="systems_new_system">New in this version.</string>
     <plurals name="curation_intro">
         <item quantity="one">This version picks differently for 1 system you left on our picks:</item>
         <item quantity="other">This version picks differently for %1$d systems you left on our picks:</item>

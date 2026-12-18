@@ -270,7 +270,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     // An update moved our picks for systems the user left alone: never applied silently.
                     val news = androidx.compose.runtime.remember(ui) { vm.curationChanges() }
                     if (news.isNotEmpty()) {
-                        CurationNotice(news, vm.systemPicks().changedCount(), idle, onApplyNew) { onSystems((news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
+                        CurationNotice(news, vm.systemPicks().changedCount(), idle, onApplyNew) { onSystems((news.firstOrNull { it.added } ?: news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
                         Spacer(Modifier.size(8.dp))
                     }
                     when {
@@ -330,8 +330,10 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
     ) {
         Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.tight)) {
             Text(stringResource(R.string.curation_title), style = MaterialTheme.typography.titleMedium)
-            val moved = changes.filterNot { it.settingsOnly }
+            val added = changes.filter { it.added }
+            val moved = changes.filterNot { it.settingsOnly || it.added }
             val settings = changes.filter { it.settingsOnly }
+            if (added.isNotEmpty()) Text(stringResource(R.string.curation_new_systems, added.joinToString(", ") { systemName(it.system) }))
             if (moved.isNotEmpty()) {
                 Text(androidx.compose.ui.res.pluralStringResource(R.plurals.curation_intro, moved.size, moved.size))
                 moved.take(3).forEach { Text(stringResource(R.string.curation_item, systemName(it.system), pickName(it.now), pickName(it.was)), color = MaterialTheme.colorScheme.onSurfaceVariant) }

@@ -25,6 +25,9 @@
   "Gearlynx": "gearlynx",
   "Holani": "holani"
  },
+ "dos": {
+  "DOSBox-Pure": "dosbox_pure"
+ },
  "dreamcast": {
   "Flycast": "flycast"
  },
@@ -127,6 +130,9 @@
   "Beetle PSX HW": "mednafen_psx_hw",
   "PCSX ReARMed": "pcsx_rearmed",
   "SwanStation": "swanstation"
+ },
+ "scummvm": {
+  "ScummVM": "scummvm"
  },
  "sega32x": {
   "PicoDrive": "picodrive",
