@@ -140,7 +140,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 Modifier.focusProperties {
                     enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Enter) androidx.compose.ui.focus.FocusRequester.Default else sideTile() ?: androidx.compose.ui.focus.FocusRequester.Default }
                 }.focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
+                verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
             ) {
                 // It leaves the page: a button, not a tile.
                 AppButton(stringResource(R.string.systems_title), onSystems, Modifier.fillMaxWidth())
@@ -223,7 +223,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 // RetroArch only for systems it runs. One choice: equal widths, two or three a row.
                 val retroArch = if (Catalog.systems.any { it.id == system }) listOf(RETROARCH to "RetroArch") else emptyList()
                 val choices = emulators.map { it.name to it.label } + retroArch
-                val gap = com.brumeh.pocketbolts.ui.theme.Dimens.gap
+                val gap = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap
                 // As many a row as fit the widest label with the check and padding, at most three.
                 val measurer = androidx.compose.ui.text.rememberTextMeasurer()
                 val style = MaterialTheme.typography.labelLarge
@@ -241,7 +241,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                             AppChip(ui.preferred[system] == id, {
                                 systems.forEach { vm.setPreferred(it, id) }
                                 picked = label
-                            }, label, Modifier.weight(1f), check = true)
+                            }, label, Modifier.weight(1f))
                         }
                     }
                 }
@@ -559,30 +559,33 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
             if (ui.errorFor == e) Busy(null, null, ui.error, gated = needsAccess)
             // Equal widths, two a row; the primary action first, an odd last one takes the row.
             // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
-            androidx.compose.foundation.layout.BoxWithConstraints {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
-                verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
-                maxItemsInEachRow = if (maxWidth < 320.dp) 1 else 2,
-            ) {
-                if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
-                when (val src = e.source) {
-                    is Source.GitHub, is Source.Feed -> if (!current)
-                        AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, lands(CardLead.INSTALL).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle && ui.hasShell)
-                    // The official beta is the newer build (DuckStation): it comes first, the store second.
-                    is Source.Store -> {
-                        if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, lands(CardLead.STORE).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
-                        AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) lands(CardLead.STORE) else Modifier).weight(1f).fillMaxRowHeight(), primary = src.betaPage == null, enabled = idle)
+            // The actions 16 dp apart, as their focus rings need; the card's text keeps 8 dp.
+            androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                androidx.compose.foundation.layout.BoxWithConstraints {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
+                    verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
+                    maxItemsInEachRow = if (maxWidth < 320.dp) 1 else 2,
+                ) {
+                    if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
+                    when (val src = e.source) {
+                        is Source.GitHub, is Source.Feed -> if (!current)
+                            AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, lands(CardLead.INSTALL).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle && ui.hasShell)
+                        // The official beta is the newer build (DuckStation): it comes first, the store second.
+                        is Source.Store -> {
+                            if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, lands(CardLead.STORE).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
+                            AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) lands(CardLead.STORE) else Modifier).weight(1f).fillMaxRowHeight(), primary = src.betaPage == null, enabled = idle)
+                        }
                     }
+                    if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.focusRequester(guided).weight(1f).fillMaxRowHeight(), enabled = idle && ui.hasShell && !fwBlocks && !keysMissing)
+                    if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN).weight(1f).fillMaxRowHeight(), enabled = idle)
                 }
-                if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, Modifier.focusRequester(guided).weight(1f).fillMaxRowHeight(), enabled = idle && ui.hasShell && !fwBlocks && !keysMissing)
-                if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN).weight(1f).fillMaxRowHeight(), enabled = idle)
+                }
+                // A row of its own: its label is the longest and wrapped in a half-width cell.
+                val applyFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.focusRequester(applyFocus).fillMaxWidth(), enabled = idle)
+                RestoreSettings(e, ui, idle, needsAccess, vm, applyFocus)
             }
-            }
-            // A row of its own: its label is the longest and wrapped in a half-width cell.
-            val applyFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-            if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.focusRequester(applyFocus).fillMaxWidth(), enabled = idle)
-            RestoreSettings(e, ui, idle, needsAccess, vm, applyFocus)
             if (e.source is Source.Store) Text(stringResource(R.string.emu_store_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val steps = when (e) {
                 Standalone.ARMSX1 -> stringResource(R.string.emu_armsx1_steps, bios, games)

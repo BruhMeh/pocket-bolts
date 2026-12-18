@@ -175,7 +175,7 @@ private fun GameList(vm: AchievementsViewModel, ui: AchievementsUi, wide: Boolea
             if (e.type == KeyEventType.KeyDown) jump(forward)
             true
         },
-        state = state, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+        state = state, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
     ) {
         if (ui.updating) item("updating") { Text(stringResource(R.string.ach_updating), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         ui.progressError?.let { f ->
@@ -253,7 +253,7 @@ private fun GamePane(vm: AchievementsViewModel, ui: AchievementsUi, showTitle: B
     LaunchedEffect(takeFocus, list, ui.gameError) {
         if (takeFocus && (list?.isNotEmpty() == true || ui.gameError != null)) { withFrameNanos { }; runCatching { enter.requestFocus() } }
     }
-    LazyColumn(modifier.dpadScroll(state), state = state, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
+    LazyColumn(modifier.dpadScroll(state), state = state, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(Dimens.focusGap)) {
         item("header") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RemoteImage(RaWebApi.icon(g.game.ImageIcon), Modifier.size(64.dp))

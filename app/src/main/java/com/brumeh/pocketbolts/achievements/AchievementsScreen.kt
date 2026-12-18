@@ -95,7 +95,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     val blocked = com.brumeh.pocketbolts.ui.gated(com.brumeh.pocketbolts.ui.Need.RA_CFG)
                     val signOut = com.brumeh.pocketbolts.ui.rememberConfirm()
                     if (signOut.open) com.brumeh.pocketbolts.ui.ConfirmBlock(signOut, stringResource(R.string.confirm_sign_out_ask), stringResource(R.string.confirm_sign_out_detail), stringResource(R.string.ach_sign_out), vm::signOut)
-                    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                         // First focus, also when the page arrives busy (finding games) and enables it later.
                         val apply = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
                         com.brumeh.pocketbolts.ui.PageEntry(apply, ui.busy == null && !blocked)
@@ -148,8 +148,11 @@ private fun MyGamesCard(vm: AchievementsViewModel, ui: AchievementsUi, myButton:
         if (!ui.hasWebKey) {
             var key by rememberSaveable { mutableStateOf("") }
             Text(stringResource(R.string.ach_web_key_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            PadTextField { m -> OutlinedTextField(key, { key = it }, m, label = { Text(stringResource(R.string.ach_web_key)) }, singleLine = true) }
-            AppButton(stringResource(R.string.ach_save_key), { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, primary = true)
+            // The field and Save key 16 dp apart, as their focus rings need.
+            androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                PadTextField { m -> OutlinedTextField(key, { key = it }, m, label = { Text(stringResource(R.string.ach_web_key)) }, singleLine = true) }
+                AppButton(stringResource(R.string.ach_save_key), { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, primary = true)
+            }
             return@Panel
         }
         val looking = ui.inGames && ui.busy != null
@@ -236,20 +239,23 @@ private fun SignInForm(initialUser: String, enabled: Boolean, failed: com.brumeh
     // Not saveable: the password never outlives this screen.
     var secret by androidx.compose.runtime.remember { mutableStateOf("") }
     Text(stringResource(R.string.ach_sign_in_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    PadTextField { m -> OutlinedTextField(user, { user = it }, m, label = { Text(stringResource(R.string.ach_user)) }, singleLine = true) }
-    PadTextField(Modifier.focusRequester(password)) { m ->
-        OutlinedTextField(
-            secret, { secret = it }, m,
-            label = { Text(stringResource(R.string.ach_password)) }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        )
+    // The fields and Sign in 16 dp apart, as their focus rings need.
+    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+        PadTextField { m -> OutlinedTextField(user, { user = it }, m, label = { Text(stringResource(R.string.ach_user)) }, singleLine = true) }
+        PadTextField(Modifier.focusRequester(password)) { m ->
+            OutlinedTextField(
+                secret, { secret = it }, m,
+                label = { Text(stringResource(R.string.ach_password)) }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            )
+        }
+        Button(
+            onClick = { onSignIn(user, secret); secret = "" },
+            enabled = enabled && user.isNotBlank() && secret.isNotEmpty(),
+            modifier = Modifier.focusRing(),
+        ) { Text(stringResource(R.string.ach_sign_in)) }
     }
-    Button(
-        onClick = { onSignIn(user, secret); secret = "" },
-        enabled = enabled && user.isNotBlank() && secret.isNotEmpty(),
-        modifier = Modifier.focusRing(),
-    ) { Text(stringResource(R.string.ach_sign_in)) }
 }
 
 @Composable

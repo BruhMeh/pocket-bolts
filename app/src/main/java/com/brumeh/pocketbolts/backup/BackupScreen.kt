@@ -67,7 +67,7 @@ fun BackupScreen(vm: BackupViewModel) {
                                 ) { Text(stringResource(R.string.backup_save_file)) }
                             }) {
                                 Text(stringResource(R.string.backup_save), style = MaterialTheme.typography.titleMedium)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                                     AppChip(!ui.full, { vm.setFull(false) }, stringResource(R.string.backup_settings_only), Modifier.weight(1f))
                                     AppChip(ui.full, { vm.setFull(true) }, stringResource(R.string.backup_full), Modifier.weight(1f))
                                     if (ui.full) AppChip(ui.signIns, { vm.setSignIns(!ui.signIns) }, stringResource(R.string.backup_include_signins))
@@ -105,7 +105,7 @@ fun BackupScreen(vm: BackupViewModel) {
             }
         } else {
             items(preview.sections.entries.toList().chunked(2)) { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                     pair.forEach { (section, detail) ->
                         Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                             AppChip(section in ui.chosen, { vm.toggle(section) }, stringResource(section.label))
@@ -123,7 +123,7 @@ fun BackupScreen(vm: BackupViewModel) {
                 val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL)
                 blocked?.let { WarnLine(it) }
                 Status(ui)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                     AppButton(stringResource(R.string.backup_import), vm::import, enabled = idle && ui.chosen.isNotEmpty() && blocked == null, primary = true)
                     AppButton(stringResource(R.string.cancel), vm::closePreview, enabled = idle)
                 }

@@ -44,6 +44,7 @@ import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.onFocusedBoundsChanged
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.composed
@@ -133,17 +134,18 @@ fun ScreenFrame(
                 val list: @Composable (Modifier) -> Unit = { m ->
                     // One list: Down still stays in it (the landscape rail overlaps the page's left edge and took
                     // focus at the end, or nothing did); Up must reach the tabs on top of portrait pages.
-                    LazyColumn(m.pane(up = !wide).dpadScroll(listState), state = listState, contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
+                    // 12 dp: the ring's reach past a control's edge, which the list would clip.
+                    LazyColumn(m.pane(up = !wide).dpadScroll(listState), state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(Dimens.focusGap)) {
                         introItem()
-                        if (side != null && !wide) item { Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) { side() } }
+                        if (side != null && !wide) item { Column(verticalArrangement = Arrangement.spacedBy(Dimens.focusGap)) { side() } }
                         content()
                     }
                 }
                 if (wide) {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(
-                            Modifier.width(sideWidth).fillMaxHeight().pane().dpadScroll(sideState).verticalScroll(sideState).padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+                            Modifier.width(sideWidth).fillMaxHeight().pane().dpadScroll(sideState).verticalScroll(sideState).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
                         ) { side!!() }
                         list(Modifier.weight(1f))
                     }
@@ -240,9 +242,11 @@ private class DpadScrollState {
 private fun isConfirm(k: Key) = k == Key.ButtonA || k == Key.DirectionCenter || k == Key.Enter || k == Key.NumPadEnter
 
 /** A choice as a tile: violet and outlined when it is the one in use. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides com.brumeh.pocketbolts.ui.theme.ChipRipple) {
     Card(
         onClick = onClick,
         enabled = enabled,
@@ -257,6 +261,7 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
         // Fills a grid row's height (CardRow), content centred: the tile is the control.
         Column(Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = Dimens.tile).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center, content = content)
     }
+    }
 }
 
 /**
@@ -264,7 +269,7 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
  * [labels], set in [style], fits on one line: a label wraps at its spaces, never inside a word.
  */
 @Composable
-fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, style: androidx.compose.ui.text.TextStyle, max: Int, gap: androidx.compose.ui.unit.Dp = 8.dp): Int {
+fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, style: androidx.compose.ui.text.TextStyle, max: Int, gap: androidx.compose.ui.unit.Dp = Dimens.focusGap): Int {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val word = labels.flatMap { it.split(' ') }.maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width } ?: return max
     // The tile's 16 dp padding on each side, plus a little for rounding.
@@ -280,7 +285,7 @@ fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, sty
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun ButtonGroup(labels: List<String>, max: Int = 2, gap: androidx.compose.ui.unit.Dp = 8.dp, content: @Composable androidx.compose.foundation.layout.FlowRowScope.() -> Unit) {
+fun ButtonGroup(labels: List<String>, max: Int = 2, gap: androidx.compose.ui.unit.Dp = Dimens.focusGap, content: @Composable androidx.compose.foundation.layout.FlowRowScope.() -> Unit) {
     androidx.compose.foundation.layout.BoxWithConstraints {
         androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = Arrangement.spacedBy(gap),
@@ -366,14 +371,15 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
     val style = MaterialTheme.typography.labelLarge
     val need = listOf(cancelText, action).maxOf { measurer.measure(it, style, softWrap = false).size.width } +
         with(LocalDensity.current) { 34.dp.roundToPx() }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The band: focus on either button keeps the question in view too.
+    Column(Modifier.fillMaxWidth().focusBand(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WarnLine(ask, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         Text(detail, style = MaterialTheme.typography.bodyMedium, maxLines = detailLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         androidx.compose.ui.layout.Layout({
             AppButton(cancelText, c::cancel, Modifier.focusRequester(cancel))
             AppButton(action, { c.confirm(onConfirm) }, danger = danger)
-        }, Modifier.fillMaxWidth()) { buttons, constraints ->
-            val gap = 8.dp.roundToPx()
+        }, Modifier.fillMaxWidth().padding(top = Dimens.focusGap - 8.dp)) { buttons, constraints ->
+            val gap = Dimens.focusGap.roundToPx()
             // Measured for its intrinsic size the width can be unbounded: then side by side at their need.
             val width = if (constraints.hasBoundedWidth) constraints.maxWidth else 2 * need + gap
             val side = confirmSideBySide(width, need, gap)
@@ -393,19 +399,29 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
 fun confirmSideBySide(width: Int, need: Int, gap: Int) = (width - gap) / 2 >= need
 
 /**
- * Every chip: 48 dp, stadium, centred label. One-choice groups give each `weight(1f)` in a Row.
- * The selected chip shows a leading check, so a row of names reads as a choice; [check] false drops it.
+ * Every chip: 48 dp, stadium, centred label, [Dimens.focusGap] apart. One-choice groups give each
+ * `weight(1f)` in a Row. The selected chip always shows a leading check besides its fill, so a row of
+ * names reads as a choice. Focus never fills a chip: the ring shows it, and the label brightens.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, check: Boolean = true) {
-    androidx.compose.material3.FilterChip(
-        selected, onClick,
-        { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
-        Modifier.focusRing(24).then(modifier).height(Dimens.control),
-        enabled = enabled,
-        leadingIcon = if (check && selected) ({ CheckMark() }) else null,
-        shape = androidx.compose.foundation.shape.CircleShape,
-    )
+fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides com.brumeh.pocketbolts.ui.theme.ChipRipple) {
+        androidx.compose.material3.FilterChip(
+            selected, onClick,
+            { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+            Modifier.focusRing(24).then(modifier).height(Dimens.control),
+            enabled = enabled,
+            leadingIcon = if (selected) ({ CheckMark() }) else null,
+            shape = androidx.compose.foundation.shape.CircleShape,
+            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                labelColor = if (focused) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+            interactionSource = source,
+        )
+    }
 }
 
 /** The mark of a selected choice, on chips and option tiles alike. */
@@ -451,6 +467,8 @@ fun Panel(
     Column(
         modifier
             .bringIntoViewRequester(reveal)
+            // A control near the top brings the card's title in with it.
+            .focusBand()
             .onGloballyPositioned { placed[0] = it }
             .focusProperties {
                 exit = { dir ->
@@ -472,11 +490,11 @@ fun Panel(
         if (actions != null) {
             // The actions are last and pinned to the bottom: a panel given its row's height puts the
             // free space above them. With the gaps around it this spacer leaves 16 dp at least, as
-            // a focused button's ring and growth reach 12-14 dp out.
+            // a focused button's ring and growth reach 12 dp out.
             Spacer(Modifier.weight(1f))
             androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Dimens.gap),
-                verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.focusGap),
+                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
             ) { actions() }
         }
     }
@@ -489,16 +507,16 @@ fun Panel(
  */
 @Composable
 fun <T> CardRow(cells: List<T>, columns: Int, cell: @Composable (T, Modifier) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Dimens.gap)) {
+    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Dimens.focusGap)) {
         cells.forEach { cell(it, Modifier.weight(1f).fillMaxHeight()) }
         repeat(columns - cells.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
-/** [items] as [CardRow]s of [columns], [Dimens.gap] apart. */
+/** [items] as [CardRow]s of [columns], [Dimens.focusGap] apart. */
 @Composable
 fun <T> CardGrid(items: List<T>, columns: Int, cell: @Composable (T, Modifier) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) { items.chunked(columns.coerceAtLeast(1)).forEach { CardRow(it, columns, cell) } }
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.focusGap)) { items.chunked(columns.coerceAtLeast(1)).forEach { CardRow(it, columns, cell) } }
 }
 
 /** The same in a lazy list: one item per row. */
@@ -506,8 +524,8 @@ fun <T> LazyListScope.cardRows(items: List<T>, columns: Int, cell: @Composable (
     items(items.chunked(columns.coerceAtLeast(1))) { CardRow(it, columns, cell) }
 }
 
-/** How many cells of at least [minCell] fit in [width], [Dimens.gap] apart. */
-fun columnsFor(width: Dp, minCell: Dp): Int = ((width + Dimens.gap) / (minCell + Dimens.gap)).toInt().coerceAtLeast(1)
+/** How many cells of at least [minCell] fit in [width], [Dimens.focusGap] apart. */
+fun columnsFor(width: Dp, minCell: Dp): Int = ((width + Dimens.focusGap) / (minCell + Dimens.focusGap)).toInt().coerceAtLeast(1)
 
 /** The launcher icon, drawn from the same vector on the launcher's background colour. */
 @Composable

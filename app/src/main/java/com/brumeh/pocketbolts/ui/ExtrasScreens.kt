@@ -143,7 +143,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
             // page's entry, so arrival and the refocus after a scan land on it, not on a tile.
             val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
             com.brumeh.pocketbolts.ui.PageEntry(first, ui.busy == null && blocked == null)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 val copyIn = ui.bios.any { it.state == BiosState.FOUND_ELSEWHERE }
                 if (copyIn) AppButton(stringResource(R.string.bios_copy_in), vm::copyBiosIn, Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null, primary = true)
                 AppButton(stringResource(R.string.look_again), vm::scanBios, if (copyIn) Modifier else Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null)
@@ -396,8 +396,8 @@ fun LooksScreen(vm: ExtrasViewModel) {
             // 2x2 when four in a row would cut their names ("Materi…"); 146 dp holds the selected one's check too.
             val menus = com.brumeh.pocketbolts.looks.MenuDriver.entries
             androidx.compose.foundation.layout.BoxWithConstraints {
-                val perRow = if ((maxWidth - 8.dp * (menus.size - 1)) / menus.size < 146.dp) 2 else menus.size
-                FlowRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = perRow) {
+                val perRow = if ((maxWidth - com.brumeh.pocketbolts.ui.theme.Dimens.focusGap * (menus.size - 1)) / menus.size < 146.dp) 2 else menus.size
+                FlowRow(Modifier.padding(top = 6.dp, bottom = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = perRow) {
                     menus.forEach { m -> AppChip(ui.menu == m, { vm.setMenu(m) }, m.label, Modifier.weight(1f)) }
                 }
             }

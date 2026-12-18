@@ -77,7 +77,8 @@ fun LazyListScope.duplicatesItems(vm: DuplicatesViewModel, ui: DuplicatesUi, fol
             Text(stringResource(R.string.dup_only_roms), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // The whole row is the switch: full width, Down from the panel above lands on it, and TalkBack reads its label.
             Row(
-                Modifier.focusRing(12).fillMaxWidth().clip(MaterialTheme.shapes.small)
+                // 16 dp to the button below: outside the ring, so the ring keeps to the row.
+                Modifier.padding(bottom = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap).focusRing(12).fillMaxWidth().clip(MaterialTheme.shapes.small)
                     .toggleable(ui.oneVersion, enabled = !ui.busy, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = vm::setOneVersion)
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -200,7 +201,7 @@ fun DuplicatesPage(vm: DuplicatesViewModel, ui: DuplicatesUi, roms: String) {
             @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
             Column(
                 Modifier.focusProperties { enter = { ui.tile?.let { tiles[it] } ?: summary } }.focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
             ) {
                 // Its button is one press away: Right goes straight to it.
                 // The right pane follows focus; A on a console also jumps to its first game.
@@ -300,19 +301,22 @@ private fun SummaryPanel(vm: DuplicatesViewModel, ui: DuplicatesUi, groups: List
             }
             Text(pluralStringResource(R.plurals.dup_left_alone, ui.unknown, ui.unknown, forSaves), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (forSaves > 0) Text(pluralStringResource(R.plurals.dup_left_saves, forSaves, forSaves), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // One per row: side by side, the pt-BR labels were cut.
-        AppChip(!ui.deleteNow, { vm.setDeleteNow(false) }, stringResource(R.string.dup_to_holding), Modifier.fillMaxWidth(), enabled = !ui.busy)
-        AppChip(ui.deleteNow, { vm.setDeleteNow(true) }, stringResource(R.string.dup_delete_now), Modifier.fillMaxWidth(), enabled = !ui.busy)
-        val enabled = !ui.busy && going.isNotEmpty()
-        if (ui.deleteNow) {
-            if (confirm.open) ConfirmBlock(
-                confirm, pluralStringResource(R.plurals.confirm_dup_delete_ask, going.size, going.size),
-                stringResource(R.string.confirm_dup_gone_detail, bytes), stringResource(R.string.delete), vm::act,
-            ) else ConfirmTrigger(confirm, pluralStringResource(R.plurals.dup_delete_n, going.size, going.size), enabled, Modifier.focusRequester(act), primary = true)
-        } else {
-            Text(stringResource(R.string.dup_holding_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // No confirm: Put them back on Folders undoes it.
-            AppButton(pluralStringResource(R.plurals.dup_move_n, going.size, going.size), vm::act, Modifier.focusRequester(act), primary = true, enabled = enabled)
+        // The two choices and the action 16 dp apart, as their focus rings need.
+        androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+            // One per row: side by side, the pt-BR labels were cut.
+            AppChip(!ui.deleteNow, { vm.setDeleteNow(false) }, stringResource(R.string.dup_to_holding), Modifier.fillMaxWidth(), enabled = !ui.busy)
+            AppChip(ui.deleteNow, { vm.setDeleteNow(true) }, stringResource(R.string.dup_delete_now), Modifier.fillMaxWidth(), enabled = !ui.busy)
+            val enabled = !ui.busy && going.isNotEmpty()
+            if (ui.deleteNow) {
+                if (confirm.open) ConfirmBlock(
+                    confirm, pluralStringResource(R.plurals.confirm_dup_delete_ask, going.size, going.size),
+                    stringResource(R.string.confirm_dup_gone_detail, bytes), stringResource(R.string.delete), vm::act,
+                ) else ConfirmTrigger(confirm, pluralStringResource(R.plurals.dup_delete_n, going.size, going.size), enabled, Modifier.focusRequester(act), primary = true)
+            } else {
+                Text(stringResource(R.string.dup_holding_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // No confirm: Put them back on Folders undoes it.
+                AppButton(pluralStringResource(R.plurals.dup_move_n, going.size, going.size), vm::act, Modifier.focusRequester(act), primary = true, enabled = enabled)
+            }
         }
         if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         ui.error?.let { ErrorNote(it) }
@@ -340,35 +344,38 @@ private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: St
         val top = roms.substringBeforeLast('/') + "/"
         val copies = remember(group.copies.size) { List(group.copies.size) { FocusRequester() } }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
-        group.copies.forEachIndexed { i, c ->
-            val staying = group.keepAll || i == group.stays
-            val m = if (i == 0 && first != null) Modifier.focusRequester(first) else Modifier
-            ChoiceTile(staying, { vm.stay(index, i) }, m.focusRequester(copies[i]).fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(
-                        if (staying) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.Logout,
-                        contentDescription = null, modifier = Modifier.size(20.dp),
-                    )
-                    Column {
-                        Text(c.path.substringAfterLast('/'), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            "${c.path.substringBeforeLast('/').removePrefix(top)} · ${stringResource(if (staying) R.string.dup_stays else R.string.dup_goes)}",
-                            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        // The copies and Keep all 16 dp apart, as their focus rings need.
+        androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+            group.copies.forEachIndexed { i, c ->
+                val staying = group.keepAll || i == group.stays
+                val m = if (i == 0 && first != null) Modifier.focusRequester(first) else Modifier
+                ChoiceTile(staying, { vm.stay(index, i) }, m.focusRequester(copies[i]).fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(
+                            if (staying) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.Logout,
+                            contentDescription = null, modifier = Modifier.size(20.dp),
                         )
-                        // Its own line: on the DMG it was cut on the line above.
-                        if (c.hasSave) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Text(stringResource(R.string.dup_has_save), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        Column {
+                            Text(c.path.substringAfterLast('/'), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "${c.path.substringBeforeLast('/').removePrefix(top)} · ${stringResource(if (staying) R.string.dup_stays else R.string.dup_goes)}",
+                                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            // Its own line: on the DMG it was cut on the line above.
+                            if (c.hasSave) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Text(stringResource(R.string.dup_has_save), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                            }
                         }
                     }
                 }
             }
+            // Keep all turns itself off: focus goes to the copy that was staying, so it stays on this game.
+            AppButton(stringResource(R.string.dup_keep_all), {
+                val stays = group.stays
+                vm.keepAll(index)
+                scope.launch { androidx.compose.runtime.withFrameNanos { }; runCatching { copies[stays].requestFocus() } }
+            }, Modifier.fillMaxWidth(), enabled = !group.keepAll)
         }
-        // Keep all turns itself off: focus goes to the copy that was staying, so it stays on this game.
-        AppButton(stringResource(R.string.dup_keep_all), {
-            val stays = group.stays
-            vm.keepAll(index)
-            scope.launch { androidx.compose.runtime.withFrameNanos { }; runCatching { copies[stays].requestFocus() } }
-        }, Modifier.fillMaxWidth(), enabled = !group.keepAll)
     }
 }

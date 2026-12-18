@@ -184,7 +184,7 @@ fun RenamerPage(vm: RenamerViewModel, ui: RenamerUi, folders: Folders) {
                 Modifier.focusProperties {
                     enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Enter) FocusRequester.Default else ui.tile?.let { tiles[it] } ?: summary }
                 }.focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
             ) {
                 ChoiceTile(ui.tile == null, { vm.openTile(null) }, Modifier.focusRequester(summary).onFocusChanged { if (it.isFocused) vm.openTile(null) }.focusProperties { if (ui.tile == null && canAct) right = act }) {
                     Text(stringResource(R.string.dup_summary), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

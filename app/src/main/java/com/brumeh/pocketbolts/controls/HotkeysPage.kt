@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -85,7 +86,7 @@ fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi) {
                 Modifier.focusProperties {
                     enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Enter) FocusRequester.Default else tiles.getValue(ui.selected) }
                 }.focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
             ) {
                 // Disabled until something changes, so arrival lands on the first action.
                 val blocked = com.brumeh.pocketbolts.ui.gated(com.brumeh.pocketbolts.ui.Need.RA_CFG, com.brumeh.pocketbolts.ui.Need.FILES, com.brumeh.pocketbolts.ui.Need.RETROARCH)
@@ -173,16 +174,19 @@ private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys)
         } else Info(stringResource(R.string.hk_ra_only))
         }
 
-        BoxWithConstraints {
-            val perRow = (maxWidth / 100.dp).toInt().coerceIn(2, 4)
+        // 16 dp under the header, a focus stop of its own.
+        BoxWithConstraints(Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap)) {
+            val perRow = keyColumns(maxWidth)
+            val cell = keyCell(maxWidth, perRow)
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
-                if (a != HotkeyAction.MENU) KeyTile(null, ui, saved, Modifier.fillMaxWidth(1f / perRow).focusRequester(keys.getValue(null)), vm)
+                // One cell of the grids below, not a fraction of the width: those cells lose the gaps.
+                if (a != HotkeyAction.MENU) KeyTile(null, ui, saved, Modifier.width(cell).focusRequester(keys.getValue(null)), vm)
                 Hotkeys.GRID.forEach { (heading, roles) ->
                     // Buttons this pad lacks would write nothing.
                     val here = roles.filter { it in saved.binds }
                     if (here.isEmpty()) return@forEach
                     Text(stringResource(heading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.gap), verticalArrangement = Arrangement.spacedBy(Dimens.gap), maxItemsInEachRow = perRow) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(Dimens.focusGap), maxItemsInEachRow = perRow) {
                         here.forEach { KeyTile(it, ui, saved, Modifier.weight(1f).focusRequester(keys.getValue(it)), vm) }
                         repeat((perRow - here.size % perRow) % perRow) { Spacer(Modifier.weight(1f)) }
                     }
@@ -218,3 +222,9 @@ private fun KeyTile(role: Role?, ui: HotkeysUi, saved: SavedHotkeys, modifier: M
         second?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
+
+/** Key tiles a row in [width]: each at least 100 dp, [Dimens.focusGap] apart; two to four. */
+internal fun keyColumns(width: androidx.compose.ui.unit.Dp): Int = ((width + Dimens.focusGap) / (100.dp + Dimens.focusGap)).toInt().coerceIn(2, 4)
+
+/** One cell's width in a row of [columns] equal tiles across [width], [Dimens.focusGap] apart. */
+internal fun keyCell(width: androidx.compose.ui.unit.Dp, columns: Int): androidx.compose.ui.unit.Dp = (width - Dimens.focusGap * (columns - 1)) / columns

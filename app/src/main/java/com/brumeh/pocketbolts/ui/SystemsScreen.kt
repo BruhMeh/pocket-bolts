@@ -95,7 +95,7 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
             Column(
                 // A focus group, or the enter rule does not apply: Left from the pane lands on the open system.
                 Modifier.focusProperties { enter = { if (open == POWER) powerTile else tiles.getOrNull(open) ?: FocusRequester.Default } }.focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
             ) {
                 // The page's one action, its progress and result under it.
                 val firstDone = ui.profileApplied
@@ -239,7 +239,8 @@ private fun SystemPane(picks: Picks, system: String, name: String, was: String?,
             }
         }
         Row(
-            Modifier.focusRing(12, inset = true).fillMaxWidth().heightIn(min = Dimens.control)
+            // 16 dp under the option tiles, whose rings reach 12 dp out.
+            Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap).focusRing(12, inset = true).fillMaxWidth().heightIn(min = Dimens.control)
                 .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { edit { setEnabled(system, it) } }
                 // Room inside the inset ring for the text (PAM: the title sat on it, the last word under it).
                 .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -252,7 +253,10 @@ private fun SystemPane(picks: Picks, system: String, name: String, was: String?,
             }
             Switch(on, null)
         }
-        if (changed) AppButton(stringResource(R.string.systems_reset), { edit { reset(system) }; onReset() }, Modifier.fillMaxWidth())
+        // 16 dp under the row above: the button's halo reaches 12 dp out.
+        if (changed) androidx.compose.foundation.layout.Box(Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap)) {
+            AppButton(stringResource(R.string.systems_reset), { edit { reset(system) }; onReset() }, Modifier.fillMaxWidth())
+        }
     }
 }
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The D-pad focus is easier to follow. The focus glow no longer runs into the next button or chip,
+  which now sit a little further apart. A focused chip that is not selected no longer looks filled
+  like the selected one. Moving between a confirm's buttons, or to a card's first button, keeps the
+  question or the card's title on screen.
+
 ## 0.9.4
 
 - Fixed: Eden's **Set it up for me** named the PS3 firmware and waited five minutes after the Switch

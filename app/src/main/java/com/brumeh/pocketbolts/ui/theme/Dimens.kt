@@ -12,8 +12,10 @@ object Dimens {
     val radius = 16.dp
     /** Between a title and its own text. */
     val tight = 4.dp
-    /** Between items of one group (lists, grids, button rows). */
+    /** Between items of one group that take no focus or draw the inset ring (list rows, the rail). */
     val gap = 8.dp
+    /** Between two controls that draw the outside focus ring (chips, buttons, focusable tiles): a halo never lies over its neighbour. */
+    val focusGap = 16.dp
     /** Between groups, and inside a panel or card. */
     val group = 16.dp
 }

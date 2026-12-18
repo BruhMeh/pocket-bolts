@@ -117,7 +117,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
         item {
             val labels = ui.volumes.map { v -> if (v.removable) stringResource(R.string.folders_sd, v.label) else stringResource(R.string.folders_internal) }
             androidx.compose.foundation.layout.BoxWithConstraints {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = com.brumeh.pocketbolts.ui.tilesPerRow(maxWidth, labels, MaterialTheme.typography.titleMedium, 2)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = com.brumeh.pocketbolts.ui.tilesPerRow(maxWidth, labels, MaterialTheme.typography.titleMedium, 2)) {
                     ui.volumes.forEachIndexed { i, v ->
                         ChoiceTile(folders?.roms == Folders.under(v.path).roms, { vm.chooseVolume(v) }, Modifier.weight(1f)) {
                             Text(labels[i], style = MaterialTheme.typography.titleMedium)
