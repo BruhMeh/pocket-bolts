@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -174,9 +175,11 @@ private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys)
         }
 
         BoxWithConstraints {
-            val perRow = (maxWidth / 100.dp).toInt().coerceIn(2, 4)
+            val perRow = keyColumns(maxWidth)
+            val cell = keyCell(maxWidth, perRow)
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
-                if (a != HotkeyAction.MENU) KeyTile(null, ui, saved, Modifier.fillMaxWidth(1f / perRow).focusRequester(keys.getValue(null)), vm)
+                // One cell of the grids below, not a fraction of the width: those cells lose the gaps.
+                if (a != HotkeyAction.MENU) KeyTile(null, ui, saved, Modifier.width(cell).focusRequester(keys.getValue(null)), vm)
                 Hotkeys.GRID.forEach { (heading, roles) ->
                     // Buttons this pad lacks would write nothing.
                     val here = roles.filter { it in saved.binds }
@@ -218,3 +221,9 @@ private fun KeyTile(role: Role?, ui: HotkeysUi, saved: SavedHotkeys, modifier: M
         second?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
+
+/** Key tiles a row in [width]: each at least 100 dp, [Dimens.focusGap] apart; two to four. */
+internal fun keyColumns(width: androidx.compose.ui.unit.Dp): Int = ((width + Dimens.focusGap) / (100.dp + Dimens.focusGap)).toInt().coerceIn(2, 4)
+
+/** One cell's width in a row of [columns] equal tiles across [width], [Dimens.focusGap] apart. */
+internal fun keyCell(width: androidx.compose.ui.unit.Dp, columns: Int): androidx.compose.ui.unit.Dp = (width - Dimens.focusGap * (columns - 1)) / columns

@@ -18,6 +18,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.unit.dp
+import com.brumeh.pocketbolts.controls.keyCell
+import com.brumeh.pocketbolts.controls.keyColumns
 
 class HotkeysTest {
     private val d = Hotkeys.DEFAULTS
@@ -113,5 +116,18 @@ class HotkeysTest {
         assertTrue("<int name=\"pad.savestate.keycode\" value=\"107\" />" in out)
         assertEquals("the defaults as before", 100, ArmsxPad.hotkeys(autoconfig, null)["pad.menu.keycode"])
         assertEquals(RetroArchCfg.parse(autoconfig)["input_r3_btn"], "107")
+    }
+
+    @Test fun keyTilesKeepTheirMinimumWidthWithTheGap() {
+        for (w in listOf(200, 231, 232, 300, 347, 348, 420, 464, 600)) {
+            val n = keyColumns(w.dp)
+            assertTrue("$w", n == 2 || keyCell(w.dp, n) >= 100.dp)
+        }
+        // Three fit from 3 * 100 + 2 * 16 = 332 dp, four from 448 dp.
+        assertEquals(2, keyColumns(331.dp))
+        assertEquals(3, keyColumns(332.dp))
+        assertEquals(4, keyColumns(448.dp))
+        // The lone tile is one grid cell: four cells and three gaps fill the row.
+        assertEquals(448f, (keyCell(448.dp, 4) * 4 + 16.dp * 3).value, 1e-3f)
     }
 }

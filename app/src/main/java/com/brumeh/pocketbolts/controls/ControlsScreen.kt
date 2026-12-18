@@ -98,7 +98,7 @@ fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.l
                 val choices = listOf(R.string.sticks_none, R.string.sticks_left, R.string.sticks_both)
                 // Three in a row when each gets room for its name, else one per row (a narrow drawing panel).
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    if (maxWidth / 3 >= 96.dp) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                    if ((maxWidth - com.brumeh.pocketbolts.ui.theme.Dimens.focusGap * 2) / 3 >= 96.dp) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                         choices.forEachIndexed { n, label -> AppChip(pad.sticks == n, { vm.setSticks(n) }, stringResource(label), Modifier.weight(1f)) }
                     } else Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                         choices.forEachIndexed { n, label -> AppChip(pad.sticks == n, { vm.setSticks(n) }, stringResource(label), Modifier.fillMaxWidth()) }
