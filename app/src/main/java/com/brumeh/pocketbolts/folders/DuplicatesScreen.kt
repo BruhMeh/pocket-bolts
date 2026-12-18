@@ -300,19 +300,22 @@ private fun SummaryPanel(vm: DuplicatesViewModel, ui: DuplicatesUi, groups: List
             }
             Text(pluralStringResource(R.plurals.dup_left_alone, ui.unknown, ui.unknown, forSaves), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (forSaves > 0) Text(pluralStringResource(R.plurals.dup_left_saves, forSaves, forSaves), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // One per row: side by side, the pt-BR labels were cut.
-        AppChip(!ui.deleteNow, { vm.setDeleteNow(false) }, stringResource(R.string.dup_to_holding), Modifier.fillMaxWidth(), enabled = !ui.busy)
-        AppChip(ui.deleteNow, { vm.setDeleteNow(true) }, stringResource(R.string.dup_delete_now), Modifier.fillMaxWidth(), enabled = !ui.busy)
-        val enabled = !ui.busy && going.isNotEmpty()
-        if (ui.deleteNow) {
-            if (confirm.open) ConfirmBlock(
-                confirm, pluralStringResource(R.plurals.confirm_dup_delete_ask, going.size, going.size),
-                stringResource(R.string.confirm_dup_gone_detail, bytes), stringResource(R.string.delete), vm::act,
-            ) else ConfirmTrigger(confirm, pluralStringResource(R.plurals.dup_delete_n, going.size, going.size), enabled, Modifier.focusRequester(act), primary = true)
-        } else {
-            Text(stringResource(R.string.dup_holding_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // No confirm: Put them back on Folders undoes it.
-            AppButton(pluralStringResource(R.plurals.dup_move_n, going.size, going.size), vm::act, Modifier.focusRequester(act), primary = true, enabled = enabled)
+        // The two choices and the action 16 dp apart, as their focus rings need.
+        androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+            // One per row: side by side, the pt-BR labels were cut.
+            AppChip(!ui.deleteNow, { vm.setDeleteNow(false) }, stringResource(R.string.dup_to_holding), Modifier.fillMaxWidth(), enabled = !ui.busy)
+            AppChip(ui.deleteNow, { vm.setDeleteNow(true) }, stringResource(R.string.dup_delete_now), Modifier.fillMaxWidth(), enabled = !ui.busy)
+            val enabled = !ui.busy && going.isNotEmpty()
+            if (ui.deleteNow) {
+                if (confirm.open) ConfirmBlock(
+                    confirm, pluralStringResource(R.plurals.confirm_dup_delete_ask, going.size, going.size),
+                    stringResource(R.string.confirm_dup_gone_detail, bytes), stringResource(R.string.delete), vm::act,
+                ) else ConfirmTrigger(confirm, pluralStringResource(R.plurals.dup_delete_n, going.size, going.size), enabled, Modifier.focusRequester(act), primary = true)
+            } else {
+                Text(stringResource(R.string.dup_holding_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // No confirm: Put them back on Folders undoes it.
+                AppButton(pluralStringResource(R.plurals.dup_move_n, going.size, going.size), vm::act, Modifier.focusRequester(act), primary = true, enabled = enabled)
+            }
         }
         if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         ui.error?.let { ErrorNote(it) }
