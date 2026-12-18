@@ -26,6 +26,19 @@ class ShaderPlanTest {
         assertNull(ShaderPlan.pick(ShaderStyle.BEST, sys("psp"), Tier.HIGH, 1440).preset)
     }
 
+    @Test fun dosAndScummvmGetNoFilterInAnyLook() {
+        for (id in listOf("dos", "scummvm")) {
+            assertEquals(listOf(ShaderPlan.OFF), ShaderPlan.options(sys(id), 1440, Tier.MAX))
+            for (style in ShaderStyle.entries) for (tier in Tier.entries) assertNull(ShaderPlan.pick(style, sys(id), tier, 1440).preset)
+        }
+        val choice = Catalog.systems.associate { it.id to ShaderPlan.pick(ShaderStyle.BEST, it, Tier.HIGH, 1440) }
+        val files = ShaderPlan.files(choice, Tier.HIGH)
+        for (f in listOf("DOSBox-pure/DOSBox-pure.slangp", "DOSBox-pure/dos.slangp", "ScummVM/ScummVM.slangp", "ScummVM/scummvm.slangp")) {
+            assertTrue(f, f in files)
+            assertNull(f, files[f])
+        }
+    }
+
     @Test fun bestFallsBackToLightOnWeakChips() {
         assertEquals("shaders_slang/crt/zfast-crt.slangp", ShaderPlan.pick(ShaderStyle.BEST, sys("snes"), Tier.LOW, 640).preset)
     }
