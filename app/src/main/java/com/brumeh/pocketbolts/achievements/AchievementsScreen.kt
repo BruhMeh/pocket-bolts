@@ -236,20 +236,23 @@ private fun SignInForm(initialUser: String, enabled: Boolean, failed: com.brumeh
     // Not saveable: the password never outlives this screen.
     var secret by androidx.compose.runtime.remember { mutableStateOf("") }
     Text(stringResource(R.string.ach_sign_in_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    PadTextField { m -> OutlinedTextField(user, { user = it }, m, label = { Text(stringResource(R.string.ach_user)) }, singleLine = true) }
-    PadTextField(Modifier.focusRequester(password)) { m ->
-        OutlinedTextField(
-            secret, { secret = it }, m,
-            label = { Text(stringResource(R.string.ach_password)) }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        )
+    // The fields and Sign in 16 dp apart, as their focus rings need.
+    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+        PadTextField { m -> OutlinedTextField(user, { user = it }, m, label = { Text(stringResource(R.string.ach_user)) }, singleLine = true) }
+        PadTextField(Modifier.focusRequester(password)) { m ->
+            OutlinedTextField(
+                secret, { secret = it }, m,
+                label = { Text(stringResource(R.string.ach_password)) }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            )
+        }
+        Button(
+            onClick = { onSignIn(user, secret); secret = "" },
+            enabled = enabled && user.isNotBlank() && secret.isNotEmpty(),
+            modifier = Modifier.focusRing(),
+        ) { Text(stringResource(R.string.ach_sign_in)) }
     }
-    Button(
-        onClick = { onSignIn(user, secret); secret = "" },
-        enabled = enabled && user.isNotBlank() && secret.isNotEmpty(),
-        modifier = Modifier.focusRing(),
-    ) { Text(stringResource(R.string.ach_sign_in)) }
 }
 
 @Composable

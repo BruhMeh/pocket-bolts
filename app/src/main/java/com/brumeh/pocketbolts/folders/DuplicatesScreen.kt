@@ -343,35 +343,38 @@ private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: St
         val top = roms.substringBeforeLast('/') + "/"
         val copies = remember(group.copies.size) { List(group.copies.size) { FocusRequester() } }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
-        group.copies.forEachIndexed { i, c ->
-            val staying = group.keepAll || i == group.stays
-            val m = if (i == 0 && first != null) Modifier.focusRequester(first) else Modifier
-            ChoiceTile(staying, { vm.stay(index, i) }, m.focusRequester(copies[i]).fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(
-                        if (staying) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.Logout,
-                        contentDescription = null, modifier = Modifier.size(20.dp),
-                    )
-                    Column {
-                        Text(c.path.substringAfterLast('/'), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            "${c.path.substringBeforeLast('/').removePrefix(top)} · ${stringResource(if (staying) R.string.dup_stays else R.string.dup_goes)}",
-                            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        // The copies and Keep all 16 dp apart, as their focus rings need.
+        androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+            group.copies.forEachIndexed { i, c ->
+                val staying = group.keepAll || i == group.stays
+                val m = if (i == 0 && first != null) Modifier.focusRequester(first) else Modifier
+                ChoiceTile(staying, { vm.stay(index, i) }, m.focusRequester(copies[i]).fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(
+                            if (staying) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.Logout,
+                            contentDescription = null, modifier = Modifier.size(20.dp),
                         )
-                        // Its own line: on the DMG it was cut on the line above.
-                        if (c.hasSave) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Text(stringResource(R.string.dup_has_save), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        Column {
+                            Text(c.path.substringAfterLast('/'), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "${c.path.substringBeforeLast('/').removePrefix(top)} · ${stringResource(if (staying) R.string.dup_stays else R.string.dup_goes)}",
+                                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            // Its own line: on the DMG it was cut on the line above.
+                            if (c.hasSave) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Text(stringResource(R.string.dup_has_save), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                            }
                         }
                     }
                 }
             }
+            // Keep all turns itself off: focus goes to the copy that was staying, so it stays on this game.
+            AppButton(stringResource(R.string.dup_keep_all), {
+                val stays = group.stays
+                vm.keepAll(index)
+                scope.launch { androidx.compose.runtime.withFrameNanos { }; runCatching { copies[stays].requestFocus() } }
+            }, Modifier.fillMaxWidth(), enabled = !group.keepAll)
         }
-        // Keep all turns itself off: focus goes to the copy that was staying, so it stays on this game.
-        AppButton(stringResource(R.string.dup_keep_all), {
-            val stays = group.stays
-            vm.keepAll(index)
-            scope.launch { androidx.compose.runtime.withFrameNanos { }; runCatching { copies[stays].requestFocus() } }
-        }, Modifier.fillMaxWidth(), enabled = !group.keepAll)
     }
 }

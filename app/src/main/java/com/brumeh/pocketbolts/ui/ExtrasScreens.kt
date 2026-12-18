@@ -397,7 +397,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
             val menus = com.brumeh.pocketbolts.looks.MenuDriver.entries
             androidx.compose.foundation.layout.BoxWithConstraints {
                 val perRow = if ((maxWidth - com.brumeh.pocketbolts.ui.theme.Dimens.focusGap * (menus.size - 1)) / menus.size < 146.dp) 2 else menus.size
-                FlowRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = perRow) {
+                FlowRow(Modifier.padding(top = 6.dp, bottom = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = perRow) {
                     menus.forEach { m -> AppChip(ui.menu == m, { vm.setMenu(m) }, m.label, Modifier.weight(1f)) }
                 }
             }

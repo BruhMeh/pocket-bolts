@@ -172,19 +172,22 @@ fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.l
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.controls_bottom_confirms))
-                            Text(stringResource(R.string.controls_bottom_confirms_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // The switch and the hotkey buttons 16 dp apart, as their focus rings need.
+                    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.controls_bottom_confirms))
+                                Text(stringResource(R.string.controls_bottom_confirms_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(ui.bottomConfirms, vm::setBottomConfirms, Modifier.focusRing())
                         }
-                        Switch(ui.bottomConfirms, vm::setBottomConfirms, Modifier.focusRing())
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.controls_hotkey, if (ui.hotkey == null) stringResource(R.string.hotkey_select) else stringResource(R.string.hotkey_button, ui.hotkey!!.value)), Modifier.weight(1f))
-                        AppButton(stringResource(R.string.change), vm::askHotkey)
-                        if (ui.hotkey != null) {
-                            Spacer(Modifier.size(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap))
-                            AppButton(stringResource(R.string.hotkey_select), vm::useSelectAsHotkey)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.controls_hotkey, if (ui.hotkey == null) stringResource(R.string.hotkey_select) else stringResource(R.string.hotkey_button, ui.hotkey!!.value)), Modifier.weight(1f))
+                            AppButton(stringResource(R.string.change), vm::askHotkey)
+                            if (ui.hotkey != null) {
+                                Spacer(Modifier.size(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap))
+                                AppButton(stringResource(R.string.hotkey_select), vm::useSelectAsHotkey)
+                            }
                         }
                     }
                     Text(stringResource(R.string.hk_hotkey_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

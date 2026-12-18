@@ -252,7 +252,10 @@ private fun SystemPane(picks: Picks, system: String, name: String, was: String?,
             }
             Switch(on, null)
         }
-        if (changed) AppButton(stringResource(R.string.systems_reset), { edit { reset(system) }; onReset() }, Modifier.fillMaxWidth())
+        // 16 dp under the row above: the button's halo reaches 12 dp out.
+        if (changed) androidx.compose.foundation.layout.Box(Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap)) {
+            AppButton(stringResource(R.string.systems_reset), { edit { reset(system) }; onReset() }, Modifier.fillMaxWidth())
+        }
     }
 }
 
