@@ -85,7 +85,7 @@ fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi) {
                 Modifier.focusProperties {
                     enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Enter) FocusRequester.Default else tiles.getValue(ui.selected) }
                 }.focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
             ) {
                 // Disabled until something changes, so arrival lands on the first action.
                 val blocked = com.brumeh.pocketbolts.ui.gated(com.brumeh.pocketbolts.ui.Need.RA_CFG, com.brumeh.pocketbolts.ui.Need.FILES, com.brumeh.pocketbolts.ui.Need.RETROARCH)
@@ -182,7 +182,7 @@ private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys)
                     val here = roles.filter { it in saved.binds }
                     if (here.isEmpty()) return@forEach
                     Text(stringResource(heading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.gap), verticalArrangement = Arrangement.spacedBy(Dimens.gap), maxItemsInEachRow = perRow) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(Dimens.focusGap), maxItemsInEachRow = perRow) {
                         here.forEach { KeyTile(it, ui, saved, Modifier.weight(1f).focusRequester(keys.getValue(it)), vm) }
                         repeat((perRow - here.size % perRow) % perRow) { Spacer(Modifier.weight(1f)) }
                     }

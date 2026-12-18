@@ -54,7 +54,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             }
             // One per row on narrow pages: side by side, both labels were cut.
             androidx.compose.foundation.layout.BoxWithConstraints {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (maxWidth < 520.dp) 1 else 2) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = if (maxWidth < 520.dp) 1 else 2) {
                 AppChip(ui.source == null, { pickError = false; vm.setSource(null) }, stringResource(R.string.organizer_everywhere), Modifier.weight(1f))
                 AppChip(ui.source != null, { picker.launch(null) }, ui.source?.substringAfterLast('/') ?: stringResource(R.string.organizer_one_folder), Modifier.weight(1f))
             }
@@ -66,7 +66,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             blocked?.let { WarnLine(it) }
             val undoRun = com.brumeh.pocketbolts.ui.rememberConfirm()
             if (undoRun.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoRun, stringResource(R.string.confirm_undo_run_ask), stringResource(R.string.confirm_undo_run_detail), stringResource(R.string.confirm_undo), vm::undo)
-            else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 AppButton(stringResource(R.string.organizer_scan), { vm.scan(folders) }, enabled = ui.busy == null && blocked == null, primary = true)
                 if (ui.canUndo) com.brumeh.pocketbolts.ui.ConfirmTrigger(undoRun, stringResource(R.string.organizer_undo), enabled = ui.busy == null && blocked == null)
             }

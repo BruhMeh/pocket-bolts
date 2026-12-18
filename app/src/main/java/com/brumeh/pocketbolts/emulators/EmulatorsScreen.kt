@@ -140,7 +140,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 Modifier.focusProperties {
                     enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Enter) androidx.compose.ui.focus.FocusRequester.Default else sideTile() ?: androidx.compose.ui.focus.FocusRequester.Default }
                 }.focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
+                verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
             ) {
                 // It leaves the page: a button, not a tile.
                 AppButton(stringResource(R.string.systems_title), onSystems, Modifier.fillMaxWidth())
@@ -223,7 +223,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 // RetroArch only for systems it runs. One choice: equal widths, two or three a row.
                 val retroArch = if (Catalog.systems.any { it.id == system }) listOf(RETROARCH to "RetroArch") else emptyList()
                 val choices = emulators.map { it.name to it.label } + retroArch
-                val gap = com.brumeh.pocketbolts.ui.theme.Dimens.gap
+                val gap = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap
                 // As many a row as fit the widest label with the check and padding, at most three.
                 val measurer = androidx.compose.ui.text.rememberTextMeasurer()
                 val style = MaterialTheme.typography.labelLarge
@@ -241,7 +241,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                             AppChip(ui.preferred[system] == id, {
                                 systems.forEach { vm.setPreferred(it, id) }
                                 picked = label
-                            }, label, Modifier.weight(1f), check = true)
+                            }, label, Modifier.weight(1f))
                         }
                     }
                 }
@@ -561,8 +561,8 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
             // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
             androidx.compose.foundation.layout.BoxWithConstraints {
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
-                verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
+                horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
+                verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
                 maxItemsInEachRow = if (maxWidth < 320.dp) 1 else 2,
             ) {
                 if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)

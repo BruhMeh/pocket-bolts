@@ -68,7 +68,7 @@ fun UpdateCard(modifier: Modifier = Modifier) {
                 )
                 else -> {}
             }
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 AppButton(stringResource(R.string.update_install), { scope.launch { updater.install() } }, enabled = !busy, primary = true)
                 AppButton(stringResource(R.string.update_notes), {
                     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(release.page)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }

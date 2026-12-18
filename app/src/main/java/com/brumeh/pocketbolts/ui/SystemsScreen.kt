@@ -95,7 +95,7 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
             Column(
                 // A focus group, or the enter rule does not apply: Left from the pane lands on the open system.
                 Modifier.focusProperties { enter = { if (open == POWER) powerTile else tiles.getOrNull(open) ?: FocusRequester.Default } }.focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
             ) {
                 // The page's one action, its progress and result under it.
                 val firstDone = ui.profileApplied

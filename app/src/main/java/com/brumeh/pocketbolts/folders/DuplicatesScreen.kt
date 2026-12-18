@@ -200,7 +200,7 @@ fun DuplicatesPage(vm: DuplicatesViewModel, ui: DuplicatesUi, roms: String) {
             @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
             Column(
                 Modifier.focusProperties { enter = { ui.tile?.let { tiles[it] } ?: summary } }.focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(Dimens.gap),
+                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
             ) {
                 // Its button is one press away: Right goes straight to it.
                 // The right pane follows focus; A on a console also jumps to its first game.

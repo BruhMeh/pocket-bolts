@@ -59,7 +59,7 @@ fun ReportShare(modifier: Modifier = Modifier, primary: Boolean = false) {
     }
     androidx.compose.foundation.layout.Column(
         Modifier.bringIntoViewRequester(block),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
     ) {
         done?.let { Text(it, color = OkColor) }
         // Stacked, no ButtonGroup: About's panels sit in a row that measures intrinsic sizes, which a

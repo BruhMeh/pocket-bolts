@@ -30,9 +30,13 @@ private val DarkColors = darkColorScheme(
     primaryContainer = AccentDim,
     onPrimaryContainer = Color(0xFFE6DDFF),
     secondary = Color(0xFF8FB8FF),
+    onSecondary = Color(0xFF0B1A33),
+    tertiary = Color(0xFF8FB8FF),
+    onTertiary = Color(0xFF0B1A33),
     // Selected chips and the side bar indicator: the accent, so the choice stands out.
     secondaryContainer = AccentDim,
     onSecondaryContainer = Color(0xFFE6DDFF),
+    surfaceContainerLowest = Color(0xFF0C0D0F),
     surfaceContainerLow = Color(0xFF17181B),
     background = Color(0xFF111214),
     onBackground = Color(0xFFE6E6E8),
@@ -40,10 +44,18 @@ private val DarkColors = darkColorScheme(
     onSurface = Color(0xFFE6E6E8),
     surfaceContainer = Color(0xFF1C1D21),
     surfaceContainerHigh = Color(0xFF25262B),
+    surfaceContainerHighest = Color(0xFF2E2F35),
+    surfaceVariant = Color(0xFF2E2F35),
+    surfaceBright = Color(0xFF37383E),
+    surfaceDim = Color(0xFF111214),
+    inverseSurface = Color(0xFFE6E6E8),
+    inverseOnSurface = Color(0xFF1C1D21),
     onSurfaceVariant = Color(0xFFB4B5BC),
     outline = Color(0xFF8B8D95),
     outlineVariant = Color(0xFF6A6C74),
     error = Color(0xFFFF6B6B),
+    errorContainer = Color(0xFF5C1A1A),
+    onErrorContainer = Color(0xFFFFDAD6),
 )
 
 /**
@@ -55,6 +67,13 @@ private val DarkColors = darkColorScheme(
 private val DpadRipple = RippleConfiguration(
     color = Accent,
     rippleAlpha = RippleAlpha(draggedAlpha = 0.24f, focusedAlpha = 0.12f, hoveredAlpha = 0.08f, pressedAlpha = 0.24f),
+)
+
+/** Chips and choice tiles: focus never fills them (the ring shows it), so a focused one never looks selected. */
+@OptIn(ExperimentalMaterial3Api::class)
+val ChipRipple = RippleConfiguration(
+    color = Accent,
+    rippleAlpha = RippleAlpha(draggedAlpha = 0.24f, focusedAlpha = 0f, hoveredAlpha = 0.08f, pressedAlpha = 0.24f),
 )
 
 /** Titles: Chakra Petch reads like a console's system menu. */
@@ -101,11 +120,17 @@ private val AppShapes = Shapes(
 )
 
 /** Always dark: handheld screens, often played at night. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun PocketBoltsTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = DarkColors, typography = AppTypography, shapes = AppShapes) {
-        CompositionLocalProvider(LocalRippleConfiguration provides DpadRipple, content = content)
+        CompositionLocalProvider(
+            LocalRippleConfiguration provides DpadRipple,
+            androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides com.brumeh.pocketbolts.ui.FocusMarginSpec(
+                with(androidx.compose.ui.platform.LocalDensity.current) { com.brumeh.pocketbolts.ui.FOCUS_MARGIN.toPx() },
+            ),
+            content = content,
+        )
     }
 }
 

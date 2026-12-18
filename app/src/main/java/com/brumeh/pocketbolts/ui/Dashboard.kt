@@ -210,7 +210,7 @@ fun AboutScreen() {
         },
     ) {
         item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = 2) {
                 UpdatePanel(Modifier.widthIn(min = 280.dp).weight(1f))
                 Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                     Text(stringResource(R.string.step_report), style = MaterialTheme.typography.titleMedium)

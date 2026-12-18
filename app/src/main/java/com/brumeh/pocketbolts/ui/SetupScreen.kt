@@ -104,7 +104,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
             // Stacked, not side by side: the card row sizes itself by intrinsic heights, which count two
             // buttons that wrap in the card's FlowRow as one line, so the second one was clipped out of the
             // card (not drawn, not reachable by the D-pad) on narrower cards (PAM).
-            else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            else Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 if (!ui.profileApplied) Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
                 if (ra.hasBackup) ConfirmTrigger(restore, stringResource(R.string.profile_restore), enabled = idle)
             }
@@ -303,7 +303,7 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
             // The user's own picks go into "Set up everything" too.
             if (changed > 0) StateTag(androidx.compose.ui.res.pluralStringResource(R.plurals.recommended_yours, changed, changed), StateKind.CHANGED, MaterialTheme.typography.bodyMedium)
             if (!access) WarnLine(stringResource(R.string.recommended_needs_access))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 AppButton(stringResource(R.string.recommended_go), onRecommended, enabled = idle && access, primary = true)
                 AppButton(stringResource(R.string.recommended_choose), onChoose, Modifier.focusRequester(chooseFocus), enabled = idle)
             }
@@ -340,7 +340,7 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
             // "too" only after picks that moved.
             if (settings.isNotEmpty()) Text(stringResource(if (moved.isEmpty()) R.string.curation_settings_only else R.string.curation_settings, settings.joinToString(", ") { systemName(it.system) }))
             if (yours > 0) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.curation_yours, yours, yours), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 AppButton(stringResource(R.string.curation_apply), onApply, Modifier.focusRequester(focus), enabled = idle, primary = true)
                 AppButton(stringResource(R.string.curation_review), onReview, enabled = idle)
             }
@@ -372,7 +372,7 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onEmula
                 // Optional: a sign-in cannot be part of the automatic setup.
                 stringResource(R.string.picked_achievements) to Screen.ACHIEVEMENTS,
             )
-            ButtonGroup(buttons.map { it.first }, gap = com.brumeh.pocketbolts.ui.theme.Dimens.gap) {
+            ButtonGroup(buttons.map { it.first }) {
                 buttons.forEach { (label, to) ->
                     AppButton(label, {
                         when (to) {
