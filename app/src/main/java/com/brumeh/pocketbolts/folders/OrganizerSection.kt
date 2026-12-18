@@ -52,26 +52,26 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
                 pickError = uri != null && path == null
                 path?.let(vm::setSource)
             }
-            // One per row on narrow pages: side by side, both labels were cut.
-            androidx.compose.foundation.layout.BoxWithConstraints {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = if (maxWidth < 520.dp) 1 else 2) {
-                AppChip(ui.source == null, { pickError = false; vm.setSource(null) }, stringResource(R.string.organizer_everywhere), Modifier.weight(1f))
-                AppChip(ui.source != null, { picker.launch(null) }, ui.source?.substringAfterLast('/') ?: stringResource(R.string.organizer_one_folder), Modifier.weight(1f))
-            }
-            }
-            if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
-            // Two switches 16 dp apart, as their focus rings need.
+            // The chips, switches and actions 16 dp apart, as their focus rings need.
             androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                // One per row on narrow pages: side by side, both labels were cut.
+                androidx.compose.foundation.layout.BoxWithConstraints {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = if (maxWidth < 520.dp) 1 else 2) {
+                    AppChip(ui.source == null, { pickError = false; vm.setSource(null) }, stringResource(R.string.organizer_everywhere), Modifier.weight(1f))
+                    AppChip(ui.source != null, { picker.launch(null) }, ui.source?.substringAfterLast('/') ?: stringResource(R.string.organizer_one_folder), Modifier.weight(1f))
+                }
+                }
+                if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
                 Toggle(stringResource(R.string.organizer_console_folders), stringResource(R.string.organizer_console_folders_detail), ui.includeConsoleFolders, vm::setIncludeConsoleFolders, warn = true)
                 Toggle(stringResource(R.string.organizer_copy), stringResource(R.string.organizer_copy_detail), ui.copy, vm::setCopy)
-            }
-            val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.FILES)
-            blocked?.let { WarnLine(it) }
-            val undoRun = com.brumeh.pocketbolts.ui.rememberConfirm()
-            if (undoRun.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoRun, stringResource(R.string.confirm_undo_run_ask), stringResource(R.string.confirm_undo_run_detail), stringResource(R.string.confirm_undo), vm::undo)
-            else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                AppButton(stringResource(R.string.organizer_scan), { vm.scan(folders) }, enabled = ui.busy == null && blocked == null, primary = true)
-                if (ui.canUndo) com.brumeh.pocketbolts.ui.ConfirmTrigger(undoRun, stringResource(R.string.organizer_undo), enabled = ui.busy == null && blocked == null)
+                val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.FILES)
+                blocked?.let { WarnLine(it) }
+                val undoRun = com.brumeh.pocketbolts.ui.rememberConfirm()
+                if (undoRun.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoRun, stringResource(R.string.confirm_undo_run_ask), stringResource(R.string.confirm_undo_run_detail), stringResource(R.string.confirm_undo), vm::undo)
+                else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                    AppButton(stringResource(R.string.organizer_scan), { vm.scan(folders) }, enabled = ui.busy == null && blocked == null, primary = true)
+                    if (ui.canUndo) com.brumeh.pocketbolts.ui.ConfirmTrigger(undoRun, stringResource(R.string.organizer_undo), enabled = ui.busy == null && blocked == null)
+                }
             }
             Busy(ui.busy, ui.progress, ui.error)
             ui.message?.let { Text(it, color = OkColor) }
@@ -103,7 +103,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(f.path.substringAfterLast('/'), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(f.path.substringBeforeLast('/'), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 f.candidates.forEach { c ->
                     val on = ui.chosen[f.path] == c
                     AppChip(on, { vm.choose(f.path, if (on) null else c) }, systemName(c))

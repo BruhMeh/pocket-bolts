@@ -239,7 +239,8 @@ private fun SystemPane(picks: Picks, system: String, name: String, was: String?,
             }
         }
         Row(
-            Modifier.focusRing(12, inset = true).fillMaxWidth().heightIn(min = Dimens.control)
+            // 16 dp under the option tiles, whose rings reach 12 dp out.
+            Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap).focusRing(12, inset = true).fillMaxWidth().heightIn(min = Dimens.control)
                 .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { edit { setEnabled(system, it) } }
                 // Room inside the inset ring for the text (PAM: the title sat on it, the last word under it).
                 .padding(horizontal = 12.dp, vertical = 6.dp)

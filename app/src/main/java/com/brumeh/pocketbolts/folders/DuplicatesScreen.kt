@@ -77,7 +77,8 @@ fun LazyListScope.duplicatesItems(vm: DuplicatesViewModel, ui: DuplicatesUi, fol
             Text(stringResource(R.string.dup_only_roms), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // The whole row is the switch: full width, Down from the panel above lands on it, and TalkBack reads its label.
             Row(
-                Modifier.focusRing(12).fillMaxWidth().clip(MaterialTheme.shapes.small)
+                // 16 dp to the button below: outside the ring, so the ring keeps to the row.
+                Modifier.padding(bottom = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap).focusRing(12).fillMaxWidth().clip(MaterialTheme.shapes.small)
                     .toggleable(ui.oneVersion, enabled = !ui.busy, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = vm::setOneVersion)
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,

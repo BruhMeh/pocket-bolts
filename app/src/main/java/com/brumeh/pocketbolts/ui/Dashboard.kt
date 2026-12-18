@@ -179,7 +179,8 @@ fun SectionTabs(selected: Screen, onSelect: (Screen) -> Unit, dots: Set<Screen> 
                 style = MaterialTheme.typography.labelLarge,
                 color = if (on) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .focusRing(12)
+                    // The inset ring, as on the rail: the tabs sit 4 dp apart.
+                    .focusRing(12, inset = true)
                     .focusRequester(requesters.getValue(screen))
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent)

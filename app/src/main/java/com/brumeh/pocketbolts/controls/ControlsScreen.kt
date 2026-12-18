@@ -161,7 +161,10 @@ fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.l
                     // The page's primary action takes focus on arrival, not the sticks' first chip.
                     val start = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
                     com.brumeh.pocketbolts.ui.PageEntry(start)
-                    AppButton(if (ui.binds.isEmpty()) stringResource(R.string.controls_start) else stringResource(R.string.controls_map_again), vm::start, Modifier.focusRequester(start), primary = true)
+                    // 16 dp to the switch row below: its focus ring reaches 12 dp out.
+                    androidx.compose.foundation.layout.Box(Modifier.padding(bottom = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - 8.dp)) {
+                        AppButton(if (ui.binds.isEmpty()) stringResource(R.string.controls_start) else stringResource(R.string.controls_map_again), vm::start, Modifier.focusRequester(start), primary = true)
+                    }
                     if (pad.sticks < 2) {
                         Text(
                             listOfNotNull(
@@ -206,7 +209,10 @@ fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.l
                     }
                     // The core's own fast-forward on R2, not one of our binds.
                     Text(stringResource(R.string.controls_hotkeys_gambatte), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    AppButton(stringResource(R.string.hk_edit), hotkeys::open, Modifier.focusRequester(editHotkeys))
+                    // 16 dp to Save below: its focus ring reaches 12 dp out.
+                    androidx.compose.foundation.layout.Box(Modifier.padding(bottom = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - 8.dp)) {
+                        AppButton(stringResource(R.string.hk_edit), hotkeys::open, Modifier.focusRequester(editHotkeys))
+                    }
                     if (ui.binds.isNotEmpty()) {
                         // retroarch.cfg through the shell or RetroArch's folder grant; profiles and remaps need file access.
                         val blocked = com.brumeh.pocketbolts.ui.gated(com.brumeh.pocketbolts.ui.Need.RA_CFG, com.brumeh.pocketbolts.ui.Need.FILES, com.brumeh.pocketbolts.ui.Need.RETROARCH)

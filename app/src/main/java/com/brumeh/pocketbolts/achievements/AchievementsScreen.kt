@@ -148,8 +148,11 @@ private fun MyGamesCard(vm: AchievementsViewModel, ui: AchievementsUi, myButton:
         if (!ui.hasWebKey) {
             var key by rememberSaveable { mutableStateOf("") }
             Text(stringResource(R.string.ach_web_key_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            PadTextField { m -> OutlinedTextField(key, { key = it }, m, label = { Text(stringResource(R.string.ach_web_key)) }, singleLine = true) }
-            AppButton(stringResource(R.string.ach_save_key), { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, primary = true)
+            // The field and Save key 16 dp apart, as their focus rings need.
+            androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                PadTextField { m -> OutlinedTextField(key, { key = it }, m, label = { Text(stringResource(R.string.ach_web_key)) }, singleLine = true) }
+                AppButton(stringResource(R.string.ach_save_key), { vm.setWebKey(key) }, enabled = key.isNotBlank() && ui.busy == null, primary = true)
+            }
             return@Panel
         }
         val looking = ui.inGames && ui.busy != null

@@ -174,7 +174,8 @@ private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys)
         } else Info(stringResource(R.string.hk_ra_only))
         }
 
-        BoxWithConstraints {
+        // 16 dp under the header, a focus stop of its own.
+        BoxWithConstraints(Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap)) {
             val perRow = keyColumns(maxWidth)
             val cell = keyCell(maxWidth, perRow)
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
