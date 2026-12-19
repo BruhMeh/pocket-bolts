@@ -462,7 +462,7 @@
     <string name="emu_azahar_steps">In Azahar’s first setup, pick the Azahar folder in internal storage as User Folder and the 3DS folder (%1$s) for Applications. Then map your controller: Settings, Gamepad, Auto-Map Controller, and press A. To hide the touch controls (Pocket Bolts does this for you with root): in a game, open the menu, Overlay Options, Show Controller Overlay. Games must be decrypted dumps.</string>
     <string name="emu_azahar_rf_steps">In Azahar RF’s first setup, pick the AzaharRF folder (%1$s) as User Folder, never official Azahar’s, so the two keep their own settings and saves. Pick the 3DS folder (%2$s) for Applications. Then map your controller: Settings, Gamepad, Auto-Map Controller, and press A. To hide the touch controls (Pocket Bolts does this for you with root): in a game, open the menu, Overlay Options, Show Controller Overlay. Azahar RF is an experimental fork for Adreno GPUs; official Azahar stays our pick. Games must be decrypted dumps.</string>
     <string name="emu_azahar_rec_high">Vulkan, 4x resolution</string>
-    <string name="emu_azahar_rec_mid">Vulkan, 2x resolution</string>
+    <string name="emu_azahar_rec_mid">OpenGL, native resolution</string>
     <string name="emu_azahar_rec_low">Vulkan, native resolution</string>
     <string name="emu_cemu_steps">In Cemu: menu, Settings, General settings, Add game path, and pick the Wii U folder (%1$s). Encrypted games (.wux, .wud) need your keys.txt in Cemu’s folder (menu, Open Cemu folder). Map your controller in Controls first: Pocket Bolts sets Cemu’s GamePad from it. Its touch controls start off.</string>
     <string name="emu_cemu_rec">GamePad mapped from your controller profile; on two-screen handhelds the GamePad screen goes to the second display</string>
