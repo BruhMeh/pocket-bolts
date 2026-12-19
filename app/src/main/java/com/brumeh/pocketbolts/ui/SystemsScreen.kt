@@ -182,15 +182,15 @@ private fun Option(selected: Boolean, title: String, line: String, tag: String?,
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             tag?.let { StateTag(it, StateKind.OUR_PICK) }
         }
-        Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** Choices as tiles: two a row from a 400 dp pane, else one. [focus] goes on the selected one. */
+/** Choices as tiles: two a row from a 400 dp pane, else one (a lone choice spans the pane). [focus] goes on the selected one. */
 @Composable
 private fun <T> Options(items: List<T>, selected: (T) -> Boolean, focus: FocusRequester?, tile: @Composable (T, Modifier) -> Unit) {
     androidx.compose.foundation.layout.BoxWithConstraints {
-        CardGrid(items, if (maxWidth >= 400.dp) 2 else 1) { item, m ->
+        CardGrid(items, if (maxWidth >= 400.dp && items.size > 1) 2 else 1) { item, m ->
             tile(item, if (focus != null && selected(item)) m.focusRequester(focus) else m)
         }
     }
