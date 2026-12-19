@@ -14,6 +14,8 @@
 - ScummVM is off until you turn it on in Systems and cores: with its engine data and themes it is
   about a 120 MB download. Once on, the setup installs its core and that data, as RetroArch's Core
   System Files Downloader would; without the data most ScummVM games stop at start.
+- Fixed: a system you turned off in Systems and cores no longer gets a core installed because ES-DE
+  was set to open that core for it.
 
 ## 0.9.4
 
