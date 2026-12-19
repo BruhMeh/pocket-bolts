@@ -153,6 +153,14 @@ class Picks(
     fun cores(): List<Core> = Catalog.systems.filter { enabled(it.id) }
         .flatMap { s -> listOf(core(s)) + s.cores(power) }.distinctBy { it.lib }
 
+    /** [cores] plus the cores ES-DE was set to open ([esde]: system to lib) for systems that are set up. */
+    fun cores(esde: List<Pair<String, String>>): List<Core> = cores().let { c ->
+        c + esde.filter { enabled(it.first) }.map { it.second }.distinct().filter { lib -> c.none { it.lib == lib } }.map { Core(it, it) }
+    }
+
+    /** Catalog.systemFiles of the cores to install: none for a system that is off. */
+    fun systemFiles() = cores().map { it.lib }.let { libs -> Catalog.systemFiles.filterKeys { it in libs } }
+
     /** Standalones to install: our or the user's pick of each set-up system that plays in its own app. */
     fun standalones(): List<Standalone> = systems().filter(::enabled)
         .mapNotNull { s -> emulator(s).takeIf { it != RETROARCH }?.let { Standalone.valueOf(it) } }.distinct()

@@ -90,17 +90,17 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     /** The cores of every system that is set up (its picked core first), each downloaded once. */
     val cores get() = systemPicks().cores()
 
-    /** [cores] plus any core ES-DE on this device was set to launch for a system. */
+    /** [cores] plus any core ES-DE on this device was set to launch for a system that is on. */
     private fun coresToInstall(): List<Core> {
         val app = getApplication<Application>()
         val chosen = runCatching {
             val labels = app.assets.open("esde_cores.json").bufferedReader().use { it.readText() }
             val volumes = com.brumeh.pocketbolts.folders.Folders.volumes(app).map { it.path }
             com.brumeh.pocketbolts.retroarch.FrontendCores.esdeFolders(volumes).flatMap { dir ->
-                com.brumeh.pocketbolts.retroarch.FrontendCores.cores(com.brumeh.pocketbolts.retroarch.FrontendCores.esdeChoices(dir), labels).values
+                com.brumeh.pocketbolts.retroarch.FrontendCores.cores(com.brumeh.pocketbolts.retroarch.FrontendCores.esdeChoices(dir), labels).toList()
             }
         }.getOrDefault(emptyList())
-        return cores + chosen.filter { lib -> cores.none { it.lib == lib } }.distinct().map { Core(it, it) }
+        return systemPicks().cores(chosen)
     }
 
     private val _ui = MutableStateFlow(SetupUi())
@@ -187,11 +187,11 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private fun installedCores(): Set<String> = prefs.getStringSet(KEY_CORE_SET, null)?.toSet()
         ?: if (prefs.getBoolean(KEY_CORES, false)) Catalog.systems.map { it.coreFor(tier).lib }.toSet() else emptySet()
 
-    /** Data files installed cores need beside them (ScummVM's engine data and themes); skipped while their folder is there. */
+    /** Data files installed cores of systems that are on need beside them (ScummVM's engine data and themes); skipped while their folder is there. */
     private suspend fun installSystemFilesNow(step: (String, Float?) -> Unit) {
         val dir = (prefs.getString("bios", null) ?: retroArch.cfgPath("system_directory"))?.let { java.io.File(it) } ?: return
         retroArch.grantOwnStorage()
-        for ((lib, files) in Catalog.systemFiles) {
+        for ((lib, files) in systemPicks().systemFiles()) {
             val (zip, folder) = files
             if (lib !in installedCores() || java.io.File(dir, folder).isDirectory) continue
             val name = Catalog.systems.flatMap { it.cores(tier) }.first { it.lib == lib }.name

@@ -96,6 +96,21 @@ class PicksTest {
         assertEquals(Picks(Tier.HIGH, MapStore()).curation(), Picks(Tier.HIGH, MapStore()).curation())
     }
 
+    @Test fun offSystemsGetNoCoresOrDataFromAnyPath() {
+        val p = Picks(Tier.MID, MapStore().apply { set("skip_nes", "1") })
+        // ES-DE set to open a core: installed only for a system that is on.
+        val esde = listOf("nes" to "fceumm", "scummvm" to "scummvm", "snes" to "bsnes", "snes" to "bsnes")
+        val libs = p.cores(esde).map { it.lib }
+        assertFalse("fceumm" in libs || "scummvm" in libs)
+        assertEquals(1, libs.count { it == "bsnes" })
+        assertTrue(p.cores().map { it.lib }.all { it in libs })
+        // ScummVM's engine data only while ScummVM is on.
+        assertEquals(emptyMap<String, Any>(), p.systemFiles())
+        p.setEnabled("scummvm", true)
+        assertEquals(setOf("scummvm"), p.systemFiles().keys)
+        assertTrue("scummvm" in p.cores(esde).map { it.lib })
+    }
+
     @Test fun dosAndScummvmAreRetroArchSystemsWithOneCore() {
         val p = Picks(Tier.MID, MapStore())
         assertEquals(listOf("dosbox_pure"), sys("dos").cores(Tier.MID).map { it.lib })
