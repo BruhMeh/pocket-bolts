@@ -43,6 +43,7 @@ import com.brumeh.pocketbolts.ui.AppChip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.style.TextOverflow
 import com.brumeh.pocketbolts.ui.ScreenFrame
@@ -82,6 +83,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     // The pick just made, said under the chips until another system opens.
     var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Whether the pane is longer than the screen: only then can text under a card's buttons be out of view.
+    val scrolls by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { listState.canScrollForward || listState.canScrollBackward } }
     LaunchedEffect(open) {
         val another = open != shown[0]
         if (another) { shown[0] = open; vm.clearDone(); picked = null; vm.next = null }
@@ -251,7 +254,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
         emulators.forEach { e ->
             val (inUse, ours) = PickTags.of(e.name, ui.preferred[system], ui.ours[system])
             item(key = e.name) {
-                EmulatorCard(e, inUse, ours, ui = ui, idle = idle, vm = vm, first = if (e == (next ?: emulators.first())) firstAction else null)
+                EmulatorCard(e, inUse, ours, ui = ui, idle = idle, vm = vm, first = if (e == (next ?: emulators.first())) firstAction else null, textStop = scrolls)
             }
         }
         }
@@ -499,7 +502,7 @@ private fun Ps3FirmwareRows(fw: Ps3Fw, ui: EmulatorsUi, idle: Boolean, vm: Emula
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester? = null) {
+private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester? = null, textStop: Boolean = false) {
     val version = ui.versions[e]
     val bios = ui.biosDir ?: stringResource(R.string.emu_your_bios)
     val games = ui.romsDir?.let { "$it/${e.systems.first()}" } ?: stringResource(R.string.emu_your_games)
@@ -586,68 +589,87 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                 if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, Modifier.focusRequester(applyFocus).fillMaxWidth(), enabled = idle)
                 RestoreSettings(e, ui, idle, needsAccess, vm, applyFocus)
             }
-            if (e.source is Source.Store) Text(stringResource(R.string.emu_store_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val steps = when (e) {
-                Standalone.ARMSX1 -> stringResource(R.string.emu_armsx1_steps, bios, games)
-                Standalone.DUCKSTATION -> stringResource(R.string.emu_duck_steps, bios, games)
-                Standalone.DOLPHIN -> stringResource(R.string.emu_dolphin_steps, ui.romsDir?.let { "$it/gc" } ?: games, ui.romsDir?.let { "$it/wii" } ?: games)
-                Standalone.WATERMELONDS -> stringResource(R.string.emu_watermelon_steps, games)
-                Standalone.SEEDLESSDS -> stringResource(R.string.emu_seedless_steps, games)
-                Standalone.AZAHAR -> stringResource(R.string.emu_azahar_steps, games)
-                Standalone.AZAHAR_RF -> stringResource(R.string.emu_azahar_rf_steps, AzaharRf.DATA, games)
-                Standalone.CEMU -> stringResource(R.string.emu_cemu_steps, games)
-                Standalone.EDEN -> stringResource(R.string.emu_eden_steps, games)
-                Standalone.PPSSPP -> stringResource(R.string.emu_ppsspp_steps, games)
-                Standalone.ARMSX3 -> stringResource(R.string.emu_armsx3_steps, games)
-                Standalone.HAKUX -> stringResource(R.string.emu_hakux_steps, games)
-                Standalone.XENDROID -> stringResource(R.string.emu_xendroid_steps, games)
-                Standalone.JOEY64 -> stringResource(R.string.emu_joey64_steps, games, Joey64.DATA)
-                Standalone.ARMSX2 -> stringResource(R.string.emu_armsx2_steps, ui.biosDir?.let { "$it/${com.brumeh.pocketbolts.bios.Bios.PS2_BIOS_DIR.trimEnd('/')}" } ?: bios, games)
+            // Below the last button: the D-pad scrolls no further than the focused control, so while the
+            // pane scrolls this text is a focus stop of its own (small screens: the recommendation line).
+            // As a stop it sits 16 dp under the buttons, as rings need, with room inside its ring; the card's
+            // text keeps 8 dp. The same modifiers either way (a focus ring loses its drawing when the chain
+            // changes shape). What takes focus is a strip along its bottom, ringed as the whole text: the
+            // focus move's own scroll then shows its end (the recommendation line) even when the text is
+            // taller than the pane, where it would keep the top of a focused text in view instead.
+            val inner = if (textStop) 12.dp else 0.dp
+            androidx.compose.foundation.layout.Box(
+                Modifier.padding(top = if (textStop) com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - com.brumeh.pocketbolts.ui.theme.Dimens.gap else 0.dp)
+                    .focusRing(16),
+            ) {
+            Column(
+                Modifier.padding(horizontal = inner, vertical = inner * 2 / 3),
+                verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
+            ) {
+                if (e.source is Source.Store) Text(stringResource(R.string.emu_store_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val steps = when (e) {
+                    Standalone.ARMSX1 -> stringResource(R.string.emu_armsx1_steps, bios, games)
+                    Standalone.DUCKSTATION -> stringResource(R.string.emu_duck_steps, bios, games)
+                    Standalone.DOLPHIN -> stringResource(R.string.emu_dolphin_steps, ui.romsDir?.let { "$it/gc" } ?: games, ui.romsDir?.let { "$it/wii" } ?: games)
+                    Standalone.WATERMELONDS -> stringResource(R.string.emu_watermelon_steps, games)
+                    Standalone.SEEDLESSDS -> stringResource(R.string.emu_seedless_steps, games)
+                    Standalone.AZAHAR -> stringResource(R.string.emu_azahar_steps, games)
+                    Standalone.AZAHAR_RF -> stringResource(R.string.emu_azahar_rf_steps, AzaharRf.DATA, games)
+                    Standalone.CEMU -> stringResource(R.string.emu_cemu_steps, games)
+                    Standalone.EDEN -> stringResource(R.string.emu_eden_steps, games)
+                    Standalone.PPSSPP -> stringResource(R.string.emu_ppsspp_steps, games)
+                    Standalone.ARMSX3 -> stringResource(R.string.emu_armsx3_steps, games)
+                    Standalone.HAKUX -> stringResource(R.string.emu_hakux_steps, games)
+                    Standalone.XENDROID -> stringResource(R.string.emu_xendroid_steps, games)
+                    Standalone.JOEY64 -> stringResource(R.string.emu_joey64_steps, games, Joey64.DATA)
+                    Standalone.ARMSX2 -> stringResource(R.string.emu_armsx2_steps, ui.biosDir?.let { "$it/${com.brumeh.pocketbolts.bios.Bios.PS2_BIOS_DIR.trimEnd('/')}" } ?: bios, games)
+                }
+                Text(steps, style = MaterialTheme.typography.bodyMedium)
+                val recRes = when (e) {
+                    Standalone.ARMSX1 -> when (vm.tier) {
+                        Tier.HIGH, Tier.MAX -> R.string.emu_armsx1_rec_high
+                        Tier.MID -> R.string.emu_armsx1_rec_mid
+                        Tier.LOW -> R.string.emu_armsx1_rec_low
+                    }
+                    Standalone.ARMSX2 -> if (vm.tier >= Tier.HIGH) R.string.emu_armsx2_rec_high else R.string.emu_armsx2_rec_default
+                    Standalone.DOLPHIN -> if (vm.tier >= Tier.HIGH) R.string.emu_dolphin_rec_high else R.string.emu_dolphin_rec_default
+                    Standalone.WATERMELONDS -> when (vm.tier) {
+                        Tier.HIGH, Tier.MAX -> R.string.emu_watermelon_rec_high
+                        Tier.MID -> R.string.emu_watermelon_rec_mid
+                        Tier.LOW -> R.string.emu_watermelon_rec_low
+                    }
+                    Standalone.AZAHAR -> when (vm.tier) {
+                        Tier.HIGH, Tier.MAX -> R.string.emu_azahar_rec_high
+                        Tier.MID -> R.string.emu_azahar_rec_mid
+                        Tier.LOW -> R.string.emu_azahar_rec_low
+                    }
+                    // Vulkan at native resolution on medium chips too.
+                    Standalone.AZAHAR_RF -> if (vm.tier >= Tier.HIGH) R.string.emu_azahar_rec_high else R.string.emu_azahar_rec_low
+                    Standalone.CEMU -> R.string.emu_cemu_rec
+                    Standalone.ARMSX3 -> R.string.emu_armsx3_rec
+                    Standalone.JOEY64 -> R.string.emu_joey64_rec
+                    Standalone.PPSSPP -> when (vm.tier) {
+                        Tier.HIGH, Tier.MAX -> R.string.emu_ppsspp_rec_high
+                        Tier.MID -> R.string.emu_ppsspp_rec_mid
+                        Tier.LOW -> R.string.emu_ppsspp_rec_low
+                    }
+                    Standalone.EDEN -> when (vm.tier) {
+                        Tier.HIGH, Tier.MAX -> R.string.emu_eden_rec_high
+                        Tier.MID -> R.string.emu_eden_rec_mid
+                        Tier.LOW -> R.string.emu_eden_rec_low
+                    }
+                    // Its defaults already fit: touch controls hide while a controller is connected.
+                    Standalone.DUCKSTATION, Standalone.SEEDLESSDS, Standalone.HAKUX, Standalone.XENDROID -> null
+                }
+                if (recRes != null) {
+                    val rec = stringResource(recRes)
+                    Text(
+                        stringResource(if (e in ui.configurable) R.string.emu_rec_auto else R.string.emu_rec_manual, rec),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            Text(steps, style = MaterialTheme.typography.bodyMedium)
-            val recRes = when (e) {
-                Standalone.ARMSX1 -> when (vm.tier) {
-                    Tier.HIGH, Tier.MAX -> R.string.emu_armsx1_rec_high
-                    Tier.MID -> R.string.emu_armsx1_rec_mid
-                    Tier.LOW -> R.string.emu_armsx1_rec_low
-                }
-                Standalone.ARMSX2 -> if (vm.tier >= Tier.HIGH) R.string.emu_armsx2_rec_high else R.string.emu_armsx2_rec_default
-                Standalone.DOLPHIN -> if (vm.tier >= Tier.HIGH) R.string.emu_dolphin_rec_high else R.string.emu_dolphin_rec_default
-                Standalone.WATERMELONDS -> when (vm.tier) {
-                    Tier.HIGH, Tier.MAX -> R.string.emu_watermelon_rec_high
-                    Tier.MID -> R.string.emu_watermelon_rec_mid
-                    Tier.LOW -> R.string.emu_watermelon_rec_low
-                }
-                Standalone.AZAHAR -> when (vm.tier) {
-                    Tier.HIGH, Tier.MAX -> R.string.emu_azahar_rec_high
-                    Tier.MID -> R.string.emu_azahar_rec_mid
-                    Tier.LOW -> R.string.emu_azahar_rec_low
-                }
-                // Vulkan at native resolution on medium chips too.
-                Standalone.AZAHAR_RF -> if (vm.tier >= Tier.HIGH) R.string.emu_azahar_rec_high else R.string.emu_azahar_rec_low
-                Standalone.CEMU -> R.string.emu_cemu_rec
-                Standalone.ARMSX3 -> R.string.emu_armsx3_rec
-                Standalone.JOEY64 -> R.string.emu_joey64_rec
-                Standalone.PPSSPP -> when (vm.tier) {
-                    Tier.HIGH, Tier.MAX -> R.string.emu_ppsspp_rec_high
-                    Tier.MID -> R.string.emu_ppsspp_rec_mid
-                    Tier.LOW -> R.string.emu_ppsspp_rec_low
-                }
-                Standalone.EDEN -> when (vm.tier) {
-                    Tier.HIGH, Tier.MAX -> R.string.emu_eden_rec_high
-                    Tier.MID -> R.string.emu_eden_rec_mid
-                    Tier.LOW -> R.string.emu_eden_rec_low
-                }
-                // Its defaults already fit: touch controls hide while a controller is connected.
-                Standalone.DUCKSTATION, Standalone.SEEDLESSDS, Standalone.HAKUX, Standalone.XENDROID -> null
-            }
-            if (recRes != null) {
-                val rec = stringResource(recRes)
-                Text(
-                    stringResource(if (e in ui.configurable) R.string.emu_rec_auto else R.string.emu_rec_manual, rec),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            androidx.compose.foundation.layout.Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).focusable(textStop))
             }
         }
     }
