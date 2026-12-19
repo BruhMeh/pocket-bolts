@@ -5,7 +5,8 @@
 - The D-pad focus is easier to follow. The focus glow no longer runs into the next button or chip,
   which now sit a little further apart. A focused chip that is not selected no longer looks filled
   like the selected one. Moving between a confirm's buttons, or to a card's first button, keeps the
-  question or the card's title on screen.
+  question or the card's title on screen. On a system you turned off, the focus glow is no longer
+  faded with its dimmed choices.
 - New systems: DOS (DOSBox Pure) and ScummVM. Both play with the controller or a mouse; DOSBox Pure
   is set to take both. Each system's page says how its games must look: a .zip (or .dosz) per DOS
   game, and a folder with a .scummvm file per ScummVM game. The Organizer moves them into ROMs/dos

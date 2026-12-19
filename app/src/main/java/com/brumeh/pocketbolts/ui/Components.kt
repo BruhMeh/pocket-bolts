@@ -70,6 +70,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -244,13 +245,14 @@ private fun isConfirm(k: Key) = k == Key.ButtonA || k == Key.DirectionCenter || 
 /** A choice as a tile: violet and outlined when it is the one in use. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, dim: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides com.brumeh.pocketbolts.ui.theme.ChipRipple) {
     Card(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.focusRing(16),
+        // Dims after the ring's modifier, so a dimmed tile keeps a full-strength focus ring.
+        modifier = modifier.focusRing(16).then(if (dim) Modifier.alpha(0.5f) else Modifier),
         shape = MaterialTheme.shapes.medium,
         border = if (selected) BorderStroke(2.dp, colors.primary) else null,
         colors = CardDefaults.cardColors(
