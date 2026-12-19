@@ -187,6 +187,18 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private fun installedCores(): Set<String> = prefs.getStringSet(KEY_CORE_SET, null)?.toSet()
         ?: if (prefs.getBoolean(KEY_CORES, false)) Catalog.systems.map { it.coreFor(tier).lib }.toSet() else emptySet()
 
+    /** Data files installed cores need beside them (ScummVM's engine data and themes); skipped while their folder is there. */
+    private suspend fun installSystemFilesNow(step: (String, Float?) -> Unit) {
+        val dir = (prefs.getString("bios", null) ?: retroArch.cfgPath("system_directory"))?.let { java.io.File(it) } ?: return
+        retroArch.grantOwnStorage()
+        for ((lib, files) in Catalog.systemFiles) {
+            val (zip, folder) = files
+            if (lib !in installedCores() || java.io.File(dir, folder).isDirectory) continue
+            val name = Catalog.systems.flatMap { it.cores(tier) }.first { it.lib == lib }.name
+            retroArch.installSystemFiles(zip, folder, dir) { p -> step(str(R.string.busy_system_files, name), p) }
+        }
+    }
+
     private fun missingCores(): List<Core> = installedCores().let { done -> coresToInstall().filter { it.lib !in done } }
 
     fun applyProfile() = run(str(R.string.busy_applying_profile)) { applyProfileNow() }
@@ -329,6 +341,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         // With the RetroArch files, before the standalones read the profile (EmulatorSetup.ownProfile).
         pad?.let { step(str(R.string.busy_applying)); writeCheckedPad(it) }
         if (missingCores().isNotEmpty()) installCoresNow()
+        installSystemFilesNow(::step)
         writeEsdeLabels()
         if (!prefs.getBoolean(KEY_FOLDERS, false)) { step(str(R.string.busy_creating_folders)); applyFoldersNow() }
         // Systems turned on or new in this version since: their games folders.

@@ -108,6 +108,10 @@ class PicksTest {
         // Auto mouse mode: the D-pad and a real mouse or touchpad.
         assertEquals("true", com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions.getValue("dosbox_pure")["dosbox_pure_mouse_input"])
         assertEquals(null, com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions["scummvm"])
+        // ScummVM's engine data, as RetroArch's Core System Files Downloader installs it.
+        assertEquals("ScummVM.zip" to "scummvm", Catalog.systemFiles.getValue("scummvm"))
+        assertEquals("https://buildbot.libretro.com/assets/system/ScummVM.zip", Catalog.systemFilesUrl("ScummVM.zip"))
+        assertTrue(Catalog.systemFiles.keys.all { lib -> Catalog.systems.any { s -> s.core.lib == lib } })
     }
 
     @Test fun signedInUsersGetCoresRetroAchievementsSupports() {

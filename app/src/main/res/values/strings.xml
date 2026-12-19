@@ -352,6 +352,7 @@
     <string name="busy_first_run">Opening RetroArch once</string>
     <string name="busy_installing_cores">Installing cores</string>
     <string name="busy_installing_core">Installing %1$s (%2$d/%3$d)</string>
+    <string name="busy_system_files">Downloading %1$s\'s data files</string>
     <string name="busy_applying_profile">Applying the profile</string>
     <string name="busy_creating_folders">Creating your folders</string>
     <string name="busy_setting_up">Setting up</string>

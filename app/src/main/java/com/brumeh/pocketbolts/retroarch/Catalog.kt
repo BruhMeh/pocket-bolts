@@ -89,5 +89,14 @@ object Catalog {
         GameSystem("scummvm", "ScummVM", Core("scummvm", "ScummVM", com.brumeh.pocketbolts.R.string.trait_mouse), games = com.brumeh.pocketbolts.R.string.systems_games_scummvm),
     )
 
+    /**
+     * Data files a core needs beside it, as RetroArch's Core System Files Downloader installs them:
+     * the buildbot zip and the one folder it holds, unpacked into RetroArch's system folder. ScummVM's
+     * engines stop without their data ("Unable to locate the 'sky.cpt' engine data file").
+     */
+    val systemFiles = mapOf("scummvm" to ("ScummVM.zip" to "scummvm"))
+
+    fun systemFilesUrl(zip: String) = "https://buildbot.libretro.com/assets/system/$zip"
+
     fun coreUrl(lib: String) = "https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/${lib}_libretro_android.so.zip"
 }

@@ -11,6 +11,8 @@
   game, and a folder with a .scummvm file per ScummVM game. The Organizer moves them into ROMs/dos
   and ROMs/scummvm. If you set up before, "Our picks changed" on Setup lists the new systems, and
   **Apply new picks** installs them and makes their games folders.
+- ScummVM's engine data and themes (an 80 MB download) are installed with its core, as RetroArch's
+  Core System Files Downloader would; without them most ScummVM games stop at start.
 
 ## 0.9.4
 
