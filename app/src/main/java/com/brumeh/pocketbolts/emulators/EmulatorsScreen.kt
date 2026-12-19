@@ -43,10 +43,7 @@ import com.brumeh.pocketbolts.ui.AppChip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
-import kotlinx.coroutines.launch
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.style.TextOverflow
 import com.brumeh.pocketbolts.ui.ScreenFrame
@@ -503,7 +500,7 @@ private fun Ps3FirmwareRows(fw: Ps3Fw, ui: EmulatorsUi, idle: Boolean, vm: Emula
     )
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester? = null, textStop: Boolean = false) {
     val version = ui.versions[e]
@@ -596,28 +593,16 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
             // pane scrolls this text is a focus stop of its own (small screens: the recommendation line).
             // As a stop it sits 16 dp under the buttons, as rings need, with room inside its ring; the card's
             // text keeps 8 dp. The same modifiers either way (a focus ring loses its drawing when the chain
-            // changes shape). Focused, its end comes into view: the recommendation line is last, and a block
-            // taller than the pane would otherwise stay at its top.
-            val textEnd = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-            val textScope = androidx.compose.runtime.rememberCoroutineScope()
-            val textSize = androidx.compose.runtime.remember { IntArray(2) }
+            // changes shape). What takes focus is a strip along its bottom, ringed as the whole text: the
+            // focus move's own scroll then shows its end (the recommendation line) even when the text is
+            // taller than the pane, where it would keep the top of a focused text in view instead.
             val inner = if (textStop) 12.dp else 0.dp
-            Column(
+            androidx.compose.foundation.layout.Box(
                 Modifier.padding(top = if (textStop) com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - com.brumeh.pocketbolts.ui.theme.Dimens.gap else 0.dp)
-                    .focusRing(16)
-                    .bringIntoViewRequester(textEnd)
-                    .onSizeChanged { textSize[0] = it.width; textSize[1] = it.height }
-                    .onFocusChanged { f ->
-                        if (!f.isFocused) return@onFocusChanged
-                        textScope.launch {
-                            // After the focus move's own scroll, which keeps a too-tall block at its top.
-                            androidx.compose.runtime.withFrameNanos { }
-                            val h = textSize[1].toFloat()
-                            textEnd.bringIntoView(androidx.compose.ui.geometry.Rect(0f, h - 1f, textSize[0].toFloat(), h))
-                        }
-                    }
-                    .focusable(textStop)
-                    .padding(horizontal = inner, vertical = inner * 2 / 3),
+                    .focusRing(16),
+            ) {
+            Column(
+                Modifier.padding(horizontal = inner, vertical = inner * 2 / 3),
                 verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
             ) {
                 if (e.source is Source.Store) Text(stringResource(R.string.emu_store_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -683,6 +668,8 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).focusable(textStop))
             }
         }
     }
