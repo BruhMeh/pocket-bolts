@@ -251,8 +251,9 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
     Card(
         onClick = onClick,
         enabled = enabled,
-        // Dims after the ring's modifier, so a dimmed tile keeps a full-strength focus ring.
-        modifier = modifier.focusRing(16).then(if (dim) Modifier.alpha(0.5f) else Modifier),
+        // Dims after the ring's modifier, so a dimmed tile keeps a full-strength focus ring. The same
+        // element whether dimmed or not: adding and removing it left a tile focused while dimmed with no ring.
+        modifier = modifier.focusRing(16).alpha(if (dim) 0.5f else 1f),
         shape = MaterialTheme.shapes.medium,
         border = if (selected) BorderStroke(2.dp, colors.primary) else null,
         colors = CardDefaults.cardColors(

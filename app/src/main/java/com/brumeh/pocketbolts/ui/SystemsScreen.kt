@@ -26,7 +26,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -200,12 +202,15 @@ private fun <T> Options(items: List<T>, selected: (T) -> Boolean, focus: FocusRe
 @Composable
 private fun SectionTitle(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.titleSmall, modifier = modifier)
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun SystemPane(picks: Picks, system: String, name: String, news: com.brumeh.pocketbolts.systems.CurationChange?, first: FocusRequester, edit: (Picks.() -> Unit) -> Unit, onReset: () -> Unit) {
     val raSystem = Catalog.systems.firstOrNull { it.id == system }
     val on = picks.enabled(system)
     val changed = picks.changed(system)
     val ourTag = stringResource(R.string.systems_our_pick)
+    val switchRow = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -215,7 +220,7 @@ private fun SystemPane(picks: Picks, system: String, name: String, news: com.bru
         if (!on) Text(stringResource(R.string.systems_skipped), color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Dimmed while skipped; still choosable, so switching back on keeps them. Each part dims on its own:
         // an alpha on the whole block would also fade the tiles' focus rings.
-        val dim = if (on) Modifier else Modifier.alpha(0.5f)
+        val dim = Modifier.alpha(if (on) 1f else 0.5f)
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
             val emulators = picks.emulators(system)
             val choices = emulators.map { it.name } + listOfNotNull(RETROARCH.takeIf { raSystem != null })
@@ -249,8 +254,14 @@ private fun SystemPane(picks: Picks, system: String, name: String, news: com.bru
         }
         Row(
             // 16 dp under the option tiles, whose rings reach 12 dp out.
-            Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap).focusRing(12, inset = true).fillMaxWidth().heightIn(min = Dimens.control)
-                .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { edit { setEnabled(system, it) } }
+            Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap).focusRing(12, inset = true)
+                .bringIntoViewRequester(switchRow).fillMaxWidth().heightIn(min = Dimens.control)
+                .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) {
+                    edit { setEnabled(system, it) }
+                    // Turning off adds the Skipped line above and pushes this row down, off a short screen:
+                    // bring it back once the new layout is done.
+                    scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; switchRow.bringIntoView() }
+                }
                 // Room inside the inset ring for the text (PAM: the title sat on it, the last word under it).
                 .padding(horizontal = 12.dp, vertical = 6.dp)
                 .then(if (raSystem == null && picks.emulators(system).size <= 1) Modifier.focusRequester(first) else Modifier),
