@@ -379,6 +379,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString(KEY_PICKS, signature(systemPicks())).putString(KEY_CURATION, kotlinx.serialization.json.Json.encodeToString(curationNow(systemPicks()))).apply()
     }
 
+    /** What Setup's notice lists: a new system that starts off is only marked on Systems. */
+    fun noticeChanges(): List<com.brumeh.pocketbolts.systems.CurationChange> =
+        systemPicks().let { p -> curationChanges().filterNot { it.added && !p.enabled(it.system) } }
+
     /** What our curation changed since the last setup, for systems the user left on our picks; none before the first setup. */
     fun curationChanges(): List<com.brumeh.pocketbolts.systems.CurationChange> {
         if (!prefs.getBoolean(KEY_PROFILE, false) && prefs.getString(KEY_PICKS, null) == null) return emptyList()

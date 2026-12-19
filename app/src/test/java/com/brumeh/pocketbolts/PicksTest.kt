@@ -102,9 +102,23 @@ class PicksTest {
         assertEquals("DOSBox-pure", sys("dos").core.configDir)
         assertEquals("ScummVM", sys("scummvm").core.configDir)
         assertEquals(listOf("scummvm"), sys("scummvm").cores(Tier.MAX).map { it.lib })
-        // On by default like every system.
-        assertTrue(p.enabled("dos") && p.enabled("scummvm"))
-        assertTrue(p.cores().map { it.lib }.containsAll(listOf("dosbox_pure", "scummvm")))
+        // DOS on by default; ScummVM (about 120 MB with its data) off until turned on.
+        assertTrue(p.enabled("dos"))
+        assertFalse(p.enabled("scummvm") || p.changed("scummvm"))
+        assertTrue("dosbox_pure" in p.cores().map { it.lib })
+        assertFalse("scummvm" in p.cores().map { it.lib })
+        val store = MapStore()
+        val on = Picks(Tier.MID, store).apply { setEnabled("scummvm", true) }
+        assertTrue(on.enabled("scummvm") && on.changed("scummvm") && "scummvm" in on.cores().map { it.lib })
+        on.setEnabled("scummvm", false)
+        assertFalse(on.enabled("scummvm") || on.changed("scummvm"))
+        on.setEnabled("scummvm", true); on.reset("scummvm")
+        assertFalse(on.enabled("scummvm"))
+        // Systems on by default keep storing only "off".
+        on.setEnabled("dos", false)
+        assertFalse(on.enabled("dos")); assertTrue(on.changed("dos"))
+        on.setEnabled("dos", true)
+        assertTrue(on.enabled("dos") && !on.changed("dos"))
         // Auto mouse mode: the D-pad and a real mouse or touchpad.
         assertEquals("true", com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions.getValue("dosbox_pure")["dosbox_pure_mouse_input"])
         assertEquals(null, com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions["scummvm"])

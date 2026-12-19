@@ -29,6 +29,8 @@ data class GameSystem(
     val others: List<Core> = emptyList(),
     /** How its games must look, where one plain file per game is wrong; 0 for the rest. */
     @androidx.annotation.StringRes val games: Int = 0,
+    /** Off until the user turns it on (a large download few people need). */
+    val startsOff: Boolean = false,
 ) {
     fun coreFor(tier: Tier): Core = when {
         tier >= Tier.HIGH && heavy != null -> heavy
@@ -86,7 +88,7 @@ object Catalog {
         GameSystem("virtualboy", "Virtual Boy", Core("mednafen_vb", "Beetle VB", com.brumeh.pocketbolts.R.string.trait_standard)),
         // configDir is the core's corename from its info file.
         GameSystem("dos", "DOS", Core("dosbox_pure", "DOSBox Pure", com.brumeh.pocketbolts.R.string.trait_mouse, "DOSBox-pure"), games = com.brumeh.pocketbolts.R.string.systems_games_dos),
-        GameSystem("scummvm", "ScummVM", Core("scummvm", "ScummVM", com.brumeh.pocketbolts.R.string.trait_mouse), games = com.brumeh.pocketbolts.R.string.systems_games_scummvm),
+        GameSystem("scummvm", "ScummVM", Core("scummvm", "ScummVM", com.brumeh.pocketbolts.R.string.trait_mouse), games = com.brumeh.pocketbolts.R.string.systems_games_scummvm, startsOff = true),
     )
 
     /**

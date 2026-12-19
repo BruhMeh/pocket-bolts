@@ -268,7 +268,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     // A newer Pocket Bolts on GitHub.
                     UpdateCard(Modifier.padding(bottom = 8.dp))
                     // An update moved our picks for systems the user left alone: never applied silently.
-                    val news = androidx.compose.runtime.remember(ui) { vm.curationChanges() }
+                    val news = androidx.compose.runtime.remember(ui) { vm.noticeChanges() }
                     if (news.isNotEmpty()) {
                         CurationNotice(news, vm.systemPicks().changedCount(), idle, onApplyNew) { onSystems((news.firstOrNull { it.added } ?: news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
                         Spacer(Modifier.size(8.dp))

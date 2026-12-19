@@ -124,9 +124,17 @@ class Picks(
     fun setCore(system: GameSystem, lib: String) = store.set(CORE + system.id, lib.takeIf { it != ourCore(system).lib })
 
     /** Off: no cores, emulator or games folder for it; what is installed stays. */
-    fun enabled(system: String) = store.get(SKIP + system) == null
+    fun enabled(system: String) = when (store.get(SKIP + system)) {
+        null -> Catalog.systems.none { it.id == system && it.startsOff }
+        ON -> true
+        else -> false
+    }
 
-    fun setEnabled(system: String, on: Boolean) = store.set(SKIP + system, if (on) null else "1")
+    /** Only a choice that differs from the system's default is stored ("1" off, [ON] for one that starts off). */
+    fun setEnabled(system: String, on: Boolean) {
+        store.set(SKIP + system, null)
+        if (on != enabled(system)) store.set(SKIP + system, if (on) ON else "1")
+    }
 
     fun changed(system: String) = emulator(system) != ourEmulator(system) || listOf(CORE, SKIP).any { store.get(it + system) != null }
 
@@ -186,6 +194,7 @@ class Picks(
         const val EMULATOR = "preferred_"
         const val CORE = "core_"
         const val SKIP = "skip_"
+        private const val ON = "0"
     }
 }
 
