@@ -26,7 +26,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -172,8 +174,8 @@ private fun SystemTile(selected: Boolean, title: String, line: String, changed: 
 
 /** One choice of a group: its name with our tag on the right (shown whether picked or not), then one line. */
 @Composable
-private fun Option(selected: Boolean, title: String, line: String, tag: String?, modifier: Modifier, onClick: () -> Unit) {
-    ChoiceTile(selected, onClick, modifier) {
+private fun Option(selected: Boolean, title: String, line: String, tag: String?, modifier: Modifier, dim: Boolean = false, onClick: () -> Unit) {
+    ChoiceTile(selected, onClick, modifier, dim = dim) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (selected) {
                 com.brumeh.pocketbolts.ui.CheckMark()
@@ -198,14 +200,17 @@ private fun <T> Options(items: List<T>, selected: (T) -> Boolean, focus: FocusRe
 }
 
 @Composable
-private fun SectionTitle(text: String) = Text(text, style = MaterialTheme.typography.titleSmall)
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.titleSmall, modifier = modifier)
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun SystemPane(picks: Picks, system: String, name: String, news: com.brumeh.pocketbolts.systems.CurationChange?, first: FocusRequester, edit: (Picks.() -> Unit) -> Unit, onReset: () -> Unit) {
     val raSystem = Catalog.systems.firstOrNull { it.id == system }
     val on = picks.enabled(system)
     val changed = picks.changed(system)
     val ourTag = stringResource(R.string.systems_our_pick)
+    val switchRow = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -213,42 +218,50 @@ private fun SystemPane(picks: Picks, system: String, name: String, news: com.bru
         }
         news?.let { Text(if (it.added) stringResource(R.string.systems_new_system) else stringResource(R.string.systems_new_detail, pickName(it.was)), color = com.brumeh.pocketbolts.ui.theme.OkColor) }
         if (!on) Text(stringResource(R.string.systems_skipped), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // Dimmed while skipped; still choosable, so switching back on keeps them.
-        Column(Modifier.then(if (on) Modifier else Modifier.alpha(0.5f)), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
+        // Dimmed while skipped; still choosable, so switching back on keeps them. Each part dims on its own:
+        // an alpha on the whole block would also fade the tiles' focus rings.
+        val dim = Modifier.alpha(if (on) 1f else 0.5f)
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
             val emulators = picks.emulators(system)
             val choices = emulators.map { it.name } + listOfNotNull(RETROARCH.takeIf { raSystem != null })
             if (choices.size > 1) {
-                SectionTitle(stringResource(R.string.systems_plays_in, name))
+                SectionTitle(stringResource(R.string.systems_plays_in, name), dim)
                 Options(choices, { it == picks.emulator(system) }, first) { id, m ->
                     val standalone = emulators.firstOrNull { it.name == id }
                     Option(
                         id == picks.emulator(system), standalone?.label ?: "RetroArch",
                         stringResource(if (standalone != null) R.string.systems_own_app else R.string.systems_with_core),
-                        ourTag.takeIf { id == picks.ourEmulator(system) }, m,
+                        ourTag.takeIf { id == picks.ourEmulator(system) }, m, dim = !on,
                     ) { edit { setEmulator(system, id) } }
                 }
-            } else emulators.firstOrNull()?.let { Text(it.label, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            } else emulators.firstOrNull()?.let { Text(it.label, dim, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (raSystem != null) {
-                SectionTitle(stringResource(R.string.systems_core))
+                SectionTitle(stringResource(R.string.systems_core), dim)
                 val core = picks.core(raSystem)
                 Options(raSystem.cores(picks.power), { it.lib == core.lib }, first.takeIf { choices.size <= 1 }) { c, m ->
-                    Option(c.lib == core.lib, c.name, if (c.trait != 0) stringResource(c.trait) else "", ourTag.takeIf { c.lib == picks.ourCore(raSystem).lib }, m) {
+                    Option(c.lib == core.lib, c.name, if (c.trait != 0) stringResource(c.trait) else "", ourTag.takeIf { c.lib == picks.ourCore(raSystem).lib }, m, dim = !on) {
                         edit { setCore(raSystem, c.lib) }
                     }
                 }
-                Text(tuneLine(core.lib, picks.power), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (raSystem.games != 0) Row {
+                Text(tuneLine(core.lib, picks.power), dim, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (raSystem.games != 0) Row(dim) {
                     Icon(androidx.compose.material.icons.Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp).size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(raSystem.games), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (picks.achievements && core.lib in Picks.RA_UNSUPPORTED) WarnLine(stringResource(R.string.ach_core_unsupported, core.name))
+                if (picks.achievements && core.lib in Picks.RA_UNSUPPORTED) WarnLine(stringResource(R.string.ach_core_unsupported, core.name), dim)
             }
         }
         Row(
             // 16 dp under the option tiles, whose rings reach 12 dp out.
-            Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap).focusRing(12, inset = true).fillMaxWidth().heightIn(min = Dimens.control)
-                .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { edit { setEnabled(system, it) } }
+            Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap).focusRing(12, inset = true)
+                .bringIntoViewRequester(switchRow).fillMaxWidth().heightIn(min = Dimens.control)
+                .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) {
+                    edit { setEnabled(system, it) }
+                    // Turning off adds the Skipped line above and pushes this row down, off a short screen:
+                    // bring it back once the new layout is done.
+                    scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; switchRow.bringIntoView() }
+                }
                 // Room inside the inset ring for the text (PAM: the title sat on it, the last word under it).
                 .padding(horizontal = 12.dp, vertical = 6.dp)
                 .then(if (raSystem == null && picks.emulators(system).size <= 1) Modifier.focusRequester(first) else Modifier),
