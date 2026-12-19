@@ -618,11 +618,13 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                     Tier.MID -> R.string.emu_watermelon_rec_mid
                     Tier.LOW -> R.string.emu_watermelon_rec_low
                 }
-                Standalone.AZAHAR, Standalone.AZAHAR_RF -> when (vm.tier) {
+                Standalone.AZAHAR -> when (vm.tier) {
                     Tier.HIGH, Tier.MAX -> R.string.emu_azahar_rec_high
                     Tier.MID -> R.string.emu_azahar_rec_mid
                     Tier.LOW -> R.string.emu_azahar_rec_low
                 }
+                // Vulkan at native resolution on medium chips too.
+                Standalone.AZAHAR_RF -> if (vm.tier >= Tier.HIGH) R.string.emu_azahar_rec_high else R.string.emu_azahar_rec_low
                 Standalone.CEMU -> R.string.emu_cemu_rec
                 Standalone.ARMSX3 -> R.string.emu_armsx3_rec
                 Standalone.JOEY64 -> R.string.emu_joey64_rec

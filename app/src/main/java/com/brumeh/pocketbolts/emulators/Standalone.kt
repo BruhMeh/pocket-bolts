@@ -282,12 +282,14 @@ object Azahar {
      * Pilotwings at 45 fps at 1x, 32 at 2x. The tier table knows chips, not GPUs, so all of MID.
      * No right-eye 3D render. On two-screen bodies: top screen alone on the main display, bottom
      * screen on the second. [orientation]: Azahar's screen_orientation, or null for its default.
+     * [vulkanOnMid]: Azahar RF, whose own Turnip ran Vulkan at 1x on the MICRO 2 as fast as OpenGL,
+     * with no crash (official Azahar's Vulkan ran the same scenes at 10-11 fps there).
      */
-    fun recommended(tier: Tier, dualScreen: Boolean, orientation: String? = null): Map<String, Map<String, String>> = buildMap {
+    fun recommended(tier: Tier, dualScreen: Boolean, orientation: String? = null, vulkanOnMid: Boolean = false): Map<String, Map<String, String>> = buildMap {
         put(
             "Renderer",
             mapOf(
-                "graphics_api" to if (tier == Tier.MID) "1" else "2",
+                "graphics_api" to if (tier == Tier.MID && !vulkanOnMid) "1" else "2",
                 "async_shader_compilation" to "true",
                 "resolution_factor" to when (tier) { Tier.HIGH, Tier.MAX -> "4"; Tier.MID, Tier.LOW -> "1" },
                 "disable_right_eye_render" to "true",

@@ -57,6 +57,15 @@ class AzaharRfTest {
         assertEquals(Latest("333d9c782", 1_765_793_150_000L), Updates.of("333d9c782", "2025-12-15T10:05:50Z"))
     }
 
+    @Test fun rfTakesVulkanAtNativeResolutionOnMediumChips() {
+        fun renderer(rf: Boolean, t: Tier) = Azahar.recommended(t, dualScreen = false, vulkanOnMid = rf).getValue("Renderer")
+        assertEquals("2", renderer(true, Tier.MID)["graphics_api"])
+        assertEquals("1", renderer(true, Tier.MID)["resolution_factor"])
+        // Official Azahar keeps OpenGL there; every other tier is the same for both.
+        assertEquals("1", renderer(false, Tier.MID)["graphics_api"])
+        for (t in Tier.entries - Tier.MID) assertEquals(renderer(false, t), renderer(true, t))
+    }
+
     @Test fun officialAzaharNeverTakesRfsFolder() {
         val found = listOf("${AzaharRf.DATA}/config/config.ini", "/storage/emulated/0/Azahar/config/config.ini", "")
         assertEquals("/storage/emulated/0/Azahar/config/config.ini", Azahar.official(found))

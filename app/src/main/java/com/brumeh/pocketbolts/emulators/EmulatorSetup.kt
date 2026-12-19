@@ -206,7 +206,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             Standalone.AZAHAR_RF -> {
                 addToEsde(e, AzaharRf.ESDE)
                 if (!shell.exec(Privilege.SHELL, "[ -f ${sq(AzaharRf.CONFIG)} ]").ok) throw com.brumeh.pocketbolts.NeverOpened(e.label)
-                rewriteShared(e, AzaharRf.CONFIG) { Ini.merge(it, Azahar.recommended(tier, dualScreen(), azaharOrientation())) }
+                rewriteShared(e, AzaharRf.CONFIG) { Ini.merge(it, Azahar.recommended(tier, dualScreen(), azaharOrientation(), vulkanOnMid = true)) }
                 if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${AzaharRf.PREFS}", change = Azahar::prefs)
             }
             Standalone.JOEY64 -> {
