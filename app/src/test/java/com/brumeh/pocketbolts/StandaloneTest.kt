@@ -49,7 +49,9 @@ class StandaloneTest {
     @Test fun everyOfferedEmulatorHasItsGroup() {
         for (tier in Tier.entries) for (e in Standalone.entries) {
             val group = Standalone.groupsFor(tier).getOrNull(Standalone.groupOf(e, tier))
-            if (tier >= e.minTier) assertEquals("$e at $tier", true, e in Standalone.forSystem(group!!.first(), tier))
+            // Adreno-only emulators are not offered on the test JVM, which has no GPU.
+            if (e.adrenoOnly && !Device.adreno()) assertEquals("$e at $tier", false, e in Standalone.forSystem(e.systems.first(), tier))
+            else if (tier >= e.minTier) assertEquals("$e at $tier", true, e in Standalone.forSystem(group!!.first(), tier))
             else assertEquals("$e at $tier", null, group)
         }
     }

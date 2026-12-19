@@ -594,6 +594,7 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                 Standalone.WATERMELONDS -> stringResource(R.string.emu_watermelon_steps, games)
                 Standalone.SEEDLESSDS -> stringResource(R.string.emu_seedless_steps, games)
                 Standalone.AZAHAR -> stringResource(R.string.emu_azahar_steps, games)
+                Standalone.AZAHAR_RF -> stringResource(R.string.emu_azahar_rf_steps, AzaharRf.DATA, games)
                 Standalone.CEMU -> stringResource(R.string.emu_cemu_steps, games)
                 Standalone.EDEN -> stringResource(R.string.emu_eden_steps, games)
                 Standalone.PPSSPP -> stringResource(R.string.emu_ppsspp_steps, games)
@@ -617,7 +618,7 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                     Tier.MID -> R.string.emu_watermelon_rec_mid
                     Tier.LOW -> R.string.emu_watermelon_rec_low
                 }
-                Standalone.AZAHAR -> when (vm.tier) {
+                Standalone.AZAHAR, Standalone.AZAHAR_RF -> when (vm.tier) {
                     Tier.HIGH, Tier.MAX -> R.string.emu_azahar_rec_high
                     Tier.MID -> R.string.emu_azahar_rec_mid
                     Tier.LOW -> R.string.emu_azahar_rec_low

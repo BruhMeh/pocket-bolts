@@ -63,9 +63,12 @@ object Updates {
     fun fromJson(json: String): Latest? {
         val o = Json.parseToJsonElement(json).jsonObject
         val version = (o["tag_name"] ?: o["shortrev"])?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: return null
-        val date = (o["published_at"] ?: o["date"])?.jsonPrimitive?.content
-        return Latest(version, date?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() })
+        return of(version, (o["published_at"] ?: o["date"])?.jsonPrimitive?.content)
     }
+
+    /** [version] published at [date] (ISO-8601, null when unknown). */
+    fun of(version: String, date: String?) =
+        Latest(version, date?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() })
 
     /** PPSSPP's version from its APK address: `files/1_20_4/ppsspp.apk` → 1.20.4. */
     fun ppssppVersion(url: String) = Regex("""/files/(\d+(?:_\d+)*)/""").find(url)?.groupValues?.get(1)?.replace('_', '.')

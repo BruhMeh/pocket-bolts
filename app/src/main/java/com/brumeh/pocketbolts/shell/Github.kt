@@ -17,7 +17,7 @@ import java.net.URL
  */
 object Github {
     @Serializable
-    data class Release(val tag_name: String = "", val assets: List<Asset> = emptyList())
+    data class Release(val tag_name: String = "", val assets: List<Asset> = emptyList(), val prerelease: Boolean = false, val published_at: String? = null)
 
     @Serializable
     data class Asset(val name: String, val browser_download_url: String, val digest: String? = null) {
@@ -34,11 +34,24 @@ object Github {
     fun newest(repo: String): Release =
         json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(Release.serializer()), api(repo, NEWEST)).first()
 
+    /**
+     * The newest stable release of `owner/name` with an asset [pick] takes, among the latest [RECENT]:
+     * for projects whose latest release may be something else (a driver zip). Blocking: call off the main thread.
+     */
+    fun stable(repo: String, pick: (List<String>) -> String?): Release =
+        firstStable(json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(Release.serializer()), api(repo, RECENT)), pick)
+            ?: throw IOException("no stable release with an APK for $repo")
+
+    /** The first of [releases] (newest first) that is not a pre-release and has an asset [pick] takes. */
+    fun firstStable(releases: List<Release>, pick: (List<String>) -> String?) =
+        releases.firstOrNull { !it.prerelease && pick(it.assets.map { a -> a.name }) != null }
+
     /** The release tagged [tag]. Blocking: call off the main thread. */
     fun tagged(repo: String, tag: String): Release = json.decodeFromString(Release.serializer(), api(repo, "releases/tags/$tag"))
 
     const val LATEST = "releases/latest"
     const val NEWEST = "releases?per_page=1"
+    const val RECENT = "releases?per_page=20"
 
     private class Cached(val etag: String, val body: String)
 
@@ -91,13 +104,14 @@ object Github {
     private fun fromPages(repo: String, path: String): String {
         val tag = when {
             path == LATEST -> redirect("https://github.com/$repo/releases/latest")?.let(::tagOf)
-            path == NEWEST -> atomTag(page("https://github.com/$repo/releases.atom"))
+            // Over the limit, a list of releases is only the newest one.
+            path == NEWEST || path == RECENT -> atomTag(page("https://github.com/$repo/releases.atom"))
             path.startsWith("releases/tags/") -> path.removePrefix("releases/tags/")
             else -> null
         } ?: throw IOException("no release found for $repo")
         val segment = java.net.URLEncoder.encode(tag, "UTF-8").replace("+", "%20")
         val release = releaseJson(repo, tag, assetsOf(page("https://github.com/$repo/releases/expanded_assets/$segment")))
-        return if (path == NEWEST) "[$release]" else release
+        return if (path == NEWEST || path == RECENT) "[$release]" else release
     }
 
     private fun page(url: String): String {

@@ -61,8 +61,9 @@ class DolphinGuide(private val context: Context, private val screen: Screen, pri
  * notification access beforehand, so no warning asks to skip them), then the data folders page:
  * the user folder (required) and the games folder through the system picker, then on to the end.
  * Its buttons are named after their strings ("<pkg>:string/games"), so the language does not matter.
+ * [pkg]: official Azahar, or a fork with the same wizard under its own package (Azahar RF).
  */
-class AzaharGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+class AzaharGuide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit, private val pkg: String = PKG) {
     private val picker = FolderPicker(context, screen)
 
     /**
@@ -78,7 +79,7 @@ class AzaharGuide(private val context: Context, private val screen: Screen, priv
 
     private suspend fun autoMap(pressEast: suspend () -> Unit) {
         onStep("controls")
-        val tx = AppTexts.resources(context, PKG, listOf("grid_menu_core_settings", "preferences_controls", "controller_auto_map"))
+        val tx = AppTexts.resources(context, pkg, listOf("grid_menu_core_settings", "preferences_controls", "controller_auto_map"))
         screen.wait(10_000) { screen.findId("homeSettingsFragment") }?.let(screen::click) ?: throw GuidedSetupStopped("no Options in Azahar")
         for ((key, en) in listOf("grid_menu_core_settings" to "Settings", "preferences_controls" to "Gamepad", "controller_auto_map" to "Auto-Map Controller")) {
             val item = screen.wait(8_000) { screen.find(tx.t(key, en)) } ?: throw GuidedSetupStopped("no '${tx.t(key, en)}' in Azahar")
@@ -91,7 +92,7 @@ class AzaharGuide(private val context: Context, private val screen: Screen, priv
     }
 
     private suspend fun wizard(user: String, games: String?) {
-        launch(context, PKG)
+        launch(context, pkg)
         screen.wait(20_000) { screen.findId("get_started") ?: screen.findId("button_next") } ?: throw AlreadySetUp("Azahar's setup did not show")
         var userDone = false
         var gamesDone = games == null

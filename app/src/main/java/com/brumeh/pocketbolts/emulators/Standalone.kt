@@ -8,8 +8,12 @@ import kotlinx.serialization.json.jsonObject
 
 /** Where an emulator comes from. */
 sealed interface Source {
-    /** Open source: the newest release's APK from the project's GitHub; [pick] chooses among its assets. */
-    data class GitHub(val repo: String, val pick: (List<String>) -> String?) : Source
+    /**
+     * Open source: the newest release's APK from the project's GitHub; [pick] chooses among its assets.
+     * [scan]: its latest release may hold no APK (a driver zip), so the newest stable release whose
+     * assets [pick] matches is taken instead.
+     */
+    data class GitHub(val repo: String, val scan: Boolean = false, val pick: (List<String>) -> String?) : Source
 
     /** An official update feed (JSON) that names the newest APK; [pick] reads its address from it. */
     data class Feed(val url: String, val pick: (String) -> String?) : Source
@@ -36,8 +40,10 @@ enum class Standalone(
     val minTier: Tier = Tier.LOW,
     /** Weakest tier it is our pick on; below it the system plays in RetroArch and this one is an alternative. */
     val mainFrom: Tier = Tier.LOW,
-    /** Never our pick: the system stays on RetroArch on every chip and this one is offered beside it. */
+    /** Never our pick: the system stays on RetroArch (or its main standalone) on every chip and this one is offered beside it. */
     val optional: Boolean = false,
+    /** Offered on Adreno GPUs only: its builds target them. */
+    val adrenoOnly: Boolean = false,
 ) {
     // Below high, PS1 plays in RetroArch (SwanStation, RetroAchievements hardcore); the PS1 apps stay offered.
     ARMSX1("ARMSX1", listOf("psx"), "com.nanodata.armsx", Source.GitHub("ARMSX2/ARMSX1") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, mainFrom = Tier.HIGH),
@@ -47,7 +53,7 @@ enum class Standalone(
         mainFrom = Tier.HIGH,
     ),
     // Fork of Mupen64Plus-Next for handhelds; RetroArch stays the N64 pick everywhere.
-    JOEY64("Joey64", listOf("n64"), Joey64.PKG, Source.GitHub("JoeysRetroHandhelds/Joey64", Joey64::pickAsset), optional = true),
+    JOEY64("Joey64", listOf("n64"), Joey64.PKG, Source.GitHub("JoeysRetroHandhelds/Joey64", pick = Joey64::pickAsset), optional = true),
     ARMSX2("ARMSX2", listOf("ps2"), "com.armsx2", Source.GitHub("ARMSX2/ARMSX2") { names -> Armsx2.pickAsset(names, Device.sdk, Device.armv82) }),
     // The lighter forks (MMJR, MMJR2) stopped in 2024: official Dolphin only.
     DOLPHIN("Dolphin", listOf("gc", "wii"), "org.dolphinemu.dolphinemu", Source.Feed(Dolphin.FEED, Dolphin::apkUrl)),
@@ -55,7 +61,12 @@ enum class Standalone(
     WATERMELONDS("WatermelonDS", listOf("nds"), "me.magnum.melondualds", Source.GitHub("SapphireRhodonite/WatermelonDS") { names -> names.firstOrNull { it.endsWith(".apk", true) } }),
     SEEDLESSDS("SeedlessDS", listOf("nds"), "com.seedlessds.app", Source.GitHub("SapphireRhodonite/SeedlessDS") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, light = true),
     // Only 3DS emulator worth it: Citra MMJ is blocked by Play Protect (targets Android 10), Panda3DS ran slower on the KPA.
-    AZAHAR("Azahar", listOf("n3ds"), "org.azahar_emu.azahar", Source.GitHub("azahar-emu/azahar", Azahar::pickAsset)),
+    AZAHAR("Azahar", listOf("n3ds"), "org.azahar_emu.azahar", Source.GitHub("azahar-emu/azahar", pick = Azahar::pickAsset)),
+    // Azahar fork with Vulkan speed work and a Turnip built for Adreno 6xx/7xx; official Azahar stays the pick.
+    AZAHAR_RF(
+        "Azahar RF", listOf("n3ds"), AzaharRf.PKG, Source.GitHub("rfandango/azahar-rf", scan = true, pick = AzaharRf::pickAsset),
+        optional = true, adrenoOnly = true,
+    ),
     // The Android port with two-screen support (Cemu itself publishes no Android build).
     // Not on weak chips: Wind Waker HD ran its menus at 17 fps (of 30) on the KPA.
     CEMU("Cemu", listOf("wiiu"), "info.cemu.cemu", Source.GitHub("SapphireRhodonite/cemu") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, minTier = Tier.MID),
@@ -81,7 +92,8 @@ enum class Standalone(
 
         /** The emulators for [system], main pick first: on weak chips ([Tier.LOW]) the light one leads. */
         fun forSystem(system: String, tier: Tier? = null) =
-            entries.filter { system in it.systems && (tier == null || tier >= it.minTier) }.sortedByDescending { tier == Tier.LOW && it.light }
+            entries.filter { system in it.systems && (tier == null || tier >= it.minTier) && (!it.adrenoOnly || Device.adreno()) }
+                .sortedByDescending { tier == Tier.LOW && it.light }
 
         /**
          * The emulator [system] uses when the user chose none: the first installed one in order (an
@@ -253,12 +265,15 @@ object WatermelonDs {
 object Azahar {
     const val PREFS = "shared_prefs/org.azahar_emu.azahar_preferences.xml"
 
-    /** Prints the config.ini of each Azahar user folder on internal storage and SD cards. */
+    /** Prints the config.ini of each Azahar user folder on internal storage and SD cards (Azahar RF's folder too: see [official]). */
     const val FIND_CONFIG =
         "for f in /storage/emulated/0/*/config/config.ini /storage/*-*/*/config/config.ini; do grep -l '^secondary_display_layout' \"\$f\" 2>/dev/null; done"
 
     /** The vanilla build: its own storage access, where the Play build needs SAF for every folder. */
     fun pickAsset(names: List<String>) = names.firstOrNull { it.startsWith("azahar-android-vanilla") && it.endsWith(".apk") }
+
+    /** Official Azahar's config.ini among [FIND_CONFIG]'s lines: never the one in Azahar RF's own folder. */
+    fun official(found: List<String>) = found.map { it.trim() }.firstOrNull { it.endsWith("config.ini") && !it.startsWith("${AzaharRf.DATA}/") }
 
     /**
      * Vulkan and resolution 4x on strong chips, native on weak ones (Luigi's Mansion and Dream Team
@@ -303,6 +318,56 @@ object Azahar {
      */
     fun prefs(xml: String) = SharedPrefsXml.putBoolean(
         SharedPrefsXml.putBoolean(xml, "EmulationMenuSettings_ShowOverlay", false), "EmulationMenuSettings_SwapScreens", false,
+    )
+}
+
+/**
+ * Azahar RF: a fork of Azahar under its own package, so it installs beside it. It reads the same
+ * config.ini keys and private prefs; Bolts gives it its own user folder ([DATA]) so it never shares
+ * config, saves or shader caches with official Azahar's. Its release tags are commit hashes, with
+ * `-rc` pre-releases and driver-only releases mixed in.
+ */
+object AzaharRf {
+    const val PKG = "io.github.rfandango.azahar"
+    const val PREFS = "shared_prefs/io.github.rfandango.azahar_preferences.xml"
+
+    /** Its user folder, made at install and picked by the guided setup. */
+    const val DATA = "/storage/emulated/0/AzaharRF"
+    const val CONFIG = "$DATA/config/config.ini"
+
+    /** The stable build (`azahar-rf-<hash>.apk`), never a release candidate. */
+    fun pickAsset(names: List<String>) = names.firstOrNull { it.startsWith("azahar-rf-") && it.endsWith(".apk") && !it.endsWith("-rc.apk") }
+
+    private const val ESDE_EMULATOR = "AZAHAR-RF"
+    const val ESDE_LABEL = "Azahar RF (Standalone)"
+    private const val ESDE_COMMAND = "<command label=\"$ESDE_LABEL\">%EMULATOR_$ESDE_EMULATOR% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %DATA%=%ROMSAF%</command>"
+
+    // ES-DE's own n3ds system for Android, with Azahar RF after official Azahar's standalone line.
+    private val ESDE_N3DS = """    <system>
+        <name>n3ds</name>
+        <fullname>Nintendo 3DS</fullname>
+        <path>%ROMPATH%/n3ds</path>
+        <extension>.3ds .3DS .3dsx .3DSX .app .APP .axf .AXF .cci .CCI .cxi .CXI .elf .ELF .z3dsx .Z3DSX .zcci .ZCCI .zcxi .ZCXI .7z .7Z .zip .ZIP</extension>
+        <command label="Azahar">%EMULATOR_RETROARCH% %EXTRA_CONFIGFILE%=%EXTERNALDATA%/Android/data/%ANDROIDPACKAGE%/files/retroarch.cfg %EXTRA_LIBRETRO%=%INTERNALDATA%/%ANDROIDPACKAGE%/cores/azahar_libretro.so %EXTRA_ROM%=%ROM%</command>
+        <command label="Azahar (Standalone)">%EMULATOR_AZAHAR% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %DATA%=%ROMSAF%</command>
+        $ESDE_COMMAND
+        <command label="AzaharPlus (Standalone)">%EMULATOR_AZAHARPLUS% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %DATA%=%ROMSAF%</command>
+        <command label="Citra">%EMULATOR_RETROARCH% %EXTRA_CONFIGFILE%=%EXTERNALDATA%/Android/data/%ANDROIDPACKAGE%/files/retroarch.cfg %EXTRA_LIBRETRO%=%INTERNALDATA%/%ANDROIDPACKAGE%/cores/citra_libretro_android.so %EXTRA_ROM%=%ROM%</command>
+        <command label="Citra 2018">%EMULATOR_RETROARCH% %EXTRA_CONFIGFILE%=%EXTERNALDATA%/Android/data/%ANDROIDPACKAGE%/files/retroarch.cfg %EXTRA_LIBRETRO%=%INTERNALDATA%/%ANDROIDPACKAGE%/cores/citra2018_libretro_android.so %EXTRA_ROM%=%ROM%</command>
+        <command label="Citra (Standalone)">%EMULATOR_CITRA% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %DATA%=%ROMSAF%</command>
+        <command label="Citra Canary (Standalone)">%EMULATOR_CITRA-CANARY% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %DATA%=%ROMSAF%</command>
+        <command label="Citra MMJ (Standalone)">%EMULATOR_CITRA-MMJ% %EXTRA_GamePath%=%ROM%</command>
+        <command label="Mandarine (Standalone)">%EMULATOR_MANDARINE% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %DATA%=%ROMSAF%</command>
+        <command label="Lime3DS (Standalone)">%EMULATOR_LIME3DS% %ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %DATA%=%ROMSAF%</command>
+        <command label="Panda3DS (Standalone)">%EMULATOR_PANDA3DS% %DATA%=%ROMPROVIDER%</command>
+        <platform>n3ds</platform>
+        <theme>n3ds</theme>
+    </system>
+"""
+
+    /** ES-DE has no Azahar RF entry: launched as ES-DE launches official Azahar, under RF's package. */
+    val ESDE = EsdeCustom(
+        ESDE_EMULATOR, "Nintendo 3DS emulator Azahar RF", "$PKG/org.citra.citra_emu.activities.EmulationActivity", ESDE_COMMAND, "n3ds", ESDE_N3DS,
     )
 }
 
@@ -385,13 +450,6 @@ object Joey64 {
     const val ESDE_EMULATOR = "JOEY64"
     const val ESDE_LABEL = "Joey64 (Standalone)"
     private const val ESDE_COMMAND = "<command label=\"$ESDE_LABEL\">%EMULATOR_$ESDE_EMULATOR% %ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF%</command>"
-    private const val ESDE_RULE = """    <emulator name="$ESDE_EMULATOR">
-        <!-- Nintendo 64 emulator Joey64 -->
-        <rule type="androidpackage">
-            <entry>$PKG/.MainActivity</entry>
-        </rule>
-    </emulator>
-"""
 
     // ES-DE's own n64 system for Android (es_systems.xml), with Joey64 before its native port line.
     private val ESDE_N64 = """    <system>
@@ -410,25 +468,53 @@ object Joey64 {
     </system>
 """
 
-    /** ES-DE's custom es_find_rules.xml ([old], null when there is none) with the Joey64 rule; null when it has one. */
-    fun esdeRules(old: String?): String? = when {
-        old == null || "</ruleList>" !in old -> "<?xml version=\"1.0\"?>\n<ruleList>\n$ESDE_RULE</ruleList>\n"
-        "name=\"$ESDE_EMULATOR\"" in old -> null
-        else -> old.replaceFirst("</ruleList>", "$ESDE_RULE</ruleList>")
+    val ESDE = EsdeCustom(ESDE_EMULATOR, "Nintendo 64 emulator Joey64", "$PKG/.MainActivity", ESDE_COMMAND, "n64", ESDE_N64)
+
+    fun esdeRules(old: String?) = ESDE.rules(old)
+
+    fun esdeSystems(old: String?) = ESDE.systems(old)
+}
+
+/**
+ * A standalone ES-DE has no entry for: a custom find rule names its app ([activity]), and a custom
+ * [system] (which replaces ES-DE's own of that name) keeps ES-DE's commands with [command] added.
+ * [defaultSystem] is ES-DE's own system block with [command] in it, used when the user has none.
+ */
+class EsdeCustom(
+    private val emulator: String,
+    private val comment: String,
+    private val activity: String,
+    private val command: String,
+    private val system: String,
+    private val defaultSystem: String,
+) {
+    private val rule = """    <emulator name="$emulator">
+        <!-- $comment -->
+        <rule type="androidpackage">
+            <entry>$activity</entry>
+        </rule>
+    </emulator>
+"""
+
+    /** ES-DE's custom es_find_rules.xml ([old], null when there is none) with this rule; null when it has one. */
+    fun rules(old: String?): String? = when {
+        old == null || "</ruleList>" !in old -> "<?xml version=\"1.0\"?>\n<ruleList>\n$rule</ruleList>\n"
+        "name=\"$emulator\"" in old -> null
+        else -> old.replaceFirst("</ruleList>", "$rule</ruleList>")
     }
 
     /**
-     * ES-DE's custom es_systems.xml ([old], null when there is none) with Joey64 in its n64 system: the
-     * user's own n64 system gets the command, else ours is added. Null when Joey64 is in it already.
+     * ES-DE's custom es_systems.xml ([old], null when there is none) with the command in its [system]:
+     * the user's own system of that name gets the command, else ours is added. Null when it is there already.
      */
-    fun esdeSystems(old: String?): String? {
-        if (old == null || "</systemList>" !in old) return "<?xml version=\"1.0\"?>\n<systemList>\n$ESDE_N64</systemList>\n"
-        if ("%EMULATOR_$ESDE_EMULATOR%" in old) return null
-        val n64 = Regex("""<system>(?:(?!</system>).)*?<name>\s*n64\s*</name>.*?</system>""", RegexOption.DOT_MATCHES_ALL).find(old)
-            ?: return old.replaceFirst("</systemList>", "$ESDE_N64</systemList>")
-        val block = n64.value
+    fun systems(old: String?): String? {
+        if (old == null || "</systemList>" !in old) return "<?xml version=\"1.0\"?>\n<systemList>\n$defaultSystem</systemList>\n"
+        if ("%EMULATOR_$emulator%" in old) return null
+        val own = Regex("""<system>(?:(?!</system>).)*?<name>\s*${Regex.escape(system)}\s*</name>.*?</system>""", RegexOption.DOT_MATCHES_ALL).find(old)
+            ?: return old.replaceFirst("</systemList>", "$defaultSystem</systemList>")
+        val block = own.value
         val at = block.lastIndexOf("</command>").takeIf { it >= 0 }?.plus("</command>".length) ?: block.indexOf("</name>") + "</name>".length
-        return old.replaceRange(n64.range, block.substring(0, at) + "\n        $ESDE_COMMAND" + block.substring(at))
+        return old.replaceRange(own.range, block.substring(0, at) + "\n        $command" + block.substring(at))
     }
 }
 
@@ -618,6 +704,9 @@ object ArmsxPad {
 /** Facts about this device that pick an emulator build. */
 object Device {
     val sdk: Int get() = android.os.Build.VERSION.SDK_INT
+
+    /** An Adreno GPU, from the GL renderer. A var so tests can set it. */
+    var adreno: () -> Boolean = { Gpu.renderer?.contains("Adreno", ignoreCase = true) == true }
 
     val armv82: Boolean by lazy { armv82(runCatching { java.io.File("/proc/cpuinfo").readText() }.getOrDefault("")) }
 

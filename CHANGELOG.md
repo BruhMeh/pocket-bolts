@@ -24,6 +24,10 @@
   and its new-controller question, through the settings copy Joey64 keeps in that folder (no root
   needed). ES-DE gets a "Joey64 (Standalone)" choice for Nintendo 64.
 - GitHub downloads of emulators are checked against the SHA-256 the release publishes, when it has one.
+- Azahar RF can be installed as another Nintendo 3DS emulator on handhelds with an Adreno GPU (Snapdragon),
+  from its GitHub releases (stable builds only, checked against the release's SHA-256). Official Azahar stays the
+  3DS pick. It gets its own AzaharRF folder, so it never shares settings or saves with Azahar; **Set it up for
+  me**, the recommended settings and ES-DE's "Azahar RF (Standalone)" choice work as for Azahar.
 
 ## 0.9.4
 
