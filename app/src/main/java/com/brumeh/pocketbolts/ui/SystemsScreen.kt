@@ -179,7 +179,8 @@ private fun Option(selected: Boolean, title: String, line: String, tag: String?,
                 com.brumeh.pocketbolts.ui.CheckMark()
                 androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
             }
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // Wraps beside the tag rather than cutting the name (DMG: "DOSBox Pure" beside "Our pick").
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             tag?.let { StateTag(it, StateKind.OUR_PICK) }
         }
         Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
