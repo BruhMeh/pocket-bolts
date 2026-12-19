@@ -481,6 +481,10 @@
     <string name="emu_armsx3_rec">controles táctiles ocultos; el vídeo queda con los valores de ARMSX3</string>
     <string name="emu_hakux_steps">En hakuX, toca Choose Games Folder y elige la carpeta de Xbox (%1$s). No necesita BIOS ni imagen de disco duro; los juegos son tus volcados ISO o XISO. Los controles táctiles se ocultan con el mando conectado.</string>
     <string name="emu_xendroid_steps">En XenDroid, toca Set game folder y elige la carpeta de Xbox 360 (%1$s). Necesita un Snapdragon 8 Gen 2 o más nuevo. Los controles táctiles empiezan ocultos con un mando conectado.</string>
+    <string name="emu_joey64_steps">En el primer inicio de Joey64, toca Choose ROMs folder y elige la carpeta de N64 (%1$s); Joey64 solo la añade cuando tiene juegos de N64. Luego toca Choose folder y elige %2$s como carpeta de datos: Bolts escribe los ajustes de Joey64 en la copia que guarda allí. Omite la importación y RetroAchievements si quieres (ambos siguen en sus ajustes) y responde No thanks a los informes. Joey64 usa tu mando tal cual.</string>
+    <string name="emu_joey64_rec">los controles táctiles nunca se muestran y no se pregunta nada al conectar un mando</string>
+    <string name="emu_joey64_need_data">Joey64 aún no tiene carpeta de datos: usa Configurarlo por mí, o elige una en Joey64 en Settings › Saves › Data folder.</string>
+    <string name="emu_joey64_no_games">Joey64 solo añade una carpeta de ROMs que tenga juegos de N64. Pon tus juegos de N64 en %1$s y vuelve a usar Configurarlo por mí.</string>
     <string name="organizer_title">Organizar ROMs</string>
     <string name="organizer_intro">Encuentra juegos en Download y otras carpetas y los pone en ROMs, una carpeta por consola. Ves cada cambio antes de que ocurra.</string>
     <string name="organizer_everywhere">Memoria interna y tarjeta SD</string>

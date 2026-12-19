@@ -43,22 +43,72 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     /** Newest GitHub release, through the shell like RetroArch (no installer prompt with root). */
     suspend fun install(e: Standalone, onProgress: (Float?) -> Unit) {
         withContext(Dispatchers.IO) {
+            var sha256: String? = null
             val url = when (val src = e.source) {
                 is Source.GitHub -> {
                     val release = if (e == Standalone.CEMU && dualScreen()) Github.tagged(src.repo, Cemu.DUAL_SCREEN_RELEASE) else Github.latest(src.repo)
                     val name = src.pick(release.assets.map { it.name }) ?: throw com.brumeh.pocketbolts.DownloadFailed()
-                    release.assets.first { it.name == name }.browser_download_url
+                    val asset = release.assets.first { it.name == name }
+                    sha256 = asset.sha256
+                    asset.browser_download_url
                 }
                 is Source.Feed -> src.pick(Apk.get(src.url)) ?: throw com.brumeh.pocketbolts.DownloadFailed()
                 is Source.Store -> error("${e.label} installs from its store page")
             }
-            retroArch.installApk(url, "${e.name.lowercase()}.apk", onProgress) { version(e) != null }
+            retroArch.installApk(url, "${e.name.lowercase()}.apk", onProgress, sha256) { version(e) != null }
             // Azahar, ARMSX3 and XenDroid ask for all-files access in their first setup; the
             // shell can grant it. Azahar's steps point to an Azahar user folder, made here.
             if (e in ALL_FILES) shell.exec(Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
             if (e == Standalone.ARMSX1 || e == Standalone.ARMSX2) prepareArmsx(e)
             if (e == Standalone.AZAHAR) shell.exec(Privilege.SHELL, "mkdir -p /storage/emulated/0/Azahar")
+            if (e == Standalone.JOEY64) {
+                shell.exec(Privilege.SHELL, "mkdir -p ${sq(Joey64.DATA)}")
+                runCatching { addJoey64ToEsde() }.onFailure { android.util.Log.w("Bolts", "Joey64 not added to ES-DE", it) }
+            }
         }
+    }
+
+    /** Joey64 in ES-DE's custom systems, in every ES-DE data folder on the device; files already holding it stay as they are. */
+    suspend fun addJoey64ToEsde() {
+        retroArch.grantOwnStorage()
+        withContext(Dispatchers.IO) {
+            val volumes = com.brumeh.pocketbolts.folders.Folders.volumes(context).map { it.path }
+            for (dir in com.brumeh.pocketbolts.retroarch.FrontendCores.esdeFolders(volumes)) {
+                val custom = java.io.File(dir, "custom_systems").apply { mkdirs() }
+                for ((name, change) in listOf("es_find_rules.xml" to Joey64::esdeRules, "es_systems.xml" to Joey64::esdeSystems)) {
+                    val f = java.io.File(custom, name)
+                    change(f.takeIf { it.isFile }?.readText())?.let { f.writeText(it) }
+                }
+            }
+        }
+    }
+
+    /**
+     * Joey64's settings: through the settings copy in its data folder when it has one (no root
+     * needed), else with root in its private files. Neither: its data folder is still to be picked.
+     */
+    private suspend fun joey64Settings(e: Standalone) {
+        val grants = shell.exec(Privilege.SHELL, "dumpsys activity permissions").takeIf { it.ok }?.output
+        val zip = Joey64.zipCandidates(grants?.let { UriGrants.persistedTrees(it, e.pkg) }.orEmpty())
+            .firstOrNull { shell.exec(Privilege.SHELL, "[ -f ${sq(it)} ]").ok }
+        if (zip != null) {
+            retroArch.grantOwnStorage()
+            val changed = withContext(Dispatchers.IO) { Joey64.settingsZip(java.io.File(zip).readBytes()) } ?: return
+            keep(e, zip, root = false)
+            val tmp = retroArch.stagingFile("joey64-settings.zip")
+            withContext(Dispatchers.IO) { tmp.writeBytes(changed) }
+            val w = try { shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(zip)}") } finally { tmp.delete() }
+            check(w.ok) { w.output.takeLast(200) }
+            return
+        }
+        if (!shell.status.value.hasRoot) throw com.brumeh.pocketbolts.Told(context.getString(com.brumeh.pocketbolts.R.string.emu_joey64_need_data))
+        val files = "/data/data/${e.pkg}/files"
+        if (!shell.exec(Privilege.ROOT, "[ -d ${sq(files)} ]").ok) throw com.brumeh.pocketbolts.NeverOpened(e.label)
+        // Folders it has not made yet get the owner and label of its files folder.
+        for (dir in listOf("$files/controls", "$files/controls/touch")) {
+            shell.exec(Privilege.ROOT, "[ -d ${sq(dir)} ] || { mkdir ${sq(dir)} && chown $(stat -c %u:%g ${sq(files)}) ${sq(dir)} && chmod 700 ${sq(dir)} && chcon $(ls -dZ ${sq(files)} | cut -d' ' -f1) ${sq(dir)}; }")
+        }
+        for ((entry, values) in Joey64.SETTINGS) rewriteAsRoot(e, "/data/data/${e.pkg}/$entry", create = true) { Joey64.json(it, values) }
     }
 
     fun open(e: Standalone) {
@@ -134,6 +184,11 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                 rewriteShared(e, config) { Ini.merge(it, Azahar.recommended(tier, dualScreen(), azaharOrientation())) }
                 // The touch overlay and swap switches are in its private prefs: only with root.
                 if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Azahar.PREFS}", change = Azahar::prefs)
+            }
+            Standalone.JOEY64 -> {
+                // ES-DE may have come after Joey64's install.
+                runCatching { addJoey64ToEsde() }.onFailure { android.util.Log.w("Bolts", "Joey64 not added to ES-DE", it) }
+                joey64Settings(e)
             }
             else -> error("${e.label} does not take settings from a file yet")
         }
@@ -441,7 +496,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         const val DOLPHIN_RA = "${Dolphin.CONFIG}/RetroAchievements.ini"
 
         /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
-        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.AZAHAR, Standalone.CEMU, Standalone.EDEN, Standalone.PPSSPP)
+        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.AZAHAR, Standalone.CEMU, Standalone.EDEN, Standalone.PPSSPP, Standalone.JOEY64)
     }
 }
 

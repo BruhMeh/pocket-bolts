@@ -60,11 +60,12 @@ class AppTexts(private val texts: Map<String, String>) {
             return resources(context, pkg, PICKER_KEYS)
         }
 
-        /** [names] from [pkg]'s string resources in the device language (Android apps such as Azahar). */
+        /** [names] from [pkg]'s string resources in the device language (Android apps such as Azahar); a plural gives its "one" text. */
         fun resources(context: Context, pkg: String, names: List<String>): AppTexts = runCatching {
             val config = Configuration(Resources.getSystem().configuration)
             val res = context.createPackageContext(pkg, 0).createConfigurationContext(config).resources
             fun s(name: String) = res.getIdentifier(name, "string", pkg).takeIf { it != 0 }?.let(res::getString)
+                ?: res.getIdentifier(name, "plurals", pkg).takeIf { it != 0 }?.let { res.getQuantityString(it, 1) }
             AppTexts(names.mapNotNull { k -> s(k)?.let { k to it } }.toMap())
         }.getOrDefault(ENGLISH)
 

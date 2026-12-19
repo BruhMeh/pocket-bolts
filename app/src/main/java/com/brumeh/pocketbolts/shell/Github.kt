@@ -20,7 +20,10 @@ object Github {
     data class Release(val tag_name: String = "", val assets: List<Asset> = emptyList())
 
     @Serializable
-    data class Asset(val name: String, val browser_download_url: String)
+    data class Asset(val name: String, val browser_download_url: String, val digest: String? = null) {
+        /** The SHA-256 GitHub computed on upload ("sha256:<hex>"), null when the release data has none. */
+        val sha256: String? get() = digest?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")
+    }
 
     private val json = Json { ignoreUnknownKeys = true }
 

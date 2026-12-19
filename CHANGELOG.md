@@ -16,6 +16,13 @@
   System Files Downloader would; without the data most ScummVM games stop at start.
 - Fixed: a system you turned off in Systems and cores no longer gets a core installed because ES-DE
   was set to open that core for it.
+- Joey64 can be installed as another Nintendo 64 emulator, from its GitHub releases (the download is
+  checked against the release's SHA-256). RetroArch stays the Nintendo 64 pick on every handheld.
+  **Set it up for me** picks its ROMs folder (it needs N64 games in it) and a Joey64 data folder,
+  skips the import and RetroAchievements and turns down reports; Bolts then hides its touch controls
+  and its new-controller question, through the settings copy Joey64 keeps in that folder (no root
+  needed). ES-DE gets a "Joey64 (Standalone)" choice for Nintendo 64.
+- GitHub downloads of emulators are checked against the SHA-256 the release publishes, when it has one.
 
 ## 0.9.4
 

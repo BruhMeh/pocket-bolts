@@ -477,6 +477,10 @@
     <string name="emu_armsx3_rec">touch controls hidden; video keeps ARMSX3’s defaults</string>
     <string name="emu_hakux_steps">In hakuX, Choose Games Folder and pick the Xbox folder (%1$s). No BIOS or hard disk image needed; games are your own ISO or XISO dumps. Its touch controls hide while your controller is connected.</string>
     <string name="emu_xendroid_steps">In XenDroid, Set game folder and pick the Xbox 360 folder (%1$s). It needs a Snapdragon 8 Gen 2 or newer. Its touch controls start hidden when a controller is connected.</string>
+    <string name="emu_joey64_steps">In Joey64’s first run, Choose ROMs folder and pick the N64 folder (%1$s); Joey64 adds it only once it holds N64 games. Then Choose folder and pick %2$s as its data folder: Bolts writes Joey64’s settings into the copy it keeps there. Skip the import and RetroAchievements if you like (both stay in its Settings) and answer No thanks to reports. Joey64 takes your controller as it is.</string>
+    <string name="emu_joey64_rec">touch controls never shown, and no question when a controller connects</string>
+    <string name="emu_joey64_need_data">Joey64 has no data folder yet: run Set it up for me, or pick one in Joey64 under Settings › Saves › Data folder.</string>
+    <string name="emu_joey64_no_games">Joey64 adds a ROMs folder only once it holds N64 games. Put your N64 games in %1$s, then run Set it up for me again.</string>
     <string name="organizer_title">Organize ROMs</string>
     <string name="organizer_intro">Finds games in Download and other folders and puts them in ROMs, one folder per console. You see every change before it happens.</string>
     <string name="organizer_everywhere">Internal storage and SD card</string>

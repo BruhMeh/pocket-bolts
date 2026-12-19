@@ -2,6 +2,7 @@ package com.brumeh.pocketbolts.automation
 
 import android.content.Context
 import android.content.Intent
+import com.brumeh.pocketbolts.emulators.Joey64
 import kotlinx.coroutines.delay
 
 /** One line per guide decision in logcat (tag BoltsGuide), to see where a run went. */
@@ -346,6 +347,64 @@ class SeedlessGuide(private val context: Context, private val screen: Screen, pr
         val HIDE_PRESSES = listOf(
             "settings_hide_already_mapped_buttons" to "Hide already-mapped buttons and actions when a gamepad is connected",
             "settings_hide_when_a_gamepad_is_connected" to "Hide all when a gamepad is connected",
+        )
+    }
+}
+
+/**
+ * Joey64's first run (Compose, so read by its own texts): Choose ROMs folder and the N64 folder, Use
+ * this folder; Choose folder and its data folder, Continue once its data is there; Skip the import
+ * from another emulator and RetroAchievements; No thanks to reports. Joey64 adds only a folder that
+ * has N64 games: an empty one stops the run with [noGames].
+ */
+class Joey64Guide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
+    private val picker = FolderPicker(context, screen)
+
+    /** False when Joey64 opened past its first run: nothing to pick. */
+    suspend fun run(games: String, data: String, noGames: () -> Nothing): Boolean {
+        launch(context, Joey64.PKG)
+        val tx = AppTexts.resources(context, Joey64.PKG, TEXTS.keys.toList())
+        fun t(key: String) = tx.t(key, TEXTS.getValue(key))
+        val choose = screen.wait(20_000) { screen.find(t("firstrun_choose")) }
+            ?: if (Joey64.PKG in screen.packages()) { trace("Joey64 was set up before"); return false } else throw GuidedSetupStopped("Joey64 did not open")
+        onStep("games")
+        screen.click(choose)
+        picker.pick(games)
+        val use = screen.wait(20_000) { screen.find(t("firstrun_use")) ?: screen.find(t("firstrun_none")) } ?: throw GuidedSetupStopped("no '${t("firstrun_use")}' in Joey64")
+        if (screen.find(t("firstrun_none")) != null) noGames()
+        screen.click(use)
+        onStep("data")
+        val folder = screen.wait(10_000) { screen.find(t("datafolder_choose")) } ?: throw GuidedSetupStopped("no '${t("datafolder_choose")}' in Joey64")
+        screen.click(folder)
+        picker.pick(data)
+        // Moving its data first, then the folder it uses.
+        val next = screen.wait(60_000) { screen.find(t("datafolder_continue")) ?: screen.find(t("datafolder_failed_title")) }
+            ?: throw GuidedSetupStopped("Joey64 did not take its data folder")
+        if (screen.find(t("datafolder_failed_title")) != null) throw GuidedSetupStopped("Joey64 could not use $data")
+        screen.click(next)
+        onStep("finish")
+        // The import page, then RetroAchievements, each with Skip; then the reports question over the library.
+        // By text, so the pressable one is taken (its hint row also says Skip).
+        repeat(30) {
+            delay(1_000)
+            if (screen.find(t("reports_no_thanks")) != null && screen.click(t("reports_no_thanks"))) { delay(1_000); return true }
+            if (screen.find(t("import_skip")) != null) screen.click(t("import_skip")) else if (screen.find(t("ra_setup_skip")) != null) screen.click(t("ra_setup_skip"))
+        }
+        throw GuidedSetupStopped("no reports question in Joey64")
+    }
+
+    internal companion object {
+        /** Its string names and English texts (strings.xml of 0.2.17). */
+        val TEXTS = mapOf(
+            "firstrun_choose" to "Choose ROMs folder",
+            "firstrun_use" to "Use this folder",
+            "firstrun_none" to "No N64 games found",
+            "datafolder_choose" to "Choose folder",
+            "datafolder_continue" to "Continue",
+            "datafolder_failed_title" to "Couldn't use that folder",
+            "import_skip" to "Skip",
+            "ra_setup_skip" to "Skip",
+            "reports_no_thanks" to "No thanks",
         )
     }
 }

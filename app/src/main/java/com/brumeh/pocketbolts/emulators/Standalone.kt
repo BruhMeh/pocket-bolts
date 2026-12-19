@@ -36,6 +36,8 @@ enum class Standalone(
     val minTier: Tier = Tier.LOW,
     /** Weakest tier it is our pick on; below it the system plays in RetroArch and this one is an alternative. */
     val mainFrom: Tier = Tier.LOW,
+    /** Never our pick: the system stays on RetroArch on every chip and this one is offered beside it. */
+    val optional: Boolean = false,
 ) {
     // Below high, PS1 plays in RetroArch (SwanStation, RetroAchievements hardcore); the PS1 apps stay offered.
     ARMSX1("ARMSX1", listOf("psx"), "com.nanodata.armsx", Source.GitHub("ARMSX2/ARMSX1") { names -> names.firstOrNull { it.endsWith(".apk", true) } }, mainFrom = Tier.HIGH),
@@ -44,6 +46,8 @@ enum class Standalone(
         Source.Store(betaPage = "https://downloads.duckstation.org/android-testing/"),
         mainFrom = Tier.HIGH,
     ),
+    // Fork of Mupen64Plus-Next for handhelds; RetroArch stays the N64 pick everywhere.
+    JOEY64("Joey64", listOf("n64"), Joey64.PKG, Source.GitHub("JoeysRetroHandhelds/Joey64", Joey64::pickAsset), optional = true),
     ARMSX2("ARMSX2", listOf("ps2"), "com.armsx2", Source.GitHub("ARMSX2/ARMSX2") { names -> Armsx2.pickAsset(names, Device.sdk, Device.armv82) }),
     // The lighter forks (MMJR, MMJR2) stopped in 2024: official Dolphin only.
     DOLPHIN("Dolphin", listOf("gc", "wii"), "org.dolphinemu.dolphinemu", Source.Feed(Dolphin.FEED, Dolphin::apkUrl)),
@@ -89,7 +93,7 @@ enum class Standalone(
         }
 
         /** Our standalone for [system] at [tier]: the first offered that is a main pick there; null = RetroArch. */
-        fun mainFor(system: String, tier: Tier): Standalone? = forSystem(system, tier).firstOrNull { tier >= it.mainFrom }
+        fun mainFor(system: String, tier: Tier): Standalone? = forSystem(system, tier).firstOrNull { !it.optional && tier >= it.mainFrom }
 
         /** Per group with no saved choice ([saved] by system), the installed emulator kept instead of the main pick. */
         fun kept(tier: Tier, saved: (String) -> String?, installed: (Standalone) -> Boolean): List<Pair<List<String>, Standalone>> =
@@ -302,6 +306,132 @@ object Azahar {
     )
 }
 
+/**
+ * Joey64 keeps its settings as small JSON files in its private `files/` (only what differs from its
+ * defaults). With a data folder picked it also keeps a copy, `settings/Joey64 settings.zip`, and on
+ * each launcher start brings in a copy whose entries (its manifest left out) differ from the last one
+ * it wrote or read (SettingsMirror.sync). So without root Bolts writes that zip.
+ */
+object Joey64 {
+    const val PKG = "com.joeysretro.joey64"
+
+    /** The folder the guided setup picks as Joey64's data folder; made beforehand, as the picker can only pick one that exists. */
+    const val DATA = "/storage/emulated/0/Joey64"
+
+    const val ZIP = "settings/Joey64 settings.zip"
+    private const val MANIFEST = "joey64-backup.json"
+
+    /** Touch controls never shown (handhelds have buttons) and no card when a controller connects. */
+    val SETTINGS = mapOf(
+        "files/controls/touch/all.json" to mapOf("show" to "Never"),
+        "files/controls/connecting.json" to mapOf("ask" to "Never"),
+    )
+
+    fun pickAsset(names: List<String>) = names.firstOrNull { it.startsWith("Joey64-") && it.endsWith(".apk") }
+
+    /** Where the settings copy may be: the folders Joey64 holds a grant on ([trees], tree ids), then [DATA]. */
+    fun zipCandidates(trees: Collection<String>): List<String> =
+        (trees.mapNotNull(ArmsxFolders::pathOf) + DATA).distinct().map { "$it/$ZIP" }
+
+    /** [json] (a settings file, maybe empty) with [values] set; its other keys stay. */
+    fun json(json: String, values: Map<String, String>): String {
+        val old = runCatching { Json.parseToJsonElement(json).jsonObject }.getOrDefault(JsonObject(emptyMap()))
+        return JsonObject(old + values.mapValues { JsonPrimitive(it.value) }).toString()
+    }
+
+    /**
+     * [zip] (a copy Joey64 wrote) with [settings] set: entries keep their order, times and bytes, a
+     * missing settings file is added after them. Null when everything is set already.
+     * Throws [com.brumeh.pocketbolts.NotSettingsFile] for a zip without Joey64's manifest.
+     */
+    fun settingsZip(zip: ByteArray, settings: Map<String, Map<String, String>> = SETTINGS): ByteArray? {
+        val entries = mutableListOf<Triple<String, Long, ByteArray>>()
+        java.util.zip.ZipInputStream(zip.inputStream()).use { z ->
+            while (true) {
+                val e = z.nextEntry ?: break
+                if (!e.isDirectory) entries += Triple(e.name, e.time, z.readBytes())
+            }
+        }
+        if (entries.none { it.first == MANIFEST }) throw com.brumeh.pocketbolts.NotSettingsFile()
+        val time = entries.first().second
+        var changed = false
+        val out = entries.map { (name, t, bytes) ->
+            val values = settings[name] ?: return@map Triple(name, t, bytes)
+            val text = bytes.decodeToString()
+            val now = json(text, values)
+            if (now == text || Json.parseToJsonElement(now) == runCatching { Json.parseToJsonElement(text) }.getOrNull()) Triple(name, t, bytes)
+            else { changed = true; Triple(name, t, now.toByteArray()) }
+        } + settings.filterKeys { n -> entries.none { it.first == n } }.map { (name, values) ->
+            changed = true
+            Triple(name, time, json("", values).toByteArray())
+        }
+        if (!changed) return null
+        val buf = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(buf).use { z ->
+            for ((name, t, bytes) in out) {
+                z.putNextEntry(java.util.zip.ZipEntry(name).apply { this.time = t })
+                z.write(bytes)
+                z.closeEntry()
+            }
+        }
+        return buf.toByteArray()
+    }
+
+    /**
+     * ES-DE has no Joey64 entry: a custom find rule names its app, and a custom `n64` system (which
+     * replaces ES-DE's own) keeps ES-DE's commands with Joey64 added. Its games open as ES-DE opens
+     * other SAF emulators: ACTION_VIEW with the ROM's content URI.
+     */
+    const val ESDE_EMULATOR = "JOEY64"
+    const val ESDE_LABEL = "Joey64 (Standalone)"
+    private const val ESDE_COMMAND = "<command label=\"$ESDE_LABEL\">%EMULATOR_$ESDE_EMULATOR% %ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF%</command>"
+    private const val ESDE_RULE = """    <emulator name="$ESDE_EMULATOR">
+        <!-- Nintendo 64 emulator Joey64 -->
+        <rule type="androidpackage">
+            <entry>$PKG/.MainActivity</entry>
+        </rule>
+    </emulator>
+"""
+
+    // ES-DE's own n64 system for Android (es_systems.xml), with Joey64 before its native port line.
+    private val ESDE_N64 = """    <system>
+        <name>n64</name>
+        <fullname>Nintendo 64</fullname>
+        <path>%ROMPATH%/n64</path>
+        <extension>.app .APP .bin .BIN .d64 .D64 .n64 .N64 .ndd .NDD .u1 .U1 .v64 .V64 .z64 .Z64 .7z .7Z .zip .ZIP</extension>
+        <command label="Mupen64Plus-Next">%EMULATOR_RETROARCH% %EXTRA_CONFIGFILE%=%EXTERNALDATA%/Android/data/%ANDROIDPACKAGE%/files/retroarch.cfg %EXTRA_LIBRETRO%=%INTERNALDATA%/%ANDROIDPACKAGE%/cores/mupen64plus_next_gles3_libretro_android.so %EXTRA_ROM%=%ROM%</command>
+        <command label="M64Plus FZ (Standalone)">%EMULATOR_M64PLUS-FZ% %ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF%</command>
+        <command label="Mupen64Plus AE (Standalone)">%EMULATOR_MUPEN64PLUS-AE% %ACTION%=android.intent.action.VIEW %DATA%=%ROMSAF%</command>
+        <command label="ParaLLEl N64">%EMULATOR_RETROARCH% %EXTRA_CONFIGFILE%=%EXTERNALDATA%/Android/data/%ANDROIDPACKAGE%/files/retroarch.cfg %EXTRA_LIBRETRO%=%INTERNALDATA%/%ANDROIDPACKAGE%/cores/parallel_n64_libretro_android.so %EXTRA_ROM%=%ROM%</command>
+        $ESDE_COMMAND
+        <command label="Native port">%ANDROIDAPP%=%FILEINJECT%</command>
+        <platform>n64</platform>
+        <theme>n64</theme>
+    </system>
+"""
+
+    /** ES-DE's custom es_find_rules.xml ([old], null when there is none) with the Joey64 rule; null when it has one. */
+    fun esdeRules(old: String?): String? = when {
+        old == null || "</ruleList>" !in old -> "<?xml version=\"1.0\"?>\n<ruleList>\n$ESDE_RULE</ruleList>\n"
+        "name=\"$ESDE_EMULATOR\"" in old -> null
+        else -> old.replaceFirst("</ruleList>", "$ESDE_RULE</ruleList>")
+    }
+
+    /**
+     * ES-DE's custom es_systems.xml ([old], null when there is none) with Joey64 in its n64 system: the
+     * user's own n64 system gets the command, else ours is added. Null when Joey64 is in it already.
+     */
+    fun esdeSystems(old: String?): String? {
+        if (old == null || "</systemList>" !in old) return "<?xml version=\"1.0\"?>\n<systemList>\n$ESDE_N64</systemList>\n"
+        if ("%EMULATOR_$ESDE_EMULATOR%" in old) return null
+        val n64 = Regex("""<system>(?:(?!</system>).)*?<name>\s*n64\s*</name>.*?</system>""", RegexOption.DOT_MATCHES_ALL).find(old)
+            ?: return old.replaceFirst("</systemList>", "$ESDE_N64</systemList>")
+        val block = n64.value
+        val at = block.lastIndexOf("</command>").takeIf { it >= 0 }?.plus("</command>".length) ?: block.indexOf("</name>") + "</name>".length
+        return old.replaceRange(n64.range, block.substring(0, at) + "\n        $ESDE_COMMAND" + block.substring(at))
+    }
+}
+
 /** Android SharedPreferences XML, edited while its app is stopped. */
 object SharedPrefsXml {
     fun putBoolean(xml: String, name: String, value: Boolean): String {
@@ -412,6 +542,14 @@ object ArmsxFolders {
             if (decoded == want) plain = true
         }
         return if (plain) false else null
+    }
+
+    /** The folder of a tree document id ([treeId] the other way round); null for one that is not a volume path. */
+    fun pathOf(treeId: String): String? {
+        val volume = treeId.substringBefore(':', "").ifEmpty { return null }
+        val rest = treeId.substringAfter(':').trim('/')
+        val root = if (volume == "primary") "/storage/emulated/0" else "/storage/$volume"
+        return if (rest.isEmpty()) root else "$root/$rest"
     }
 
     /** A path's tree document id: /storage/emulated/0/X → primary:X, /storage/9848-0049/X → 9848-0049:X. */

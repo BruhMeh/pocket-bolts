@@ -114,6 +114,15 @@ internal object Apk {
 
     const val EXTRA_TARGET = "target"
 
+    /** SHA-256 of [file], in hex. */
+    fun sha256(file: File): String = MessageDigest.getInstance("SHA-256").let { md ->
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) { val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n) }
+        }
+        md.digest().joinToString("") { "%02x".format(it) }
+    }
+
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }
