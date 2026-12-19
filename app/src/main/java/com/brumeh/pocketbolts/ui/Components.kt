@@ -71,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -251,9 +252,10 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
     Card(
         onClick = onClick,
         enabled = enabled,
-        // Dims after the ring's modifier, so a dimmed tile keeps a full-strength focus ring. The same
-        // element whether dimmed or not: adding and removing it left a tile focused while dimmed with no ring.
-        modifier = modifier.focusRing(16).alpha(if (dim) 0.5f else 1f),
+        // Dims after the ring's modifier, so a dimmed tile keeps a full-strength focus ring. Always a
+        // layer (Modifier.alpha(1f) adds none): removing the layer behind focusRing's drawWithContent
+        // left that draw node out of the draw pass (Compose 1.7.6), so the tile lost its ring for good.
+        modifier = modifier.focusRing(16).graphicsLayer { alpha = if (dim) 0.5f else 1f },
         shape = MaterialTheme.shapes.medium,
         border = if (selected) BorderStroke(2.dp, colors.primary) else null,
         colors = CardDefaults.cardColors(
