@@ -600,6 +600,7 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                 Standalone.ARMSX3 -> stringResource(R.string.emu_armsx3_steps, games)
                 Standalone.HAKUX -> stringResource(R.string.emu_hakux_steps, games)
                 Standalone.XENDROID -> stringResource(R.string.emu_xendroid_steps, games)
+                Standalone.JOEY64 -> stringResource(R.string.emu_joey64_steps, games, Joey64.DATA)
                 Standalone.ARMSX2 -> stringResource(R.string.emu_armsx2_steps, ui.biosDir?.let { "$it/${com.brumeh.pocketbolts.bios.Bios.PS2_BIOS_DIR.trimEnd('/')}" } ?: bios, games)
             }
             Text(steps, style = MaterialTheme.typography.bodyMedium)
@@ -623,6 +624,7 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                 }
                 Standalone.CEMU -> R.string.emu_cemu_rec
                 Standalone.ARMSX3 -> R.string.emu_armsx3_rec
+                Standalone.JOEY64 -> R.string.emu_joey64_rec
                 Standalone.PPSSPP -> when (vm.tier) {
                     Tier.HIGH, Tier.MAX -> R.string.emu_ppsspp_rec_high
                     Tier.MID -> R.string.emu_ppsspp_rec_mid

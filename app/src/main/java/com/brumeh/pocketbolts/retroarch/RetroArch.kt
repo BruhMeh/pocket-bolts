@@ -88,9 +88,14 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
      * "Unsafe app blocked" for older targetSdks and pm then waits for the user, possibly past our
      * timeout: [installed] checks the package instead.
      */
-    suspend fun installApk(url: String, name: String, onProgress: (Float?) -> Unit = {}, installed: () -> Boolean) = withContext(Dispatchers.IO) {
+    suspend fun installApk(url: String, name: String, onProgress: (Float?) -> Unit = {}, sha256: String? = null, installed: () -> Boolean) = withContext(Dispatchers.IO) {
         val apk = File(staging, name)
-        val r = fetchAndInstall(apk, { shell.shellFor(Privilege.SHELL) != null }, { Apk.download(url, apk, onProgress) }) {
+        val fetch = {
+            Apk.download(url, apk, onProgress)
+            // A file that is not the one the release published is never installed.
+            if (sha256 != null && !Apk.sha256(apk).equals(sha256, ignoreCase = true)) throw com.brumeh.pocketbolts.InstallFailed("the download does not match the release's SHA-256")
+        }
+        val r = fetchAndInstall(apk, { shell.shellFor(Privilege.SHELL) != null }, fetch) {
             onProgress(null)
             shell.exec(
                 Privilege.SHELL,

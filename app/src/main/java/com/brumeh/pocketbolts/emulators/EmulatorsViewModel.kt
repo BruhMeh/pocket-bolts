@@ -370,6 +370,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             Standalone.EDEN -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "pm grant ${e.pkg} android.permission.POST_NOTIFICATIONS")
             Standalone.XENDROID -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
             Standalone.ARMSX3 -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
+            // Its data folder (the picker can only pick one that exists): the settings copy Bolts writes lives there.
+            Standalone.JOEY64 -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "mkdir -p ${com.brumeh.pocketbolts.shell.sq(Joey64.DATA)}")
             // Its memory stick: the picker can't choose the storage root, and this way no new-folder dialog.
             Standalone.PPSSPP -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "mkdir -p $PPSSPP_MEMSTICK")
             // Granted up front so its wizard asks nothing; the user folder is the one its steps name.
@@ -434,6 +436,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 Standalone.SEEDLESSDS -> com.brumeh.pocketbolts.automation.SeedlessGuide(app, screen, onStep).run(games)
                 Standalone.HAKUX -> com.brumeh.pocketbolts.automation.HakuxGuide(app, screen, onStep).run(games)
                 Standalone.XENDROID -> already = !com.brumeh.pocketbolts.automation.XenDroidGuide(app, screen, onStep).run(games)
+                Standalone.JOEY64 -> already = !com.brumeh.pocketbolts.automation.Joey64Guide(app, screen, onStep)
+                    .run(games, Joey64.DATA) { throw com.brumeh.pocketbolts.Told(str(R.string.emu_joey64_no_games, games)) }
                 Standalone.EDEN -> firmwareRefused = !com.brumeh.pocketbolts.automation.EdenGuide(app, screen, onStep)
                     .run(keys!!, switchFiles[com.brumeh.pocketbolts.bios.EmuFileKind.SWITCH_FIRMWARE], games.takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } })
                 Standalone.DOLPHIN -> com.brumeh.pocketbolts.automation.DolphinGuide(app, screen, onStep)
@@ -522,7 +526,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Emulators whose first setup [guidedSetup] can do. */
         val GUIDED = ARMSX + Standalone.DOLPHIN + Standalone.AZAHAR + Standalone.CEMU + Standalone.EDEN +
-            Standalone.WATERMELONDS + Standalone.SEEDLESSDS + Standalone.HAKUX + Standalone.XENDROID + Standalone.PPSSPP
+            Standalone.WATERMELONDS + Standalone.SEEDLESSDS + Standalone.HAKUX + Standalone.XENDROID + Standalone.PPSSPP + Standalone.JOEY64
 
         /** PPSSPP's memory stick, made for its guide and named in its steps. */
         const val PPSSPP_MEMSTICK = "/storage/emulated/0/PPSSPP"
