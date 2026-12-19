@@ -375,8 +375,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             // Its memory stick: the picker can't choose the storage root, and this way no new-folder dialog.
             Standalone.PPSSPP -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "mkdir -p $PPSSPP_MEMSTICK")
             // Granted up front so its wizard asks nothing; the user folder is the one its steps name.
-            Standalone.AZAHAR -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL,
-                "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow; pm grant ${e.pkg} android.permission.POST_NOTIFICATIONS; mkdir -p ${AZAHAR_USER}")
+            Standalone.AZAHAR, Standalone.AZAHAR_RF -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL,
+                "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow; pm grant ${e.pkg} android.permission.POST_NOTIFICATIONS; mkdir -p ${azaharUser(e)}")
             else -> {}
         }
         if (!android.provider.Settings.canDrawOverlays(app)) {
@@ -409,8 +409,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             var already = false
             var firmwareRefused = false
             when (e) {
-                Standalone.AZAHAR -> com.brumeh.pocketbolts.automation.AzaharGuide(app, screen, onStep)
-                    .run(AZAHAR_USER, "$roms/n3ds".takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } }) {
+                Standalone.AZAHAR, Standalone.AZAHAR_RF -> com.brumeh.pocketbolts.automation.AzaharGuide(app, screen, onStep, e.pkg)
+                    .run(azaharUser(e), "$roms/n3ds".takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } }) {
                         com.brumeh.pocketbolts.automation.PadPress.press(shell, setup.eastButton())
                     }
                 Standalone.CEMU -> com.brumeh.pocketbolts.automation.CemuGuide(app, screen, onStep).run(games)
@@ -487,7 +487,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 else -> str(R.string.emu_guided_done, e.label)
             }, doneFor = e) }
         } catch (stop: com.brumeh.pocketbolts.automation.AlreadySetUp) {
-            throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_add_games, e.label, if (e == Standalone.AZAHAR) "$roms/n3ds" else games))
+            throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_add_games, e.label, if (e == Standalone.AZAHAR || e == Standalone.AZAHAR_RF) "$roms/n3ds" else games))
         } catch (stop: com.brumeh.pocketbolts.automation.GuidedSetupStopped) {
             throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_stopped, stop.message ?: ""))
         } finally {
@@ -522,10 +522,10 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         /** Guides handed a BIOS folder. */
         val NEEDS_BIOS = setOf(Standalone.ARMSX1, Standalone.ARMSX2)
         /** Guides that skip a missing games folder; the others pick it, so it is created first. */
-        private val OPTIONAL_GAMES = setOf(Standalone.EDEN, Standalone.DOLPHIN, Standalone.AZAHAR)
+        private val OPTIONAL_GAMES = setOf(Standalone.EDEN, Standalone.DOLPHIN, Standalone.AZAHAR, Standalone.AZAHAR_RF)
 
         /** Emulators whose first setup [guidedSetup] can do. */
-        val GUIDED = ARMSX + Standalone.DOLPHIN + Standalone.AZAHAR + Standalone.CEMU + Standalone.EDEN +
+        val GUIDED = ARMSX + Standalone.DOLPHIN + Standalone.AZAHAR + Standalone.AZAHAR_RF + Standalone.CEMU + Standalone.EDEN +
             Standalone.WATERMELONDS + Standalone.SEEDLESSDS + Standalone.HAKUX + Standalone.XENDROID + Standalone.PPSSPP + Standalone.JOEY64
 
         /** PPSSPP's memory stick, made for its guide and named in its steps. */
@@ -533,6 +533,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Azahar's user folder, made when it is installed and named in its steps. */
         const val AZAHAR_USER = "/storage/emulated/0/Azahar"
+
+        /** The user folder of official Azahar or of Azahar RF, which never share one. */
+        fun azaharUser(e: Standalone) = if (e == Standalone.AZAHAR_RF) AzaharRf.DATA else AZAHAR_USER
 
         /** Where the no-root route leaves the app's backup for a moment (Bolts reads and deletes it). */
         const val DOWNLOADS = "/storage/emulated/0/Download"

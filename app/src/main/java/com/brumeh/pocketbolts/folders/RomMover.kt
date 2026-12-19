@@ -138,7 +138,7 @@ class RomMover(private val logFile: File) {
         /** Emulator data, frontends and media: never games to move. */
         val SKIP = setOf(
             "retroarch", "es-de", "es-de companion", "psp", "armsx2", "armsx3", "duckstation", "dolphin-emu",
-            "citra-emu", "azahar", "eden", "yuzu", "cemu", "dcim", "pictures", "music", "movies", "alarms",
+            "citra-emu", "azahar", "azaharrf", "eden", "yuzu", "cemu", "dcim", "pictures", "music", "movies", "alarms",
             "notifications", "podcasts", "ringtones", "recordings", "audiobooks", "lost.dir", "bios",
             "saves", "states", "thumbnails", Duplicates.HOLDING.lowercase(),
         )

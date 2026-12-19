@@ -33,7 +33,12 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
      * bodies (a pinned release: nothing newer to offer). Blocking: call off the main thread.
      */
     fun latest(e: Standalone): Latest? = when (val src = e.source) {
-        is Source.GitHub -> if (e == Standalone.CEMU && dualScreen()) null else Updates.fromJson(Github.api(src.repo, Github.LATEST))
+        is Source.GitHub -> when {
+            e == Standalone.CEMU && dualScreen() -> null
+            // Tags are commit hashes: a different stable tag, published after this install, is newer.
+            src.scan -> Github.stable(src.repo, src.pick).let { Updates.of(it.tag_name, it.published_at) }
+            else -> Updates.fromJson(Github.api(src.repo, Github.LATEST))
+        }
         is Source.Feed -> Apk.get(src.url).let { body ->
             if (e == Standalone.PPSSPP) src.pick(body)?.let(Updates::ppssppVersion)?.let { Latest(it, null) } else Updates.fromJson(body)
         }
@@ -46,7 +51,11 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             var sha256: String? = null
             val url = when (val src = e.source) {
                 is Source.GitHub -> {
-                    val release = if (e == Standalone.CEMU && dualScreen()) Github.tagged(src.repo, Cemu.DUAL_SCREEN_RELEASE) else Github.latest(src.repo)
+                    val release = when {
+                        e == Standalone.CEMU && dualScreen() -> Github.tagged(src.repo, Cemu.DUAL_SCREEN_RELEASE)
+                        src.scan -> Github.stable(src.repo, src.pick)
+                        else -> Github.latest(src.repo)
+                    }
                     val name = src.pick(release.assets.map { it.name }) ?: throw com.brumeh.pocketbolts.DownloadFailed()
                     val asset = release.assets.first { it.name == name }
                     sha256 = asset.sha256
@@ -61,21 +70,29 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             if (e in ALL_FILES) shell.exec(Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
             if (e == Standalone.ARMSX1 || e == Standalone.ARMSX2) prepareArmsx(e)
             if (e == Standalone.AZAHAR) shell.exec(Privilege.SHELL, "mkdir -p /storage/emulated/0/Azahar")
+            if (e == Standalone.AZAHAR_RF) {
+                shell.exec(Privilege.SHELL, "mkdir -p ${sq(AzaharRf.DATA)}")
+                addToEsde(e, AzaharRf.ESDE)
+            }
             if (e == Standalone.JOEY64) {
                 shell.exec(Privilege.SHELL, "mkdir -p ${sq(Joey64.DATA)}")
-                runCatching { addJoey64ToEsde() }.onFailure { android.util.Log.w("Bolts", "Joey64 not added to ES-DE", it) }
+                addToEsde(e, Joey64.ESDE)
             }
         }
     }
 
-    /** Joey64 in ES-DE's custom systems, in every ES-DE data folder on the device; files already holding it stay as they are. */
-    suspend fun addJoey64ToEsde() {
+    /** [entry] in ES-DE's custom systems; a failure only means ES-DE does not list [e]. */
+    private suspend fun addToEsde(e: Standalone, entry: EsdeCustom) =
+        runCatching { addToEsde(entry) }.onFailure { android.util.Log.w("Bolts", "${e.label} not added to ES-DE", it) }
+
+    /** [entry] in ES-DE's custom systems, in every ES-DE data folder on the device; files already holding it stay as they are. */
+    private suspend fun addToEsde(entry: EsdeCustom) {
         retroArch.grantOwnStorage()
         withContext(Dispatchers.IO) {
             val volumes = com.brumeh.pocketbolts.folders.Folders.volumes(context).map { it.path }
             for (dir in com.brumeh.pocketbolts.retroarch.FrontendCores.esdeFolders(volumes)) {
                 val custom = java.io.File(dir, "custom_systems").apply { mkdirs() }
-                for ((name, change) in listOf("es_find_rules.xml" to Joey64::esdeRules, "es_systems.xml" to Joey64::esdeSystems)) {
+                for ((name, change) in listOf("es_find_rules.xml" to entry::rules, "es_systems.xml" to entry::systems)) {
                     val f = java.io.File(custom, name)
                     change(f.takeIf { it.isFile }?.readText())?.let { f.writeText(it) }
                 }
@@ -179,15 +196,22 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
                 rewriteShared(e, config) { Ini.merge(it, Ppsspp.recommended(tier)) }
             }
             Standalone.AZAHAR -> {
-                val config = shell.exec(Privilege.SHELL, Azahar.FIND_CONFIG).output.lines().map { it.trim() }.firstOrNull { it.endsWith("config.ini") }
+                val config = Azahar.official(shell.exec(Privilege.SHELL, Azahar.FIND_CONFIG).output.lines())
                     ?: throw com.brumeh.pocketbolts.NeverOpened(e.label)
                 rewriteShared(e, config) { Ini.merge(it, Azahar.recommended(tier, dualScreen(), azaharOrientation())) }
                 // The touch overlay and swap switches are in its private prefs: only with root.
                 if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Azahar.PREFS}", change = Azahar::prefs)
             }
+            // Official Azahar's settings, in RF's own user folder and prefs.
+            Standalone.AZAHAR_RF -> {
+                addToEsde(e, AzaharRf.ESDE)
+                if (!shell.exec(Privilege.SHELL, "[ -f ${sq(AzaharRf.CONFIG)} ]").ok) throw com.brumeh.pocketbolts.NeverOpened(e.label)
+                rewriteShared(e, AzaharRf.CONFIG) { Ini.merge(it, Azahar.recommended(tier, dualScreen(), azaharOrientation())) }
+                if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${AzaharRf.PREFS}", change = Azahar::prefs)
+            }
             Standalone.JOEY64 -> {
                 // ES-DE may have come after Joey64's install.
-                runCatching { addJoey64ToEsde() }.onFailure { android.util.Log.w("Bolts", "Joey64 not added to ES-DE", it) }
+                addToEsde(e, Joey64.ESDE)
                 joey64Settings(e)
             }
             else -> error("${e.label} does not take settings from a file yet")
@@ -492,11 +516,11 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
 
         val ARMSX = setOf(Standalone.ARMSX1, Standalone.ARMSX2, Standalone.ARMSX3)
 
-        val ALL_FILES = setOf(Standalone.AZAHAR, Standalone.ARMSX3, Standalone.XENDROID)
+        val ALL_FILES = setOf(Standalone.AZAHAR, Standalone.AZAHAR_RF, Standalone.ARMSX3, Standalone.XENDROID)
         const val DOLPHIN_RA = "${Dolphin.CONFIG}/RetroAchievements.ini"
 
         /** Their settings sit in Android/data with group access: uid shell (Shizuku) is enough. */
-        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.AZAHAR, Standalone.CEMU, Standalone.EDEN, Standalone.PPSSPP, Standalone.JOEY64)
+        val SHELL_CONFIGURABLE = setOf(Standalone.DOLPHIN, Standalone.AZAHAR, Standalone.AZAHAR_RF, Standalone.CEMU, Standalone.EDEN, Standalone.PPSSPP, Standalone.JOEY64)
     }
 }
 
