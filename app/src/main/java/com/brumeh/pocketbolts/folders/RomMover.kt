@@ -32,9 +32,10 @@ class RomMover(private val logFile: File) {
             for (d in entries.filter { it.isDirectory }.sortedBy { it.name.lowercase() }) {
                 val name = d.name
                 if (name.startsWith(".") || name.lowercase() in skipNames || d.invariantSeparatorsPath in skip || (depth == 0 && name.equals("Android", true))) continue
-                if (Organizer.systemOf(name) != null && !includeConsoleFolders) { consoleFolders += d.invariantSeparatorsPath; continue }
+                // What a folder holds comes first: "Monkey Island (ScummVM)" is one game, not a console folder.
                 val whole = whole(d)
                 if (whole != null) { found += whole; continue }
+                if (Organizer.systemOf(name) != null && !includeConsoleFolders) { consoleFolders += d.invariantSeparatorsPath; continue }
                 // An .m3u folder that is not one game is left alone.
                 if (!name.endsWith(".m3u", true) && depth + 1 < maxDepth) visit(d, depth + 1)
             }

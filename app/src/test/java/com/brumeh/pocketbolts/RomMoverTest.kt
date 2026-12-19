@@ -61,6 +61,24 @@ class RomMoverTest {
         assertTrue(File(root, "Download/Mario.sfc").exists())
     }
 
+    @Test fun aGameFolderNamedAfterAConsoleIsStillOneGame() {
+        val root = tmp.newFolder("sd")
+        fun file(rel: String, text: String = "x") = File(root, rel).apply { parentFile!!.mkdirs(); writeText(text) }
+        file("Download/Monkey Island (ScummVM)/monkey.scummvm", "monkey")
+        file("Download/Monkey Island (ScummVM)/MONKEY.000")
+        file("Download/Demon's Souls (PS3)/PS3_GAME/PARAM.SFO")
+        file("Download/Demon's Souls (PS3)/PS3_GAME/USRDIR/EBOOT.BIN")
+        file("Download/SNES/Mario.sfc")
+        val base = root.invariantSeparatorsPath
+        val scan = RomMover(File(tmp.root, "log.json")).scan(listOf("$base/Download"), emptySet(), includeConsoleFolders = false)
+        assertEquals(
+            setOf("$base/Download/Monkey Island (ScummVM)" to "scummvm", "$base/Download/Demon's Souls (PS3)" to "ps3"),
+            scan.found.map { it.path to it.system }.toSet(),
+        )
+        // A folder named after a console that is not one game stays a console folder.
+        assertEquals(listOf("$base/Download/SNES"), scan.consoleFolders)
+    }
+
     @Test fun aPickedFolderThatIsOneGameMovesWhole() {
         val root = tmp.newFolder("sd")
         fun file(rel: String, text: String = "x") = File(root, rel).apply { parentFile!!.mkdirs(); writeText(text) }
