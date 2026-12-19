@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
                     // A violet dot on Emulators when an installed app has a newer version.
                     val emuUi by emulators.ui.collectAsStateWithLifecycle()
                     val setupUi by setup.ui.collectAsStateWithLifecycle()
-                    val news = androidx.compose.runtime.remember(setupUi) { setup.curationChanges().isNotEmpty() }
+                    val news = androidx.compose.runtime.remember(setupUi) { setup.noticeChanges().isNotEmpty() }
                     val dots = setOfNotNull(Screen.EMULATORS.takeIf { emuUi.newerCount > 0 }, Screen.SETUP.takeIf { news })
                     androidx.compose.foundation.layout.BoxWithConstraints {
                         val wide = maxWidth > maxHeight

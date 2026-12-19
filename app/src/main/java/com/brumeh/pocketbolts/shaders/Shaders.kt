@@ -87,7 +87,8 @@ object ShaderPlan {
     fun options(system: GameSystem, screenHeight: Int, tier: Tier): List<ShaderOption> = buildList {
         add(OFF)
         when (system.id) {
-            "nds", "psp" -> return@buildList // 3D and high-res output: grids and CRTs look wrong.
+            // NDS, PSP: 3D and high-res output, where grids and CRTs look wrong. DOS, ScummVM: PC games, shown as drawn.
+            "nds", "psp", "dos", "scummvm" -> return@buildList
             in handhelds -> {
                 add(lcd3x); add(lcdGrid)
                 when (system.id) {

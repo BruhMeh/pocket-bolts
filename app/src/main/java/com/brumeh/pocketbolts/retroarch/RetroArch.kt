@@ -352,6 +352,35 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         else context.getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(PKG)
     }
 
+    /**
+     * The buildbot's system-files [zip] (one top folder, [folder]) into [systemDir], whole or not at
+     * all: unpacked beside it first and moved in once complete.
+     */
+    suspend fun installSystemFiles(zip: String, folder: String, systemDir: File, onProgress: (Float?) -> Unit) {
+        grantOwnStorage()
+        withContext(Dispatchers.IO) {
+            val file = File(staging, zip)
+            val part = File(systemDir, ".$folder.part")
+            try {
+                Apk.download(Catalog.systemFilesUrl(zip), file, onProgress)
+                part.deleteRecursively()
+                val base = part.apply { mkdirs() }.canonicalPath + File.separator
+                ZipInputStream(file.inputStream().buffered()).use { z ->
+                    generateSequence { z.nextEntry }.forEach { e ->
+                        val out = File(part, e.name)
+                        // Zip slip: never write outside the folder.
+                        if (!out.canonicalPath.startsWith(base)) return@forEach
+                        if (e.isDirectory) out.mkdirs() else { out.parentFile!!.mkdirs(); out.outputStream().use { z.copyTo(it) } }
+                    }
+                }
+                check(File(part, folder).renameTo(File(systemDir, folder))) { "$folder not in $zip" }
+            } finally {
+                file.delete()
+                part.deleteRecursively()
+            }
+        }
+    }
+
     private fun downloadCore(lib: String): File {
         val zip = File(staging, "$lib.zip")
         Apk.download(Catalog.coreUrl(lib), zip) {}

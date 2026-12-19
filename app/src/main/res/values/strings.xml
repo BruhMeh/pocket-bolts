@@ -352,6 +352,7 @@
     <string name="busy_first_run">Opening RetroArch once</string>
     <string name="busy_installing_cores">Installing cores</string>
     <string name="busy_installing_core">Installing %1$s (%2$d/%3$d)</string>
+    <string name="busy_system_files">Downloading %1$s\'s data files</string>
     <string name="busy_applying_profile">Applying the profile</string>
     <string name="busy_creating_folders">Creating your folders</string>
     <string name="busy_setting_up">Setting up</string>
@@ -947,6 +948,11 @@
     <string name="curation_review">Review</string>
     <string name="systems_new">New</string>
     <string name="systems_new_detail">Our pick changed: was %1$s.</string>
+    <string name="trait_mouse">Plays with the controller or a mouse</string>
+    <string name="systems_games_dos">Games: one .zip per game (or .dosz). The first time, pick the game\'s program in DOSBox Pure\'s start menu.</string>
+    <string name="systems_games_scummvm">Games: one folder per game, with a .scummvm file inside that holds the game\'s ScummVM ID (for example, sky).</string>
+    <string name="curation_new_systems">New systems: %1$s.</string>
+    <string name="systems_new_system">New in this version.</string>
     <plurals name="curation_intro">
         <item quantity="one">This version picks differently for 1 system you left on our picks:</item>
         <item quantity="other">This version picks differently for %1$d systems you left on our picks:</item>

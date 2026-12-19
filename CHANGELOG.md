@@ -6,6 +6,14 @@
   which now sit a little further apart. A focused chip that is not selected no longer looks filled
   like the selected one. Moving between a confirm's buttons, or to a card's first button, keeps the
   question or the card's title on screen.
+- New systems: DOS (DOSBox Pure) and ScummVM. Both play with the controller or a mouse; DOSBox Pure
+  is set to take both. Each system's page says how its games must look: a .zip (or .dosz) per DOS
+  game, and a folder with a .scummvm file per ScummVM game. The Organizer moves them into ROMs/dos
+  and ROMs/scummvm. If you set up before, "Our picks changed" on Setup lists DOS, and **Apply new
+  picks** installs it and makes its games folder.
+- ScummVM is off until you turn it on in Systems and cores: with its engine data and themes it is
+  about a 120 MB download. Once on, the setup installs its core and that data, as RetroArch's Core
+  System Files Downloader would; without the data most ScummVM games stop at start.
 
 ## 0.9.4
 

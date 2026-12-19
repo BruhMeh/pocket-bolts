@@ -53,7 +53,7 @@ object CoreTuning {
         put(CoreClass.HEAVY, "mednafen_psx_hw", "mamearcade")
         put(CoreClass.SERIALIZED_REWIND, "mupen64plus_next_gles3", "parallel_n64", "melondsds", "desmume")
         put(CoreClass.SERIALIZED, "flycast", "ppsspp", "bsnes", "handy", "mednafen_lynx", "race")
-        put(CoreClass.BASIC, "swanstation", "mame2003_plus")
+        put(CoreClass.BASIC, "swanstation", "mame2003_plus", "dosbox_pure", "scummvm")
     }
 
     /**
@@ -89,10 +89,13 @@ object CoreTuning {
     /**
      * Core options set with the profile (each core's options file, merged): SwanStation's PGXP
      * geometry correction (less wobbly polygons), which needs its hardware renderer, its default
-     * ("Auto"). Keys from the core's option list.
+     * ("Auto"). DOSBox Pure's mouse mode Auto ("true"), which takes the D-pad and a real mouse or
+     * touchpad; Android builds default to the touchpad mode, which ignores a mouse. Keys from the
+     * core's option list.
      */
     val coreOptions: Map<String, Map<String, String>> = mapOf(
         "swanstation" to mapOf("swanstation_GPU_PGXPEnable" to "true"),
+        "dosbox_pure" to mapOf("dosbox_pure_mouse_input" to "true"),
     )
 
     /**

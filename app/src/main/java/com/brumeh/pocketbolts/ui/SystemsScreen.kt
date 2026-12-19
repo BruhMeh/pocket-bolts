@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -138,7 +139,7 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
         val pane = Modifier.focusProperties { enter = { firstOption } }.focusGroup()
         if (open == POWER || system == null) item { androidx.compose.foundation.layout.Box(pane) { PowerPane(picks, firstOption) { t -> edit { choosePower(t) } } } }
         // After "Back to our picks" its button goes: focus moves to the chosen option, in this system.
-        else item { androidx.compose.foundation.layout.Box(pane) { SystemPane(picks, system, name(system), news[system]?.let { pickName(it.was) }, firstOption, edit) { jump = true } } }
+        else item { androidx.compose.foundation.layout.Box(pane) { SystemPane(picks, system, name(system), news[system], firstOption, edit) { jump = true } } }
     }
 }
 
@@ -178,18 +179,19 @@ private fun Option(selected: Boolean, title: String, line: String, tag: String?,
                 com.brumeh.pocketbolts.ui.CheckMark()
                 androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
             }
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // Wraps beside the tag rather than cutting the name (DMG: "DOSBox Pure" beside "Our pick").
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             tag?.let { StateTag(it, StateKind.OUR_PICK) }
         }
-        Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** Choices as tiles: two a row from a 400 dp pane, else one. [focus] goes on the selected one. */
+/** Choices as tiles: two a row from a 400 dp pane, else one (a lone choice spans the pane). [focus] goes on the selected one. */
 @Composable
 private fun <T> Options(items: List<T>, selected: (T) -> Boolean, focus: FocusRequester?, tile: @Composable (T, Modifier) -> Unit) {
     androidx.compose.foundation.layout.BoxWithConstraints {
-        CardGrid(items, if (maxWidth >= 400.dp) 2 else 1) { item, m ->
+        CardGrid(items, if (maxWidth >= 400.dp && items.size > 1) 2 else 1) { item, m ->
             tile(item, if (focus != null && selected(item)) m.focusRequester(focus) else m)
         }
     }
@@ -199,7 +201,7 @@ private fun <T> Options(items: List<T>, selected: (T) -> Boolean, focus: FocusRe
 private fun SectionTitle(text: String) = Text(text, style = MaterialTheme.typography.titleSmall)
 
 @Composable
-private fun SystemPane(picks: Picks, system: String, name: String, was: String?, first: FocusRequester, edit: (Picks.() -> Unit) -> Unit, onReset: () -> Unit) {
+private fun SystemPane(picks: Picks, system: String, name: String, news: com.brumeh.pocketbolts.systems.CurationChange?, first: FocusRequester, edit: (Picks.() -> Unit) -> Unit, onReset: () -> Unit) {
     val raSystem = Catalog.systems.firstOrNull { it.id == system }
     val on = picks.enabled(system)
     val changed = picks.changed(system)
@@ -209,7 +211,7 @@ private fun SystemPane(picks: Picks, system: String, name: String, was: String?,
             Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (changed) StateTag(stringResource(R.string.systems_changed), StateKind.CHANGED)
         }
-        was?.let { Text(stringResource(R.string.systems_new_detail, it), color = com.brumeh.pocketbolts.ui.theme.OkColor) }
+        news?.let { Text(if (it.added) stringResource(R.string.systems_new_system) else stringResource(R.string.systems_new_detail, pickName(it.was)), color = com.brumeh.pocketbolts.ui.theme.OkColor) }
         if (!on) Text(stringResource(R.string.systems_skipped), color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Dimmed while skipped; still choosable, so switching back on keeps them.
         Column(Modifier.then(if (on) Modifier else Modifier.alpha(0.5f)), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
@@ -235,6 +237,11 @@ private fun SystemPane(picks: Picks, system: String, name: String, was: String?,
                     }
                 }
                 Text(tuneLine(core.lib, picks.power), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (raSystem.games != 0) Row {
+                    Icon(androidx.compose.material.icons.Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(raSystem.games), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (picks.achievements && core.lib in Picks.RA_UNSUPPORTED) WarnLine(stringResource(R.string.ach_core_unsupported, core.name))
             }
         }

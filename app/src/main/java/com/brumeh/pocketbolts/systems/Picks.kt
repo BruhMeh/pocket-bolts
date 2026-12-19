@@ -124,9 +124,17 @@ class Picks(
     fun setCore(system: GameSystem, lib: String) = store.set(CORE + system.id, lib.takeIf { it != ourCore(system).lib })
 
     /** Off: no cores, emulator or games folder for it; what is installed stays. */
-    fun enabled(system: String) = store.get(SKIP + system) == null
+    fun enabled(system: String) = when (store.get(SKIP + system)) {
+        null -> Catalog.systems.none { it.id == system && it.startsOff }
+        ON -> true
+        else -> false
+    }
 
-    fun setEnabled(system: String, on: Boolean) = store.set(SKIP + system, if (on) null else "1")
+    /** Only a choice that differs from the system's default is stored ("1" off, [ON] for one that starts off). */
+    fun setEnabled(system: String, on: Boolean) {
+        store.set(SKIP + system, null)
+        if (on != enabled(system)) store.set(SKIP + system, if (on) ON else "1")
+    }
 
     fun changed(system: String) = emulator(system) != ourEmulator(system) || listOf(CORE, SKIP).any { store.get(it + system) != null }
 
@@ -170,14 +178,14 @@ class Picks(
 
         /**
          * What changed between curations [old] and [new] for systems the user left on our picks:
-         * the pick (a standalone's name, else the core) before and after, or only its settings.
+         * the pick (a standalone's name, else the core) before and after, or only its settings. A
+         * system [old] lacks is new in this version.
          */
         fun curationChanges(old: Map<String, String>, new: Map<String, String>, changed: (String) -> Boolean): List<CurationChange> =
             new.mapNotNull { (s, now) ->
-                val was = old[s] ?: return@mapNotNull null
-                if (was == now || changed(s)) return@mapNotNull null
+                if (old[s] == now || changed(s)) return@mapNotNull null
                 fun pick(line: String) = line.split('|').let { (emu, core) -> if (emu != RETROARCH) emu else core }
-                CurationChange(s, pick(was), pick(now))
+                CurationChange(s, old[s]?.let(::pick).orEmpty(), pick(now))
             }
 
         const val POWER = "power"
@@ -186,10 +194,15 @@ class Picks(
         const val EMULATOR = "preferred_"
         const val CORE = "core_"
         const val SKIP = "skip_"
+        private const val ON = "0"
     }
 }
 
-/** Our pick for [system] moved from [was] to [now] (a Standalone name or a core's lib); equal when only its settings changed. */
+/**
+ * Our pick for [system] moved from [was] to [now] (a Standalone name or a core's lib); equal when only
+ * its settings changed, [was] empty for a system new in this version.
+ */
 data class CurationChange(val system: String, val was: String, val now: String) {
     val settingsOnly get() = was == now
+    val added get() = was.isEmpty()
 }

@@ -83,12 +83,49 @@ class PicksTest {
         val old = mapOf("snes" to "RETROARCH|snes9x|t1", "psx" to "ARMSX1|pcsx_rearmed|t2", "n64" to "RETROARCH|mupen64plus_next_gles3|t3", "gba" to "RETROARCH|mgba|t4")
         val new = mapOf("snes" to "RETROARCH|bsnes|t1", "psx" to "DUCKSTATION|pcsx_rearmed|t2", "n64" to "RETROARCH|mupen64plus_next_gles3|t9", "gba" to "RETROARCH|mgba|t4", "nes" to "RETROARCH|mesen|t5")
         val changes = Picks.curationChanges(old, new) { it == "psx" }
-        assertEquals(listOf("snes", "n64"), changes.map { it.system })
+        // A system the kept curation lacks (NES here) is new in this version.
+        assertEquals(listOf("snes", "n64", "nes"), changes.map { it.system })
         assertEquals("snes9x" to "bsnes", changes[0].was to changes[0].now)
         assertTrue(changes[1].settingsOnly)
+        assertTrue(changes[2].added && !changes[2].settingsOnly)
+        assertFalse(changes[0].added)
+        // Turned off before it was ever set up: the user chose, nothing to tell.
+        assertEquals(listOf("snes", "n64"), Picks.curationChanges(old, new) { it == "psx" || it == "nes" }.map { it.system })
         // Same picks, same curation: nothing to tell.
         assertEquals(emptyList<Any>(), Picks.curationChanges(new, new) { false })
         assertEquals(Picks(Tier.HIGH, MapStore()).curation(), Picks(Tier.HIGH, MapStore()).curation())
+    }
+
+    @Test fun dosAndScummvmAreRetroArchSystemsWithOneCore() {
+        val p = Picks(Tier.MID, MapStore())
+        assertEquals(listOf("dosbox_pure"), sys("dos").cores(Tier.MID).map { it.lib })
+        assertEquals("DOSBox-pure", sys("dos").core.configDir)
+        assertEquals("ScummVM", sys("scummvm").core.configDir)
+        assertEquals(listOf("scummvm"), sys("scummvm").cores(Tier.MAX).map { it.lib })
+        // DOS on by default; ScummVM (about 120 MB with its data) off until turned on.
+        assertTrue(p.enabled("dos"))
+        assertFalse(p.enabled("scummvm") || p.changed("scummvm"))
+        assertTrue("dosbox_pure" in p.cores().map { it.lib })
+        assertFalse("scummvm" in p.cores().map { it.lib })
+        val store = MapStore()
+        val on = Picks(Tier.MID, store).apply { setEnabled("scummvm", true) }
+        assertTrue(on.enabled("scummvm") && on.changed("scummvm") && "scummvm" in on.cores().map { it.lib })
+        on.setEnabled("scummvm", false)
+        assertFalse(on.enabled("scummvm") || on.changed("scummvm"))
+        on.setEnabled("scummvm", true); on.reset("scummvm")
+        assertFalse(on.enabled("scummvm"))
+        // Systems on by default keep storing only "off".
+        on.setEnabled("dos", false)
+        assertFalse(on.enabled("dos")); assertTrue(on.changed("dos"))
+        on.setEnabled("dos", true)
+        assertTrue(on.enabled("dos") && !on.changed("dos"))
+        // Auto mouse mode: the D-pad and a real mouse or touchpad.
+        assertEquals("true", com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions.getValue("dosbox_pure")["dosbox_pure_mouse_input"])
+        assertEquals(null, com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions["scummvm"])
+        // ScummVM's engine data, as RetroArch's Core System Files Downloader installs it.
+        assertEquals("ScummVM.zip" to "scummvm", Catalog.systemFiles.getValue("scummvm"))
+        assertEquals("https://buildbot.libretro.com/assets/system/ScummVM.zip", Catalog.systemFilesUrl("ScummVM.zip"))
+        assertTrue(Catalog.systemFiles.keys.all { lib -> Catalog.systems.any { s -> s.core.lib == lib } })
     }
 
     @Test fun signedInUsersGetCoresRetroAchievementsSupports() {
