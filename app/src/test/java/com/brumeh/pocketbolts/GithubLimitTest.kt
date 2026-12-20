@@ -25,6 +25,16 @@ class GithubLimitTest {
         assertNull(Github.limitReset(404, null, null, null, now = 1_765_390_000))
     }
 
+    @Test fun overTheLimitNoStableReleaseIsTheLimit() {
+        // The pages fallback saw only the newest release, a pre-release: the limit is what failed.
+        val limited = Github.noStable("rfandango/azahar-rf", limitedUntil = 1_765_400_000)
+        assertEquals(1_765_400_000L, (limited as GithubLimit).resetAt)
+        assertEquals(R.string.err_github_limit, Failure.of(limited).title)
+        // From the API itself there really is none.
+        val none = Github.noStable("rfandango/azahar-rf", limitedUntil = null)
+        assertEquals(java.io.IOException::class.java, none::class.java)
+    }
+
     @Test fun pagesGiveTheTagAndTheReleaseFiles() {
         assertEquals("v13.6.0", Github.tagOf("https://github.com/RikkaApps/Shizuku/releases/tag/v13.6.0"))
         assertEquals("20260927", Github.tagOf("https://github.com/RetroCrisis/Retro-Crisis-GDV-NTSC/releases/tag/20260927"))
