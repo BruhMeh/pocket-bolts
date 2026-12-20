@@ -38,9 +38,18 @@ object Github {
      * The newest stable release of `owner/name` with an asset [pick] takes, among the latest [RECENT]:
      * for projects whose latest release may be something else (a driver zip). Blocking: call off the main thread.
      */
-    fun stable(repo: String, pick: (List<String>) -> String?): Release =
-        firstStable(json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(Release.serializer()), api(repo, RECENT)), pick)
-            ?: throw IOException("no stable release with an APK for $repo")
+    fun stable(repo: String, pick: (List<String>) -> String?): Release {
+        val answer = answer(repo, RECENT)
+        return firstStable(json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(Release.serializer()), answer.body), pick)
+            ?: throw noStable(repo, answer.limitedUntil)
+    }
+
+    /**
+     * Nothing stable to install. Over the limit github.com's pages give only the newest release
+     * (often a pre-release), so the limit is what to report then, with when it resets.
+     */
+    fun noStable(repo: String, limitedUntil: Long?): Exception =
+        limitedUntil?.let { com.brumeh.pocketbolts.GithubLimit(it) } ?: IOException("no stable release with an APK for $repo")
 
     /** The first of [releases] (newest first) that is not a pre-release and has an asset [pick] takes. */
     fun firstStable(releases: List<Release>, pick: (List<String>) -> String?) =
@@ -63,7 +72,12 @@ object Github {
      * Over the limit, the release's tag and assets come from github.com's pages in the same JSON shape
      * (no dates); when those fail too, [com.brumeh.pocketbolts.GithubLimit] says when it resets.
      */
-    fun api(repo: String, path: String): String = com.brumeh.pocketbolts.download {
+    fun api(repo: String, path: String): String = answer(repo, path).body
+
+    /** [api]'s answer, and when it came from github.com's pages, when the API limit resets (epoch seconds). */
+    class Answer(val body: String, val limitedUntil: Long? = null)
+
+    private fun answer(repo: String, path: String): Answer = com.brumeh.pocketbolts.download {
         val url = "https://api.github.com/repos/$repo/$path"
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             setRequestProperty("Accept", "application/vnd.github+json")
@@ -75,13 +89,13 @@ object Github {
             val code = conn.responseCode
             val cached = cache[url]
             when {
-                code == 304 && cached != null -> cached.body
-                code in 200..299 -> conn.inputStream.bufferedReader().use { it.readText() }
-                    .also { body -> conn.getHeaderField("ETag")?.let { cache[url] = Cached(it, body) } }
+                code == 304 && cached != null -> Answer(cached.body)
+                code in 200..299 -> Answer(conn.inputStream.bufferedReader().use { it.readText() }
+                    .also { body -> conn.getHeaderField("ETag")?.let { cache[url] = Cached(it, body) } })
                 else -> {
                     val reset = limitReset(code, conn.getHeaderField("X-RateLimit-Remaining"), conn.getHeaderField("X-RateLimit-Reset"),
                         conn.getHeaderField("Retry-After"), System.currentTimeMillis() / 1000) ?: throw IOException("HTTP $code for $url")
-                    try { fromPages(repo, path) } catch (e: IOException) {
+                    try { Answer(fromPages(repo, path), reset) } catch (e: IOException) {
                         throw com.brumeh.pocketbolts.GithubLimit(reset).apply { addSuppressed(e) }
                     }
                 }
