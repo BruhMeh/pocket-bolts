@@ -42,7 +42,7 @@ includes games, BIOS files or any copyrighted material.
 - **Device power** (low, medium, high or max): detected from the chip and changeable. It decides which cores are picked and how much run-ahead, rewind and frame delay each one gets, only where the chip keeps full speed. A low chip gets light cores and fewer extras; a max chip gets the most accurate cores.
 - **Controls**: map your controller once, by button position, and it applies to every core, with hotkeys. The Xbox-style confirm button can be chosen.
 - **Filters and looks**: LCD and CRT filters per system (a richer CRT on strong chips, lighter ones where the GPU needs it), Game Boy palettes, screen fit (sharp pixels or full height) and RetroArch's menu.
-- **Emulators**: install, update and guided first setup for ARMSX1, ARMSX2, ARMSX3, Dolphin, WatermelonDS, SeedlessDS, Azahar, Cemu, Eden, PPSSPP, hakuX and XenDroid. DuckStation installs from its own page, as its author asks. An Updates view checks for newer versions.
+- **Emulators**: install, update and guided first setup for ARMSX1, ARMSX2, ARMSX3, Dolphin, WatermelonDS, SeedlessDS, Azahar, Cemu, Eden, PPSSPP, hakuX and XenDroid, plus two optional ones: Joey64 for Nintendo 64 and Azahar RF for Nintendo 3DS (Adreno GPUs only). DuckStation installs from its own page, as its author asks. An Updates view checks for newer versions.
 - **BIOS and games**: finds the BIOS files already on the device and copies them where the cores and emulators look; moves or copies games into the right system folders, with undo.
 - **RetroAchievements**: sign in once for RetroArch and the emulators that can take it; a hardcore switch; the games you have with achievements and your progress.
 - **Backup**: save the setup to a file, or load one from a friend or another device. Games and BIOS files are never in it.
@@ -188,7 +188,7 @@ Optional "Unlock more" step on models that offer it (Pocket Micro Classic, Konkr
 - *Hardcore* is a switch for all emulators, off by default. In hardcore, save states, rewind and slow motion are blocked and achievements count double. It applies the next time you start a game. Casual lets you use everything.
 - Hardcore counts only in emulators RetroAchievements has approved. In any other emulator your unlocks are recorded as casual, not lost.
 - Some cores are not usable for achievements at all (RetroAchievements lists them as unsupported). Pocket Bolts tells you when a system's core is one of them.
-- Where your sign-in can be written for you: RetroArch, PPSSPP, Dolphin, Flycast and ARMSX2. In DuckStation, ARMSX1, SeedlessDS and WatermelonDS you sign in inside the emulator (Pocket Bolts shows an *Open* button). ARMSX1 is casual only. ARMSX3, Azahar, Cemu, Eden, hakuX and XenDroid have no RetroAchievements support.
+- Where your sign-in can be written for you: RetroArch, PPSSPP, Dolphin, Flycast and ARMSX2. In DuckStation, ARMSX1, SeedlessDS and WatermelonDS you sign in inside the emulator (Pocket Bolts shows an *Open* button). ARMSX1 is casual only. ARMSX3, Azahar, Azahar RF, Cemu, Eden, hakuX and XenDroid have no RetroAchievements support. Joey64 has its own sign-in, which Pocket Bolts leaves to you.
 - Offline unlocks: the optional RAOfflineProxy app by another developer (early test version) can keep unlocks made without internet and send them later; they count as casual. Pocket Bolts can install and open it; you start and stop it in its own app.
 - Pocket Bolts is an independent tool. It is not made by or endorsed by RetroAchievements.
 

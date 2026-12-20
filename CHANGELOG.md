@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.5
 
 - The D-pad focus is easier to follow. The focus glow no longer runs into the next button or chip,
   which now sit a little further apart. A focused chip that is not selected no longer looks filled
