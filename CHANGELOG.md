@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- About: when Check for updates finds a new version, focus goes to Update instead of Report on
+  GitHub. Organize ROMs: back from the folder picker, focus returns to One folder.
 - With system access, the in-app update installs through the shell, with no "Install unknown apps"
   step. On Android 11 the first press of Update used to close Pocket Bolts without installing.
 - Guided setups no longer risk turning off another app's accessibility service (such as the one
