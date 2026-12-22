@@ -10,6 +10,25 @@ import com.brumeh.pocketbolts.retroarch.Tier
 object Ppsspp {
     const val PAGE = "https://www.ppsspp.org/download/"
 
+    /** Bolts' save, load and exit hotkeys, as PPSSPP names them in controls.ini. */
+    private val HOTKEYS = mapOf(
+        com.brumeh.pocketbolts.controls.HotkeyAction.SAVE_STATE to "Save State",
+        com.brumeh.pocketbolts.controls.HotkeyAction.LOAD_STATE to "Load State",
+        com.brumeh.pocketbolts.controls.HotkeyAction.QUIT to "Exit App",
+    )
+
+    /**
+     * controls.ini's [ControlMapping] values for the Controls pad's hotkeys: a chord, hotkey button
+     * first (`10-<keycode>:10-<keycode>`, device 10 = the first pad), empty = none. Null without a pad,
+     * and when [controls] (the file now) has no [ControlMapping] yet: once that section exists PPSSPP
+     * drops its default for every button it does not list, so Bolts only adds to the one PPSSPP wrote.
+     */
+    fun hotkeys(controls: String, autoconfig: String, hotkey: Int?, combos: com.brumeh.pocketbolts.controls.Combos): Map<String, Map<String, String>>? {
+        if (controls.lines().none { it.trim().removePrefix("\uFEFF") == "[ControlMapping]" }) return null
+        val (mod, keys) = ArmsxPad.chords(autoconfig, hotkey, combos, HOTKEYS) ?: return null
+        return mapOf("ControlMapping" to keys.mapValues { (_, k) -> k?.let { "10-$mod:10-$it" } ?: "" })
+    }
+
     /** Prints "<mtime> <path>" for each ppsspp.ini in the usual memory stick places (internal, SD card, its app folder). */
     const val FIND_CONFIG =
         "stat -c '%Y %n' /storage/emulated/0/PSP/SYSTEM/ppsspp.ini /storage/emulated/0/*/PSP/SYSTEM/ppsspp.ini " +

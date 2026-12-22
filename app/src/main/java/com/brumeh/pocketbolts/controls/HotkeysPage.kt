@@ -169,7 +169,7 @@ private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys)
             mine == null && ui.combos[HotkeyAction.MENU] != null -> Info(stringResource(R.string.hk_menu_keep))
         }
         if (a.armsx != null) {
-            Info(stringResource(R.string.hk_armsx_too))
+            Info(stringResource(if (a in Hotkeys.STANDALONE) R.string.hk_standalones_too else R.string.hk_armsx_too))
             mine?.takeIf { saved.binds[it]?.let { b -> b.isAxis || b.value.startsWith("h") } == true }?.let { Info(stringResource(R.string.hk_armsx_axis, keyName(it))) }
         } else Info(stringResource(R.string.hk_ra_only))
         }
