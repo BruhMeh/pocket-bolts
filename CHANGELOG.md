@@ -3,6 +3,11 @@
 ## Unreleased
 
 - The original AYANEO Pocket Micro is recognized and gets picks made for it. Not tested on a unit yet.
+- **Report on GitHub** (About, and the first start on a device Pocket Bolts does not know) opens a
+  GitHub issue with your model, the app version and the device report already filled in. Issues are
+  public; the report never holds your sign-in, and the names of your files and folders in its last
+  error are replaced by "…" (in shared and saved reports too). A report too long for the link goes
+  to the clipboard to paste. Without a browser the button is hidden and Share a report works as before.
 
 ## 0.9.5
 

@@ -294,5 +294,6 @@ Each error says what failed and what to do. The most common:
 | **… has never been opened.** | Open that emulator once and finish its first screens. |
 | **This needs root access.** | This device doesn't have it: use the steps shown inside the emulator. |
 
-If it keeps failing, open **About** › **Share a report** and attach it to an issue on GitHub. Your
-sign-in is never in it.
+If it keeps failing, open **About** › **Report on GitHub**: it opens a public issue with the device
+report filled in (on the clipboard if it is too long for the link). Your sign-in is never in it. Without
+a browser, **Share a report** and attach it to an issue.

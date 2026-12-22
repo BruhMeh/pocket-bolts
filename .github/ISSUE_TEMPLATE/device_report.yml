@@ -1,0 +1,36 @@
+name: Device report
+description: Add a handheld Pocket Bolts does not know yet, or correct one it knows.
+labels: [device]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Issues are public. The device report has no personal data: no serial number, accounts,
+        networks or installed apps, and never your RetroAchievements sign-in. In its last error line,
+        the names of your files and folders are replaced by "…".
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      placeholder: AYANEO Pocket DMG
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Pocket Bolts version
+      placeholder: "0.9.5"
+  - type: textarea
+    id: report
+    attributes:
+      label: Device report
+      description: Filled in by Report on GitHub (first start or About), or pasted from the clipboard when it is too long for the link.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: >
+        How many analog sticks it has, what already works, or what looks wrong in Pocket Bolts'
+        picks for it.

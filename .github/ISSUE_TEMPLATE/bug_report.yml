@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in Pocket Bolts does not work or works wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Issues are public. The device report has no personal data: no serial number, accounts,
+        networks or installed apps, and never your RetroAchievements sign-in. In its last error line,
+        the names of your files and folders are replaced by "…".
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      placeholder: AYANEO Pocket S
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Pocket Bolts version
+      description: About, at the top.
+      placeholder: "0.9.5"
+    validations:
+      required: true
+  - type: dropdown
+    id: access
+    attributes:
+      label: System access
+      options:
+        - Root
+        - Shizuku
+        - AYANEO's own service
+        - None
+        - Not sure
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Setup (RetroArch, cores, first setup)
+        - Systems and cores
+        - Emulators (install, Set it up for me, settings)
+        - Controls and hotkeys
+        - Looks and shaders
+        - Folders (Organizer, Renamer, Duplicates)
+        - BIOS
+        - RetroAchievements
+        - Backup and restore
+        - App update
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you pressed, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Device report
+      description: Filled in by About › Report on GitHub, or pasted from the clipboard when it is too long for the link.
+  - type: textarea
+    id: files
+    attributes:
+      label: Screenshots
+      description: Drag them here.

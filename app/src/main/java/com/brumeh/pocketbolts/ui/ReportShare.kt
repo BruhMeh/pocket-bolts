@@ -20,8 +20,12 @@ import com.brumeh.pocketbolts.device.DeviceReport
 import com.brumeh.pocketbolts.ui.theme.OkColor
 
 /**
- * Share a report: the share sheet when it lets the user choose; otherwise, in place, Copy and Save
- * as a file, since a sheet with a single target opens it by itself and one with none offers nothing.
+ * Report on GitHub: the issue form opened in the browser, filled in with the report (hidden when no
+ * app can open the link). Then Share a report: the share sheet when it lets the user choose;
+ * otherwise, in place, Copy and Save as a file, since a sheet with a single target opens it by itself
+ * and one with none offers nothing. [primary]: the GitHub button is the page's main one.
+ * Plain stacked texts and buttons only: About's panels sit in a row that measures intrinsic sizes,
+ * which a subcomposing layout (BoxWithConstraints, ButtonGroup) cannot answer (it crashed).
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -38,10 +42,22 @@ fun ReportShare(modifier: Modifier = Modifier, primary: Boolean = false) {
         runCatching { share.requestFocus() }
         back = false
     }
+    val github = remember { DeviceReport.canOpenIssue(context) }
+    var pasteNote by remember { mutableStateOf(false) }
+    if (github) {
+        AppButton(stringResource(R.string.report_github), {
+            done = null
+            pasteNote = runCatching { !DeviceReport.openIssue(context) }.getOrDefault(false)
+        }, modifier, primary = primary)
+        Text(
+            stringResource(if (pasteNote) R.string.report_github_clipboard else R.string.report_github_public),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     AppButton(stringResource(R.string.report_share), {
         done = null
         if (DeviceReport.canChoose(context)) DeviceReport.share(context) else offer = true
-    }, modifier.focusRequester(share), primary = primary)
+    }, modifier.focusRequester(share), primary = primary && !github)
     if (!offer) return
     val copy = remember { FocusRequester() }
     androidx.activity.compose.BackHandler { offer = false; back = true }
