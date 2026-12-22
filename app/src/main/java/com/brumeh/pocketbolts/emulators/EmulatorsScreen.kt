@@ -395,8 +395,7 @@ private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, acces
     val confirm = com.brumeh.pocketbolts.ui.rememberConfirm()
     if (confirm.open) com.brumeh.pocketbolts.ui.ConfirmBlock(
         confirm, stringResource(R.string.confirm_emu_restore_ask, e.label), stringResource(R.string.confirm_emu_restore_detail, e.label),
-        // Four lines: the Spanish detail with the longest label takes them on the Micro Classic; cut, it loses "closes first".
-        stringResource(R.string.confirm_restore), { vm.restoreSettings(e) }, detailLines = 4,
+        stringResource(R.string.confirm_restore), { vm.restoreSettings(e) },
     )
     else com.brumeh.pocketbolts.ui.ConfirmTrigger(confirm, stringResource(R.string.emu_restore), enabled = idle && reason == null && ui.hasShell, modifier = Modifier.fillMaxWidth())
 }

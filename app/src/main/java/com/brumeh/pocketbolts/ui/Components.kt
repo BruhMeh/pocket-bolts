@@ -348,13 +348,13 @@ fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifie
 }
 
 /**
- * The question (amber), what is lost (at most [detailLines]), then Cancel, focused, and the action
+ * The question (amber), what is lost (in full), then Cancel, focused, and the action
  * in the error colour; side by side when both labels fit on one line, else stacked. B cancels.
  * It sits in Setup's card rows, which measure intrinsic heights ([CardRow]): no subcomposition
  * here (BoxWithConstraints, [ButtonGroup]), or opening it crashes the app.
  */
 @Composable
-fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit, detailLines: Int = 3, danger: Boolean = true) {
+fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit, danger: Boolean = true) {
     androidx.activity.compose.BackHandler { c.cancel() }
     val cancel = remember { androidx.compose.ui.focus.FocusRequester() }
     // Opened by a tap, the focus request below is dropped (touch mode): the first pad press then
@@ -379,7 +379,8 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
     // The band: focus on either button keeps the question in view too.
     Column(Modifier.fillMaxWidth().focusBand(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WarnLine(ask, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-        Text(detail, style = MaterialTheme.typography.bodyMedium, maxLines = detailLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        // Whole: what the user is about to lose is never cut short.
+        Text(detail, style = MaterialTheme.typography.bodyMedium)
         androidx.compose.ui.layout.Layout({
             AppButton(cancelText, c::cancel, Modifier.focusRequester(cancel))
             AppButton(action, { c.confirm(onConfirm) }, danger = danger)

@@ -100,7 +100,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
         val restore = rememberConfirm()
         val profileActions: @Composable () -> Unit = {
             // Setup cards hold two lines of detail.
-            if (restore.open) ConfirmBlock(restore, stringResource(R.string.confirm_restore_ask), stringResource(R.string.confirm_restore_detail), stringResource(R.string.confirm_restore), vm::restoreConfig, detailLines = 2)
+            if (restore.open) ConfirmBlock(restore, stringResource(R.string.confirm_restore_ask), stringResource(R.string.confirm_restore_detail), stringResource(R.string.confirm_restore), vm::restoreConfig)
             // Stacked, not side by side: the card row sizes itself by intrinsic heights, which count two
             // buttons that wrap in the card's FlowRow as one line, so the second one was clipped out of the
             // card (not drawn, not reachable by the D-pad) on narrower cards (PAM).

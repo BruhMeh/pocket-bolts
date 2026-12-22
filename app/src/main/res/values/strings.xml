@@ -427,7 +427,7 @@
     <string name="emu_applied">Done. %1$s uses the recommended settings.</string>
     <string name="emu_restore">Restore my settings</string>
     <string name="confirm_emu_restore_ask">Put %1$s back as it was before Bolts?</string>
-    <string name="confirm_emu_restore_detail">Changes to its settings since then are lost, yours and Bolts\'. %1$s closes first.</string>
+    <string name="confirm_emu_restore_detail">Settings changed since then are lost, yours and Bolts\'. %1$s closes first.</string>
     <string name="emu_restored">Done. %1$s is back as it was before Bolts.</string>
     <string name="emu_restore_needs_root">Putting it back needs root, which is not available now.</string>
     <string name="emu_restore_failed">Could not put %1$s back: %2$s. The kept copy is still there.</string>
@@ -626,7 +626,7 @@
     <string name="ren_seedless_prefs">SeedlessDS keeps this game\'s settings under the old name (needs root).</string>
     <string name="ren_confirm_closing">RetroArch and ES-DE are closed first.</string>
     <string name="ren_close_first">Close RetroArch and ES-DE first</string>
-    <string name="ren_close_why">Running, they write the old names back. Without system access Bolts can\'t close them for you.</string>
+    <string name="ren_close_why">Open, they write the old names back. Bolts can\'t close them without system access.</string>
     <string name="ren_closed">They\'re closed</string>
     <string name="ren_rename">Rename</string>
     <string name="ren_running">Renaming games</string>
@@ -980,7 +980,7 @@
     <string name="shaders_rc_strong_only">Retro Crisis needs a strong chip: this device gets the zfast CRT, which keeps games at full speed.</string>
     <!-- In-place confirm for actions with no way back. -->
     <string name="confirm_sign_out_ask">Sign out everywhere?</string>
-    <string name="confirm_sign_out_detail">RetroArch and every emulator lose the sign-in, and the Web API key is removed. You’ll need your password again.</string>
+    <string name="confirm_sign_out_detail">All emulators sign out and the Web API key is removed. You’ll need your password again.</string>
     <string name="confirm_restore_ask">Restore your old config?</string>
     <string name="confirm_restore_detail">All RetroArch changes since are lost.</string>
     <string name="confirm_undo_import_ask">Undo the import?</string>
