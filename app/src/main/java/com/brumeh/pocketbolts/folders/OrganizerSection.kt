@@ -52,10 +52,24 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             Text(stringResource(R.string.organizer_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.organizer_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             var pickError by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            val oneFolder = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+            var oneFolderFocused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            var backFromPicker by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
                 val path = uri?.let(Folders::pathOf)
                 pickError = uri != null && path == null
                 path?.let(vm::setSource)
+                backFromPicker++
+            }
+            // Back from Android's picker (a folder or none) focus landed elsewhere on the page: the chip
+            // takes it again. Requests before the window has focus back are dropped, so ask until it holds.
+            androidx.compose.runtime.LaunchedEffect(backFromPicker) {
+                if (backFromPicker == 0) return@LaunchedEffect
+                for (i in 0 until 30) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    if (oneFolderFocused) break
+                    runCatching { oneFolder.requestFocus() }
+                }
             }
             // The chips, switches and actions 16 dp apart, as their focus rings need.
             androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
@@ -63,7 +77,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
                 androidx.compose.foundation.layout.BoxWithConstraints {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = if (maxWidth < 520.dp) 1 else 2) {
                     AppChip(ui.source == null, { pickError = false; vm.setSource(null) }, stringResource(R.string.organizer_everywhere), Modifier.weight(1f))
-                    AppChip(ui.source != null, { picker.launch(null) }, ui.source?.substringAfterLast('/') ?: stringResource(R.string.organizer_one_folder), Modifier.weight(1f))
+                    AppChip(ui.source != null, { picker.launch(null) }, ui.source?.substringAfterLast('/') ?: stringResource(R.string.organizer_one_folder), Modifier.weight(1f).focusRequester(oneFolder).onFocusChanged { oneFolderFocused = it.isFocused })
                 }
                 }
                 if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
