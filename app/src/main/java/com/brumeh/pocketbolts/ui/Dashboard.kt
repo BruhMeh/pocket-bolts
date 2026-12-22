@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -219,6 +220,17 @@ private val SIBLINGS = listOf("Pocket Nuts" to "BruhMeh/pocket-nuts", "Pocket Hi
 fun AboutScreen() {
     val context = LocalContext.current
     val known = androidx.compose.runtime.remember { runCatching { DeviceCatalog.thisDevice(context) }.getOrNull() }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Arrival focuses Report on GitHub, and the focus scroll keeps a margin under it: with longer texts on a
+    // small screen that pulled the slogan under the title. Once that scroll ends, the page goes back to its
+    // top; the button may then sit partly below. Wide screens do not scroll, and nothing happens.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.withTimeoutOrNull(1_000) {
+            androidx.compose.runtime.snapshotFlow { listState.firstVisibleItemIndex + listState.firstVisibleItemScrollOffset }.first { it > 0 }
+        } ?: return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { listState.isScrollInProgress }.first { !it }
+        listState.scrollToItem(0)
+    }
     ScreenFrame(
         stringResource(R.string.app_name) + " ${BuildConfig.VERSION_NAME}",
         // The slogan and the intro are the page's first items below: they scroll with it.
@@ -230,6 +242,7 @@ fun AboutScreen() {
                 Text(stringResource(R.string.app_name) + " ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleLarge, maxLines = 1)
             }
         },
+        listState = listState,
     ) {
         item { Text(stringResource(R.string.about_slogan), style = MaterialTheme.typography.titleMedium, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = MaterialTheme.colorScheme.primary) }
         item { Text(stringResource(R.string.about_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
