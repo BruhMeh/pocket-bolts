@@ -93,10 +93,13 @@ object DeviceReport {
         context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
     }
 
-    // Where the user's own files start: internal storage, a card (its volume id hidden too), and
-    // folder-grant URIs. /storage/emulated/0 and the volume roots stay readable.
+    // Where the user's own files start: internal storage of every user (work profile too), as /storage,
+    // /data/media and the FUSE and kernel views under /mnt show it; a card in each of those (its volume
+    // id hidden too); and folder-grant URIs. The emulated/<user> roots and the volume roots stay readable.
+    private const val MNT = """/mnt/(?:user/\d+|pass_through/\d+|runtime/[a-z_]+|media_rw)"""
     private val USER_ROOT = Regex(
-        """/storage/(?:emulated/0|self/primary)(?=/)|/sdcard(?=/)|/data/media/0(?=/)|/storage/(?!emulated\b|self\b)[^/\s:'"]+|/mnt/media_rw/[^/\s:'"]+|content://[^/\s]+/(?:tree|document)/[^/\s%]+%3A""",
+        """/storage/(?:emulated/\d+|self/primary)(?=/)|/sdcard(?=/)|/data/media/\d+(?=/)|$MNT/(?:emulated/\d+|self/primary)(?=/)""" +
+            """|/storage/(?!emulated\b|self\b)[^/\s:'"]+|$MNT/(?!emulated\b|self\b)[^/\s:'"]+|content://[^/\s]+/(?:tree|document)/[^/\s%]+%3A""",
         RegexOption.IGNORE_CASE,
     )
     private val APP_FOLDER = Regex("""^/Android/(?:data|obb)/[A-Za-z0-9._]+""")
@@ -118,13 +121,14 @@ object DeviceReport {
             out.append(
                 when {
                     uri -> root.substringBeforeLast('/') + "/" + root.substringAfterLast('/').let { v -> if (v.startsWith("primary%3A", true)) v else "<card>%3A" }
-                    root.startsWith("/storage/emulated/", true) || root.startsWith("/storage/self/", true) -> root
-                    root.startsWith("/storage/", true) -> "/storage/<card>"
-                    root.startsWith("/mnt/media_rw/", true) -> "/mnt/media_rw/<card>"
+                    // A card: its volume id, the root's last part, is hidden too.
+                    (root.startsWith("/storage/", true) || root.startsWith("/mnt/", true)) && !root.contains("/emulated/", true) &&
+                        !root.contains("/self/", true) -> root.substringBeforeLast('/') + "/<card>"
                     else -> root
                 },
             )
             val from = m.range.last + 1
+            // shortcut: a file or folder name that holds ": " ends the path there and shows what follows; rare, left as is.
             val end = if (uri) text.indexOfFirst(from) { it.isWhitespace() }
             else listOf(text.indexOf(": ", from), text.indexOf('\n', from)).filter { it >= 0 }.minOrNull() ?: text.length
             val rest = text.substring(from, end)
