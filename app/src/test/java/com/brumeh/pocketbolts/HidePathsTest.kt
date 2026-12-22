@@ -44,6 +44,23 @@ class HidePathsTest {
         )
     }
 
+    @Test fun otherUsersAndTheKernelViewsAreHiddenToo() {
+        // A second user or a work profile.
+        assertEquals("open /storage/emulated/10/…", hidePaths("open /storage/emulated/10/Games/Secret Title.zip"))
+        assertEquals("/data/media/10/…", hidePaths("/data/media/10/Secret/a.zip"))
+        // The same storage as FUSE and the kernel show it.
+        assertEquals("fuse: /mnt/user/0/emulated/0/…", hidePaths("fuse: /mnt/user/0/emulated/0/Download/Secret Title.zip"))
+        assertEquals("/mnt/pass_through/0/emulated/0/…", hidePaths("/mnt/pass_through/0/emulated/0/Download/Secret Title.zip"))
+        assertEquals("/mnt/runtime/write/emulated/0/…", hidePaths("/mnt/runtime/write/emulated/0/Download/Secret Title.zip"))
+        // A card there: its volume id goes too.
+        assertEquals("fuse: /mnt/user/0/<card>/…", hidePaths("fuse: /mnt/user/0/3361-3662/ROMs/Secret Title.zip"))
+        assertEquals("/mnt/pass_through/0/<card>/…", hidePaths("/mnt/pass_through/0/3361-3662/ROMs/Secret Title.zip"))
+        assertEquals("/mnt/runtime/write/<card>/…", hidePaths("/mnt/runtime/write/3361-3662/ROMs/Secret Title.zip"))
+        assertEquals("/mnt/user/0/self/primary/…", hidePaths("/mnt/user/0/self/primary/Download/Secret Title.zip"))
+        // Other /mnt paths name no user file.
+        assertEquals("/mnt/vendor/persist/data", hidePaths("/mnt/vendor/persist/data"))
+    }
+
     @Test fun aLineWithNoUserPathIsUnchanged() {
         val line = "${head}HTTP 503 for https://api.github.com/repos/azahar-emu/azahar/releases/latest (/data/data/com.brumeh.pocketbolts/cache)"
         assertEquals(line, hidePaths(line))
