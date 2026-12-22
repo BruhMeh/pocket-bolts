@@ -193,6 +193,27 @@ fun SectionTabs(selected: Screen, onSelect: (Screen) -> Unit, dots: Set<Screen> 
     }
 }
 
+/**
+ * The other Pocket Hardware apps, each a button to its GitHub page. Without an app to open the links
+ * the buttons go and the panel is a text focus stop, so the D-pad still reaches it. Plain texts and
+ * buttons: About's row measures intrinsic sizes, which a subcomposing layout cannot answer.
+ */
+@Composable
+private fun FamilyPanel(modifier: Modifier) {
+    val context = LocalContext.current
+    val browser = androidx.compose.runtime.remember { com.brumeh.pocketbolts.device.DeviceReport.canOpenIssue(context) }
+    val content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        Text(stringResource(R.string.about_family), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.about_family_detail), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (browser) for ((name, repo) in SIBLINGS) AppButton(name, {
+            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/$repo"))) }
+        }, Modifier.fillMaxWidth())
+    }
+    if (browser) Panel(modifier, content = content) else Panel(modifier.focusRing(16).focusable(), content = content)
+}
+
+private val SIBLINGS = listOf("Pocket Nuts" to "BruhMeh/pocket-nuts", "Pocket Hinge" to "BruhMeh/pocket-hinge")
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AboutScreen() {
@@ -200,8 +221,8 @@ fun AboutScreen() {
     val known = androidx.compose.runtime.remember { runCatching { DeviceCatalog.thisDevice(context) }.getOrNull() }
     ScreenFrame(
         stringResource(R.string.app_name) + " ${BuildConfig.VERSION_NAME}",
-        // The intro scrolls with the page; only the title line stays.
-        stringResource(R.string.about_intro),
+        // The slogan and the intro are the page's first items below: they scroll with it.
+        null,
         stringResource(R.string.hint_bar),
         top = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -210,6 +231,8 @@ fun AboutScreen() {
             }
         },
     ) {
+        item { Text(stringResource(R.string.about_slogan), style = MaterialTheme.typography.titleMedium, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = MaterialTheme.colorScheme.primary) }
+        item { Text(stringResource(R.string.about_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = 2) {
                 UpdatePanel(Modifier.widthIn(min = 280.dp).weight(1f))
@@ -222,6 +245,8 @@ fun AboutScreen() {
                     )
                     ReportShare(primary = true)
                 }
+                // Third of five, two a row: the licences, the longest, take the last row alone.
+                FamilyPanel(Modifier.widthIn(min = 280.dp).weight(1f))
                 // Text only, but a focus stop each: the D-pad reaches them, and the page scrolls to them.
                 Panel(Modifier.widthIn(min = 280.dp).weight(1f).focusRing(16).focusable()) {
                     Text(stringResource(R.string.about_made_with), style = MaterialTheme.typography.titleMedium)
@@ -238,6 +263,7 @@ fun AboutScreen() {
                 }
                 Panel(Modifier.widthIn(min = 280.dp).weight(1f).focusRing(16).focusable()) {
                     Text(stringResource(R.string.about_licences), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.about_unofficial), style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.about_licence_app), style = MaterialTheme.typography.bodySmall)
                     Text(THIRD_PARTY.joinToString(" · ") { (name, licence) -> "$name: $licence" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.about_licence_downloaded), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
