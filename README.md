@@ -210,8 +210,8 @@ Optional "Unlock more" step on models that offer it (Pocket Micro Classic, Konkr
 
 In Pocket Bolts, *About* › *Report on GitHub* opens a new issue with your model, the app version and
 the device report filled in; add what you pressed and what happened, then submit. Issues are public.
-The report lists the device and what Pocket Bolts found on it; your sign-in is never in it, but read
-it before you submit, as its last error line can name a file or folder. If the report is too long for
+The report lists the device and what Pocket Bolts found on it; your sign-in is never in it, and in its
+last error line the names of your files and folders are replaced by "…". If the report is too long for
 the link, it goes to the clipboard: paste it into the form's *Device report* field. Without a browser,
 *Share a report* sends it, or copies it or saves it in Download, to attach to an issue.
 

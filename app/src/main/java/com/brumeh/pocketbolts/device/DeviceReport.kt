@@ -38,7 +38,7 @@ object DeviceReport {
         val ra = (context.applicationContext as com.brumeh.pocketbolts.PocketBoltsApp).retroArch.state()
         appendLine("version=${ra.version ?: "none"} play_store=${ra.playStoreBuild} sideload=${ra.canSideload}")
         appendLine("== last error ==")
-        appendLine(com.brumeh.pocketbolts.Failure.last(context) ?: "none")
+        appendLine(com.brumeh.pocketbolts.Failure.last(context)?.let(::hidePaths) ?: "none")
         appendLine("== end ==")
     }
 
@@ -92,6 +92,53 @@ object DeviceReport {
         val clip = android.content.ClipData.newPlainText("Pocket Bolts device report", build(context))
         context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
     }
+
+    // Where the user's own files start: internal storage, a card (its volume id hidden too), and
+    // folder-grant URIs. /storage/emulated/0 and the volume roots stay readable.
+    private val USER_ROOT = Regex(
+        """/storage/(?:emulated/0|self/primary)(?=/)|/sdcard(?=/)|/data/media/0(?=/)|/storage/(?!emulated\b|self\b)[^/\s:'"]+|/mnt/media_rw/[^/\s:'"]+|content://[^/\s]+/(?:tree|document)/[^/\s%]+%3A""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val APP_FOLDER = Regex("""^/Android/(?:data|obb)/[A-Za-z0-9._]+""")
+
+    /**
+     * [text] with what follows each storage root replaced by "…", so a report made public names no
+     * file or folder of the user's: a card's volume id becomes `<card>`, an emulator's
+     * Android/data or Android/obb folder stays. File names hold spaces, brackets and quotes, so a
+     * path runs to the next ": ", new line or end (more hidden rather than less); a URI to the next space.
+     */
+    fun hidePaths(text: String): String {
+        val out = StringBuilder()
+        var i = 0
+        while (true) {
+            val m = USER_ROOT.find(text, i) ?: break
+            out.append(text, i, m.range.first)
+            val root = m.value
+            val uri = root.startsWith("content://", ignoreCase = true)
+            out.append(
+                when {
+                    uri -> root.substringBeforeLast('/') + "/" + root.substringAfterLast('/').let { v -> if (v.startsWith("primary%3A", true)) v else "<card>%3A" }
+                    root.startsWith("/storage/emulated/", true) || root.startsWith("/storage/self/", true) -> root
+                    root.startsWith("/storage/", true) -> "/storage/<card>"
+                    root.startsWith("/mnt/media_rw/", true) -> "/mnt/media_rw/<card>"
+                    else -> root
+                },
+            )
+            val from = m.range.last + 1
+            val end = if (uri) text.indexOfFirst(from) { it.isWhitespace() }
+            else listOf(text.indexOf(": ", from), text.indexOf('\n', from)).filter { it >= 0 }.minOrNull() ?: text.length
+            val rest = text.substring(from, end)
+            if (!uri && !rest.startsWith("/")) { i = from; continue } // a volume root alone: nothing below it named
+            val kept = if (uri) "" else APP_FOLDER.find(rest)?.value.orEmpty()
+            out.append(kept)
+            if (rest.length > kept.length) out.append(if (uri) "…" else "/…")
+            i = end
+        }
+        return out.append(text, i, text.length).toString()
+    }
+
+    /** The first index at or after [from] where [p] holds, else the length. */
+    private fun String.indexOfFirst(from: Int, p: (Char) -> Boolean): Int = (from until length).firstOrNull { p(this[it]) } ?: length
 
     /** Whether an app (a browser) can open the GitHub form; with none the GitHub button is hidden. */
     fun canOpenIssue(context: Context): Boolean =
