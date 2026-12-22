@@ -255,7 +255,7 @@ coffee: it keeps new devices and emulators coming.
 
 ## Pocket Hardware
 
-<img src="docs/pocket-hardware.svg" height="40" alt="Part of Pocket Hardware">
+<p align="center"><img src="docs/pocket-hardware.svg" height="40" alt="Part of Pocket Hardware"></p>
 
 Pocket Bolts is part of Pocket Hardware, free and open-source apps for AYANEO and Konkr handhelds:
 
