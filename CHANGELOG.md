@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Organize ROMs: after a move, copy or undo, focus goes to Look for games and the result shows in
+  full, instead of focus jumping to the top of the page with the result off screen.
 - About shows Pocket Bolts' place in Pocket Hardware, with buttons to Pocket Nuts and Pocket Hinge, and
   says it is an unofficial community tool, not affiliated with or endorsed by AYANEO or Konkr.
 - PPSSPP and Azahar (Azahar RF too) get your hotkeys for quit, save state and load state, with the
