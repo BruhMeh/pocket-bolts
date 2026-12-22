@@ -58,7 +58,7 @@ fun UpdateCard(modifier: Modifier = Modifier) {
                     val p = s.progress
                     if (p != null) LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-                is UpdateState.Installing -> Text(stringResource(R.string.update_installing))
+                is UpdateState.Installing -> Text(stringResource(if (s.reopens) R.string.update_installing else R.string.update_installing_open_again))
                 is UpdateState.Failed -> WarnLine(
                     when {
                         s.rejected -> stringResource(R.string.update_rejected)

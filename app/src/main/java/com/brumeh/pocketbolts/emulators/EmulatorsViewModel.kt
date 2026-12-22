@@ -379,9 +379,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow; pm grant ${e.pkg} android.permission.POST_NOTIFICATIONS; mkdir -p ${azaharUser(e)}")
             else -> {}
         }
-        if (!android.provider.Settings.canDrawOverlays(app)) {
-            shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
-        }
+        shell.allowOverlay(app)
         // A run that stopped can leave the emulator on any screen, its folder picker included (which
         // hides the cover): both start fresh, so the guide meets the emulator's own first screen.
         val picker = app.packageManager.resolveActivity(android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE), 0)?.activityInfo?.packageName

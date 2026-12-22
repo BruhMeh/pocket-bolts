@@ -91,6 +91,17 @@ class ShellManager(context: Context) {
         return result
     }
 
+    /**
+     * Lets this app draw over other apps (the install cover, a start from the background) with one app
+     * op through the shell. True when it may; without system access it returns at once.
+     */
+    suspend fun allowOverlay(context: Context): Boolean {
+        if (android.provider.Settings.canDrawOverlays(context)) return true
+        if (!status.value.hasShell) return false
+        runCatching { exec(Privilege.SHELL, "appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow") }
+        return android.provider.Settings.canDrawOverlays(context)
+    }
+
     companion object {
         private const val TAG = "PocketBoltsShell"
 

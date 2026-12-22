@@ -23,7 +23,8 @@ sealed interface UpdateState {
     data object None : UpdateState
     data class Available(val release: Release) : UpdateState
     data class Downloading(val release: Release, val progress: Float?) : UpdateState
-    data class Installing(val release: Release) : UpdateState
+    /** [reopens]: Android lets the app start itself again after the update (overlay permission). */
+    data class Installing(val release: Release, val reopens: Boolean) : UpdateState
     /**
      * [offline]: GitHub could not be reached. [rejected]: the file was not a newer Pocket Bolts with
      * this install's signature. Either way the UI says it plainly.
@@ -103,7 +104,8 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
                 _state.value = UpdateState.Failed(release, "", rejected = true)
                 return
             }
-            _state.value = UpdateState.Installing(release)
+            // Before the commit: the package-replaced broadcast may start the app only with this permission.
+            _state.value = UpdateState.Installing(release, shell.allowOverlay(context))
             // Android kills this process to replace the app; the package-replaced broadcast reopens it.
             prefs.edit(commit = true) { putBoolean(KEY_REOPEN, true) }
             allowInstalls()

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Updating the app from inside it: with system access Pocket Bolts gets the permission it needs to
+  open again by itself. Without it, the screen now says to open it again when the install is done,
+  instead of promising it reopens.
 - Restore my config and undoing an import, when retroarch.cfg is gone, give the file back to
   RetroArch so it can read it.
 - Controls shows the hotkey button and the confirm button you saved, and keeps them when you map

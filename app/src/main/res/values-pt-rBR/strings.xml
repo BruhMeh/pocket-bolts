@@ -1065,6 +1065,7 @@
     <string name="update_notes">Novidades</string>
     <string name="update_downloading">Baixando a atualização…</string>
     <string name="update_installing">Instalando. O Pocket Bolts fecha e abre de novo sozinho.</string>
+    <string name="update_installing_open_again">Instalando. O Pocket Bolts fecha: abra de novo quando terminar.</string>
     <string name="update_failed">A atualização falhou: %1$s</string>
     <string name="update_rejected">Não instalado: o arquivo baixado não é um Pocket Bolts mais novo assinado como este.</string>
     <string name="update_offline">A atualização falhou: sem conexão com a internet. Tente de novo quando estiver online.</string>
