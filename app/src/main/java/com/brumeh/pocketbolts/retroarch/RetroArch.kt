@@ -7,6 +7,7 @@ import com.brumeh.pocketbolts.shell.Apk
 import com.brumeh.pocketbolts.shell.NoBackendException
 import com.brumeh.pocketbolts.shell.Privilege
 import com.brumeh.pocketbolts.shell.ShellManager
+import com.brumeh.pocketbolts.shell.ownedLike
 import com.brumeh.pocketbolts.shell.sq
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -330,7 +331,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** Puts back the retroarch.cfg the user had before our first change. */
     suspend fun restoreConfig() {
         stop()
-        val r = shell.exec(Privilege.SHELL, "B=${sq(BACKUP)}; [ -f \"\$B\" ] || B=${sq(OLD_BACKUP)}; [ -f \"\$B\" ] && cp \"\$B\" ${sq(CFG)} && rm \"\$B\"")
+        val r = shell.exec(Privilege.SHELL, "B=${sq(BACKUP)}; [ -f \"\$B\" ] || B=${sq(OLD_BACKUP)}; [ -f \"\$B\" ] && ${putBack("\"\$B\"")} && rm \"\$B\"")
         check(r.ok) { "no backup to restore" }
     }
 
@@ -344,7 +345,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** Puts back the copy [snapshotConfig] made. */
     suspend fun restoreSnapshot() {
         stop()
-        val r = shell.exec(Privilege.SHELL, "[ -f ${sq(SNAPSHOT)} ] && cp ${sq(SNAPSHOT)} ${sq(CFG)} && rm ${sq(SNAPSHOT)}")
+        val r = shell.exec(Privilege.SHELL, "[ -f ${sq(SNAPSHOT)} ] && ${putBack(sq(SNAPSHOT))} && rm ${sq(SNAPSHOT)}")
         check(r.ok) { "no copy of retroarch.cfg from before the import" }
     }
 
@@ -457,6 +458,14 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         /** The backup an install under the app's old name made: still restored. */
         const val OLD_BACKUP = CFG + Marks.OLD_KEEP
         private const val SNAPSHOT = "$CFG.before-import"
+
+        /**
+         * Copies [from] (quoted for sh) onto retroarch.cfg. A file there keeps its owner and mode; a
+         * missing one would be created as shell or root, which RetroArch may not read, so it gets the
+         * files folder's owner.
+         */
+        internal fun putBack(from: String) =
+            "if [ -f ${sq(CFG)} ]; then cp $from ${sq(CFG)}; else cp $from ${sq(CFG)}${ownedLike(CFG.substringBeforeLast('/'), CFG)}; fi"
         private const val TMP = "/data/local/tmp"
         private const val NIGHTLY_APK = "https://buildbot.libretro.com/nightly/android/RetroArch_aarch64.apk"
         private const val STABLE_INDEX = "https://buildbot.libretro.com/stable/"
