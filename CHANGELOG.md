@@ -4,6 +4,8 @@
 
 - About shows Pocket Bolts' place in Pocket Hardware, with buttons to Pocket Nuts and Pocket Hinge, and
   says it is an unofficial community tool, not affiliated with or endorsed by AYANEO or Konkr.
+- PPSSPP and Azahar (Azahar RF too) get your hotkeys for quit, save state and load state, with the
+  hotkey button you chose in Controls, when Pocket Bolts applies their settings.
 - The original AYANEO Pocket Micro is recognized and gets picks made for it. Not tested on a unit yet.
 - **Report on GitHub** (About, and the first start on a device Pocket Bolts does not know) opens a
   GitHub issue with your model, the app version and the device report already filled in. Issues are

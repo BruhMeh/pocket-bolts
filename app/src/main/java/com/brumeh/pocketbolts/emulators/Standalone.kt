@@ -314,6 +314,23 @@ object Azahar {
         else -> "0"
     }
 
+    /** Bolts' save, load and exit hotkeys in Azahar's own model: one hotkey-enable button plus a button per action. */
+    private val HOTKEYS = mapOf(
+        com.brumeh.pocketbolts.controls.HotkeyAction.SAVE_STATE to "hotkey_quicksave",
+        com.brumeh.pocketbolts.controls.HotkeyAction.LOAD_STATE to "hotkey_quickload",
+        com.brumeh.pocketbolts.controls.HotkeyAction.QUIT to "hotkey_close",
+    )
+
+    /**
+     * config.ini's [Controls] values for the Controls pad's hotkeys (`engine:gamepad,code:<keycode>`,
+     * empty = none); null without a pad. The game still gets the hotkey button as its own 3DS button.
+     */
+    fun hotkeys(autoconfig: String, hotkey: Int?, combos: com.brumeh.pocketbolts.controls.Combos): Map<String, Map<String, String>>? {
+        val (mod, keys) = ArmsxPad.chords(autoconfig, hotkey, combos, HOTKEYS) ?: return null
+        fun code(k: Int?) = k?.let { "engine:gamepad,code:$it" } ?: ""
+        return mapOf("Controls" to mapOf("hotkey_enable" to code(mod)) + keys.mapValues { code(it.value) })
+    }
+
     /**
      * Private prefs: touch overlay off, and screens not swapped. The app's swap switch wins over the
      * config's `swap_screen`, so a swapped layout would put the bottom screen on the main display.
@@ -683,6 +700,24 @@ object ArmsxPad {
             val action = a.armsx ?: return@mapNotNull null
             combos[a]?.let { keys[it.key] }?.takeIf { it != mod }?.let { action to it }
         }.flatMap { (action, code) -> listOf("pad.$action.keycode" to code, "pad.$action.keycode.mod" to mod) }.toMap()
+    }
+
+    /**
+     * RetroArch's hotkeys for another emulator: the hotkey button's keycode ([hotkey]; Select when
+     * null) and, per action in [names], its button's keycode, or null where the user set no button
+     * (the emulator's action is cleared). An action on a hat or axis button is left out, so the
+     * emulator keeps its own. Null when the pad has no hotkey button by keycode.
+     */
+    fun chords(
+        autoconfig: String, hotkey: Int?, combos: com.brumeh.pocketbolts.controls.Combos,
+        names: Map<com.brumeh.pocketbolts.controls.HotkeyAction, String>,
+    ): Pair<Int, Map<String, Int?>>? {
+        val keys = keys(autoconfig)
+        val mod = hotkey ?: keys["select"] ?: return null
+        return mod to names.entries.mapNotNull { (a, name) ->
+            val role = combos[a] ?: return@mapNotNull name to null
+            keys[role.key]?.takeIf { it != mod }?.let { name to it }
+        }.toMap()
     }
 
     /** The prefs keys of ARMSX hotkeys the user set to no button: removed. */

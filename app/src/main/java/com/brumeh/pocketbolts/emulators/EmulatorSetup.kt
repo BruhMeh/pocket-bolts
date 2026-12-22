@@ -194,11 +194,17 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             Standalone.PPSSPP -> {
                 val config = ppssppConfig() ?: throw com.brumeh.pocketbolts.NeverOpened(e.label)
                 rewriteShared(e, config) { Ini.merge(it, Ppsspp.recommended(tier)) }
+                // Hotkeys go in controls.ini beside it, only once PPSSPP has written that file.
+                val controls = config.substringBeforeLast('/') + "/controls.ini"
+                val now = shell.exec(Privilege.SHELL, "cat ${sq(controls)}").takeIf { it.ok }?.output.orEmpty()
+                controlsPad()?.let { (profile, hotkey, combos) -> Ppsspp.hotkeys(now, profile, hotkey, combos) }
+                    ?.let { values -> rewriteShared(e, controls) { Ini.merge(it, values) } }
             }
             Standalone.AZAHAR -> {
                 val config = Azahar.official(shell.exec(Privilege.SHELL, Azahar.FIND_CONFIG).output.lines())
                     ?: throw com.brumeh.pocketbolts.NeverOpened(e.label)
-                rewriteShared(e, config) { Ini.merge(it, Azahar.recommended(tier, dualScreen(), azaharOrientation())) }
+                val hotkeys = azaharHotkeys()
+                rewriteShared(e, config) { Ini.merge(Ini.merge(it, Azahar.recommended(tier, dualScreen(), azaharOrientation())), hotkeys) }
                 // The touch overlay and swap switches are in its private prefs: only with root.
                 if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${Azahar.PREFS}", change = Azahar::prefs)
             }
@@ -206,7 +212,8 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             Standalone.AZAHAR_RF -> {
                 addToEsde(e, AzaharRf.ESDE)
                 if (!shell.exec(Privilege.SHELL, "[ -f ${sq(AzaharRf.CONFIG)} ]").ok) throw com.brumeh.pocketbolts.NeverOpened(e.label)
-                rewriteShared(e, AzaharRf.CONFIG) { Ini.merge(it, Azahar.recommended(tier, dualScreen(), azaharOrientation(), vulkanOnMid = true)) }
+                val hotkeys = azaharHotkeys()
+                rewriteShared(e, AzaharRf.CONFIG) { Ini.merge(Ini.merge(it, Azahar.recommended(tier, dualScreen(), azaharOrientation(), vulkanOnMid = true)), hotkeys) }
                 if (shell.status.value.hasRoot) rewriteAsRoot(e, "$data/${AzaharRf.PREFS}", change = Azahar::prefs)
             }
             Standalone.JOEY64 -> {
@@ -348,7 +355,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
      * its defaults until measured; ARMSX1's lives in settings.toml). Also drops the pad profile.
      */
     suspend fun armsxPrefs(e: Standalone, tier: Tier): (String) -> String {
-        val pad = armsxPad()
+        val pad = controlsPad()
         dropPadProfile(e, pad?.first)
         val crt = if (e == Standalone.ARMSX1) armsx1Crt(tier) else null
         return { x ->
@@ -392,8 +399,12 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
     suspend fun eastButton(): Int = ownProfile()?.let { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(it)["input_a_btn"]?.toIntOrNull() }
         ?: android.view.KeyEvent.KEYCODE_BUTTON_B
 
+    /** Azahar's (and Azahar RF's) hotkey lines for the Controls pad; none without one. */
+    private suspend fun azaharHotkeys(): Map<String, Map<String, String>> =
+        controlsPad()?.let { (profile, hotkey, combos) -> Azahar.hotkeys(profile, hotkey, combos) }.orEmpty()
+
     /** The Controls profile, the hotkey button set there (retroarch.cfg; null = Select) and the combos retroarch.cfg holds. */
-    private suspend fun armsxPad(): Triple<String, Int?, com.brumeh.pocketbolts.controls.Combos>? {
+    private suspend fun controlsPad(): Triple<String, Int?, com.brumeh.pocketbolts.controls.Combos>? {
         val profile = ownProfile() ?: return null
         val cfg = runCatching { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()) }.getOrDefault(emptyMap())
         val combos = com.brumeh.pocketbolts.controls.Hotkeys.fromCfg(cfg, com.brumeh.pocketbolts.controls.Hotkeys.binds(profile))

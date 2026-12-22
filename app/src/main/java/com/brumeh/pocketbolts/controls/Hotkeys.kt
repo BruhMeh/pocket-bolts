@@ -42,6 +42,9 @@ typealias Combos = Map<HotkeyAction, Role?>
 object Hotkeys {
     val DEFAULTS: Combos = HotkeyAction.entries.associateWith { it.default }
 
+    /** The actions PPSSPP and Azahar (and Azahar RF) get too, besides ARMSX. */
+    val STANDALONE = setOf(HotkeyAction.SAVE_STATE, HotkeyAction.LOAD_STATE, HotkeyAction.QUIT)
+
     /** The buttons a combo can use, in the grid's groups: shoulders, D-pad, face buttons, the rest. */
     val GRID: List<Pair<Int, List<Role>>> = listOf(
         R.string.hk_k_shoulders to listOf(Role.L1, Role.R1, Role.L2, Role.R2),
