@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Controls shows the hotkey button and the confirm button you saved, and keeps them when you map
+  the pad again and save. It used to show Select and bottom confirms, and Save wrote them back.
 - About shows Pocket Bolts' place in Pocket Hardware, with buttons to Pocket Nuts and Pocket Hinge, and
   says it is an unofficial community tool, not affiliated with or endorsed by AYANEO or Konkr.
 - PPSSPP and Azahar (Azahar RF too) get your hotkeys for quit, save state and load state, with the

@@ -61,7 +61,19 @@ data class ControlsUi(
     val combos: Combos = Hotkeys.DEFAULTS,
     /** Combos the new hotkey button took from: "Save state had Select: it has no button now." */
     val hotkeyNote: String? = null,
-)
+    /** The hotkey button or the confirm switch was changed here and not saved yet. */
+    val edited: Boolean = false,
+) {
+    /**
+     * The saved profile [s] on the page: its combos, and its hotkey button and confirm button unless
+     * the user changed them here. Nothing changes during a capture.
+     */
+    fun withSaved(s: SavedHotkeys): ControlsUi = when {
+        asking != null || askingHotkey -> this
+        edited -> copy(combos = s.combos)
+        else -> copy(combos = s.combos, hotkey = s.hotkey, bottomConfirms = s.bottomConfirms)
+    }
+}
 
 /**
  * The controls step: finds the built-in pad, asks for each button by position, shows presses
@@ -88,7 +100,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
     /** Setup's check may have set the profile meanwhile. */
     fun reload() {
         _ui.update { it.copy(saved = prefs.getBoolean(KEY_SAVED, false), autoModel = autoModel()) }
-        viewModelScope.launch { HotkeyStore.load(retroArch)?.let { s -> _ui.update { it.copy(combos = s.combos) } } }
+        viewModelScope.launch { HotkeyStore.load(retroArch)?.let { s -> _ui.update { it.withSaved(s) } } }
     }
 
     /** A button's short name for messages ("Up", "R1"). */
@@ -104,7 +116,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
         val (combos, lost) = Hotkeys.hotkeyMoved(u.combos, old, new)
         val app = getApplication<Application>()
         val note = new?.let { n -> lost.joinToString(" ") { app.getString(R.string.hk_hotkey_took, app.getString(it.label), keyName(n)) } }?.ifEmpty { null }
-        u.copy(hotkey = bind, askingHotkey = false, combos = combos, hotkeyNote = note)
+        u.copy(hotkey = bind, askingHotkey = false, combos = combos, hotkeyNote = note, edited = true)
     }
 
     /** Sticks the model is known to have; Android cannot tell (the Xbox 360 driver always declares them). */
@@ -158,7 +170,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun useSelectAsHotkey() = moveHotkey(null)
 
-    fun setBottomConfirms(on: Boolean) = _ui.update { it.copy(bottomConfirms = on) }
+    fun setBottomConfirms(on: Boolean) = _ui.update { it.copy(bottomConfirms = on, edited = true) }
 
     /** Key events from the activity. Returns true when consumed (while capturing). */
     fun onKey(e: KeyEvent): Boolean {
@@ -204,7 +216,7 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Saved by the user: it is theirs now, and no check writes over it.
             if (failure == null) prefs.edit().putBoolean(KEY_SAVED, true).remove(PadLayouts.KEY_AUTO).apply()
-            _ui.update { it.copy(busy = false, saved = failure == null || it.saved, autoModel = if (failure == null) null else it.autoModel, failure = failure, message = if (failure == null) getApplication<Application>().getString(R.string.controls_saved_msg) else null) }
+            _ui.update { it.copy(busy = false, saved = failure == null || it.saved, edited = it.edited && failure != null, autoModel = if (failure == null) null else it.autoModel, failure = failure, message = if (failure == null) getApplication<Application>().getString(R.string.controls_saved_msg) else null) }
         }
     }
 

@@ -1,6 +1,8 @@
 package com.brumeh.pocketbolts
 
 import com.brumeh.pocketbolts.controls.Bind
+import com.brumeh.pocketbolts.controls.ControlsUi
+import com.brumeh.pocketbolts.controls.HotkeyStore
 import com.brumeh.pocketbolts.controls.HotkeyAction
 import com.brumeh.pocketbolts.controls.HotkeyAction.FAST_FORWARD
 import com.brumeh.pocketbolts.controls.HotkeyAction.LOAD_STATE
@@ -100,6 +102,24 @@ class HotkeysTest {
     }
 
     private val autoconfig = PadMapping("Pad", 1, 2, binds, false, false).autoconfig()
+
+    @Test fun controlsShowsAndKeepsTheSavedHotkeyAndConfirm() {
+        val saved = HotkeyStore.parse(autoconfig, mapOf("input_enable_hotkey_btn" to "110", "menu_swap_ok_cancel_buttons" to "false"))
+        val ui = ControlsUi().withSaved(saved)
+        assertEquals(Bind("110") to false, ui.hotkey to ui.bottomConfirms)
+        // Map again, then Save: the page's values go into the profile.
+        val mapped = ui.copy(binds = binds)
+        val h = PadMapping("Pad", 1, 2, mapped.binds, false, false, mapped.hotkey, mapped.bottomConfirms, combos = mapped.combos).hotkeys()
+        assertEquals("110" to "false", h["input_enable_hotkey_btn"] to h["menu_swap_ok_cancel_buttons"])
+        // No keys in retroarch.cfg: today's defaults (Select, bottom confirms).
+        val defaults = HotkeyStore.parse(autoconfig, emptyMap())
+        val none = ControlsUi().withSaved(defaults)
+        assertEquals(null to true, none.hotkey to none.bottomConfirms)
+        // A change made on the page and not saved, or a capture, is never overwritten.
+        assertEquals(false, ControlsUi(bottomConfirms = false, edited = true).withSaved(defaults).bottomConfirms)
+        assertEquals(Bind("110"), ControlsUi(asking = Role.UP, hotkey = Bind("110")).withSaved(defaults).hotkey)
+        assertEquals(Bind("110"), ControlsUi(askingHotkey = true, hotkey = Bind("110")).withSaved(defaults).hotkey)
+    }
 
     @Test fun armsxGetsTheMostUsedOnes() {
         val moved = Hotkeys.assign(Hotkeys.assign(d, SAVE_STATE, Role.R3, select)!!.combos, LOAD_STATE, null, select)!!.combos
