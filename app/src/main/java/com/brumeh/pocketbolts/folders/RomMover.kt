@@ -10,7 +10,13 @@ class RomMover(private val logFile: File) {
 
     data class Scan(val found: List<Found>, val consoleFolders: List<String>)
 
-    data class Result(val done: Int, val existed: Int, val failed: Int)
+    data class Result(val done: Int, val existed: Int, val failed: Int, val failedNames: List<String> = emptyList()) {
+        /** Up to three of the failed files' names, then how many more: "a.zip, b.zip, c.zip +2". */
+        fun failedList() = failedNames.take(3).joinToString(", ") + if (failedNames.size > 3) " +${failedNames.size - 3}" else ""
+    }
+
+    /** What an undo did: [files] put back, or with [copies] the copies it removed (the originals never moved). */
+    data class Undone(val files: Int, val copies: Boolean)
 
     @Serializable
     data class Entry(val from: String, val to: String, val copied: Boolean)
@@ -70,7 +76,7 @@ class RomMover(private val logFile: File) {
         var log = Log()
         var done = 0
         var existed = 0
-        var failed = 0
+        val failed = mutableListOf<String>()
         plan.steps.forEachIndexed { i, step ->
             onProgress(i, plan.steps.size, step.from.substringAfterLast('/'))
             val from = File(step.from)
@@ -81,7 +87,7 @@ class RomMover(private val logFile: File) {
             if (runCatching { transfer(from, to, copy) }.isSuccess) {
                 done++
                 log = log.copy(entries = log.entries + Entry(step.from, step.to, copy))
-            } else failed++
+            } else failed += step.from.substringAfterLast('/')
             save(log)
         }
         for ((path, lines) in plan.playlists) {
@@ -91,14 +97,14 @@ class RomMover(private val logFile: File) {
             log = log.copy(playlists = log.playlists + path)
             save(log)
         }
-        return Result(done, existed, failed)
+        return Result(done, existed, failed.size, failed)
     }
 
     fun canUndo() = logFile.exists()
 
-    /** Puts back what the last run moved, deletes what it copied or wrote. Returns the files restored. */
-    fun undo(onProgress: (Int, Int, String) -> Unit): Int {
-        val log = runCatching { Json.decodeFromString(Log.serializer(), logFile.readText()) }.getOrNull() ?: return 0
+    /** Puts back what the last run moved, deletes what it copied or wrote. */
+    fun undo(onProgress: (Int, Int, String) -> Unit): Undone {
+        val log = runCatching { Json.decodeFromString(Log.serializer(), logFile.readText()) }.getOrNull() ?: return Undone(0, false)
         log.playlists.forEach { File(it).delete() }
         var restored = 0
         log.entries.asReversed().forEachIndexed { i, e ->
@@ -112,7 +118,7 @@ class RomMover(private val logFile: File) {
         // Folders the run made, deepest first, only if empty now.
         log.dirs.distinct().sortedByDescending { it.length }.forEach { File(it).delete() }
         logFile.delete()
-        return restored
+        return Undone(restored, log.entries.isNotEmpty() && log.entries.all { it.copied })
     }
 
     private fun save(log: Log) = logFile.writeText(Json.encodeToString(Log.serializer(), log))

@@ -511,6 +511,11 @@
     <string name="organizer_undoing">Undoing the last run…</string>
     <string name="organizer_progress">%1$d of %2$d · %3$s</string>
     <string name="organizer_done">Done. Placed: %1$d · Already there: %2$d · Failed: %3$d</string>
+    <string name="organizer_failed">Placed: %1$d · Already there: %2$d · Failed: %3$d (%4$s)</string>
+    <plurals name="organizer_undone_copies">
+        <item quantity="one">Undone: %1$d copy removed. Your original wasn\'t touched.</item>
+        <item quantity="other">Undone: %1$d copies removed. Your originals weren\'t touched.</item>
+    </plurals>
     <plurals name="organizer_undone">
         <item quantity="one">Undone: %1$d file back where it was.</item>
         <item quantity="other">Undone: %1$d files back where they were.</item>

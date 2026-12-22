@@ -41,7 +41,7 @@ class RomMoverTest {
         assertEquals("Game (Disc 1).cue\nGame (Disc 2).cue\n", File(roms, "psx/Game.m3u/Game.m3u").readText())
         assertTrue(File(root, "PSX/Kept.bin").exists())
 
-        assertEquals(4, mover.undo { _, _, _ -> })
+        assertEquals(RomMover.Undone(4, copies = false), mover.undo { _, _, _ -> })
         assertTrue(File(root, "Download/Game (Disc 1).bin").exists())
         assertFalse(File(roms, "psx").exists())
         assertFalse(mover.canUndo())
@@ -56,9 +56,23 @@ class RomMoverTest {
         mover.run(Organizer.plan(mover.scan(listOf(root.path), emptySet(), false).found, roms), copy = true) { _, _, _ -> }
         assertTrue(File(root, "Download/Mario.sfc").exists())
         assertEquals("rom", File(roms, "snes/Mario.sfc").readText())
-        mover.undo { _, _, _ -> }
+        assertEquals(RomMover.Undone(1, copies = true), mover.undo { _, _, _ -> })
         assertFalse(File(roms, "snes/Mario.sfc").exists())
         assertTrue(File(root, "Download/Mario.sfc").exists())
+    }
+
+    @Test fun failedFilesAreNamed() {
+        val root = tmp.newFolder("gone")
+        File(root, "Download").mkdirs()
+        File(root, "Download/Mario.sfc").writeText("rom")
+        val mover = RomMover(File(tmp.root, "log3.json"))
+        val plan = Organizer.plan(mover.scan(listOf(root.path), emptySet(), false).found, "${root.invariantSeparatorsPath}/ROMs")
+        // Gone between the scan and the run: that step fails.
+        File(root, "Download/Mario.sfc").delete()
+        val r = mover.run(plan, copy = false) { _, _, _ -> }
+        assertEquals(RomMover.Result(done = 0, existed = 0, failed = 1, failedNames = listOf("Mario.sfc")), r)
+        assertEquals("Mario.sfc", r.failedList())
+        assertEquals("a, b, c +2", RomMover.Result(0, 0, 5, listOf("a", "b", "c", "d", "e")).failedList())
     }
 
     @Test fun aGameFolderNamedAfterAConsoleIsStillOneGame() {

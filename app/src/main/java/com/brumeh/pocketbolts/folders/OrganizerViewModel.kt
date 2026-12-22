@@ -27,6 +27,8 @@ data class OrganizerUi(
     val busy: String? = null,
     val progress: Float? = null,
     val message: String? = null,
+    /** Some files failed: [message] is a warning, not a success. */
+    val messageWarn: Boolean = false,
     val error: com.brumeh.pocketbolts.Failure? = null,
     val canUndo: Boolean = false,
 )
@@ -72,13 +74,16 @@ class OrganizerViewModel(app: Application) : AndroidViewModel(app) {
     fun run(folders: Folders) = work(R.string.organizer_moving, result = true) {
         val u = _ui.value
         val r = withContext(Dispatchers.IO) { mover.run(plan(folders, u), u.copy, ::progress) }
-        val text = getApplication<Application>().getString(R.string.organizer_done, r.done, r.existed, r.failed)
-        _ui.update { it.copy(found = null, message = text) }
+        val app = getApplication<Application>()
+        val text = if (r.failed == 0) app.getString(R.string.organizer_done, r.done, r.existed, r.failed)
+            else app.getString(R.string.organizer_failed, r.done, r.existed, r.failed, r.failedList())
+        _ui.update { it.copy(found = null, message = text, messageWarn = r.failed > 0) }
     }
 
     fun undo() = work(R.string.organizer_undoing, result = true) {
-        val n = withContext(Dispatchers.IO) { mover.undo(::progress) }
-        _ui.update { it.copy(found = null, message = getApplication<Application>().resources.getQuantityString(R.plurals.organizer_undone, n, n)) }
+        val u = withContext(Dispatchers.IO) { mover.undo(::progress) }
+        val text = getApplication<Application>().resources.getQuantityString(if (u.copies) R.plurals.organizer_undone_copies else R.plurals.organizer_undone, u.files, u.files)
+        _ui.update { it.copy(found = null, message = text, messageWarn = false) }
     }
 
     private fun progress(i: Int, total: Int, name: String) =

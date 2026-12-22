@@ -514,6 +514,12 @@
     <string name="organizer_undoing">Deshaciendo la última organización…</string>
     <string name="organizer_progress">%1$d de %2$d · %3$s</string>
     <string name="organizer_done">Listo. Colocados: %1$d · Ya estaban: %2$d · Fallaron: %3$d</string>
+    <string name="organizer_failed">Colocados: %1$d · Ya estaban: %2$d · Fallaron: %3$d (%4$s)</string>
+    <plurals name="organizer_undone_copies">
+        <item quantity="one">Deshecho: %1$d copia eliminada. Tu original no se tocó.</item>
+        <item quantity="many">Deshecho: %1$d copias eliminadas. Tus originales no se tocaron.</item>
+        <item quantity="other">Deshecho: %1$d copias eliminadas. Tus originales no se tocaron.</item>
+    </plurals>
     <plurals name="organizer_undone">
         <item quantity="one">Deshecho: %1$d archivo de vuelta en su lugar.</item>
         <item quantity="many">Deshecho: %1$d archivos de vuelta en su lugar.</item>
