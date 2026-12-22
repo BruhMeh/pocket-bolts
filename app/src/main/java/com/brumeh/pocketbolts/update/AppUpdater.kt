@@ -56,7 +56,8 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
     private val _state = MutableStateFlow(cached()?.let { UpdateState.Available(it) } ?: UpdateState.None)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
-    private val apkFile get() = File(context.cacheDir, "update/pocketbolts.apk")
+    // Our external files folder: uid shell can read it for pm.
+    private val apkFile get() = File(context.getExternalFilesDir(null) ?: context.cacheDir, "update/pocketbolts.apk")
 
     /**
      * Asks GitHub at most every few hours, quietly: a failure waits for the next time. [force]
@@ -108,8 +109,8 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
             _state.value = UpdateState.Installing(release, shell.allowOverlay(context))
             // Android kills this process to replace the app; the package-replaced broadcast reopens it.
             prefs.edit(commit = true) { putBoolean(KEY_REOPEN, true) }
-            allowInstalls()
-            withContext(Dispatchers.IO) { Apk.installWithSession(context, apkFile, TARGET, quiet = true) }
+            if (shell.status.value.hasShell) installWithShell()
+            else withContext(Dispatchers.IO) { Apk.installWithSession(context, apkFile, TARGET, quiet = true) }
         } catch (e: java.io.IOException) {
             _state.value = UpdateState.Failed(release, e.message ?: e.toString(), offline = true)
         } catch (e: Exception) {
@@ -118,12 +119,15 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
     }
 
     /**
-     * Without "Install unknown apps" for this app, Android stops at a Settings screen and drops the
-     * install. With Shizuku or root it is one app op.
+     * With Shizuku or root, pm installs it: no "Install unknown apps" for this app and no prompt.
+     * Granting that app op instead made Android 11 kill this app before the install started. On
+     * success Android replaces (and so ends) this process; the package-replaced broadcast reopens it.
      */
-    private suspend fun allowInstalls() {
-        if (context.packageManager.canRequestPackageInstalls() || !shell.status.value.hasShell) return
-        runCatching { shell.exec(Privilege.SHELL, "appops set ${context.packageName} REQUEST_INSTALL_PACKAGES allow") }
+    private suspend fun installWithShell() {
+        val r = shell.exec(Privilege.SHELL, pmInstall(apkFile.path), INSTALL_TIMEOUT_MS, timeoutOk = true)
+        if (r.output.contains("Success")) return
+        prefs.edit { remove(KEY_REOPEN) }
+        throw com.brumeh.pocketbolts.InstallFailed(if (r.timedOut) "the install was not confirmed in time" else r.output.ifBlank { "pm install failed" }.takeLast(300))
     }
 
     /**
@@ -143,6 +147,8 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
     /** After the update replaced the app: open it again if the user started the update here. */
     fun onReplaced() {
         apkFile.delete()
+        // Where versions before this one kept it.
+        File(context.cacheDir, "update").deleteRecursively()
         prefs.edit { remove(KEY_RELEASE) }
         if (!prefs.getBoolean(KEY_REOPEN, false)) return
         prefs.edit { remove(KEY_REOPEN) }
@@ -169,6 +175,13 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         private const val KEY_CHECKED_AT = "checked_at"
         private const val KEY_RELEASE = "release"
         private const val KEY_REOPEN = "reopen"
+        private const val INSTALL_TIMEOUT_MS = 600_000L
+        private const val TMP_APK = "/data/local/tmp/pocketbolts-update.apk"
+
+        /** pm reads the APK as system_server, which cannot open our folder: it goes through /data/local/tmp. */
+        internal fun pmInstall(apk: String) =
+            "cp ${com.brumeh.pocketbolts.shell.sq(apk)} $TMP_APK && pm install -r $TMP_APK; r=$?; rm -f $TMP_APK; exit ${'$'}r"
+
         /** Whether an install result leaves the reopen mark for the package-replaced broadcast: only success. */
         fun keepsReopen(status: Int) = status == PackageInstaller.STATUS_SUCCESS
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- With system access, the in-app update installs through the shell, with no "Install unknown apps"
+  step. On Android 11 the first press of Update used to close Pocket Bolts without installing.
 - Guided setups no longer risk turning off another app's accessibility service (such as the one
   behind the AYANEO button): Pocket Bolts adds and removes only its own, also when a setup is
   cancelled, and changes nothing if it cannot read the list.

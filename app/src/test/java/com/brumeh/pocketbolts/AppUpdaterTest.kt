@@ -10,6 +10,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppUpdaterTest {
+    @Test fun theShellInstallGoesThroughTmpAndCleansUp() {
+        assertEquals(
+            "cp '/x/update/pocketbolts.apk' /data/local/tmp/pocketbolts-update.apk && pm install -r /data/local/tmp/pocketbolts-update.apk; r=${'$'}?; rm -f /data/local/tmp/pocketbolts-update.apk; exit ${'$'}r",
+            AppUpdater.pmInstall("/x/update/pocketbolts.apk"),
+        )
+    }
+
     @Test fun versionsCompareByNumbers() {
         assertTrue(AppUpdater.isNewer("0.9.1", "0.9.0"))
         assertTrue(AppUpdater.isNewer("0.10.0", "0.9.10"))
