@@ -490,7 +490,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_stopped, stop.message ?: ""))
         } finally {
             cover.hide()
-            com.brumeh.pocketbolts.automation.SetupAutomation.disable(shell, before)
+            // Also when the run is cancelled: a suspend call in a cancelled finally would throw before writing.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { com.brumeh.pocketbolts.automation.SetupAutomation.disable(app, shell, before) }
             toFront(app)
         }
     }

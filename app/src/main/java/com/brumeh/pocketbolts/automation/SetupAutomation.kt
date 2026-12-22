@@ -23,17 +23,26 @@ class SetupAutomation : AccessibilityService() {
     companion object {
         @Volatile var instance: SetupAutomation? = null
 
-        private fun component(context: Context) = "${context.packageName}/${SetupAutomation::class.java.name}"
+        private val CLS = SetupAutomation::class.java.name
+
+        /** What [enable] found: our service already on (the user's own choice), and accessibility on at all. */
+        data class Before(val oursOn: Boolean, val accessibilityOn: Boolean)
 
         /**
-         * Turns the service on through the shell (no Settings trip for the user), keeping any other
-         * enabled services. Returns the previous value to give back to [disable].
+         * Turns the service on through the shell (no Settings trip for the user), keeping every other
+         * enabled service. Give the result back to [disable].
          */
-        suspend fun enable(context: Context, shell: ShellManager): String? {
-            val before = shell.exec(Privilege.SHELL, "settings get secure enabled_accessibility_services").output.trim().takeUnless { it.isEmpty() || it == "null" }
-            val ours = component(context)
-            if (before?.split(':')?.contains(ours) != true) {
-                val value = listOfNotNull(before, ours).joinToString(":")
+        suspend fun enable(context: Context, shell: ShellManager): Before {
+            val read = shell.exec(Privilege.SHELL, "settings get secure enabled_accessibility_services")
+            // A failed read is not an empty list: writing then would drop the other apps' services.
+            check(read.ok) { read.output.takeLast(200) }
+            val list = ServiceList.parse(read.output)
+            val before = Before(
+                oursOn = list.any { ServiceList.isOurs(it, context.packageName, CLS) },
+                accessibilityOn = shell.exec(Privilege.SHELL, "settings get secure accessibility_enabled").output.trim() == "1",
+            )
+            if (!before.oursOn) {
+                val value = ServiceList.add(list, context.packageName, CLS).joinToString(":")
                 shell.exec(Privilege.SHELL, "settings put secure enabled_accessibility_services ${sq(value)}")
             }
             shell.exec(Privilege.SHELL, "settings put secure accessibility_enabled 1")
@@ -41,12 +50,33 @@ class SetupAutomation : AccessibilityService() {
             return before
         }
 
-        /** Puts back the services that were on before [enable]. */
-        suspend fun disable(shell: ShellManager, before: String?) {
-            shell.exec(Privilege.SHELL, "settings put secure enabled_accessibility_services ${sq(before ?: "")}")
-            if (before == null) shell.exec(Privilege.SHELL, "settings put secure accessibility_enabled 0")
+        /**
+         * Takes our service out again, unless it was on before [enable]. The list is read again, so a
+         * service turned on during the run stays; unreadable, nothing is written.
+         */
+        suspend fun disable(context: Context, shell: ShellManager, before: Before) {
+            if (before.oursOn) return
+            val read = shell.exec(Privilege.SHELL, "settings get secure enabled_accessibility_services")
+            if (!read.ok) return
+            val left = ServiceList.remove(ServiceList.parse(read.output), context.packageName, CLS)
+            shell.exec(Privilege.SHELL, "settings put secure enabled_accessibility_services ${sq(left.joinToString(":"))}")
+            if (left.isEmpty() && !before.accessibilityOn) shell.exec(Privilege.SHELL, "settings put secure accessibility_enabled 0")
         }
     }
+}
+
+/** The secure setting enabled_accessibility_services: components joined by ':'. */
+internal object ServiceList {
+    /** Unset reads as "null". */
+    fun parse(raw: String): List<String> = raw.trim().takeUnless { it == "null" }.orEmpty().split(':').filter { it.isNotBlank() }
+
+    /** [entry] names [pkg]/[cls], written in full or in the short form Android uses (pkg/.rest). */
+    fun isOurs(entry: String, pkg: String, cls: String) =
+        entry == "$pkg/$cls" || (cls.startsWith("$pkg.") && entry == "$pkg/${cls.removePrefix(pkg)}")
+
+    fun add(list: List<String>, pkg: String, cls: String) = if (list.any { isOurs(it, pkg, cls) }) list else list + "$pkg/$cls"
+
+    fun remove(list: List<String>, pkg: String, cls: String) = list.filterNot { isOurs(it, pkg, cls) }
 }
 
 /** Counts the looks in a row (one every 250 ms) with an app off the screen. */
