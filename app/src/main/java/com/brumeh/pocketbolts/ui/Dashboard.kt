@@ -235,7 +235,7 @@ fun AboutScreen() {
         item { Text(stringResource(R.string.about_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = 2) {
-                UpdatePanel(Modifier.widthIn(min = 280.dp).weight(1f))
+                // First: it holds the page entry, so one column opens unscrolled, with the slogan in view.
                 Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
                     Text(stringResource(R.string.step_report), style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -245,6 +245,7 @@ fun AboutScreen() {
                     )
                     ReportShare(primary = true)
                 }
+                UpdatePanel(Modifier.widthIn(min = 280.dp).weight(1f))
                 // Third of five, two a row: the licences, the longest, take the last row alone.
                 FamilyPanel(Modifier.widthIn(min = 280.dp).weight(1f))
                 // Text only, but a focus stop each: the D-pad reaches them, and the page scrolls to them.
