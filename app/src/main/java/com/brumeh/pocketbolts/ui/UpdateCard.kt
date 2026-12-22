@@ -97,19 +97,21 @@ fun UpdatePanel(modifier: Modifier = Modifier) {
     var failure by remember { mutableStateOf<com.brumeh.pocketbolts.Failure?>(null) }
     // A check found a newer version: Check for updates goes and focus would fall to the page's entry, so
     // Update takes it. Nothing newer: the button keeps focus (keepsFocus), and the answer comes into view.
-    var answered by remember { mutableStateOf<com.brumeh.pocketbolts.update.CheckResult?>(null) }
+    // Keyed on a count of answers, never cleared inside: changing its own key cancelled the effect at its
+    // first frame. Remembered with the page, so About opened again starts at 0 and runs nothing.
+    var answers by remember { mutableStateOf(0) }
+    var lastFound by remember { mutableStateOf<com.brumeh.pocketbolts.update.CheckResult?>(null) }
     val install = remember { androidx.compose.ui.focus.FocusRequester() }
     var installFocused by remember { mutableStateOf(false) }
     val area = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    androidx.compose.runtime.LaunchedEffect(answered) {
-        val found = answered ?: return@LaunchedEffect
-        answered = null
-        if (found == com.brumeh.pocketbolts.update.CheckResult.NEWER) {
-            // The page's own refocus can take focus in these first frames too: ask until it holds.
-            for (i in 0 until 20) {
+    androidx.compose.runtime.LaunchedEffect(answers) {
+        if (answers == 0) return@LaunchedEffect
+        if (lastFound == com.brumeh.pocketbolts.update.CheckResult.NEWER) {
+            // Update may not be placed yet, and the page's refocus (Check for updates went with focus on it)
+            // can land after a first hold: ask whenever it does not hold, for the whole half second.
+            repeat(30) {
                 androidx.compose.runtime.withFrameNanos { }
-                if (installFocused) break
-                runCatching { install.requestFocus() }
+                if (!installFocused) runCatching { install.requestFocus() }
             }
         }
         // After the focus move's own scroll (and keepsFocus's).
@@ -128,7 +130,8 @@ fun UpdatePanel(modifier: Modifier = Modifier) {
                     failure = com.brumeh.pocketbolts.attempt(context, "About") { found = updater.check(force = true) }
                     current = failure == null && found == com.brumeh.pocketbolts.update.CheckResult.CURRENT
                     checking = false
-                    answered = found
+                    lastFound = found
+                    answers++
                 }
             }, enabled = !checking)
         } else UpdateCard(installModifier = Modifier.focusRequester(install).onFocusChanged { installFocused = it.isFocused })
