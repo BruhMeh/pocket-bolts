@@ -117,11 +117,12 @@ fun ScreenFrame(
     sideFrom: androidx.compose.ui.unit.Dp? = null,
     /** The page list's scroll, for a page that must scroll to a control the list has not composed yet. */
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
     // Only the title and the hint bar stay put; the intro scrolls away with the page, so small
     // screens (the Pocket Air Mini, 640x480 dp) keep their height for the content.
-    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
+    BoxWithConstraints(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
         val small = maxHeight < 520.dp
         Column(Modifier.fillMaxSize()) {
             top?.invoke() ?: Text(title, style = if (small) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, maxLines = 1)

@@ -63,14 +63,20 @@ class OrganizerViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(found = s.found, consoleFolders = s.consoleFolders, chosen = emptyMap()) }
     }
 
-    fun run(folders: Folders) = work(R.string.organizer_moving) {
+    /**
+     * Set when a run or an undo starts: its result takes focus when it ends. A key pressed meanwhile
+     * clears it, so a user who moved elsewhere on the page keeps their place.
+     */
+    var focusResult = false
+
+    fun run(folders: Folders) = work(R.string.organizer_moving, result = true) {
         val u = _ui.value
         val r = withContext(Dispatchers.IO) { mover.run(plan(folders, u), u.copy, ::progress) }
         val text = getApplication<Application>().getString(R.string.organizer_done, r.done, r.existed, r.failed)
         _ui.update { it.copy(found = null, message = text) }
     }
 
-    fun undo() = work(R.string.organizer_undoing) {
+    fun undo() = work(R.string.organizer_undoing, result = true) {
         val n = withContext(Dispatchers.IO) { mover.undo(::progress) }
         _ui.update { it.copy(found = null, message = getApplication<Application>().resources.getQuantityString(R.plurals.organizer_undone, n, n)) }
     }
@@ -78,8 +84,9 @@ class OrganizerViewModel(app: Application) : AndroidViewModel(app) {
     private fun progress(i: Int, total: Int, name: String) =
         _ui.update { it.copy(busy = getApplication<Application>().getString(R.string.organizer_progress, i + 1, total, name), progress = i / total.toFloat()) }
 
-    private fun work(label: Int, block: suspend () -> Unit) {
+    private fun work(label: Int, result: Boolean = false, block: suspend () -> Unit) {
         if (_ui.value.busy != null) return
+        focusResult = result
         _ui.update { it.copy(busy = getApplication<Application>().getString(label), progress = null, error = null, message = null) }
         viewModelScope.launch {
             val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Organizer") { retroArch.grantOwnStorage(); block() }

@@ -21,6 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -40,9 +43,11 @@ import com.brumeh.pocketbolts.ui.theme.WarnColor
 private fun systemName(id: String) = Catalog.systems.firstOrNull { it.id == id }?.name ?: Standalone.SYSTEM_NAMES[id] ?: id
 
 /** "Organize ROMs" on the Folders screen: options, the preview of every move, then run or undo. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folders: Folders) {
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folders: Folders, composed: BooleanArray) {
     item {
+        // Folders scrolls until this panel is composed when a result must take focus here.
+        androidx.compose.runtime.DisposableEffect(Unit) { composed[0] = true; onDispose { composed[0] = false } }
         Panel {
             Text(stringResource(R.string.organizer_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.organizer_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -67,14 +72,34 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
                 val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.FILES)
                 blocked?.let { WarnLine(it) }
                 val undoRun = com.brumeh.pocketbolts.ui.rememberConfirm()
-                if (undoRun.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoRun, stringResource(R.string.confirm_undo_run_ask), stringResource(R.string.confirm_undo_run_detail), stringResource(R.string.confirm_undo), vm::undo)
-                else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                    AppButton(stringResource(R.string.organizer_scan), { vm.scan(folders) }, enabled = ui.busy == null && blocked == null, primary = true)
-                    if (ui.canUndo) com.brumeh.pocketbolts.ui.ConfirmTrigger(undoRun, stringResource(R.string.organizer_undo), enabled = ui.busy == null && blocked == null)
+                val scan = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                var scanFocused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                val result = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                // A run or an undo removes the list below with the button that had focus, which then fell to the
+                // page's first control: focus comes here, next to the result, and the result comes whole into view.
+                androidx.compose.runtime.LaunchedEffect(ui.busy == null) {
+                    if (ui.busy != null || !vm.focusResult) return@LaunchedEffect
+                    vm.focusResult = false
+                    // The page's own refocus can take focus in these first frames too: ask until it holds.
+                    for (i in 0 until 20) {
+                        androidx.compose.runtime.withFrameNanos { }
+                        if (scanFocused) break
+                        runCatching { scan.requestFocus() }
+                    }
+                    // After the focus move's own scroll.
+                    repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+                    result.bringIntoView()
+                }
+                Column(Modifier.bringIntoViewRequester(result), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+                    if (undoRun.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoRun, stringResource(R.string.confirm_undo_run_ask), stringResource(R.string.confirm_undo_run_detail), stringResource(R.string.confirm_undo), vm::undo)
+                    else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                        AppButton(stringResource(R.string.organizer_scan), { vm.scan(folders) }, Modifier.focusRequester(scan).onFocusChanged { scanFocused = it.isFocused }, enabled = ui.busy == null && blocked == null, primary = true)
+                        if (ui.canUndo) com.brumeh.pocketbolts.ui.ConfirmTrigger(undoRun, stringResource(R.string.organizer_undo), enabled = ui.busy == null && blocked == null)
+                    }
+                    Busy(ui.busy, ui.progress, ui.error)
+                    ui.message?.let { Text(it, color = OkColor) }
                 }
             }
-            Busy(ui.busy, ui.progress, ui.error)
-            ui.message?.let { Text(it, color = OkColor) }
         }
     }
     val found = ui.found ?: return

@@ -6,6 +6,8 @@
   RetroArch so it can read it.
 - Controls shows the hotkey button and the confirm button you saved, and keeps them when you map
   the pad again and save. It used to show Select and bottom confirms, and Save wrote them back.
+- Organize ROMs: after a move, copy or undo, focus goes to Look for games and the result shows in
+  full, instead of focus jumping to the top of the page with the result off screen.
 - About shows Pocket Bolts' place in Pocket Hardware, with buttons to Pocket Nuts and Pocket Hinge, and
   says it is an unofficial community tool, not affiliated with or endorsed by AYANEO or Konkr.
 - PPSSPP and Azahar (Azahar RF too) get your hotkeys for quit, save state and load state, with the

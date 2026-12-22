@@ -33,6 +33,8 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -101,6 +103,10 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
         val items = listState.layoutInfo.totalItemsCount
         if (items > 0) { listState.scrollToItem((items - fromEnd).coerceAtLeast(0)); return }
     }
+    // A run or an undo of Organize ROMs ended with its panel scrolled away: the panel is third from the end once
+    // its list is gone (Duplicates and Rename games follow), and composed it takes focus.
+    val orgComposed = remember { booleanArrayOf(false) }
+    androidx.compose.runtime.LaunchedEffect(org.busy == null) { if (org.busy == null && organizer.focusResult) backTo(orgComposed, 3) }
     androidx.compose.runtime.LaunchedEffect(dup.open) { if (!dup.open && duplicates.backToPanel) backTo(dupComposed, 2) }
     androidx.compose.runtime.LaunchedEffect(ren.open) { if (!ren.open && renamer.backToPanel) backTo(renComposed, 1) }
     // Those pages replace Folders while open; the list keeps its place for the way back.
@@ -113,7 +119,12 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
         return
     }
 
-    ScreenFrame(stringResource(R.string.step_folders), stringResource(R.string.folders_intro), stringResource(R.string.hint_bar), listState = listState) {
+    // A key pressed while Organize ROMs moves or undoes: the user went on, so its result takes no focus.
+    val organizerKeys = Modifier.onPreviewKeyEvent { e ->
+        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && organizer.ui.value.busy != null) organizer.focusResult = false
+        false
+    }
+    ScreenFrame(stringResource(R.string.step_folders), stringResource(R.string.folders_intro), stringResource(R.string.hint_bar), listState = listState, modifier = organizerKeys) {
         item {
             val labels = ui.volumes.map { v -> if (v.removable) stringResource(R.string.folders_sd, v.label) else stringResource(R.string.folders_internal) }
             androidx.compose.foundation.layout.BoxWithConstraints {
@@ -155,7 +166,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                     ui.error?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
                 }
             }
-            organizerItems(organizer, org, folders)
+            organizerItems(organizer, org, folders, orgComposed)
             duplicatesItems(duplicates, dup, folders, ui.volumes, dupComposed)
             renamerItems(renamer, ren, folders, renComposed)
         }
