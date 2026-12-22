@@ -23,7 +23,7 @@ class RaFolderTest {
         assertFalse(RaFolder.isRetroArchFiles("content://com.android.externalstorage.documents/tree/primary%3AAndroid%2Fdata%2Fcom.retroarch.aarch64"))
         assertFalse(RaFolder.isRetroArchFiles("content://com.android.externalstorage.documents/tree/primary%3AAndroid%2Fdata%2Fcom.retroarch.aarch64%2Ffiles%2Fshaders"))
         assertFalse(RaFolder.isRetroArchFiles("content://com.android.externalstorage.documents/tree/primary%3AAndroid%2Fdata%2Fcom.retroarch%2Ffiles"))
-        assertFalse(RaFolder.isRetroArchFiles("content://com.android.externalstorage.documents/tree/9848-0049%3AAndroid%2Fdata%2Fcom.retroarch.aarch64%2Ffiles"))
+        assertFalse(RaFolder.isRetroArchFiles("content://com.android.externalstorage.documents/tree/5E6F-7A8B%3AAndroid%2Fdata%2Fcom.retroarch.aarch64%2Ffiles"))
         assertFalse(RaFolder.isRetroArchFiles("content://com.android.providers.downloads.documents/tree/primary%3AAndroid%2Fdata%2Fcom.retroarch.aarch64%2Ffiles"))
     }
 }

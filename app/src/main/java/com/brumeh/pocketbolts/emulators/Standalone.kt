@@ -588,7 +588,7 @@ object UriGrants {
     private val uriRe = Regex("""content://[^\s}]+""")
     private val persistedRe = Regex("""persistedModeFlags=(0x[0-9a-fA-F]+)""")
 
-    /** Tree document ids (`9848-0049:ROMs/ps2`) [pkg] holds a persisted grant on. */
+    /** Tree document ids (`5E6F-7A8B:ROMs/ps2`) [pkg] holds a persisted grant on. */
     fun persistedTrees(dumpsys: String, pkg: String): Set<String> {
         val out = mutableSetOf<String>()
         val target = Regex("""\btargetPkg=${Regex.escape(pkg)}(\s|$)""")
@@ -621,7 +621,7 @@ object UriGrants {
 
 /**
  * The games folders ARMSX1/ARMSX2 hold a grant for: `romsDirs` in ARMSX2.xml, a JSON array
- * (XML-escaped) of tree URIs (`content://…/tree/9848-0049%3AROMs%2Fpsx`) or plain paths.
+ * (XML-escaped) of tree URIs (`content://…/tree/5E6F-7A8B%3AROMs%2Fpsx`) or plain paths.
  */
 object ArmsxFolders {
     private val entry = Regex("""<string name="romsDirs">([^<]*)</string>""")
@@ -657,7 +657,7 @@ object ArmsxFolders {
         return if (rest.isEmpty()) root else "$root/$rest"
     }
 
-    /** A path's tree document id: /storage/emulated/0/X → primary:X, /storage/9848-0049/X → 9848-0049:X. */
+    /** A path's tree document id: /storage/emulated/0/X → primary:X, /storage/5E6F-7A8B/X → 5E6F-7A8B:X. */
     fun treeId(path: String): String? {
         val p = path.trimEnd('/')
         if (p.startsWith("/storage/emulated/0/")) return "primary:" + p.removePrefix("/storage/emulated/0/")

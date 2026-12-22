@@ -17,11 +17,11 @@ class HidePathsTest {
     @Test fun twoPathsInOneLineAndACardId() {
         assertEquals(
             "${head}mv: /storage/emulated/0/…: /storage/<card>/…: No space left on device",
-            hidePaths("${head}mv: /storage/emulated/0/Download/Zelda - A Link (USA).3ds: /storage/3361-3662/ROMs/n3ds/Zelda - A Link (USA).3ds: No space left on device"),
+            hidePaths("${head}mv: /storage/emulated/0/Download/Zelda - A Link (USA).3ds: /storage/1A2B-3C4D/ROMs/n3ds/Zelda - A Link (USA).3ds: No space left on device"),
         )
         // A card's volume alone, and the same under /mnt/media_rw and /sdcard.
-        assertEquals("volume /storage/<card> is full", hidePaths("volume /storage/3361-3662 is full"))
-        assertEquals("/mnt/media_rw/<card>/…", hidePaths("/mnt/media_rw/3361-3662/My Games/x.zip"))
+        assertEquals("volume /storage/<card> is full", hidePaths("volume /storage/1A2B-3C4D is full"))
+        assertEquals("/mnt/media_rw/<card>/…", hidePaths("/mnt/media_rw/1A2B-3C4D/My Games/x.zip"))
         assertEquals("cp /sdcard/…", hidePaths("cp /sdcard/Pictures/me.png /data/local/tmp"))
     }
 
@@ -40,7 +40,7 @@ class HidePathsTest {
         )
         assertEquals(
             "content://com.android.externalstorage.documents/tree/<card>%3A…",
-            hidePaths("content://com.android.externalstorage.documents/tree/3361-3662%3AROMs"),
+            hidePaths("content://com.android.externalstorage.documents/tree/1A2B-3C4D%3AROMs"),
         )
     }
 
@@ -53,9 +53,9 @@ class HidePathsTest {
         assertEquals("/mnt/pass_through/0/emulated/0/…", hidePaths("/mnt/pass_through/0/emulated/0/Download/Secret Title.zip"))
         assertEquals("/mnt/runtime/write/emulated/0/…", hidePaths("/mnt/runtime/write/emulated/0/Download/Secret Title.zip"))
         // A card there: its volume id goes too.
-        assertEquals("fuse: /mnt/user/0/<card>/…", hidePaths("fuse: /mnt/user/0/3361-3662/ROMs/Secret Title.zip"))
-        assertEquals("/mnt/pass_through/0/<card>/…", hidePaths("/mnt/pass_through/0/3361-3662/ROMs/Secret Title.zip"))
-        assertEquals("/mnt/runtime/write/<card>/…", hidePaths("/mnt/runtime/write/3361-3662/ROMs/Secret Title.zip"))
+        assertEquals("fuse: /mnt/user/0/<card>/…", hidePaths("fuse: /mnt/user/0/1A2B-3C4D/ROMs/Secret Title.zip"))
+        assertEquals("/mnt/pass_through/0/<card>/…", hidePaths("/mnt/pass_through/0/1A2B-3C4D/ROMs/Secret Title.zip"))
+        assertEquals("/mnt/runtime/write/<card>/…", hidePaths("/mnt/runtime/write/1A2B-3C4D/ROMs/Secret Title.zip"))
         assertEquals("/mnt/user/0/self/primary/…", hidePaths("/mnt/user/0/self/primary/Download/Secret Title.zip"))
         // Other /mnt paths name no user file.
         assertEquals("/mnt/vendor/persist/data", hidePaths("/mnt/vendor/persist/data"))

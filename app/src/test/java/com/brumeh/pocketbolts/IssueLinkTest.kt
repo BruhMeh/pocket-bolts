@@ -29,7 +29,7 @@ class IssueLinkTest {
         == retroarch ==
         version=1.20.0 play_store=false sideload=true
         == last error ==
-        2026-12-22T14:05:31 Emulators java.lang.IllegalStateException: ${"cat: /storage/3361-3662/ROMs/n3ds/Some Game (USA) (En,Fr,Es).3ds: No such file or directory; ".repeat(3).take(300)}
+        2026-12-22T14:05:31 Emulators java.lang.IllegalStateException: ${"cat: /storage/1A2B-3C4D/ROMs/n3ds/Some Game (USA) (En,Fr,Es).3ds: No such file or directory; ".repeat(3).take(300)}
         == end ==
     """.trimIndent()
 

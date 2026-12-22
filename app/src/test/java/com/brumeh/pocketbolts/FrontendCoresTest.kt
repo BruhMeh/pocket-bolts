@@ -89,18 +89,18 @@ class FrontendCoresTest {
     }
 
     @Test fun esdeRomDirectoryReadsItsSettingOrItsDefault() {
-        val data = "/storage/6FFF-B826/ES-DE"
+        val data = "/storage/1A2B-3C4D/ES-DE"
         // ES-DE for Android writes no ROMDirectory: ROMs beside its data folder.
         val android = """<?xml version="1.0"?>
 <string name="MediaDirectory" value="" />
 <string name="ApplicationUpdaterDownloadDirectory" value="" />"""
-        assertEquals("/storage/6FFF-B826/ROMs", FrontendCores.esdeRomDirectory(android, data))
-        assertEquals("/storage/9848-0049/ROMs", FrontendCores.esdeRomDirectory(android, "/storage/9848-0049/ESDE/"))
-        assertEquals("/storage/6FFF-B826/ROMs", FrontendCores.esdeRomDirectory(null, data))
+        assertEquals("/storage/1A2B-3C4D/ROMs", FrontendCores.esdeRomDirectory(android, data))
+        assertEquals("/storage/5E6F-7A8B/ROMs", FrontendCores.esdeRomDirectory(android, "/storage/5E6F-7A8B/ESDE/"))
+        assertEquals("/storage/1A2B-3C4D/ROMs", FrontendCores.esdeRomDirectory(null, data))
         // A plain path in the key wins; empty or with a variable, the default.
         assertEquals("/storage/emulated/0/Games", FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="/storage/emulated/0/Games/" />""", data))
-        assertEquals("/storage/6FFF-B826/ROMs", FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="" />""", data))
-        assertEquals("/storage/6FFF-B826/ROMs", FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="%ESPATH%/ROMs" />""", data))
+        assertEquals("/storage/1A2B-3C4D/ROMs", FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="" />""", data))
+        assertEquals("/storage/1A2B-3C4D/ROMs", FrontendCores.esdeRomDirectory("""<string name="ROMDirectory" value="%ESPATH%/ROMs" />""", data))
     }
 
     @Test fun biosFolderBesideTheGamesFolder() {

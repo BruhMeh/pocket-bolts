@@ -7,11 +7,11 @@ import org.junit.Test
 class PpssppConfigTest {
     private val internal = "/storage/emulated/0/PPSSPP/PSP/SYSTEM/ppsspp.ini"
     // The DMG: a 1.20.4 memory stick left on the SD card, listed before the one 2.0 uses.
-    private val oldSd = "/storage/3361-3662/saves/PSP/SYSTEM/ppsspp.ini"
+    private val oldSd = "/storage/1A2B-3C4D/saves/PSP/SYSTEM/ppsspp.ini"
 
     @Test fun memstickDirTxtNamesTheIni() {
         assertEquals(internal, Ppsspp.memstickIni("content://com.android.externalstorage.documents/tree/primary%3APPSSPP\n"))
-        assertEquals(oldSd, Ppsspp.memstickIni("content://com.android.externalstorage.documents/tree/3361-3662%3Asaves"))
+        assertEquals(oldSd, Ppsspp.memstickIni("content://com.android.externalstorage.documents/tree/1A2B-3C4D%3Asaves"))
         assertEquals("/storage/emulated/0/PSP/SYSTEM/ppsspp.ini", Ppsspp.memstickIni("content://com.android.externalstorage.documents/tree/primary%3A"))
         assertEquals(internal, Ppsspp.memstickIni("/storage/emulated/0/PPSSPP/"))
         assertEquals(internal, Ppsspp.memstickIni("/sdcard/PPSSPP"))
@@ -27,8 +27,8 @@ class PpssppConfigTest {
         val found = mapOf(oldSd to 1_765_400_000L, internal to 1_765_300_000L)
         assertEquals(internal, Ppsspp.pick(found, setOf("primary:PPSSPP")))
         // Both granted: the most recently saved, internal storage on a tie.
-        assertEquals(oldSd, Ppsspp.pick(found, setOf("primary:PPSSPP", "3361-3662:saves")))
-        assertEquals(internal, Ppsspp.pick(mapOf(oldSd to 5L, internal to 5L), setOf("primary:", "3361-3662:")))
+        assertEquals(oldSd, Ppsspp.pick(found, setOf("primary:PPSSPP", "1A2B-3C4D:saves")))
+        assertEquals(internal, Ppsspp.pick(mapOf(oldSd to 5L, internal to 5L), setOf("primary:", "1A2B-3C4D:")))
         assertEquals(null, Ppsspp.pick(emptyMap(), setOf("primary:PPSSPP")))
     }
 

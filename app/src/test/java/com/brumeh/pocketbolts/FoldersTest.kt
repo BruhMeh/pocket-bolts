@@ -9,8 +9,8 @@ import org.junit.Test
 class FoldersTest {
     @Test fun treeDocIdsBecomePaths() {
         assertEquals("/storage/emulated/0/Games/BIOS", Folders.pathOfDocId("primary:Games/BIOS"))
-        assertEquals("/storage/3361-3662", Folders.pathOfDocId("3361-3662:"))
-        assertEquals("/storage/3361-3662/Emulation", Folders.pathOfDocId("3361-3662:Emulation/"))
+        assertEquals("/storage/1A2B-3C4D", Folders.pathOfDocId("1A2B-3C4D:"))
+        assertEquals("/storage/1A2B-3C4D/Emulation", Folders.pathOfDocId("1A2B-3C4D:Emulation/"))
         assertNull(Folders.pathOfDocId("noColon"))
     }
 
@@ -22,9 +22,9 @@ class FoldersTest {
     }
 
     @Test fun layoutUnderARoot() {
-        val f = Folders.under("/storage/3361-3662")
-        assertEquals("/storage/3361-3662/BIOS", f.retroArchKeys()["system_directory"])
-        assertEquals("/storage/3361-3662/ROMs", f.retroArchKeys()["rgui_browser_directory"])
-        assertTrue("/storage/3361-3662/ROMs/gba" in f.toCreate())
+        val f = Folders.under("/storage/1A2B-3C4D")
+        assertEquals("/storage/1A2B-3C4D/BIOS", f.retroArchKeys()["system_directory"])
+        assertEquals("/storage/1A2B-3C4D/ROMs", f.retroArchKeys()["rgui_browser_directory"])
+        assertTrue("/storage/1A2B-3C4D/ROMs/gba" in f.toCreate())
     }
 }

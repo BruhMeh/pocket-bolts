@@ -62,11 +62,11 @@ class Joey64Test {
 
     @Test fun dataFolderFromJoey64sGrants() {
         assertEquals("/storage/emulated/0/Games/Joey", ArmsxFolders.pathOf("primary:Games/Joey"))
-        assertEquals("/storage/9848-0049", ArmsxFolders.pathOf("9848-0049:"))
+        assertEquals("/storage/5E6F-7A8B", ArmsxFolders.pathOf("5E6F-7A8B:"))
         assertNull(ArmsxFolders.pathOf("nocolon"))
         assertEquals(
-            listOf("/storage/9848-0049/Joey64data/settings/Joey64 settings.zip", "/storage/emulated/0/Joey64/settings/Joey64 settings.zip"),
-            Joey64.zipCandidates(listOf("9848-0049:Joey64data", "primary:Joey64")),
+            listOf("/storage/5E6F-7A8B/Joey64data/settings/Joey64 settings.zip", "/storage/emulated/0/Joey64/settings/Joey64 settings.zip"),
+            Joey64.zipCandidates(listOf("5E6F-7A8B:Joey64data", "primary:Joey64")),
         )
     }
 
