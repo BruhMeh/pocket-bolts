@@ -511,6 +511,11 @@
     <string name="organizer_undoing">Undoing the last run…</string>
     <string name="organizer_progress">%1$d of %2$d · %3$s</string>
     <string name="organizer_done">Done. Placed: %1$d · Already there: %2$d · Failed: %3$d</string>
+    <string name="organizer_failed">Placed: %1$d · Already there: %2$d · Failed: %3$d (%4$s)</string>
+    <plurals name="organizer_undone_copies">
+        <item quantity="one">Undone: %1$d copy removed. Your original wasn\'t touched.</item>
+        <item quantity="other">Undone: %1$d copies removed. Your originals weren\'t touched.</item>
+    </plurals>
     <plurals name="organizer_undone">
         <item quantity="one">Undone: %1$d file back where it was.</item>
         <item quantity="other">Undone: %1$d files back where they were.</item>
@@ -1029,6 +1034,7 @@
     <string name="update_notes">What’s new</string>
     <string name="update_downloading">Downloading the update…</string>
     <string name="update_installing">Installing. Pocket Bolts closes and opens again by itself.</string>
+    <string name="update_installing_open_again">Installing. Pocket Bolts closes: open it again when it\'s done.</string>
     <string name="update_failed">Update failed: %1$s</string>
     <string name="update_rejected">Not installed: the downloaded file is not a newer Pocket Bolts signed like this one.</string>
     <string name="update_offline">Update failed: no internet connection. Try again when you are online.</string>

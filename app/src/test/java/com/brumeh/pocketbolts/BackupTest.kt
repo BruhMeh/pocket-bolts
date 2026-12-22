@@ -16,7 +16,7 @@ class BackupTest {
         video_driver = "vulkan"
         video_refresh_rate = "60.000000"
         input_enable_hotkey_btn = "110"
-        savefile_directory = "/storage/3361-3662/Saves"
+        savefile_directory = "/storage/1A2B-3C4D/Saves"
         system_directory = "/storage/emulated/0/BIOS"
         cheevos_username = "someone"
         cheevos_password = ""
@@ -41,8 +41,8 @@ class BackupTest {
     @Test fun importPicksSectionsAndMovesSdFolders() {
         val v = Backup.importValues(Backup.exportCfg(cfg, true), setOf(Section.FOLDERS), sd = "/storage/ABCD-1234")
         assertEquals(mapOf("savefile_directory" to "/storage/ABCD-1234/Saves", "system_directory" to "/storage/emulated/0/BIOS"), v)
-        assertEquals("/storage/emulated/0/Saves", Backup.remap("/storage/3361-3662/Saves", sd = null))
-        assertEquals("/storage/ABCD-1234", Backup.remap("/storage/3361-3662", "/storage/ABCD-1234"))
+        assertEquals("/storage/emulated/0/Saves", Backup.remap("/storage/1A2B-3C4D/Saves", sd = null))
+        assertEquals("/storage/ABCD-1234", Backup.remap("/storage/1A2B-3C4D", "/storage/ABCD-1234"))
     }
 
     @Test fun hotkeysGoWithControls() {
@@ -52,7 +52,7 @@ class BackupTest {
     }
 
     @Test fun prefsFollowSections() {
-        val all = mapOf("shader_gb" to "gb-lcd", "cores_installed" to true, "roms" to "/storage/3361-3662/ROMs", "menu_theme" to 3)
+        val all = mapOf("shader_gb" to "gb-lcd", "cores_installed" to true, "roms" to "/storage/1A2B-3C4D/ROMs", "menu_theme" to 3)
         val exported = Backup.exportPrefs(all)
         assertFalse("cores are per device", "cores_installed" in exported)
         val imported = Backup.importPrefs(exported, setOf(Section.FOLDERS, Section.SETTINGS), null)

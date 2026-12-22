@@ -39,7 +39,7 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
 
         /**
          * Path of a folder picked with ACTION_OPEN_DOCUMENT_TREE on the external storage provider:
-         * "primary:Games" is internal storage, "3361-3662:Games" an SD card. Downloads' own shortcut
+         * "primary:Games" is internal storage, "1A2B-3C4D:Games" an SD card. Downloads' own shortcut
          * names a real folder as "raw:<path>". Null for anything else (cloud providers, MediaStore ids).
          */
         fun pathOf(treeUri: Uri): String? {

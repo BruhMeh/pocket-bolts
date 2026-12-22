@@ -160,9 +160,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<PocketBoltsApp>()
         // The sideload brings RetroArch up once per core: a cover hides it. Its overlay permission
         // comes through the shell; without it the cover stays hidden and nothing else changes.
-        if (!android.provider.Settings.canDrawOverlays(app)) {
-            shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
-        }
+        shell.allowOverlay(app)
         val cover = InstallCover(app).apply { show() }
         try {
             val cores = missingCores()

@@ -514,6 +514,12 @@
     <string name="organizer_undoing">Deshaciendo la última organización…</string>
     <string name="organizer_progress">%1$d de %2$d · %3$s</string>
     <string name="organizer_done">Listo. Colocados: %1$d · Ya estaban: %2$d · Fallaron: %3$d</string>
+    <string name="organizer_failed">Colocados: %1$d · Ya estaban: %2$d · Fallaron: %3$d (%4$s)</string>
+    <plurals name="organizer_undone_copies">
+        <item quantity="one">Deshecho: %1$d copia eliminada. Tu original no se tocó.</item>
+        <item quantity="many">Deshecho: %1$d copias eliminadas. Tus originales no se tocaron.</item>
+        <item quantity="other">Deshecho: %1$d copias eliminadas. Tus originales no se tocaron.</item>
+    </plurals>
     <plurals name="organizer_undone">
         <item quantity="one">Deshecho: %1$d archivo de vuelta en su lugar.</item>
         <item quantity="many">Deshecho: %1$d archivos de vuelta en su lugar.</item>
@@ -1065,6 +1071,7 @@
     <string name="update_notes">Novedades</string>
     <string name="update_downloading">Descargando la actualización…</string>
     <string name="update_installing">Instalando. Pocket Bolts se cierra y se abre de nuevo solo.</string>
+    <string name="update_installing_open_again">Instalando. Pocket Bolts se cierra: ábrelo de nuevo cuando termine.</string>
     <string name="update_failed">La actualización falló: %1$s</string>
     <string name="update_rejected">No instalado: el archivo descargado no es un Pocket Bolts más nuevo firmado como este.</string>
     <string name="update_offline">La actualización falló: sin conexión a internet. Inténtalo de nuevo cuando estés en línea.</string>

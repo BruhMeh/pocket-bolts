@@ -514,6 +514,12 @@
     <string name="organizer_undoing">Desfazendo a última organização…</string>
     <string name="organizer_progress">%1$d de %2$d · %3$s</string>
     <string name="organizer_done">Pronto. Organizados: %1$d · Já estavam lá: %2$d · Falharam: %3$d</string>
+    <string name="organizer_failed">Organizados: %1$d · Já estavam lá: %2$d · Falharam: %3$d (%4$s)</string>
+    <plurals name="organizer_undone_copies">
+        <item quantity="one">Desfeito: %1$d cópia removida. Seu original não foi alterado.</item>
+        <item quantity="many">Desfeito: %1$d cópias removidas. Seus originais não foram alterados.</item>
+        <item quantity="other">Desfeito: %1$d cópias removidas. Seus originais não foram alterados.</item>
+    </plurals>
     <plurals name="organizer_undone">
         <item quantity="one">Desfeito: %1$d arquivo de volta ao lugar.</item>
         <item quantity="many">Desfeito: %1$d arquivos de volta ao lugar.</item>
@@ -1065,6 +1071,7 @@
     <string name="update_notes">Novidades</string>
     <string name="update_downloading">Baixando a atualização…</string>
     <string name="update_installing">Instalando. O Pocket Bolts fecha e abre de novo sozinho.</string>
+    <string name="update_installing_open_again">Instalando. O Pocket Bolts fecha: abra de novo quando terminar.</string>
     <string name="update_failed">A atualização falhou: %1$s</string>
     <string name="update_rejected">Não instalado: o arquivo baixado não é um Pocket Bolts mais novo assinado como este.</string>
     <string name="update_offline">A atualização falhou: sem conexão com a internet. Tente de novo quando estiver online.</string>

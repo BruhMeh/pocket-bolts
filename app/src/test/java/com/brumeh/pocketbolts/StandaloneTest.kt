@@ -203,22 +203,22 @@ class StandaloneTest {
 
     @Test fun armsxFoldersMatchTheExactFolder() {
         val xml = """<map>
-    <string name="romsDirs">[&quot;content://com.android.externalstorage.documents/tree/9848-0049%3AROMs%2Fpsx&quot;,&quot;/storage/emulated/0/Games/ps2&quot;]</string>
+    <string name="romsDirs">[&quot;content://com.android.externalstorage.documents/tree/5E6F-7A8B%3AROMs%2Fpsx&quot;,&quot;/storage/emulated/0/Games/ps2&quot;]</string>
 </map>"""
-        assertTrue(ArmsxFolders.listed(xml, "/storage/9848-0049/ROMs/psx"))
-        assertTrue(ArmsxFolders.listed(xml, "/storage/9848-0049/ROMs/psx/"))
+        assertTrue(ArmsxFolders.listed(xml, "/storage/5E6F-7A8B/ROMs/psx"))
+        assertTrue(ArmsxFolders.listed(xml, "/storage/5E6F-7A8B/ROMs/psx/"))
         assertTrue(ArmsxFolders.listed(xml, "/storage/emulated/0/Games/ps2"))
         // A sibling, a parent or another volume is not the folder ES-DE hands over.
-        assertFalse(ArmsxFolders.listed(xml, "/storage/9848-0049/ROMs/psx2"))
-        assertFalse(ArmsxFolders.listed(xml, "/storage/9848-0049/ROMs"))
+        assertFalse(ArmsxFolders.listed(xml, "/storage/5E6F-7A8B/ROMs/psx2"))
+        assertFalse(ArmsxFolders.listed(xml, "/storage/5E6F-7A8B/ROMs"))
         assertFalse(ArmsxFolders.listed(xml, "/storage/emulated/0/ROMs/psx"))
-        assertFalse(ArmsxFolders.listed("<map />", "/storage/9848-0049/ROMs/psx"))
-        assertTrue(ArmsxFolders.listed(xml.replace("9848-0049%3AROMs%2Fpsx", "primary%3AROMs%2Fpsx"), "/storage/emulated/0/ROMs/psx"))
+        assertFalse(ArmsxFolders.listed("<map />", "/storage/5E6F-7A8B/ROMs/psx"))
+        assertTrue(ArmsxFolders.listed(xml.replace("5E6F-7A8B%3AROMs%2Fpsx", "primary%3AROMs%2Fpsx"), "/storage/emulated/0/ROMs/psx"))
     }
 
     @Test fun treeIdsFollowTheVolume() {
         assertEquals("primary:ROMs/psx", ArmsxFolders.treeId("/storage/emulated/0/ROMs/psx"))
-        assertEquals("9848-0049:ROMs/psx", ArmsxFolders.treeId("/storage/9848-0049/ROMs/psx"))
+        assertEquals("5E6F-7A8B:ROMs/psx", ArmsxFolders.treeId("/storage/5E6F-7A8B/ROMs/psx"))
         assertEquals(null, ArmsxFolders.treeId("/data/ROMs"))
     }
 

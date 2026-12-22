@@ -97,7 +97,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
                         if (ui.canUndo) com.brumeh.pocketbolts.ui.ConfirmTrigger(undoRun, stringResource(R.string.organizer_undo), enabled = ui.busy == null && blocked == null)
                     }
                     Busy(ui.busy, ui.progress, ui.error)
-                    ui.message?.let { Text(it, color = OkColor) }
+                    ui.message?.let { if (ui.messageWarn) WarnLine(it) else Text(it, color = OkColor) }
                 }
             }
         }
