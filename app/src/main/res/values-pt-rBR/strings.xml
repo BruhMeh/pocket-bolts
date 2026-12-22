@@ -345,7 +345,7 @@
     <string name="nav_about">Sobre</string>
     <string name="about_intro">Configura o RetroArch em portáteis Android. Tudo é baixado da fonte oficial; nada vem embutido.</string>
     <string name="about_family">Parte do Pocket Hardware</string>
-    <string name="about_family_detail">Apps livres e de código aberto para portáteis AYANEO e Konkr.</string>
+    <string name="about_family_detail">Apps gratuitos e de código aberto para portáteis AYANEO e Konkr.</string>
     <string name="about_unofficial">Ferramenta não oficial da comunidade. Sem vínculo com a AYANEO ou a Konkr e sem o endosso delas.</string>
     <string name="about_this_device">Este aparelho: %1$s.</string>
     <string name="about_made_with">Feito com</string>

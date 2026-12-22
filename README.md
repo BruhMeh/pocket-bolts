@@ -23,8 +23,8 @@ includes games, BIOS files or any copyrighted material.
 
 **New here? Read the [user guide](docs/GUIDE.md): how to do each thing, with short clips.**
 
-> **Unofficial community tool. Not affiliated with or endorsed by AYANEO or Konkr.** Nor by
-> RetroArch, RetroAchievements or the emulators' authors. It installs apps and changes their
+> **Unofficial community tool. Not affiliated with or endorsed by AYANEO or Konkr.** The same goes for
+> RetroArch, RetroAchievements and the emulators' authors. It installs apps and changes their
 > settings: use it at your own risk.
 
 <!-- Screenshots live in docs/screenshots/. -->
