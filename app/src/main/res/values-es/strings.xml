@@ -434,7 +434,7 @@
     <string name="emu_applied">Hecho. %1$s usa los ajustes recomendados.</string>
     <string name="emu_restore">Restaurar mis ajustes</string>
     <string name="confirm_emu_restore_ask">¿Dejar %1$s como estaba antes de Bolts?</string>
-    <string name="confirm_emu_restore_detail">Se pierden los cambios en sus ajustes desde entonces, tuyos y de Bolts. %1$s se cierra antes.</string>
+    <string name="confirm_emu_restore_detail">Se pierden los cambios de ajustes posteriores, tuyos y de Bolts. %1$s se cierra antes.</string>
     <string name="emu_restored">Hecho. %1$s volvió a estar como antes de Bolts.</string>
     <string name="emu_restore_needs_root">Para volverlo atrás hace falta root, que ahora no está disponible.</string>
     <string name="emu_restore_failed">No se pudo volver atrás %1$s: %2$s. La copia guardada sigue ahí.</string>
@@ -649,7 +649,7 @@
     <string name="ren_seedless_prefs">SeedlessDS guarda los ajustes de este juego con el nombre anterior (necesita root).</string>
     <string name="ren_confirm_closing">RetroArch y ES-DE se cierran antes.</string>
     <string name="ren_close_first">Cierra RetroArch y ES-DE antes</string>
-    <string name="ren_close_why">Abiertos, vuelven a escribir los nombres anteriores. Sin acceso al sistema Bolts no puede cerrarlos.</string>
+    <string name="ren_close_why">Abiertos, reescriben los nombres viejos. Bolts no puede cerrarlos sin acceso al sistema.</string>
     <string name="ren_closed">Están cerrados</string>
     <string name="ren_rename">Renombrar</string>
     <string name="ren_running">Renombrando juegos</string>
@@ -1020,7 +1020,7 @@
     <string name="shaders_rc_strong_only">Retro Crisis necesita un chip potente: este dispositivo usa el CRT zfast, que mantiene los juegos a toda velocidad.</string>
     <!-- In-place confirm for actions with no way back. -->
     <string name="confirm_sign_out_ask">¿Cerrar sesión en todo?</string>
-    <string name="confirm_sign_out_detail">RetroArch y todos los emuladores pierden la sesión y se borra la clave de la Web API. Necesitarás tu contraseña otra vez.</string>
+    <string name="confirm_sign_out_detail">Todos los emuladores cierran sesión y se borra la clave de la Web API. Necesitarás la contraseña.</string>
     <string name="confirm_restore_ask">¿Restaurar la config anterior?</string>
     <string name="confirm_restore_detail">Se pierden los cambios en RetroArch.</string>
     <string name="confirm_undo_import_ask">¿Deshacer la importación?</string>
