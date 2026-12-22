@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Guided setups no longer risk turning off another app's accessibility service (such as the one
+  behind the AYANEO button): Pocket Bolts adds and removes only its own, also when a setup is
+  cancelled, and changes nothing if it cannot read the list.
 - Organize ROMs: when files fail, the result is a warning that names up to three of them instead of
   a green "Done". Undoing a copy now says the copies were removed and the originals were not touched.
 - Updating the app from inside it: with system access Pocket Bolts gets the permission it needs to
