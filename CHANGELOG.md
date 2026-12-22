@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Report on GitHub** (About, and the first start on a device Pocket Bolts does not know) opens a
+  GitHub issue with your model, the app version and the device report already filled in. Issues are
+  public; the report never holds your sign-in. A report too long for the link goes to the clipboard
+  to paste. Without a browser the button is hidden and Share a report works as before.
+
 ## 0.9.5
 
 - The D-pad focus is easier to follow. The focus glow no longer runs into the next button or chip,

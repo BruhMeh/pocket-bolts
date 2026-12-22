@@ -62,6 +62,9 @@
     <string name="step_report">Your device is missing something?</string>
     <string name="report_detail_known">Share a report with what this device has, so we can fix it.</string>
     <string name="report_detail_unknown">This device is not in our list yet. A report tells us what it has, so we can add it.</string>
+    <string name="report_github">Report on GitHub</string>
+    <string name="report_github_public">Opens a public issue on GitHub with this report filled in: anyone can read it. Add what you want to tell us, then submit.</string>
+    <string name="report_github_clipboard">The report was too long for the link: it is on the clipboard. Paste it into the form’s Device report field.</string>
     <string name="report_share">Share a report</string>
     <string name="report_saved">Report saved to %1$s</string>
     <string name="report_no_target">Copy the report or save it as a file in Download, then send it from wherever you can.</string>

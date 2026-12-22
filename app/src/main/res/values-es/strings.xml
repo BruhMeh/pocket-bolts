@@ -60,6 +60,9 @@
     <string name="step_report">¿Falta algo en tu dispositivo?</string>
     <string name="report_detail_known">Comparte un informe con lo que tiene este dispositivo para que podamos corregirlo.</string>
     <string name="report_detail_unknown">Este dispositivo aún no está en nuestra lista. Un informe nos dice lo que tiene para poder añadirlo.</string>
+    <string name="report_github">Informar en GitHub</string>
+    <string name="report_github_public">Abre una issue pública en GitHub con este informe ya incluido: cualquiera puede leerla. Escribe lo que quieras contarnos y envíala.</string>
+    <string name="report_github_clipboard">El informe era demasiado largo para el enlace: está en el portapapeles. Pégalo en el campo Device report del formulario.</string>
     <string name="report_share">Compartir informe</string>
     <string name="report_saved">Informe guardado en %1$s</string>
     <string name="report_no_target">Copia el informe o guárdalo como archivo en Download y envíalo desde donde puedas.</string>

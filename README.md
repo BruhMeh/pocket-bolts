@@ -179,7 +179,7 @@ Optional "Unlock more" step on models that offer it (Pocket Micro Classic, Konkr
 
 **Does it include games or BIOS files?** No, never. It can find BIOS files you already have and copy them to where each emulator looks. Dumping BIOS and games from hardware you own is up to you. The PS3 firmware, if you choose it, is downloaded only from the official source.
 
-**What does it download, and what leaves my device?** Emulators, cores and shaders are downloaded from their official sources when you ask. Your RetroAchievements sign-in goes to RetroAchievements only. A device report is created only when you tap *Share a report*. No analytics.
+**What does it download, and what leaves my device?** Emulators, cores and shaders are downloaded from their official sources when you ask. Your RetroAchievements sign-in goes to RetroAchievements only. A device report is created only when you tap *Report on GitHub* or *Share a report*. No analytics.
 
 **What if I uninstall it?** The emulators and their settings stay and keep working. Only Pocket Bolts' own backups and preferences go.
 
@@ -208,9 +208,12 @@ Optional "Unlock more" step on models that offer it (Pocket Micro Classic, Konkr
 
 ## Report a problem
 
-Open an issue and attach the device report: in Pocket Bolts, *About* › *Share a report*. It lists the
-device and what Pocket Bolts found on it. Your sign-in is never in it. Say which device, which route
-(root, Shizuku or none) and what you pressed.
+In Pocket Bolts, *About* › *Report on GitHub* opens a new issue with your model, the app version and
+the device report filled in; add what you pressed and what happened, then submit. Issues are public.
+The report lists the device and what Pocket Bolts found on it; your sign-in is never in it, but read
+it before you submit, as its last error line can name a file or folder. If the report is too long for
+the link, it goes to the clipboard: paste it into the form's *Device report* field. Without a browser,
+*Share a report* sends it, or copies it or saves it in Download, to attach to an issue.
 
 ## Build
 

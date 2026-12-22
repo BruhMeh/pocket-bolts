@@ -93,6 +93,45 @@ object DeviceReport {
         context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
     }
 
+    /** Whether an app (a browser) can open the GitHub form; with none the GitHub button is hidden. */
+    fun canOpenIssue(context: Context): Boolean =
+        Intent(Intent.ACTION_VIEW, android.net.Uri.parse(ISSUE_FORM)).resolveActivity(context.packageManager) != null
+
+    /**
+     * Opens the GitHub form for this device, filled in. True when the report is in the link; false
+     * when it was too long and went to the clipboard instead, for the user to paste.
+     */
+    fun openIssue(context: Context): Boolean {
+        val report = build(context)
+        val known = runCatching { DeviceCatalog.thisDevice(context) }.getOrNull() != null
+        val url = issueUrl("${Build.MANUFACTURER} ${Build.MODEL}", BuildConfig.VERSION_NAME, report, known)
+        val inLink = "&report=" in url
+        if (!inLink) context.getSystemService(android.content.ClipboardManager::class.java)
+            .setPrimaryClip(android.content.ClipData.newPlainText("Pocket Bolts device report", report))
+        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return inLink
+    }
+
+    private const val ISSUE_FORM = "https://github.com/${com.brumeh.pocketbolts.update.AppUpdater.REPO}/issues/new?template="
+
+    /**
+     * Signed out, GitHub sends the link through its sign-in page, which drops (or fails on) links
+     * past about 5000 characters; longer reports go through the clipboard instead.
+     */
+    const val MAX_ISSUE_URL = 4000
+
+    /**
+     * The GitHub form with title, model, version and the report filled in; the report is left out when
+     * the link would pass [MAX_ISSUE_URL]. A [known] model gets the bug form (it is in the list, so
+     * something went wrong); an unknown one the device form, to add it.
+     */
+    fun issueUrl(model: String, version: String, report: String, known: Boolean): String {
+        fun q(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+        val form = if (known) "bug_report.yml&title=${q("Problem on $model")}" else "device_report.yml&title=${q("Device report: $model")}"
+        val base = "$ISSUE_FORM$form&model=${q(model)}&version=${q(version)}"
+        return "$base&report=${q("```\n${report.trimEnd()}\n```")}".takeIf { it.length <= MAX_ISSUE_URL } ?: base
+    }
+
     /** Opens the share sheet with the report. Devices where it cannot let the user choose get Copy and Save instead. */
     fun share(context: Context) {
         runCatching { context.startActivity(shareIntent(build(context))) }

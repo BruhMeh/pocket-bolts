@@ -60,6 +60,9 @@
     <string name="step_report">Falta algo no seu aparelho?</string>
     <string name="report_detail_known">Compartilhe um relatório com o que este aparelho tem, para podermos corrigir.</string>
     <string name="report_detail_unknown">Este aparelho ainda não está na nossa lista. Um relatório nos diz o que ele tem, para podermos adicioná-lo.</string>
+    <string name="report_github">Relatar no GitHub</string>
+    <string name="report_github_public">Abre uma issue pública no GitHub já com este relatório: qualquer pessoa pode ler. Escreva o que quiser contar e envie.</string>
+    <string name="report_github_clipboard">O relatório era longo demais para o link: ele está na área de transferência. Cole no campo Device report do formulário.</string>
     <string name="report_share">Compartilhar relatório</string>
     <string name="report_saved">Relatório salvo em %1$s</string>
     <string name="report_no_target">Copie o relatório ou salve como arquivo em Download e envie de onde puder.</string>
