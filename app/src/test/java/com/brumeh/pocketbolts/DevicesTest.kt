@@ -24,6 +24,15 @@ class DevicesTest {
         assertNull(catalog.find(DeviceInfo("Pixel", "panther", "panther", "x")))
     }
 
+    @Test fun pocketMicroIsNotTakenForItsSiblings() {
+        assertEquals("pocket_micro", catalog.find(DeviceInfo("Pocket Micro", "Pocket_Micro", "Pocket_Micro", "x"))?.id)
+        assertEquals("pocket_micro_classic", catalog.find(DeviceInfo("Pocket Micro Classic", "Pocket_Micro_Classic", "Pocket_Micro_Classic", "x"))?.id)
+        assertEquals("pocket_micro2", catalog.find(DeviceInfo("AYANEO Pocket MICRO 2", "kona", "kona", "x"))?.id)
+        val micro = catalog.profiles.single { it.id == "pocket_micro" }
+        assertEquals(2, micro.sticks)
+        assertTrue(micro.landscape)
+    }
+
     @Test fun sidewaysBodiesOpenInLandscape() {
         fun landscape(id: String) = catalog.profiles.single { it.id == id }.landscape
         listOf("pocket_micro2", "pocket_micro_classic", "pocket_s", "pocket_ds", "konkr_pocket_advance").forEach { assertTrue(it, landscape(it)) }

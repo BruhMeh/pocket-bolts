@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The original AYANEO Pocket Micro is recognized and gets picks made for it. Not tested on a unit yet.
+
 ## 0.9.5
 
 - The D-pad focus is easier to follow. The focus glow no longer runs into the next button or chip,
