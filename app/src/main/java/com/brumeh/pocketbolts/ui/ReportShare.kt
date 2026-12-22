@@ -44,11 +44,14 @@ fun ReportShare(modifier: Modifier = Modifier, primary: Boolean = false) {
     }
     val github = remember { DeviceReport.canOpenIssue(context) }
     var pasteNote by remember { mutableStateOf(false) }
+    // The page's main button is where arriving on the page lands (About, from the rail).
+    val main = remember { FocusRequester() }
+    if (primary) PageEntry(if (github) main else share)
     if (github) {
         AppButton(stringResource(R.string.report_github), {
             done = null
             pasteNote = runCatching { !DeviceReport.openIssue(context) }.getOrDefault(false)
-        }, modifier, primary = primary)
+        }, modifier.focusRequester(main), primary = primary)
         Text(
             stringResource(if (pasteNote) R.string.report_github_clipboard else R.string.report_github_public),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

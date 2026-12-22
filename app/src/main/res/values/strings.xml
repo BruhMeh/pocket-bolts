@@ -342,6 +342,10 @@
     <string name="nav_backup">Backup</string>
     <string name="nav_about">About</string>
     <string name="about_intro">Sets up RetroArch on Android handhelds. Everything is downloaded from its official source; nothing is bundled.</string>
+    <string name="about_slogan" translatable="false">Screw the setup.</string>
+    <string name="about_family">Part of Pocket Hardware</string>
+    <string name="about_family_detail">Free and open-source apps for AYANEO and Konkr handhelds.</string>
+    <string name="about_unofficial">Unofficial community tool. Not affiliated with or endorsed by AYANEO or Konkr.</string>
     <string name="about_this_device">This device: %1$s.</string>
     <string name="about_made_with">Made with</string>
     <string name="credit_libretro">RetroArch, its cores, slang shaders and controller profiles: the libretro team</string>

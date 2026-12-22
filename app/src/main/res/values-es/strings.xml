@@ -344,6 +344,9 @@
     <string name="nav_backup">Copia</string>
     <string name="nav_about">Acerca de</string>
     <string name="about_intro">Configura RetroArch en portátiles Android. Todo se descarga de su fuente oficial; nada viene incluido.</string>
+    <string name="about_family">Parte de Pocket Hardware</string>
+    <string name="about_family_detail">Apps libres y de código abierto para portátiles AYANEO y Konkr.</string>
+    <string name="about_unofficial">Herramienta no oficial de la comunidad. Sin vínculo con AYANEO ni Konkr y sin su respaldo.</string>
     <string name="about_this_device">Este dispositivo: %1$s.</string>
     <string name="about_made_with">Hecho con</string>
     <string name="credit_libretro">RetroArch, sus cores, shaders slang y perfiles de mando: el equipo de libretro</string>

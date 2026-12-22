@@ -10,6 +10,7 @@
 <p align="center"><img src="docs/icon-512.png" width="128" alt="Pocket Bolts icon"></p>
 
 <h1 align="center">Pocket Bolts</h1>
+<p align="center"><i>Screw the setup.</i></p>
 <p align="center">RetroArch and standalone emulators, set up for your handheld in a few presses.</p>
 
 Pocket Bolts sets up RetroArch and the standalone emulators on AYANEO and Konkr Android handhelds,
@@ -22,7 +23,7 @@ includes games, BIOS files or any copyrighted material.
 
 **New here? Read the [user guide](docs/GUIDE.md): how to do each thing, with short clips.**
 
-> **Unofficial.** This is a community tool. It is not affiliated with or endorsed by AYANEO, Konkr,
+> **Unofficial community tool. Not affiliated with or endorsed by AYANEO or Konkr.** Nor by
 > RetroArch, RetroAchievements or the emulators' authors. It installs apps and changes their
 > settings: use it at your own risk.
 
@@ -243,9 +244,6 @@ from their official sources, are listed with their licenses in [NOTICE](NOTICE) 
 the app. AYANEO, Konkr, RetroArch, RetroAchievements and the emulator names are trademarks of their
 owners and are used only to say what Pocket Bolts works with.
 
-Pocket Bolts has a sibling app for tuning AYANEO and Konkr handhelds:
-[Pocket Nuts](https://github.com/BruhMeh/pocket-nuts).
-
 ## Like my work?
 
 Pocket Bolts is free and made in my spare time. If it made your handheld better, you can buy me a
@@ -254,3 +252,12 @@ coffee: it keeps new devices and emulators coming.
 <p align="center">
   <a href="https://www.buymeacoffee.com/Brumeh" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-violet.png" alt="Buy Me A Coffee" height="60" width="217"></a>
 </p>
+
+## Pocket Hardware
+
+<img src="docs/pocket-hardware.svg" height="40" alt="Part of Pocket Hardware">
+
+Pocket Bolts is part of Pocket Hardware, free and open-source apps for AYANEO and Konkr handhelds:
+
+- [Pocket Nuts](https://github.com/BruhMeh/pocket-nuts): debloat and tune your handheld
+- [Pocket Hinge](https://github.com/BruhMeh/pocket-hinge): two screens, one device, for the Pocket DS
