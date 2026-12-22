@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Restore my config and undoing an import, when retroarch.cfg is gone, give the file back to
+  RetroArch so it can read it.
 - About shows Pocket Bolts' place in Pocket Hardware, with buttons to Pocket Nuts and Pocket Hinge, and
   says it is an unofficial community tool, not affiliated with or endorsed by AYANEO or Konkr.
 - PPSSPP and Azahar (Azahar RF too) get your hotkeys for quit, save state and load state, with the
