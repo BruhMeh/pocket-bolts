@@ -12,6 +12,7 @@ class DeviceTierTest {
         assertEquals(Tier.MID, DeviceTier.of(listOf("MT6893")))              // Pocket AIR
         assertEquals(Tier.LOW, DeviceTier.of(listOf("MT6785", "mt6785")))    // Konkr Pocket Advance
         assertEquals(Tier.LOW, DeviceTier.of(listOf("MT8781")))              // Micro Classic
+        assertEquals(Tier.LOW, DeviceTier.of(listOf("MT8781", "mt6789", "Pocket_Micro"))) // Pocket Micro (same G99)
     }
 
     @Test fun chipsAddedToTheTable() {
