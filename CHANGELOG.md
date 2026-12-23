@@ -14,6 +14,8 @@
   picks instead of the old ones. Custom picks stay as you set them.
 - Emulators: a standalone installed from its card no longer says "you already had it"; the card shows
   its version, and the In use and Our pick tags say the rest.
+- Report on GitHub: a recognized device is named as in About (Konkr Pocket Advance, not ARBOR
+  GT78-VN) in the title and the model field; the report keeps the raw brand and model.
 
 ## 0.9.7
 
