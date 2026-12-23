@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -214,11 +215,23 @@ private fun FamilyPanel(modifier: Modifier) {
 
 private val SIBLINGS = listOf("Pocket Nuts" to "BruhMeh/pocket-nuts", "Pocket Hinge" to "BruhMeh/pocket-hinge")
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun AboutScreen() {
     val context = LocalContext.current
     val known = androidx.compose.runtime.remember { runCatching { DeviceCatalog.thisDevice(context) }.getOrNull() }
+    // Arrival focuses Report on GitHub, and the theme's focus scroll keeps a margin under it: with longer
+    // texts on a small screen that pulled the slogan under the title. Until the first key on the page, a
+    // control already at least partly in view does not scroll the page, so it opens at its top.
+    val arriving = androidx.compose.runtime.remember { booleanArrayOf(true) }
+    val margins = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+    val spec = androidx.compose.runtime.remember(margins) {
+        object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) =
+                if (arriving[0] && offset < containerSize) 0f else margins.calculateScrollDistance(offset, size, containerSize)
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
     ScreenFrame(
         stringResource(R.string.app_name) + " ${BuildConfig.VERSION_NAME}",
         // The slogan and the intro are the page's first items below: they scroll with it.
@@ -230,6 +243,7 @@ fun AboutScreen() {
                 Text(stringResource(R.string.app_name) + " ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleLarge, maxLines = 1)
             }
         },
+        modifier = Modifier.onPreviewKeyEvent { arriving[0] = false; false },
     ) {
         item { Text(stringResource(R.string.about_slogan), style = MaterialTheme.typography.titleMedium, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = MaterialTheme.colorScheme.primary) }
         item { Text(stringResource(R.string.about_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -271,5 +285,6 @@ fun AboutScreen() {
                 }
             }
         }
+    }
     }
 }

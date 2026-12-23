@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- About opens at its top on small screens in every language, with the slogan in full.
+
 ## 0.9.6
 
 - About: when Check for updates finds a new version, focus goes to Update instead of Report on
