@@ -64,6 +64,15 @@ data class ExtrasUi(
     val failedOn: String? = null,
 )
 
+/** [u] with the looks last applied, from the setup preferences [saved] (defaults before any). */
+internal fun savedLooks(u: ExtrasUi, saved: Map<String, *>) = u.copy(
+    aspect = Aspect.saved(saved["aspect"] as? String),
+    crop = saved[ExtrasViewModel.KEY_CROP] as? Boolean ?: true,
+    palette = GbPalette.entries.firstOrNull { it.name == saved["gb_palette"] } ?: GbPalette.DMG,
+    menu = MenuDriver.entries.firstOrNull { it.name == saved["menu_driver"] } ?: MenuDriver.OZONE,
+    menuTheme = saved["menu_theme"] as? Int ?: 1,
+)
+
 /** Shaders and BIOS: both read and write shared storage with the app's own all-files access. */
 class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     private val retroArch = (app as PocketBoltsApp).retroArch
@@ -82,9 +91,18 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(ExtrasUi())
     val ui: StateFlow<ExtrasUi> = _ui.asStateFlow()
 
+    // Kept in a field: preferences hold their listeners weakly.
+    private val looksFlag = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+        // A setup or the start-up check can clear it while this screen's state is cached.
+        if (key == KEY_LOOKS) _ui.update { it.copy(looksApplied = p.getBoolean(KEY_LOOKS, false)) }
+    }
+
     init {
         reload()
+        prefs.registerOnSharedPreferenceChangeListener(looksFlag)
     }
+
+    override fun onCleared() = prefs.unregisterOnSharedPreferenceChangeListener(looksFlag)
 
     /** Reads the saved choices again (after an import). */
     fun reload() {
@@ -95,7 +113,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
                 ?.takeIf { style == ShaderStyle.CUSTOM } ?: ShaderPlan.pick(style, s, tier, screenHeight))
         }
         _ui.update {
-            savedLooks(it).copy(
+            savedLooks(it, prefs.all).copy(
                 style = style,
                 choice = saved,
                 packsInstalled = installer.packsInstalled(),
@@ -106,15 +124,6 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
     }
-
-    /** [u] with the looks last applied (defaults before any). */
-    private fun savedLooks(u: ExtrasUi) = u.copy(
-        aspect = Aspect.saved(prefs.getString("aspect", null)),
-        crop = prefs.getBoolean(KEY_CROP, true),
-        palette = enumOr(prefs.getString("gb_palette", null), GbPalette.DMG),
-        menu = enumOr(prefs.getString("menu_driver", null), MenuDriver.OZONE),
-        menuTheme = prefs.getInt("menu_theme", 1),
-    )
 
     fun options(systemId: String) = ShaderPlan.options(Catalog.systems.first { it.id == systemId }, screenHeight, tier)
 
@@ -169,7 +178,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
      * uses it to put Looks back after rewriting the profile.
      */
     suspend fun applyLooksNow(saved: Boolean = false) {
-        val u = if (saved && prefs.contains("aspect")) savedLooks(_ui.value) else _ui.value
+        val u = if (saved && prefs.contains("aspect")) savedLooks(_ui.value, prefs.all) else _ui.value
         retroArch.grantOwnStorage()
         // Each Game Boy core that has palettes (SameBoy, Gambatte): a frontend may launch either.
         for (core in Catalog.systems.first { it.id == "gb" }.cores(tier).filter { u.palette.options(it.lib).isNotEmpty() }) {
@@ -306,8 +315,5 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_SHADERS = "shaders_applied"
         private const val KEY_LOOKS = "looks_applied"
         const val KEY_CROP = "crop_overscan"
-
-        private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
-            name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default
     }
 }
