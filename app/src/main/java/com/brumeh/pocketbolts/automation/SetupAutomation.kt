@@ -8,6 +8,7 @@ import com.brumeh.pocketbolts.shell.Privilege
 import com.brumeh.pocketbolts.shell.ShellManager
 import com.brumeh.pocketbolts.shell.sq
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -15,52 +16,115 @@ import kotlinx.coroutines.withTimeoutOrNull
  * buttons by their text. It does nothing on its own; [Screen] drives it.
  */
 class SetupAutomation : AccessibilityService() {
-    override fun onServiceConnected() { instance = this }
+    override fun onServiceConnected() {
+        val prefs = prefs(this)
+        // Bound again with no run going (the app was killed mid-run): Bolts turned it on, so it switches itself off.
+        if (!running && prefs.getString(MARK, null) != null) {
+            prefs.edit().remove(MARK).putBoolean(CLEANED, true).commit()
+            disableSelf()
+            return
+        }
+        instance = this
+    }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
-    override fun onUnbind(intent: android.content.Intent?): Boolean { instance = null; return super.onUnbind(intent) }
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        instance = null
+        // Turned off with no run going (the person in Settings, or Bolts): nothing of Bolts' is left on.
+        if (!running) prefs(this).edit().remove(MARK).apply()
+        return super.onUnbind(intent)
+    }
+
+    /** What [cleanUp] found from a run that never reached its end. */
+    enum class Cleanup { OFF, LEFT_ON }
 
     companion object {
         @Volatile var instance: SetupAutomation? = null
 
+        /** A guided setup needs the service now. */
+        @Volatile var running = false
+
         private val CLS = SetupAutomation::class.java.name
 
-        /** What [enable] found: our service already on (the user's own choice), and accessibility on at all. */
-        data class Before(val oursOn: Boolean, val accessibilityOn: Boolean)
+        /** Bolts turned its service on and has not turned it off yet; the value is accessibility_enabled from before. */
+        private const val MARK = "a11y_turned_on"
+
+        /** The service switched itself off after a run that never ended: said once on the next opening. */
+        private const val CLEANED = "a11y_cleaned"
+
+        private fun prefs(context: Context) = context.getSharedPreferences("setup", 0)
+
+        /** Over the mark and the list: a run's start and end and the opening's clean-up never overlap. */
+        private val lock = kotlinx.coroutines.sync.Mutex()
 
         /**
-         * Turns the service on through the shell (no Settings trip for the user), keeping every other
-         * enabled service. Give the result back to [disable].
+         * Turns the service on through the shell (no Settings trip for the user), keeping every other enabled
+         * service. Marked on disk first, so a run that never ends (app killed, shell lost) still knows it is Bolts'.
+         * Already on with no mark is the person's own choice: left as it is, and [disable] leaves it on.
          */
-        suspend fun enable(context: Context, shell: ShellManager): Before {
+        suspend fun enable(context: Context, shell: ShellManager) {
+            running = true
+            lock.withLock { turnOn(context, shell) }
+            withTimeoutOrNull(5_000) { while (instance == null) delay(100) }
+        }
+
+        private suspend fun turnOn(context: Context, shell: ShellManager) {
             val read = shell.exec(Privilege.SHELL, "settings get secure enabled_accessibility_services")
             // A failed read is not an empty list: writing then would drop the other apps' services.
             check(read.ok) { read.output.takeLast(200) }
             val list = ServiceList.parse(read.output)
-            val before = Before(
-                oursOn = list.any { ServiceList.isOurs(it, context.packageName, CLS) },
-                accessibilityOn = shell.exec(Privilege.SHELL, "settings get secure accessibility_enabled").output.trim() == "1",
-            )
-            if (!before.oursOn) {
+            val prefs = prefs(context)
+            val mark = prefs.getString(MARK, null)
+            if (!ServiceList.personsOwn(list, context.packageName, CLS, mark)) {
+                if (mark == null) prefs.edit().putString(MARK, shell.exec(Privilege.SHELL, "settings get secure accessibility_enabled").output.trim()).commit()
                 val value = ServiceList.add(list, context.packageName, CLS).joinToString(":")
                 shell.exec(Privilege.SHELL, "settings put secure enabled_accessibility_services ${sq(value)}")
             }
             shell.exec(Privilege.SHELL, "settings put secure accessibility_enabled 1")
-            withTimeoutOrNull(5_000) { while (instance == null) delay(100) }
-            return before
         }
 
         /**
-         * Takes our service out again, unless it was on before [enable]. The list is read again, so a
-         * service turned on during the run stays; unreadable, nothing is written.
+         * Takes our service out again if Bolts turned it on (the mark). The list is read again, so a service turned on
+         * during the run stays. Without a shell the service switches itself off (Android then sets accessibility_enabled
+         * from what is left on). The mark goes only once it is off.
          */
-        suspend fun disable(context: Context, shell: ShellManager, before: Before) {
-            if (before.oursOn) return
-            val read = shell.exec(Privilege.SHELL, "settings get secure enabled_accessibility_services")
-            if (!read.ok) return
-            val left = ServiceList.remove(ServiceList.parse(read.output), context.packageName, CLS)
-            shell.exec(Privilege.SHELL, "settings put secure enabled_accessibility_services ${sq(left.joinToString(":"))}")
-            if (left.isEmpty() && !before.accessibilityOn) shell.exec(Privilege.SHELL, "settings put secure accessibility_enabled 0")
+        suspend fun disable(context: Context, shell: ShellManager) {
+            lock.withLock { turnOff(context, shell) }
+            running = false
+        }
+
+        private suspend fun turnOff(context: Context, shell: ShellManager) {
+            val prefs = prefs(context)
+            val mark = prefs.getString(MARK, null) ?: return
+            val read = runCatching { shell.exec(Privilege.SHELL, "settings get secure enabled_accessibility_services") }.getOrNull()
+            var off = false
+            if (read?.ok == true) {
+                val left = ServiceList.remove(ServiceList.parse(read.output), context.packageName, CLS)
+                off = runCatching { shell.exec(Privilege.SHELL, "settings put secure enabled_accessibility_services ${sq(left.joinToString(":"))}") }.getOrNull()?.ok == true
+                if (off && ServiceList.accessibilityOff(left, mark)) runCatching { shell.exec(Privilege.SHELL, "settings put secure accessibility_enabled 0") }
+            }
+            if (!off) instance?.let { it.disableSelf(); off = true }
+            if (off) prefs.edit().remove(MARK).commit()
+        }
+
+        /** On opening: a run that never ended left the service on. Turned off now if it can be; null when there was none. */
+        suspend fun cleanUp(context: Context, shell: ShellManager): Cleanup? = lock.withLock {
+            if (running) return@withLock null
+            val prefs = prefs(context)
+            val mark = prefs.getString(MARK, null)
+            if (mark != null) {
+                // Readable without a shell: turned off meanwhile (by the person, as the warning says), the mark just goes.
+                val list = ServiceList.parse(android.provider.Settings.Secure.getString(context.contentResolver, "enabled_accessibility_services").orEmpty())
+                if (ServiceList.markStale(list, context.packageName, CLS, mark)) {
+                    prefs.edit().remove(MARK).commit()
+                    return@withLock null
+                }
+                turnOff(context, shell)
+                return@withLock if (prefs.getString(MARK, null) == null) Cleanup.OFF else Cleanup.LEFT_ON
+            }
+            if (!prefs.getBoolean(CLEANED, false)) return@withLock null
+            prefs.edit().remove(CLEANED).apply()
+            Cleanup.OFF
         }
     }
 }
@@ -77,6 +141,15 @@ internal object ServiceList {
     fun add(list: List<String>, pkg: String, cls: String) = if (list.any { isOurs(it, pkg, cls) }) list else list + "$pkg/$cls"
 
     fun remove(list: List<String>, pkg: String, cls: String) = list.filterNot { isOurs(it, pkg, cls) }
+
+    /** Ours is on by the person's own choice: in the list with no [mark] that Bolts turned it on. */
+    fun personsOwn(list: List<String>, pkg: String, cls: String, mark: String?) = mark == null && list.any { isOurs(it, pkg, cls) }
+
+    /** A [mark] whose service is no longer on (turned off in Settings): nothing is left to turn off. */
+    fun markStale(list: List<String>, pkg: String, cls: String, mark: String?) = mark != null && list.none { isOurs(it, pkg, cls) }
+
+    /** With ours out, accessibility goes off only when nothing else is [left] and it was off before Bolts turned ours on ([mark]). */
+    fun accessibilityOff(left: List<String>, mark: String) = left.isEmpty() && mark != "1"
 }
 
 /** Counts the looks in a row (one every 250 ms) with an app off the screen. */

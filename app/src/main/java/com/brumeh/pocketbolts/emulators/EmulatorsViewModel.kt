@@ -39,6 +39,8 @@ data class EmulatorsUi(
     val edenKeys: Boolean? = null,
     /** Shizuku or root is up: the guided setup needs it. */
     val hasShell: Boolean = false,
+    /** A guided setup that never ended had left the accessibility service on: turned off now, or still on. */
+    val a11yLeft: com.brumeh.pocketbolts.automation.SetupAutomation.Cleanup? = null,
     val hasRoot: Boolean = false,
     /** Emulators with settings kept from before Bolts' first change; true when one of the files needs root. */
     val restorable: Map<Standalone, Boolean> = emptyMap(),
@@ -129,7 +131,14 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         checkUpdates(HOUR_MS)
     }
 
-    fun refresh() = _ui.update {
+    fun refresh() {
+        viewModelScope.launch {
+            com.brumeh.pocketbolts.automation.SetupAutomation.cleanUp(getApplication(), bolts.shell)?.let { c -> _ui.update { it.copy(a11yLeft = c) } }
+        }
+        refreshVersions()
+    }
+
+    private fun refreshVersions() = _ui.update {
         val versions = Standalone.entries.associateWith(setup::version)
         val installed = { e: Standalone -> versions[e] != null }
         val picks = picks(installed)
@@ -335,6 +344,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** [romsDir]: the games folder to give it, when it must not be ES-DE's (after a move, before ES-DE is re-picked). */
     fun guidedSetup(e: Standalone, romsDir: String? = null) = run(str(R.string.emu_guided_running, e.label), e) {
+        _ui.update { it.copy(a11yLeft = null) }
         val app = getApplication<Application>()
         val shell = bolts.shell
         val u = _ui.value
@@ -384,9 +394,10 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         // hides the cover): both start fresh, so the guide meets the emulator's own first screen.
         val picker = app.packageManager.resolveActivity(android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE), 0)?.activityInfo?.packageName
         shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, listOfNotNull(e.pkg, picker).joinToString("; ") { "am force-stop $it" })
-        val before = com.brumeh.pocketbolts.automation.SetupAutomation.enable(app, shell)
         val cover = com.brumeh.pocketbolts.ui.InstallCover(app)
         try {
+            // Inside the try: a cancel or a failure while it starts still turns it off.
+            com.brumeh.pocketbolts.automation.SetupAutomation.enable(app, shell)
             val service = com.brumeh.pocketbolts.automation.SetupAutomation.instance ?: throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_no_service))
             cover.show()
             cover.update(str(R.string.emu_guided_step_start, e.label))
@@ -491,7 +502,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         } finally {
             cover.hide()
             // Also when the run is cancelled: a suspend call in a cancelled finally would throw before writing.
-            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { com.brumeh.pocketbolts.automation.SetupAutomation.disable(app, shell, before) }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { com.brumeh.pocketbolts.automation.SetupAutomation.disable(app, shell) }
             toFront(app)
         }
     }

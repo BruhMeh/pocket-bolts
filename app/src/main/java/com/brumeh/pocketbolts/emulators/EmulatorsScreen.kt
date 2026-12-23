@@ -563,6 +563,7 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
             else if (keysMissing) WarnLine(stringResource(R.string.emu_guided_need_keys))
             // Right above the buttons: when focus comes back to the one that failed, this is in view with it.
             if (ui.errorFor == e) Busy(null, null, ui.error, gated = needsAccess)
+            if (version != null && e in EmulatorsViewModel.GUIDED) GuidedA11yLines(ui.a11yLeft)
             // Equal widths, two a row; the primary action first, an odd last one takes the row.
             // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
             // The actions 16 dp apart, as their focus rings need; the card's text keeps 8 dp.
@@ -675,5 +676,20 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
             androidx.compose.foundation.layout.Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).focusable(textStop))
             }
         }
+    }
+}
+
+/**
+ * Above "Set it up for me": it turns Bolts' accessibility service on and off again, and, after a run that never
+ * ended, whether that service was turned off on this opening or is still on.
+ */
+@Composable
+fun GuidedA11yLines(left: com.brumeh.pocketbolts.automation.SetupAutomation.Cleanup?) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(stringResource(R.string.emu_guided_a11y), style = MaterialTheme.typography.bodySmall, color = muted)
+    when (left) {
+        com.brumeh.pocketbolts.automation.SetupAutomation.Cleanup.OFF -> Text(stringResource(R.string.emu_a11y_cleaned), style = MaterialTheme.typography.bodySmall, color = muted)
+        com.brumeh.pocketbolts.automation.SetupAutomation.Cleanup.LEFT_ON -> com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.emu_a11y_left_on), style = MaterialTheme.typography.bodySmall)
+        null -> {}
     }
 }

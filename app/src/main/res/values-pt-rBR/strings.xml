@@ -799,6 +799,9 @@
     <string name="emu_state_not_installed">Não instalado</string>
     <string name="automation_service_description">Permite ao Pocket Bolts preencher a configuração inicial de um emulador por você (pastas, BIOS, driver). Fica ligado só enquanto essa configuração roda.</string>
     <string name="emu_guided">Configurar para mim</string>
+    <string name="emu_guided_a11y">Configurar para mim liga o serviço de acessibilidade do Pocket Bolts para tocar nas primeiras telas do emulador e o desliga no fim.</string>
+    <string name="emu_a11y_cleaned">Uma configuração interrompida tinha deixado o serviço de acessibilidade do Pocket Bolts ligado; agora ele está desligado.</string>
+    <string name="emu_a11y_left_on">Uma configuração interrompida deixou o serviço de acessibilidade do Pocket Bolts ligado. Desligue em Configurações &gt; Acessibilidade.</string>
     <string name="emu_guided_running">Configurando o %1$s para você…</string>
     <string name="emu_guided_need_folders">Configure as pastas de jogos e BIOS antes (Folders).</string>
     <string name="emu_guided_no_service">Não foi possível iniciar o assistente que preenche a configuração.</string>
