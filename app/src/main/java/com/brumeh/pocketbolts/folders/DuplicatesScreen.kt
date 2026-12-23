@@ -1,5 +1,6 @@
 package com.brumeh.pocketbolts.folders
 
+import com.brumeh.pocketbolts.ui.textStop
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -90,29 +91,23 @@ fun LazyListScope.duplicatesItems(vm: DuplicatesViewModel, ui: DuplicatesUi, fol
                 androidx.compose.material3.Switch(ui.oneVersion, null, enabled = !ui.busy)
             }
             val blocked = missing(Need.FILES)
-            blocked?.let { WarnLine(it) }
+            blocked?.let { WarnLine(it, Modifier.textStop()) }
             val idle = !ui.busy && !ui.heldBusy && blocked == null
             // Back from the Duplicates page, focus returns here.
-            val scan = remember { FocusRequester() }
-            var scanFocused by remember { mutableStateOf(false) }
+            val scan = com.brumeh.pocketbolts.ui.rememberHeldFocus()
             LaunchedEffect(Unit) {
                 if (!vm.backToPanel) return@LaunchedEffect
                 vm.backToPanel = false
                 // The page's own entry (its first button) can take focus in these first frames too: ask until it holds.
-                repeat(20) {
-                    androidx.compose.runtime.withFrameNanos { }
-                    if (scanFocused) return@LaunchedEffect
-                    runCatching { scan.requestFocus() }
-                }
+                scan.take()
             }
             // Put them back and Empty it can remove the holding row with the button that has focus: focus
             // moves here when they start, so it stays in this panel (a scan waits until they are done).
             LaunchedEffect(ui.heldBusy) {
                 if (!ui.heldBusy) return@LaunchedEffect
-                androidx.compose.runtime.withFrameNanos { }
-                runCatching { scan.requestFocus() }
+                scan.take()
             }
-            AppButton(stringResource(R.string.dup_scan), { vm.scan(folders) }, Modifier.focusRequester(scan).onFocusChanged { scanFocused = it.isFocused }, enabled = !ui.busy && blocked == null, primary = true)
+            AppButton(stringResource(R.string.dup_scan), { vm.scan(folders) }, scan.modifier, enabled = !ui.busy && blocked == null, primary = true)
             val held = ui.held
             if (held.copies > 0) {
                 HorizontalDivider()
@@ -184,12 +179,11 @@ fun DuplicatesPage(vm: DuplicatesViewModel, ui: DuplicatesUi, roms: String) {
     val summary = remember { FocusRequester() }
     val act = remember { FocusRequester() }
     val tiles = remember(consoles.map { it.first }) { consoles.associate { it.first to FocusRequester() } }
-    val firstCopy = remember { FocusRequester() }
+    val firstCopy = com.brumeh.pocketbolts.ui.rememberHeldFocus()
     var jump by remember { mutableStateOf(false) }
     LaunchedEffect(ui.tile, jump) {
         if (!jump) return@LaunchedEffect
-        androidx.compose.runtime.withFrameNanos { }
-        runCatching { firstCopy.requestFocus() }
+        firstCopy.take()
         jump = false
     }
     val confirm = rememberConfirm()
@@ -325,7 +319,7 @@ private fun SummaryPanel(vm: DuplicatesViewModel, ui: DuplicatesUi, groups: List
 
 /** One game: its copies, the one that stays as the selection, and Keep all last. */
 @Composable
-private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: String, first: FocusRequester?) {
+private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: String, first: com.brumeh.pocketbolts.ui.HeldFocus?) {
     Panel {
         val stays = group.copies[group.stays]
         Text(
@@ -342,14 +336,14 @@ private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: St
         }
         if (group.savesBoth && group.keepAll) Text(stringResource(if (group.regions) R.string.dup_region_save_kept else R.string.dup_saves_kept), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val top = roms.substringBeforeLast('/') + "/"
-        val copies = remember(group.copies.size) { List(group.copies.size) { FocusRequester() } }
+        val copies = remember(group.copies.size) { List(group.copies.size) { com.brumeh.pocketbolts.ui.HeldFocus() } }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         // The copies and Keep all 16 dp apart, as their focus rings need.
         androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
             group.copies.forEachIndexed { i, c ->
                 val staying = group.keepAll || i == group.stays
-                val m = if (i == 0 && first != null) Modifier.focusRequester(first) else Modifier
-                ChoiceTile(staying, { vm.stay(index, i) }, m.focusRequester(copies[i]).fillMaxWidth()) {
+                val m = if (i == 0 && first != null) first.modifier else Modifier
+                ChoiceTile(staying, { vm.stay(index, i) }, m.then(copies[i].modifier).fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(
                             if (staying) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.Logout,
@@ -374,7 +368,7 @@ private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: St
             AppButton(stringResource(R.string.dup_keep_all), {
                 val stays = group.stays
                 vm.keepAll(index)
-                scope.launch { androidx.compose.runtime.withFrameNanos { }; runCatching { copies[stays].requestFocus() } }
+                scope.launch { copies[stays].take() }
             }, Modifier.fillMaxWidth(), enabled = !group.keepAll)
         }
     }

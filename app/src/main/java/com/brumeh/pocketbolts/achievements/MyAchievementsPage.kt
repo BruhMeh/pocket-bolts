@@ -87,19 +87,19 @@ fun MyAchievementsPage(vm: AchievementsViewModel, ui: AchievementsUi) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 val tiles = remember { mutableMapOf<String, FocusRequester>() }
-                val paneEnter = remember { FocusRequester() }
+                val paneEnter = com.brumeh.pocketbolts.ui.rememberHeldFocus()
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
                 Row(Modifier.weight(1f).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!onPage) GameList(vm, ui, wide, tiles, if (wide) Modifier.width(260.dp).fillMaxHeight().pane() else Modifier.fillMaxSize()) { g ->
                         if (wide) {
                             vm.openGame(g)
-                            scope.launch { withFrameNanos { }; runCatching { paneEnter.requestFocus() } }
+                            scope.launch { paneEnter.take() }
                         } else vm.openGame(g, page = true)
                     }
                     if (wide || onPage) {
                         // Left goes back to the game's tile; Up and Down stay in the pane.
                         val paneModifier = Modifier.weight(1f).fillMaxHeight().focusProperties {
-                            enter = { paneEnter }
+                            enter = { paneEnter.requester }
                             exit = { d ->
                                 when (d) {
                                     FocusDirection.Up, FocusDirection.Down -> FocusRequester.Cancel
@@ -241,7 +241,7 @@ private fun GameTile(g: MyGame, shown: Boolean, wide: Boolean, modifier: Modifie
 
 /** One game's header, then Locked (set order) and Unlocked (newest first); rows take focus, read-only. */
 @Composable
-private fun GamePane(vm: AchievementsViewModel, ui: AchievementsUi, showTitle: Boolean, takeFocus: Boolean, enter: FocusRequester, modifier: Modifier) {
+private fun GamePane(vm: AchievementsViewModel, ui: AchievementsUi, showTitle: Boolean, takeFocus: Boolean, enter: com.brumeh.pocketbolts.ui.HeldFocus, modifier: Modifier) {
     val open = ui.open ?: return
     // The progress just read, if it came after the game was opened.
     val g = ui.myGames?.firstOrNull { it.game.ID == open.game.ID } ?: open
@@ -251,7 +251,7 @@ private fun GamePane(vm: AchievementsViewModel, ui: AchievementsUi, showTitle: B
     LaunchedEffect(open.game.ID) { state.scrollToItem(0) }
     // Its own page: focus on the first locked achievement (or Try again) once there is one.
     LaunchedEffect(takeFocus, list, ui.gameError) {
-        if (takeFocus && (list?.isNotEmpty() == true || ui.gameError != null)) { withFrameNanos { }; runCatching { enter.requestFocus() } }
+        if (takeFocus && (list?.isNotEmpty() == true || ui.gameError != null)) { enter.take() }
     }
     LazyColumn(modifier.dpadScroll(state), state = state, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(Dimens.focusGap)) {
         item("header") {
@@ -274,7 +274,7 @@ private fun GamePane(vm: AchievementsViewModel, ui: AchievementsUi, showTitle: B
             error != null -> item("error") {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
                     ErrorNote(error)
-                    AppButton(stringResource(R.string.ach_try_again), vm::retryGame, Modifier.focusRequester(enter))
+                    AppButton(stringResource(R.string.ach_try_again), vm::retryGame, enter.modifier)
                 }
             }
             list == null -> item("loading") {
@@ -289,11 +289,11 @@ private fun GamePane(vm: AchievementsViewModel, ui: AchievementsUi, showTitle: B
                 val first = (unlocked + locked).first().ID
                 if (unlocked.isNotEmpty()) {
                     item("h_unlocked") { Text(stringResource(R.string.ach_unlocked), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp)) }
-                    unlocked.forEach { a -> item("a" + a.ID) { AchievementRow(a, if (a.ID == first) Modifier.focusRequester(enter) else Modifier) } }
+                    unlocked.forEach { a -> item("a" + a.ID) { AchievementRow(a, if (a.ID == first) enter.modifier else Modifier) } }
                 }
                 if (locked.isNotEmpty()) {
                     item("h_locked") { Text(stringResource(R.string.ach_locked), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp)) }
-                    locked.forEach { a -> item("a" + a.ID) { AchievementRow(a, if (a.ID == first) Modifier.focusRequester(enter) else Modifier) } }
+                    locked.forEach { a -> item("a" + a.ID) { AchievementRow(a, if (a.ID == first) enter.modifier else Modifier) } }
                 }
             }
         }

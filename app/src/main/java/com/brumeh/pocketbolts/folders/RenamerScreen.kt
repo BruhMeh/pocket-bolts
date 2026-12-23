@@ -1,5 +1,6 @@
 package com.brumeh.pocketbolts.folders
 
+import com.brumeh.pocketbolts.ui.textStop
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,25 +88,19 @@ fun LazyListScope.renamerItems(vm: RenamerViewModel, ui: RenamerUi, folders: Fol
             Text(stringResource(R.string.ren_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.dup_only_roms), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val blocked = missing(Need.FILES)
-            blocked?.let { WarnLine(it) }
-            val scan = remember { FocusRequester() }
-            var scanFocused by remember { mutableStateOf(false) }
+            blocked?.let { WarnLine(it, Modifier.textStop()) }
+            val scan = com.brumeh.pocketbolts.ui.rememberHeldFocus()
             // Back from the page, and while Put the old names back runs (its row may go): focus here.
             LaunchedEffect(Unit) {
                 if (!vm.backToPanel) return@LaunchedEffect
                 vm.backToPanel = false
-                repeat(20) {
-                    androidx.compose.runtime.withFrameNanos { }
-                    if (scanFocused) return@LaunchedEffect
-                    runCatching { scan.requestFocus() }
-                }
+                scan.take()
             }
             LaunchedEffect(ui.undoBusy) {
                 if (!ui.undoBusy) return@LaunchedEffect
-                androidx.compose.runtime.withFrameNanos { }
-                runCatching { scan.requestFocus() }
+                scan.take()
             }
-            AppButton(stringResource(R.string.ren_scan), { vm.scan(folders) }, Modifier.focusRequester(scan).onFocusChanged { scanFocused = it.isFocused }, enabled = !ui.running && blocked == null, primary = true)
+            AppButton(stringResource(R.string.ren_scan), { vm.scan(folders) }, scan.modifier, enabled = !ui.running && blocked == null, primary = true)
             if (ui.logged > 0) {
                 HorizontalDivider()
                 Text(pluralStringResource(R.plurals.ren_log, ui.logged, ui.logged), style = MaterialTheme.typography.titleSmall)
@@ -164,14 +159,13 @@ fun RenamerPage(vm: RenamerViewModel, ui: RenamerUi, folders: Folders) {
     val chosen = games.filter { it.selected }
     val summary = remember { FocusRequester() }
     val act = remember { FocusRequester() }
-    val allTile = remember { FocusRequester() }
+    val allTile = com.brumeh.pocketbolts.ui.rememberHeldFocus()
     val tiles = remember(consoles.map { it.first }) { consoles.associate { it.first to FocusRequester() } }
     val confirm = rememberConfirm()
     var jump by remember { mutableStateOf(false) }
     LaunchedEffect(ui.tile, jump) {
         if (!jump) return@LaunchedEffect
-        androidx.compose.runtime.withFrameNanos { }
-        runCatching { allTile.requestFocus() }
+        allTile.take()
         jump = false
     }
     val canAct = ui.done == null && chosen.isNotEmpty() && !confirm.open && !ui.running
@@ -207,7 +201,7 @@ fun RenamerPage(vm: RenamerViewModel, ui: RenamerUi, folders: Folders) {
             val mine = open.second.map { games[it] }
             val renamable = mine.filter { it.plan.taken == null }
             item(key = "all-" + open.first) {
-                ChoiceTile(renamable.isNotEmpty() && renamable.all { it.selected }, { vm.toggleAll(open.first) }, Modifier.focusRequester(allTile).fillMaxWidth(), enabled = !ui.running) {
+                ChoiceTile(renamable.isNotEmpty() && renamable.all { it.selected }, { vm.toggleAll(open.first) }, allTile.modifier.fillMaxWidth(), enabled = !ui.running) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Tick(renamable.isNotEmpty() && renamable.all { it.selected })
                         Column {
@@ -267,9 +261,9 @@ private fun SummaryPanel(vm: RenamerViewModel, ui: RenamerUi, folders: Folders, 
             LinearProgressIndicator(progress = { if (ui.runTotal == 0) 0f else (ui.runIndex - 1).coerceAtLeast(0) / ui.runTotal.toFloat() }, Modifier.fillMaxWidth())
             Text(stringResource(R.string.ren_progress, ui.runIndex, ui.runTotal, ui.runName), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(stringResource(R.string.ren_whole), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val stop = remember { FocusRequester() }
-            AppButton(stringResource(R.string.stop), vm::stopRun, Modifier.focusRequester(stop))
-            LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { }; runCatching { stop.requestFocus() } }
+            val stop = com.brumeh.pocketbolts.ui.rememberHeldFocus()
+            AppButton(stringResource(R.string.stop), vm::stopRun, stop.modifier)
+            LaunchedEffect(Unit) { stop.take() }
             return@Panel
         }
         if (ui.done != null) {

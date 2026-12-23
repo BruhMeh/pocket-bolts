@@ -259,7 +259,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
             androidx.compose.runtime.LaunchedEffect(ui.padCheck != null) { if (ui.padCheck != null) listState.animateScrollToItem(0) }
             androidx.compose.foundation.lazy.LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(8.dp),
+                // 12 dp: the ring's reach past a control's edge, which the list would clip (the last row on the DMG).
+                contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {

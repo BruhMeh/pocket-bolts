@@ -101,22 +101,17 @@ fun UpdatePanel(modifier: Modifier = Modifier) {
     // first frame. Remembered with the page, so About opened again starts at 0 and runs nothing.
     var answers by remember { mutableStateOf(0) }
     var lastFound by remember { mutableStateOf<com.brumeh.pocketbolts.update.CheckResult?>(null) }
-    val install = remember { androidx.compose.ui.focus.FocusRequester() }
-    var installFocused by remember { mutableStateOf(false) }
+    val install = com.brumeh.pocketbolts.ui.rememberHeldFocus()
     val area = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     androidx.compose.runtime.LaunchedEffect(answers) {
         if (answers == 0) return@LaunchedEffect
-        if (lastFound == com.brumeh.pocketbolts.update.CheckResult.NEWER) {
-            // Update may not be placed yet, and the page's refocus (Check for updates went with focus on it)
-            // can land after a first hold: ask whenever it does not hold, for the whole half second.
-            repeat(30) {
-                androidx.compose.runtime.withFrameNanos { }
-                if (!installFocused) runCatching { install.requestFocus() }
-            }
+        // Check for updates went with focus on it: Update takes it, the page's late refocus loses.
+        if (lastFound == com.brumeh.pocketbolts.update.CheckResult.NEWER) install.take { area.bringIntoView() }
+        else {
+            // After keepsFocus's own scroll back to the button.
+            repeat(3) { androidx.compose.runtime.withFrameNanos { } }
+            area.bringIntoView()
         }
-        // After the focus move's own scroll (and keepsFocus's).
-        repeat(3) { androidx.compose.runtime.withFrameNanos { } }
-        area.bringIntoView()
     }
     Panel(modifier.bringIntoViewRequester(area)) {
         Text(stringResource(R.string.update_heading), style = MaterialTheme.typography.titleMedium)
@@ -134,6 +129,6 @@ fun UpdatePanel(modifier: Modifier = Modifier) {
                     answers++
                 }
             }, enabled = !checking)
-        } else UpdateCard(installModifier = Modifier.focusRequester(install).onFocusChanged { installFocused = it.isFocused })
+        } else UpdateCard(installModifier = install.modifier)
     }
 }
