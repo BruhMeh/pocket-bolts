@@ -184,12 +184,22 @@ fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.l
                             }
                             Switch(ui.bottomConfirms, vm::setBottomConfirms, Modifier.focusRing().label(stringResource(R.string.controls_bottom_confirms)))
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.controls_hotkey, if (ui.hotkey == null) stringResource(R.string.hotkey_select) else stringResource(R.string.hotkey_button, ui.hotkey!!.value)), Modifier.weight(1f))
-                            AppButton(stringResource(R.string.change), vm::askHotkey)
-                            if (ui.hotkey != null) {
-                                Spacer(Modifier.size(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap))
-                                AppButton(stringResource(R.string.hotkey_select), vm::useSelectAsHotkey)
+                        // The button's name (from the mapping, else a keycode sure of it), else its number.
+                        val hotkeyName = ui.hotkey?.let { b -> Hotkeys.hotkeyRole(b, ui.binds)?.let { keyName(it) } ?: stringResource(R.string.hotkey_button, b.value) }
+                            ?: stringResource(R.string.hotkey_select)
+                        // The label and the buttons on one line when both fit, else the buttons under it: the label never breaks inside a word.
+                        androidx.compose.foundation.layout.FlowRow(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(stringResource(R.string.controls_hotkey, hotkeyName), Modifier.align(Alignment.CenterVertically).padding(end = 12.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AppButton(stringResource(R.string.change), vm::askHotkey)
+                                if (ui.hotkey != null) {
+                                    Spacer(Modifier.size(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap))
+                                    AppButton(stringResource(R.string.hotkey_select), vm::useSelectAsHotkey)
+                                }
                             }
                         }
                     }
