@@ -17,6 +17,11 @@ class AppUpdaterTest {
         )
     }
 
+    @Test fun theLeftoverCleanupRemovesOnlyTheUpdatesOwnFile() {
+        assertEquals("rm -f /data/local/tmp/pocketbolts-update.apk", AppUpdater.REMOVE_LEFTOVER)
+        assertTrue(AppUpdater.pmInstall("/x.apk").contains("/data/local/tmp/pocketbolts-update.apk"))
+    }
+
     @Test fun versionsCompareByNumbers() {
         assertTrue(AppUpdater.isNewer("0.9.1", "0.9.0"))
         assertTrue(AppUpdater.isNewer("0.10.0", "0.9.10"))

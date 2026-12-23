@@ -137,7 +137,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
         item {
             // Looking and copying in use this app's own file access; a shell is only needed to grant it.
             val blocked = missing(Need.FILES)
-            blocked?.let { WarnLine(it) }
+            blocked?.let { WarnLine(it, Modifier.textStop()) }
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS })
             // Actions first, then the tiles and rows (focus stops of their own). The first action is the
             // page's entry, so arrival and the refocus after a scan land on it, not on a tile.
@@ -159,7 +159,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
                 if (ui.emuFiles.any { it.state == EmuFileState.READY }) {
                     // The emulators' folders are only reachable through the shell.
                     val blocked = missing(Need.SHELL)
-                    blocked?.let { WarnLine(it) }
+                    blocked?.let { WarnLine(it, Modifier.textStop()) }
                     AppButton(stringResource(R.string.emufile_place), vm::placeEmulatorFiles, enabled = ui.busy == null && blocked == null, primary = true)
                 }
             }
@@ -370,7 +370,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
                     Text(stringResource(R.string.crop_overscan))
                     Text(stringResource(R.string.crop_overscan_detail), style = MaterialTheme.typography.bodySmall, color = muted)
                 }
-                androidx.compose.material3.Switch(ui.crop, vm::setCrop, Modifier.focusRing())
+                androidx.compose.material3.Switch(ui.crop, vm::setCrop, Modifier.focusRing().label(stringResource(R.string.crop_overscan)))
             }
         }
         item {

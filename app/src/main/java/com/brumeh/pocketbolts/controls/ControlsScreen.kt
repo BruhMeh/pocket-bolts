@@ -1,5 +1,6 @@
 package com.brumeh.pocketbolts.controls
 
+import com.brumeh.pocketbolts.ui.label
 import com.brumeh.pocketbolts.ui.AppButton
 import com.brumeh.pocketbolts.ui.AppChip
 import androidx.compose.ui.res.stringResource
@@ -48,29 +49,27 @@ fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.l
     val hk by hotkeys.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.detect(); vm.reload() }
     // Back from the Hotkeys page: the combos may have changed, and focus returns to Edit hotkeys.
-    val editHotkeys = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val editHotkeys = com.brumeh.pocketbolts.ui.rememberHeldFocus()
     val wasOpen = androidx.compose.runtime.remember { booleanArrayOf(false) }
     LaunchedEffect(hk.open) {
         if (hk.open) { wasOpen[0] = true; return@LaunchedEffect }
         if (!wasOpen[0]) return@LaunchedEffect
         wasOpen[0] = false
         vm.reload()
-        androidx.compose.runtime.withFrameNanos { }
-        runCatching { editHotkeys.requestFocus() }
+        editHotkeys.take()
     }
     if (hk.open) {
         HotkeysPage(hotkeys, hk)
         return
     }
     // When a mapping ends, its buttons go away: focus goes to Save, the next thing to do.
-    val save = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val save = com.brumeh.pocketbolts.ui.rememberHeldFocus()
     var mapping by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(ui.asking != null) {
         if (ui.asking != null) mapping = true
         else if (mapping) {
             mapping = false
-            androidx.compose.runtime.withFrameNanos { }
-            runCatching { save.requestFocus() }
+            save.take()
         }
     }
     val pad = ui.pad
@@ -182,7 +181,7 @@ fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.l
                                 Text(stringResource(R.string.controls_bottom_confirms))
                                 Text(stringResource(R.string.controls_bottom_confirms_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Switch(ui.bottomConfirms, vm::setBottomConfirms, Modifier.focusRing())
+                            Switch(ui.bottomConfirms, vm::setBottomConfirms, Modifier.focusRing().label(stringResource(R.string.controls_bottom_confirms)))
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.controls_hotkey, if (ui.hotkey == null) stringResource(R.string.hotkey_select) else stringResource(R.string.hotkey_button, ui.hotkey!!.value)), Modifier.weight(1f))
@@ -211,12 +210,12 @@ fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.l
                     Text(stringResource(R.string.controls_hotkeys_gambatte), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // 16 dp to Save below: its focus ring reaches 12 dp out.
                     androidx.compose.foundation.layout.Box(Modifier.padding(bottom = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - 8.dp)) {
-                        AppButton(stringResource(R.string.hk_edit), hotkeys::open, Modifier.focusRequester(editHotkeys))
+                        AppButton(stringResource(R.string.hk_edit), hotkeys::open, editHotkeys.modifier)
                     }
                     if (ui.binds.isNotEmpty()) {
                         // retroarch.cfg through the shell or RetroArch's folder grant; profiles and remaps need file access.
                         val blocked = com.brumeh.pocketbolts.ui.gated(com.brumeh.pocketbolts.ui.Need.RA_CFG, com.brumeh.pocketbolts.ui.Need.FILES, com.brumeh.pocketbolts.ui.Need.RETROARCH)
-                        AppButton(if (ui.busy) stringResource(R.string.controls_saving) else stringResource(R.string.controls_save), vm::save, Modifier.focusRequester(save), enabled = !ui.busy && !blocked, primary = true)
+                        AppButton(if (ui.busy) stringResource(R.string.controls_saving) else stringResource(R.string.controls_save), vm::save, save.modifier, enabled = !ui.busy && !blocked, primary = true)
                     }
                 }
             }

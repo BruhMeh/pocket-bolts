@@ -259,6 +259,8 @@ class MainActivity : ComponentActivity() {
     private fun padMode() {
         val v = window.decorView
         if (v.isInTouchMode) (findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) ?: v).requestFocusFromTouch()
+        // Left by the app itself (start, back from another app), not by a press: no press to use up.
+        leftTouch = false
     }
 
     /** A physical gamepad is connected: the handheld's own pad, or one plugged in. */
@@ -281,20 +283,28 @@ class MainActivity : ComponentActivity() {
 
     // The controls screen reads the pad itself: while it asks for a button, every press is its.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // A held button's repeats are the same press: the one that started an action must not end its focus move.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) com.brumeh.pocketbolts.ui.KeyPresses.count++
         // A pad button after a tap: back to pad mode. If that leaves nothing focused, this press
         // only brings focus back, so it cannot press whatever just took focus.
         val padKey = event.action == KeyEvent.ACTION_DOWN && KeyEvent.isGamepadButton(event.keyCode) && window.decorView.isInTouchMode
+        // The press that leaves touch mode (Android leaves it for the D-pad before the press gets here).
+        val fromTouch = event.action == KeyEvent.ACTION_DOWN && (window.decorView.isInTouchMode || leftTouch)
         val lostBefore = padKey && !onboarding && focusLost()
         if (padKey) padMode()
+        if (event.action == KeyEvent.ACTION_DOWN) leftTouch = false
         if (onboarding) return super.dispatchKeyEvent(event)
         // Set up everything's two-press check: every key of the pad is its while it asks.
         if (setup.onPadKey(event)) return true
         if (screen == Screen.CONTROLS && controls.onKey(event)) return true
-        if (lostBefore) {
+        // After a tap, the first D-pad or A press only puts focus on the page's entry (an open confirm's
+        // Cancel), so it cannot move past it or press it. B, L1, R1, Start and Select act at once.
+        if ((fromTouch || lostBefore) && event.keyCode in FOCUS_KEYS) {
             focusPage()
             swallowUp = event.keyCode
             return true
         }
+        if (lostBefore) focusPage()
         if (screen == Screen.CONTROLS) return refocused(event) || super.dispatchKeyEvent(event)
         if (refocused(event)) return true
         // L1/R1 walk the sections (not on Controls, where every button belongs to the test).
@@ -335,8 +345,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Set when touch mode ends; read by the press that ended it. */
+    private var leftTouch = false
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        window.decorView.viewTreeObserver.addOnTouchModeChangeListener { touch -> if (!touch) leftTouch = true }
         // Before the first frame, so the first screen's focus request (Welcome's Continue) is kept.
         if (hasPad()) padMode()
     }

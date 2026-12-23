@@ -1,5 +1,6 @@
 package com.brumeh.pocketbolts.backup
 
+import com.brumeh.pocketbolts.ui.textStop
 import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.AppButton
 import com.brumeh.pocketbolts.ui.AppChip
@@ -96,7 +97,7 @@ fun BackupScreen(vm: BackupViewModel) {
                             }) {
                                 Text(stringResource(R.string.ui_backup_load), style = MaterialTheme.typography.titleMedium)
                                 Text(stringResource(R.string.ui_backup_load_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                loadBlocked?.let { WarnLine(it) }
+                                loadBlocked?.let { WarnLine(it, Modifier.textStop()) }
                                 if (!ui.inSave) Status(ui, gated = loadBlocked != null)
                             }
                         }
@@ -121,7 +122,7 @@ fun BackupScreen(vm: BackupViewModel) {
             }
             item {
                 val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL)
-                blocked?.let { WarnLine(it) }
+                blocked?.let { WarnLine(it, Modifier.textStop()) }
                 Status(ui)
                 Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                     AppButton(stringResource(R.string.backup_import), vm::import, enabled = idle && ui.chosen.isNotEmpty() && blocked == null, primary = true)

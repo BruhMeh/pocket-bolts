@@ -144,6 +144,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                         .firstOrNull { emulators.version(it) != null && it in systemPicks().standalones() },
                 )
             }
+            // Needs the access just read: at a cold start the shell status is still empty before this.
+            getApplication<PocketBoltsApp>().updater.removeLeftover()
         }
     }
 

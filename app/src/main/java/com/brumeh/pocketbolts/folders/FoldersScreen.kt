@@ -1,5 +1,6 @@
 package com.brumeh.pocketbolts.folders
 
+import com.brumeh.pocketbolts.ui.textStop
 import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.AppButton
 import androidx.compose.ui.focus.focusRequester
@@ -124,7 +125,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
         if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && organizer.ui.value.busy != null) organizer.focusResult = false
         false
     }
-    ScreenFrame(stringResource(R.string.step_folders), stringResource(R.string.folders_intro), stringResource(R.string.hint_bar), listState = listState, modifier = organizerKeys) {
+    ScreenFrame(stringResource(R.string.step_folders), stringResource(R.string.folders_intro), stringResource(R.string.hint_bar), listState = listState, modifier = organizerKeys, arrival = false) {
         item {
             val labels = ui.volumes.map { v -> if (v.removable) stringResource(R.string.folders_sd, v.label) else stringResource(R.string.folders_internal) }
             androidx.compose.foundation.layout.BoxWithConstraints {
@@ -154,7 +155,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                 Column(Modifier.bringIntoViewRequester(applyArea), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
                     val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH)
-                    blocked?.let { WarnLine(it) }
+                    blocked?.let { WarnLine(it, Modifier.textStop()) }
                     // The page's primary action takes focus on arrival while it can run.
                     androidx.compose.runtime.DisposableEffect(Unit) { applyComposed[0] = true; onDispose { applyComposed[0] = false } }
                     com.brumeh.pocketbolts.ui.PageEntry(apply, ui.busy == null && blocked == null)

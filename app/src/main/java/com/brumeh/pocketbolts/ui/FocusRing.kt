@@ -14,6 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
@@ -241,3 +244,12 @@ val LocalRefocusPage = androidx.compose.runtime.staticCompositionLocalOf<() -> U
 val LocalPageEntry = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<androidx.compose.ui.focus.FocusRequester?>> {
     androidx.compose.runtime.mutableStateOf(null)
 }
+
+/**
+ * Text with no enabled control of its own (a disabled button's reason, a row whose button is gone): a
+ * D-pad stop all the same, so the page scrolls to it and it can be read. Off when [on] is false.
+ */
+fun Modifier.textStop(on: Boolean = true): Modifier = if (on) focusRing(16).focusable() else this
+
+/** What a screen reader says for a control whose label is a text beside it (a switch in a row). */
+fun Modifier.label(text: String): Modifier = semantics { contentDescription = text }

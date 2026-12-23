@@ -1,5 +1,7 @@
 package com.brumeh.pocketbolts.folders
 
+import com.brumeh.pocketbolts.ui.label
+import com.brumeh.pocketbolts.ui.textStop
 import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.AppButton
 import com.brumeh.pocketbolts.ui.AppChip
@@ -52,8 +54,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             Text(stringResource(R.string.organizer_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.organizer_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             var pickError by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-            val oneFolder = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-            var oneFolderFocused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            val oneFolder = com.brumeh.pocketbolts.ui.rememberHeldFocus()
             var backFromPicker by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
                 val path = uri?.let(Folders::pathOf)
@@ -65,11 +66,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             // takes it again. Requests before the window has focus back are dropped, so ask until it holds.
             androidx.compose.runtime.LaunchedEffect(backFromPicker) {
                 if (backFromPicker == 0) return@LaunchedEffect
-                for (i in 0 until 30) {
-                    androidx.compose.runtime.withFrameNanos { }
-                    if (oneFolderFocused) break
-                    runCatching { oneFolder.requestFocus() }
-                }
+                oneFolder.take()
             }
             // The chips, switches and actions 16 dp apart, as their focus rings need.
             androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
@@ -77,37 +74,30 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
                 androidx.compose.foundation.layout.BoxWithConstraints {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = if (maxWidth < 520.dp) 1 else 2) {
                     AppChip(ui.source == null, { pickError = false; vm.setSource(null) }, stringResource(R.string.organizer_everywhere), Modifier.weight(1f))
-                    AppChip(ui.source != null, { picker.launch(null) }, ui.source?.substringAfterLast('/') ?: stringResource(R.string.organizer_one_folder), Modifier.weight(1f).focusRequester(oneFolder).onFocusChanged { oneFolderFocused = it.isFocused })
+                    AppChip(ui.source != null, { picker.launch(null) }, ui.source?.substringAfterLast('/') ?: stringResource(R.string.organizer_one_folder), Modifier.weight(1f).then(oneFolder.modifier))
                 }
                 }
                 if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
                 Toggle(stringResource(R.string.organizer_console_folders), stringResource(R.string.organizer_console_folders_detail), ui.includeConsoleFolders, vm::setIncludeConsoleFolders, warn = true)
                 Toggle(stringResource(R.string.organizer_copy), stringResource(R.string.organizer_copy_detail), ui.copy, vm::setCopy)
                 val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.FILES)
-                blocked?.let { WarnLine(it) }
+                blocked?.let { WarnLine(it, Modifier.textStop()) }
                 val undoRun = com.brumeh.pocketbolts.ui.rememberConfirm()
-                val scan = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-                var scanFocused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                val scan = com.brumeh.pocketbolts.ui.rememberHeldFocus()
                 val result = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
                 // A run or an undo removes the list below with the button that had focus, which then fell to the
                 // page's first control: focus comes here, next to the result, and the result comes whole into view.
                 androidx.compose.runtime.LaunchedEffect(ui.busy == null) {
                     if (ui.busy != null || !vm.focusResult) return@LaunchedEffect
                     vm.focusResult = false
-                    // The page's own refocus can take focus in these first frames too: ask until it holds.
-                    for (i in 0 until 20) {
-                        androidx.compose.runtime.withFrameNanos { }
-                        if (scanFocused) break
-                        runCatching { scan.requestFocus() }
-                    }
-                    // After the focus move's own scroll.
-                    repeat(2) { androidx.compose.runtime.withFrameNanos { } }
-                    result.bringIntoView()
+                    scan.take { result.bringIntoView() }
+                    // Look for games disabled (no file access): the result still comes into view.
+                    if (!scan.focused) result.bringIntoView()
                 }
                 Column(Modifier.bringIntoViewRequester(result), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
                     if (undoRun.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoRun, stringResource(R.string.confirm_undo_run_ask), stringResource(R.string.confirm_undo_run_detail), stringResource(R.string.confirm_undo), vm::undo)
                     else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                        AppButton(stringResource(R.string.organizer_scan), { vm.scan(folders) }, Modifier.focusRequester(scan).onFocusChanged { scanFocused = it.isFocused }, enabled = ui.busy == null && blocked == null, primary = true)
+                        AppButton(stringResource(R.string.organizer_scan), { vm.scan(folders) }, scan.modifier, enabled = ui.busy == null && blocked == null, primary = true)
                         if (ui.canUndo) com.brumeh.pocketbolts.ui.ConfirmTrigger(undoRun, stringResource(R.string.organizer_undo), enabled = ui.busy == null && blocked == null)
                     }
                     Busy(ui.busy, ui.progress, ui.error)
@@ -165,6 +155,6 @@ private fun Toggle(title: String, detail: String, on: Boolean, onChange: (Boolea
             if (warn && on) WarnLine(detail, style = MaterialTheme.typography.bodySmall)
             else Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(on, onChange, Modifier.focusRing())
+        Switch(on, onChange, Modifier.focusRing().label(title))
     }
 }

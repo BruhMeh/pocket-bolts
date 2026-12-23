@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Controller navigation: pages open at their top when their first control is already in view; after a
+  tap, the first D-pad or A press lands on the page's first control; focus moved by the app after a
+  run or a page change holds, and gives way as soon as you press a key; the reason under a disabled
+  button, and Updates rows without a button, can be reached with the D-pad; on the DMG the last row
+  of Setup's tiles is no longer cut; switches have labels for screen readers.
+- The temporary copy of an app update left in the system's temp folder with Shizuku is removed
+  after the update.
+
 ## 0.9.7
 
 - About opens at its top on small screens in every language, with the slogan in full.

@@ -34,19 +34,18 @@ fun ReportShare(modifier: Modifier = Modifier, primary: Boolean = false) {
     var offer by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf<String?>(null) }
     // B closes the offer: focus goes back to Share a report, or nothing would hold it.
-    val share = remember { FocusRequester() }
+    val share = rememberHeldFocus()
     var back by remember { mutableStateOf(false) }
     LaunchedEffect(back) {
         if (!back) return@LaunchedEffect
-        androidx.compose.runtime.withFrameNanos { }
-        runCatching { share.requestFocus() }
+        share.take()
         back = false
     }
     val github = remember { DeviceReport.canOpenIssue(context) }
     var pasteNote by remember { mutableStateOf(false) }
     // The page's main button is where arriving on the page lands (About, from the rail).
     val main = remember { FocusRequester() }
-    if (primary) PageEntry(if (github) main else share)
+    if (primary) PageEntry(if (github) main else share.requester)
     if (github) {
         AppButton(stringResource(R.string.report_github), {
             done = null
@@ -60,9 +59,9 @@ fun ReportShare(modifier: Modifier = Modifier, primary: Boolean = false) {
     AppButton(stringResource(R.string.report_share), {
         done = null
         if (DeviceReport.canChoose(context)) DeviceReport.share(context) else offer = true
-    }, modifier.focusRequester(share), primary = primary && !github)
+    }, modifier.then(share.modifier), primary = primary && !github)
     if (!offer) return
-    val copy = remember { FocusRequester() }
+    val copy = rememberHeldFocus()
     androidx.activity.compose.BackHandler { offer = false; back = true }
     Text(stringResource(R.string.report_no_target), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val copyText = stringResource(R.string.report_copy)
@@ -83,10 +82,10 @@ fun ReportShare(modifier: Modifier = Modifier, primary: Boolean = false) {
         done?.let { Text(it, color = OkColor) }
         // Stacked, no ButtonGroup: About's panels sit in a row that measures intrinsic sizes, which a
         // subcomposing layout cannot answer (it crashed).
-        AppButton(copyText, { runCatching { DeviceReport.copy(context) }.onSuccess { done = copied } }, Modifier.fillMaxWidth().focusRequester(copy))
+        AppButton(copyText, { runCatching { DeviceReport.copy(context) }.onSuccess { done = copied } }, Modifier.fillMaxWidth().then(copy.modifier))
         AppButton(saveText, {
             runCatching { DeviceReport.saveToDownloads(context, DeviceReport.build(context)) }.onSuccess { done = context.getString(R.string.report_saved, it) }
         }, Modifier.fillMaxWidth())
     }
-    LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { }; runCatching { copy.requestFocus() } }
+    LaunchedEffect(Unit) { copy.take() }
 }

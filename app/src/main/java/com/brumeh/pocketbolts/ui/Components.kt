@@ -102,10 +102,17 @@ fun ProgressRing(done: Int, total: Int, description: String, size: Dp = 52.dp, c
 }
 
 /**
+ * The span [offset]..[offset]+[size] lies whole in a [container]-long view. The page list ends above the
+ * hint bar and draws no fade, so the list's own height is the visible area.
+ */
+fun wholeInView(offset: Float, size: Float, container: Float): Boolean = offset >= 0f && offset + size <= container
+
+/**
  * A section's page: title and intro on top, the hint bar at the foot. On landscape screens [side]
  * (a preview, the main action) sits in a column beside the scrolling [content]; on near-square and
  * vertical ones it scrolls at the top. Lists keep 8 dp of padding so focus rings are not clipped.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ScreenFrame(
     title: String,
@@ -118,8 +125,25 @@ fun ScreenFrame(
     /** The page list's scroll, for a page that must scroll to a control the list has not composed yet. */
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
     modifier: Modifier = Modifier,
+    /** The arrival rule below; off for a page that lands below the fold on purpose (Folders' apply button). */
+    arrival: Boolean = true,
     content: LazyListScope.() -> Unit,
 ) {
+    // Arrival: until the first key, a control (and, through its band, its text) already whole in view does
+    // not scroll the page, so it opens at its top; anything cut scrolls with the theme's margins.
+    val presses = remember { KeyPresses.count }
+    val margins = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+    val spec = remember(margins, arrival) {
+        @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+        object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                return if (arrival && KeyPresses.count == presses && wholeInView(offset, size, containerSize)) 0f
+                else margins.calculateScrollDistance(offset, size, containerSize)
+            }
+        }
+    }
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
     // Only the title and the hint bar stay put; the intro scrolls away with the page, so small
     // screens (the Pocket Air Mini, 640x480 dp) keep their height for the content.
     BoxWithConstraints(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
@@ -156,6 +180,7 @@ fun ScreenFrame(
             }
             HintBar(hint, Modifier.padding(top = 8.dp))
         }
+    }
     }
 }
 
@@ -665,7 +690,7 @@ fun missing(vararg needs: Need): String? {
 @Composable
 fun gated(vararg needs: Need): Boolean {
     val reason = missing(*needs) ?: return false
-    WarnLine(reason)
+    WarnLine(reason, Modifier.textStop())
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.pocketbolts.PocketBoltsApp
     val status by app.shell.status.collectAsStateWithLifecycle()
     val granted by app.retroArch.folder.granted.collectAsStateWithLifecycle()

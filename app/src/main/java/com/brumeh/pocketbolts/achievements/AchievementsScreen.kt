@@ -1,5 +1,7 @@
 package com.brumeh.pocketbolts.achievements
 
+import com.brumeh.pocketbolts.ui.label
+import com.brumeh.pocketbolts.ui.textStop
 import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.AppButton
 import com.brumeh.pocketbolts.ui.AppChip
@@ -69,7 +71,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.closeList() } }
     // Back from My achievements: focus lands on its button again.
     var fromList by androidx.compose.runtime.remember { mutableStateOf(false) }
-    val myButton = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val myButton = com.brumeh.pocketbolts.ui.rememberHeldFocus()
     if (ui.page != AchPage.MAIN && ui.login != null && !ui.expired) {
         fromList = true
         MyAchievementsPage(vm, ui)
@@ -78,8 +80,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
     LaunchedEffect(Unit) {
         if (fromList) {
             fromList = false
-            androidx.compose.runtime.withFrameNanos { }
-            runCatching { myButton.requestFocus() }
+            myButton.take()
         }
     }
     ScreenFrame(stringResource(R.string.nav_achievements), stringResource(R.string.ach_intro), stringResource(R.string.hint_bar)) {
@@ -117,7 +118,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                         Text(stringResource(R.string.ach_hardcore))
                         Text(stringResource(R.string.ach_hardcore_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(ui.hardcore, vm::setHardcore, Modifier.focusRing().keepsFocus(ui.busy == null), enabled = ui.busy == null)
+                    Switch(ui.hardcore, vm::setHardcore, Modifier.focusRing().keepsFocus(ui.busy == null).label(stringResource(R.string.ach_hardcore)), enabled = ui.busy == null)
                 }
             }
         }
@@ -130,7 +131,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                     if (ui.proxyInstalled) AppButton(stringResource(R.string.ach_proxy_open), vm::openProxy)
                     else {
                         val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL)
-                        blocked?.let { WarnLine(it) }
+                        blocked?.let { WarnLine(it, Modifier.textStop()) }
                         AppButton(stringResource(R.string.ach_proxy_install), vm::installProxy, enabled = ui.busy == null && blocked == null)
                     }
                 }
@@ -142,7 +143,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
 /** "My games": the Web API key, then how many games have achievements, My achievements and Look for games. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun MyGamesCard(vm: AchievementsViewModel, ui: AchievementsUi, myButton: androidx.compose.ui.focus.FocusRequester) {
+private fun MyGamesCard(vm: AchievementsViewModel, ui: AchievementsUi, myButton: com.brumeh.pocketbolts.ui.HeldFocus) {
     Panel {
         Text(stringResource(R.string.ach_my_games), style = MaterialTheme.typography.titleMedium)
         if (!ui.hasWebKey) {
@@ -160,7 +161,7 @@ private fun MyGamesCard(vm: AchievementsViewModel, ui: AchievementsUi, myButton:
         // The scan help until the first look is done; then the count line takes its place.
         if (games == null || looking) Text(stringResource(R.string.ach_scan_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.FILES) ?: stringResource(R.string.ach_no_roms).takeIf { !ui.hasRoms }
-        blocked?.let { WarnLine(it) }
+        blocked?.let { WarnLine(it, Modifier.textStop()) }
         if (ui.inGames) Busy(ui.busy, null, ui.error)
         ui.scan?.let { (i, n) -> Text(stringResource(R.string.ach_reading_games, i, n)) }
         when {
@@ -171,7 +172,7 @@ private fun MyGamesCard(vm: AchievementsViewModel, ui: AchievementsUi, myButton:
         val mine = stringResource(R.string.ach_my_achievements)
         val look = stringResource(R.string.ach_refresh_games)
         com.brumeh.pocketbolts.ui.ButtonGroup(listOf(mine, look)) {
-            AppButton(mine, vm::openList, Modifier.weight(1f).focusRequester(myButton), primary = true, enabled = !looking && !games.isNullOrEmpty())
+            AppButton(mine, vm::openList, Modifier.weight(1f).then(myButton.modifier), primary = true, enabled = !looking && !games.isNullOrEmpty())
             AppButton(look, vm::findGames, Modifier.weight(1f), enabled = ui.busy == null && blocked == null)
         }
     }

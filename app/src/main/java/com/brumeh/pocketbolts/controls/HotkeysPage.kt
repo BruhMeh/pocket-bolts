@@ -76,7 +76,7 @@ fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi) {
         }
         return
     }
-    val first = remember { FocusRequester() }
+    val first = com.brumeh.pocketbolts.ui.rememberHeldFocus()
     val tiles = remember { HotkeyAction.entries.associateWith { FocusRequester() } }
     ScreenFrame(
         title, null, stringResource(R.string.hint_bar),
@@ -99,15 +99,14 @@ fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi) {
                 ui.error?.let { ErrorNote(it) }
                 androidx.compose.runtime.LaunchedEffect(ui.saves) {
                     if (ui.saves == 0) return@LaunchedEffect
-                    androidx.compose.runtime.withFrameNanos { }
-                    runCatching { first.requestFocus() }
+                    first.take()
                 }
                 HotkeyGroup.entries.forEach { g ->
                     val head = stringResource(g.label)
                     Text(if (g == HotkeyGroup.MOST_USED) head else stringResource(R.string.hk_g_ra_only, head), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     HotkeyAction.entries.filter { it.group == g }.forEach { a ->
                         val m = Modifier.focusRequester(tiles.getValue(a)).onFocusChanged { if (it.isFocused) vm.select(a) }
-                        ChoiceTile(ui.selected == a, { vm.select(a) }, if (a == HotkeyAction.MENU) m.focusRequester(first) else m) {
+                        ChoiceTile(ui.selected == a, { vm.select(a) }, if (a == HotkeyAction.MENU) m.then(first.modifier) else m) {
                             Text(stringResource(a.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(comboText(ui.combos[a]), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -116,7 +115,7 @@ fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi) {
                 val reset = rememberConfirm()
                 if (reset.open) ConfirmBlock(reset, stringResource(R.string.hk_defaults_ask), stringResource(R.string.hk_defaults_detail), stringResource(R.string.hk_defaults), vm::defaults, danger = false)
                 else ConfirmTrigger(reset, stringResource(R.string.hk_defaults), enabled = !ui.busy, modifier = Modifier.fillMaxWidth())
-                PageEntry(first, !leave.open)
+                PageEntry(first.requester, !leave.open)
             }
         },
         sideFrom = 420.dp,
@@ -134,13 +133,12 @@ fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi) {
 private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys) {
     val a = ui.selected
     val mine = ui.combos[a]
-    val header = remember { FocusRequester() }
+    val header = com.brumeh.pocketbolts.ui.rememberHeldFocus()
     val keys = remember { (listOf<Role?>(null) + Role.entries).associateWith { FocusRequester() } }
     // A pick that added a line here (swap, none, Gambatte): focus on this header, which scrolls it into view.
     androidx.compose.runtime.LaunchedEffect(ui.noted) {
         if (ui.noted == 0) return@LaunchedEffect
-        androidx.compose.runtime.withFrameNanos { }
-        runCatching { header.requestFocus() }
+        header.take()
     }
     // Right from an action enters at its current key (only D-pad moves; direct requests keep their target).
     val shown: List<Role?> = Hotkeys.GRID.flatMap { it.second }.filter { it in saved.binds } + (if (a != HotkeyAction.MENU) listOf(null) else emptyList())
@@ -148,7 +146,7 @@ private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys)
         enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Enter || mine !in shown) FocusRequester.Default else keys.getValue(mine) }
     }) {
         // Text only, but a focus stop: Up from the grid reaches the title and the lines under it.
-        Column(Modifier.focusRequester(header).focusRing(12).focusable(), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
+        Column(header.modifier.focusRing(12).focusable(), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(a.label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
             Text(comboText(mine), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
