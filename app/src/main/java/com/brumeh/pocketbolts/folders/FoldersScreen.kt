@@ -174,9 +174,20 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                     // The page's primary action takes focus on arrival while it can run.
                     androidx.compose.runtime.DisposableEffect(Unit) { applyComposed[0] = true; onDispose { applyComposed[0] = false } }
                     com.brumeh.pocketbolts.ui.PageEntry(apply, ui.busy == null && blocked == null)
-                    Button(onClick = vm::applyFolders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRequester(apply).focusRing().keepsFocus(ui.busy == null && blocked == null)) {
+                    // RetroArch uses folders someone chose: asked in place, one line per folder; a change on the page closes it.
+                    val replace = com.brumeh.pocketbolts.ui.rememberConfirm()
+                    androidx.compose.runtime.LaunchedEffect(folders) { if (replace.open) replace.cancel() }
+                    if (replace.open) {
+                        val names = mapOf("rgui_browser_directory" to "ROMs", "system_directory" to "BIOS",
+                            "savefile_directory" to stringResource(R.string.label_saves), "savestate_directory" to stringResource(R.string.label_states))
+                        val lines = ui.foldersAsk.map { (k, now, new) -> stringResource(R.string.folders_replace_line, names[k] ?: k, now, new) }
+                        com.brumeh.pocketbolts.ui.ConfirmBlock(replace, stringResource(R.string.folders_replace_ask),
+                            (lines + stringResource(R.string.folders_replace_keep)).joinToString("\n"), stringResource(R.string.folders_replace_action), vm::replaceFolders)
+                    } else Button(onClick = { vm.applyFolders(replace::ask) }, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRequester(apply).focusRing().keepsFocus(ui.busy == null && blocked == null)) {
                         Text(stringResource(R.string.folders_apply))
                     }
+                    // Back from the question without acting: focus returns to Create folders.
+                    if (!replace.open) androidx.compose.runtime.LaunchedEffect(Unit) { if (replace.refocus) { replace.refocus = false; runCatching { apply.requestFocus() } } }
                     if (ui.foldersApplied) com.brumeh.pocketbolts.ui.ResultLine(stringResource(R.string.folders_done), ui.busy, ui.error)
                     ui.busy?.let { Text(it) }
                     ui.error?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }

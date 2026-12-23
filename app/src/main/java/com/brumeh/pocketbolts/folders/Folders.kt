@@ -25,8 +25,27 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
     fun toCreate(systems: List<String> = (Catalog.systems.map { it.id } + com.brumeh.pocketbolts.emulators.Standalone.systems).distinct()): List<String> =
         listOf(bios, "$bios/${com.brumeh.pocketbolts.bios.Bios.PS2_BIOS_DIR.trimEnd('/')}", saves, states) + systems.map { "$roms/$it" }
 
+    /**
+     * The folders in retroarch.cfg ([cfg]) that writing these would replace and that someone chose: a path that is not
+     * the new one, not Bolts' last ([saved]), not empty or "default", not RetroArch's own place. Key, now, new.
+     */
+    fun replaced(cfg: Map<String, String>, saved: Folders?): List<Triple<String, String, String>> {
+        val ours = saved?.retroArchKeys().orEmpty()
+        return retroArchKeys().mapNotNull { (key, new) ->
+            val now = cfg[key]?.trim()?.trimEnd('/').orEmpty()
+            val same = { p: String? -> p != null && p.trimEnd('/') == now }
+            if (same(new) || same(ours[key]) || retroArchsOwn(key, now)) null else Triple(key, now, new)
+        }
+    }
+
     companion object {
         fun under(root: String) = Folders("$root/ROMs", "$root/BIOS", "$root/Saves", "$root/States")
+
+        /** RetroArch's own places on a first run: nothing someone picked. The browser starts at a storage root. */
+        private fun retroArchsOwn(key: String, path: String) =
+            path.isEmpty() || path == "default" || path == "/storage/emulated/0/RetroArch" || path.startsWith("/storage/emulated/0/RetroArch/") ||
+                path.startsWith("/data/") || "/Android/data/com.retroarch" in path ||
+                (key == "rgui_browser_directory" && Regex("/storage/(emulated/0|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})").matches(path))
 
         /** Internal storage first, then SD cards. */
         fun volumes(context: Context): List<Volume> =
