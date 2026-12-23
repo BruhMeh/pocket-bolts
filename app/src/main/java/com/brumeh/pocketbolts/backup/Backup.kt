@@ -172,6 +172,13 @@ object Backup {
     fun framesToDraw(before: Any?, after: Map<String, *>) =
         before != after["frame_style"] || com.brumeh.pocketbolts.looks.Frames.Style.entries.any { it.name == after["frame_style"] }
 
+    /**
+     * Where saves or states ([key]) are for a backup: retroarch.cfg's path ([cfg]), else Bolts' [saved] folder only when it is
+     * RetroArch's own place (kept at the folders question with "default" left in the cfg); otherwise none, as before.
+     */
+    fun saveFolder(key: String, cfg: String?, saved: String?): String? =
+        cfg?.takeIf { it.startsWith("/") } ?: saved?.takeIf { it == com.brumeh.pocketbolts.folders.Folders.DEFAULT_PLACES[key] }
+
     /** Files of RetroArch's config folder worth sharing: core options, overrides, remaps, presets. */
     fun isConfigFile(name: String) =
         name.substringAfterLast('.') in setOf("opt", "cfg", "rmp", "slangp", "glslp")

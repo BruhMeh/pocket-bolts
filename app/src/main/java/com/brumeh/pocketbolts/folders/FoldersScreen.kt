@@ -174,21 +174,29 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                     // The page's primary action takes focus on arrival while it can run.
                     androidx.compose.runtime.DisposableEffect(Unit) { applyComposed[0] = true; onDispose { applyComposed[0] = false } }
                     com.brumeh.pocketbolts.ui.PageEntry(apply, ui.busy == null && blocked == null)
-                    // RetroArch uses folders someone chose: asked in place, one line per folder; a change on the page closes it.
-                    val replace = com.brumeh.pocketbolts.ui.rememberConfirm()
-                    androidx.compose.runtime.LaunchedEffect(folders) { if (replace.open) replace.cancel() }
-                    if (replace.open) {
-                        val names = mapOf("rgui_browser_directory" to "ROMs", "system_directory" to "BIOS",
-                            "savefile_directory" to stringResource(R.string.label_saves), "savestate_directory" to stringResource(R.string.label_states))
-                        val lines = ui.foldersAsk.map { (k, now, new) -> stringResource(R.string.folders_replace_line, names[k] ?: k, now, new) }
-                        com.brumeh.pocketbolts.ui.ConfirmBlock(replace, stringResource(R.string.folders_replace_ask),
-                            (lines + stringResource(R.string.folders_replace_keep)).joinToString("\n"), stringResource(R.string.folders_replace_action), vm::replaceFolders)
-                    } else Button(onClick = { vm.applyFolders(replace::ask) }, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRequester(apply).focusRing().keepsFocus(ui.busy == null && blocked == null)) {
+                    // Folders RetroArch uses now would be replaced: asked in place before anything is written.
+                    val keep = com.brumeh.pocketbolts.ui.rememberConfirm()
+                    val ask = ui.keepAsk?.takeUnless { it.setup }
+                    if (ask != null) {
+                        // A drive or folder changed on the page, or the page left: the question goes, nothing written.
+                        val at = androidx.compose.runtime.remember { folders }
+                        androidx.compose.runtime.LaunchedEffect(folders) { if (folders != at) vm.clearKeepAsk() }
+                        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (vm.ui.value.keepAsk?.setup == false) vm.clearKeepAsk() } }
+                        KeepFoldersBlock(keep, ask, ui.volumes, vm)
+                    } else Button(onClick = vm::applyFolders, enabled = ui.busy == null && blocked == null, modifier = Modifier.focusRequester(apply).focusRing().keepsFocus(ui.busy == null && blocked == null)) {
                         Text(stringResource(R.string.folders_apply))
                     }
-                    // Back from the question without acting: focus returns to Create folders.
-                    if (!replace.open) androidx.compose.runtime.LaunchedEffect(Unit) { if (replace.refocus) { replace.refocus = false; runCatching { apply.requestFocus() } } }
+                    // Back from the question without an answer: focus returns to Create folders.
+                    if (ask == null) androidx.compose.runtime.LaunchedEffect(Unit) { if (keep.refocus) { keep.refocus = false; runCatching { apply.requestFocus() } } }
                     if (ui.foldersApplied) com.brumeh.pocketbolts.ui.ResultLine(stringResource(R.string.folders_done), ui.busy, ui.error)
+                    // Kept in RetroArch's own folder, or left there: where the files are and how to move them, nothing promised.
+                    val inRetroArch = listOfNotNull(stringResource(R.string.label_saves).takeIf { folders.saves == Folders.DEFAULT_PLACES["savefile_directory"] },
+                        stringResource(R.string.label_states).takeIf { folders.states == Folders.DEFAULT_PLACES["savestate_directory"] })
+                    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                    if (ui.foldersApplied && inRetroArch.isNotEmpty() && ui.busy == null) Text(stringResource(R.string.folders_kept_note,
+                        if (inRetroArch.size == 2) stringResource(R.string.folders_and, inRetroArch[0], inRetroArch[1]) else inRetroArch[0]), color = muted, modifier = Modifier.textStop())
+                    androidx.compose.runtime.LaunchedEffect(Unit) { vm.checkLeft() }
+                    if (ui.leftNote && inRetroArch.isEmpty() && ui.busy == null) Text(stringResource(R.string.folders_left_note), color = muted, modifier = Modifier.textStop())
                     ui.busy?.let { Text(it) }
                     ui.error?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
                 }
@@ -213,4 +221,38 @@ private fun FolderRow(name: String, path: String, modifier: Modifier, onChange: 
         }
         AppButton(stringResource(R.string.change), onChange)
     }
+}
+
+/**
+ * The folders question, the same in Folders and in Setup's card: one line per folder (now, its file count for saves and
+ * states, where it would go), what stays and what it costs; Keep these first and focused, Use the new folders, B cancels.
+ */
+@Composable
+fun KeepFoldersBlock(c: com.brumeh.pocketbolts.ui.Confirm, ask: com.brumeh.pocketbolts.ui.KeepAsk, volumes: List<Volume>, vm: com.brumeh.pocketbolts.ui.SetupViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val names = mapOf(Folders.ROMS_KEY to "ROMs", "system_directory" to "BIOS",
+        "savefile_directory" to stringResource(R.string.label_saves), "savestate_directory" to stringResource(R.string.label_states))
+    // A place from its storage root ("RetroArch/saves"); on an SD card behind its word ("SD card · Saves").
+    fun place(p: String): String {
+        val v = volumes.filter { p == it.path || p.startsWith(it.path + "/") }.maxByOrNull { it.path.length } ?: return p
+        val rel = p.removePrefix(v.path).trim('/')
+        return if (v.removable) context.getString(R.string.folders_sd, rel) else rel.ifEmpty { p }
+    }
+    val lines = ask.rows.map { r ->
+        val name = names[r.key] ?: r.key
+        if (r.files == null) stringResource(R.string.folders_keep_line, name, place(r.now), place(r.new))
+        else stringResource(R.string.folders_keep_line_files, name, place(r.now), androidx.compose.ui.res.pluralStringResource(R.plurals.folders_files, r.files, r.files), place(r.new))
+    }
+    val holds = { key: String -> ask.rows.any { it.key == key && (it.files ?: 1) > 0 } }
+    val cost = when {
+        holds("savefile_directory") && holds("savestate_directory") -> R.string.folders_cost_both
+        holds("savefile_directory") -> R.string.folders_cost_saves
+        holds("savestate_directory") -> R.string.folders_cost_states
+        else -> null
+    }
+    val detail = stringResource(if (ask.rows.size == 4) R.string.folders_files_stay else R.string.folders_keep_detail) + (cost?.let { " " + stringResource(it) } ?: "")
+    com.brumeh.pocketbolts.ui.ConfirmBlock(
+        c, stringResource(R.string.folders_keep_ask), (lines + detail).joinToString("\n"), stringResource(R.string.folders_use_new), { vm.answerKeep(false) },
+        first = stringResource(R.string.folders_keep) to { vm.answerKeep(true) }, onCancel = vm::clearKeepAsk,
+    )
 }

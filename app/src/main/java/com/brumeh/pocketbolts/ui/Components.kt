@@ -382,8 +382,13 @@ fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifie
  * here (BoxWithConstraints, [ButtonGroup]), or opening it crashes the app.
  */
 @Composable
-fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit, danger: Boolean = true) {
-    androidx.activity.compose.BackHandler { c.cancel() }
+fun ConfirmBlock(
+    c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit, danger: Boolean = true,
+    /** In Cancel's place (label, action), with its focus: an answer that loses nothing. B still cancels. */
+    first: Pair<String, () -> Unit>? = null,
+    onCancel: () -> Unit = {},
+) {
+    androidx.activity.compose.BackHandler { c.cancel(); onCancel() }
     val cancel = remember { androidx.compose.ui.focus.FocusRequester() }
     // Opened by a tap, the focus request below is dropped (touch mode): the first pad press then
     // gives the page focus, and it must land on Cancel, not on the page's first control.
@@ -402,7 +407,7 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
             PageGuard.changed()
         }
     }
-    val cancelText = stringResource(R.string.cancel)
+    val cancelText = first?.first ?: stringResource(R.string.cancel)
     // The wider label on one line, with AppButton's 16 dp padding each side and a little for rounding.
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val style = MaterialTheme.typography.labelLarge
@@ -414,7 +419,7 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
         // Whole: what the user is about to lose is never cut short.
         Text(detail, style = MaterialTheme.typography.bodyMedium)
         androidx.compose.ui.layout.Layout({
-            AppButton(cancelText, c::cancel, Modifier.focusRequester(cancel))
+            AppButton(cancelText, first?.second ?: { c.cancel(); onCancel() }, Modifier.focusRequester(cancel))
             AppButton(action, { c.confirm(onConfirm) }, danger = danger)
         }, Modifier.fillMaxWidth().padding(top = Dimens.focusGap - 8.dp)) { buttons, constraints ->
             val gap = Dimens.focusGap.roundToPx()

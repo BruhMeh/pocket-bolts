@@ -58,7 +58,7 @@ class LibraryPaths(private val record: File) {
         val r = old?.roots ?: roots
         val cfg = sink.cfg()
         val newRoots = r.values.associateWith { it }
-        val keys = old?.keys.orEmpty() + keys(cfg, r).filterKeys { it !in old?.keys.orEmpty() }.mapValues { (k, v) -> listOf(cfg.getValue(k), v) }
+        val keys = old?.keys.orEmpty() + keys(cfg, r).filterKeys { it !in old?.keys.orEmpty() }.mapValues { (k, v) -> listOf(cfg[k].orEmpty(), v) }
         val before = old?.before.orEmpty() + files.filter { it.isFile && it.path !in old?.before.orEmpty() }
             .associate { f -> f.path to strings(f.readText()).filter { moved(it, newRoots) != null } }
         val rec = Record(r, keys, before)
@@ -97,7 +97,7 @@ class LibraryPaths(private val record: File) {
         val cfg = sink.cfg()
         val stale = keys(cfg, r.roots)
         if (stale.isEmpty()) return emptyList()
-        write(record, Json.encodeToString(Record.serializer(), r.copy(keys = r.keys + stale.mapValues { (k, v) -> listOf(cfg.getValue(k), v) })))
+        write(record, Json.encodeToString(Record.serializer(), r.copy(keys = r.keys + stale.mapValues { (k, v) -> listOf(cfg[k].orEmpty(), v) })))
         runCatching { sink.writeKeys(stale) }
         return keys(sink.cfg(), r.roots).keys.toList()
     }
@@ -127,9 +127,14 @@ class LibraryPaths(private val record: File) {
             return roots.getValue(root) + path.removePrefix(root)
         }
 
-        /** The four keys of [cfg] that name a moved folder, with their new values. */
-        fun keys(cfg: Map<String, String>, roots: Map<String, String>): Map<String, String> =
-            KEYS.mapNotNull { k -> cfg[k]?.let { v -> moved(v, roots)?.let { k to it } } }.toMap()
+        /**
+         * The four keys of [cfg] that name a moved folder, with their new values. A saves or states key left at "default"
+         * (or unset) names RetroArch's own folder ([Folders.DEFAULT_PLACES]), kept at the folders question: it moves too.
+         */
+        fun keys(cfg: Map<String, String>, roots: Map<String, String>): Map<String, String> = KEYS.mapNotNull { k ->
+            val v = cfg[k]?.trim().orEmpty()
+            (if (v.isEmpty() || v == "default") Folders.DEFAULT_PLACES[k] else v)?.let { moved(it, roots) }?.let { k to it }
+        }.toMap()
 
         /** [text] (JSON) with every string, keys too, that names a moved path moved; [keep] stays. Unchanged text when nothing moved or it is not JSON. */
         fun rewrite(text: String, roots: Map<String, String>, keep: Set<String> = emptySet(), pretty: Boolean = false): String = runCatching {
