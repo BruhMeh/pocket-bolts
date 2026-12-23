@@ -161,6 +161,12 @@ class FramesTest {
         assertEquals(Strength.DISCREET, Frames.strength(null))
         assertEquals(Strength.DISCREET, Frames.strength("oled"))
         assertEquals(Strength.VISIBLE, Frames.strength("lcd"))
+        // A profile without the field and one with an unknown value both get the discreet strength.
+        val odd = DeviceCatalog.parse(
+            """{"version": 1, "profiles": [{"id": "a", "name": "A", "match": {"model": ["A1"]}},
+               {"id": "b", "name": "B", "match": {"model": ["B1"]}, "panel": "amoled"}]}""",
+        )
+        odd.profiles.forEach { assertEquals(it.id, Strength.DISCREET, Frames.strength(it.panel)) }
     }
 
     // ---------- files ----------
