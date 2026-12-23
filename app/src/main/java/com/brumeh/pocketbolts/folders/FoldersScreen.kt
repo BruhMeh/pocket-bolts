@@ -125,6 +125,13 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
         RenamerPage(renamer, ren, folders)
         return
     }
+    // Back from the move's page: its panel can be out of view (after a finished delete the list came back at its top), where
+    // the lazy list has not composed it and its button cannot take focus. Bring it in first; the panel then takes focus.
+    androidx.compose.runtime.LaunchedEffect(backToMove) {
+        if (!backToMove) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == MOVE_ITEM }) listState.scrollToItem(MOVE_ITEM)
+    }
     val saved = mover.current()
     if (moveOpen && saved != null) {
         MovePage(mover, move, saved, ui.volumes, emulators) { moveOpen = false; backToMove = true }
@@ -256,3 +263,6 @@ fun KeepFoldersBlock(c: com.brumeh.pocketbolts.ui.Confirm, ask: com.brumeh.pocke
         first = stringResource(R.string.folders_keep) to { vm.answerKeep(true) }, onCancel = vm::clearKeepAsk,
     )
 }
+
+/** The Move panel's place in the Folders list: after the intro, the drives, the folder rows and the apply button. */
+private const val MOVE_ITEM = 4
