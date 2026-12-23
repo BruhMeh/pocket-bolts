@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Filters: after a change of power in Systems, applying redoes the filters with the new power's
+  picks instead of the old ones. Custom picks stay as you set them.
+
 ## 0.9.7
 
 - About opens at its top on small screens in every language, with the slogan in full.

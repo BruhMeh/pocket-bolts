@@ -203,4 +203,14 @@ class ShaderPlanTest {
         assertTrue(java.io.File(old, "mine.slangp").exists())
         root.deleteRecursively()
     }
+
+    @Test fun applyingAfterAPowerChangeUsesTheNewPowersPicks() {
+        val h = 1080
+        val low = com.brumeh.pocketbolts.ui.stylePicks(ShaderStyle.BEST, emptyMap(), Tier.LOW, h)
+        val high = com.brumeh.pocketbolts.ui.stylePicks(ShaderStyle.BEST, low, Tier.HIGH, h)
+        assertEquals(Catalog.systems.associate { it.id to ShaderPlan.pick(ShaderStyle.BEST, it, Tier.HIGH, h) }, high)
+        assertTrue("the powers pick differently somewhere", low != high)
+        // Custom picks are the user's: a power change leaves them.
+        assertEquals(low, com.brumeh.pocketbolts.ui.stylePicks(ShaderStyle.CUSTOM, low, Tier.HIGH, h))
+    }
 }
