@@ -8,6 +8,8 @@
   old copy stays until you delete it; the delete first compares every file with its copy and waits
   while an app Bolts can check still uses the old folder. Until then, Go back puts everything as it
   was. The copy runs in the background with a notification and resumes after a stop or a restart.
+- Controller navigation: a quick second A after opening a section, a step or a page no longer presses the new page's
+  first button (Create folders, a BIOS copy, an install); A works again a moment after focus lands there.
 - Filters and Looks: on small screens a row with a long value keeps its name; the value goes under it.
 - BIOS: without system access the reason shows once, not twice.
 - First start: the line about root under the access steps can be reached with the D-pad when the

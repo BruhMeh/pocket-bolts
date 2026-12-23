@@ -112,6 +112,8 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
     val primary = com.brumeh.pocketbolts.ui.rememberHeldFocus()
     LaunchedEffect(s.phase, focus) {
         if (!focus) return@LaunchedEffect
+        // A new phase is a new page: its primary control (a delete, a go back) waits for a fresh press.
+        com.brumeh.pocketbolts.ui.PageGuard.changed()
         if (!s.working) primary.take()
         onFocused()
     }

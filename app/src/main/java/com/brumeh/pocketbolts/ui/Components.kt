@@ -393,9 +393,13 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
         val before = entry.value
         entry.value = cancel
         openConfirms.intValue++
+        // Opened in place, and closed with focus back on the button that asked: a click waits for a fresh press,
+        // so a double A neither answers the question unread nor opens it again.
+        PageGuard.changed()
         onDispose {
             if (entry.value === cancel) entry.value = before
             openConfirms.intValue--
+            PageGuard.changed()
         }
     }
     val cancelText = stringResource(R.string.cancel)
