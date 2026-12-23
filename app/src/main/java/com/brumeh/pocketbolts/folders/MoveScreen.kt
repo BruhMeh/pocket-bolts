@@ -277,8 +277,8 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                         return@Panel
                     }
                     val place = placeLabel(s.target, volumes)
-                    // Folders that hold nothing are not a "0 B" move with a dead button.
-                    if (scan.files == 0) {
+                    // Folders that hold nothing are not a "0 B" move with a dead button. Files FAT32 refuses are said below.
+                    if (scan.files == 0 && scan.big.isEmpty() && scan.failed.isEmpty()) {
                         WarnLine(stringResource(R.string.move_nothing, placeLabel(folders.roms.substringBeforeLast('/'), volumes)), Modifier.textStop())
                         return@Panel
                     }
