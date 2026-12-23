@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The temporary copy of an app update left in the system's temp folder with Shizuku is removed
+  after the update.
 - About opens at its top on small screens in every language, with the slogan in full.
 - About: when Check for updates finds a new version, focus goes to Update instead of Report on
   GitHub. Organize ROMs: back from the folder picker, focus returns to One folder.

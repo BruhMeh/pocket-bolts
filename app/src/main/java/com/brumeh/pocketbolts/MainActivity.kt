@@ -352,6 +352,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch { (application as PocketBoltsApp).updater.check() }
+        // After an update, and on any start with system access: the update's leftover APK goes.
+        lifecycleScope.launch { (application as PocketBoltsApp).updater.removeLeftover() }
         // Killed with an install cover up: the status bar it quieted comes back.
         com.brumeh.pocketbolts.ui.QuietStatusBar.restoreIfLeft(this)
         setup.refresh()

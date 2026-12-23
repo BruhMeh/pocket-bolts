@@ -145,6 +145,19 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
     }
 
     /** After the update replaced the app: open it again if the user started the update here. */
+    private var leftoverGone = false
+
+    /**
+     * Removes pm's copy of the update in /data/local/tmp: with Shizuku the shell that installed it can
+     * end with the replaced app before its rm runs. That one file, once per run with system access,
+     * never while an update installs.
+     */
+    suspend fun removeLeftover() {
+        if (leftoverGone || !shell.status.value.hasShell || _state.value is UpdateState.Installing) return
+        leftoverGone = true
+        runCatching { shell.exec(Privilege.SHELL, REMOVE_LEFTOVER) }
+    }
+
     fun onReplaced() {
         apkFile.delete()
         // Where versions before this one kept it.
@@ -177,6 +190,7 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         private const val KEY_REOPEN = "reopen"
         private const val INSTALL_TIMEOUT_MS = 600_000L
         private const val TMP_APK = "/data/local/tmp/pocketbolts-update.apk"
+        internal const val REMOVE_LEFTOVER = "rm -f $TMP_APK"
 
         /** pm reads the APK as system_server, which cannot open our folder: it goes through /data/local/tmp. */
         internal fun pmInstall(apk: String) =
