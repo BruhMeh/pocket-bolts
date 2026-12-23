@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Filters and Looks: on small screens a row with a long value keeps its name; the value goes under it.
+- BIOS: without system access the reason shows once, not twice.
+- Setup's first steps: the line about root under the access steps can be reached with the D-pad when the
+  button hints cover it.
+
 ## 0.9.8
 
 - Controller navigation: pages open at their top when their first control is already in view; after a
