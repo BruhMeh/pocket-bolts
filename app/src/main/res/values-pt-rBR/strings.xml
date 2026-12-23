@@ -386,7 +386,6 @@
     <string name="nav_emulators">Emuladores</string>
     <string name="emu_intro">Emuladores standalone para os sistemas em que rodam melhor que o RetroArch. O RetroArch continua configurado para todos os sistemas.</string>
     <string name="emu_installed">Versão %1$s</string>
-    <string name="emu_yours">você já tinha</string>
     <string name="upd_tile">Atualizações</string>
     <string name="drv_tile">Drivers de GPU</string>
     <string name="drv_tile_line">%1$s para %2$s</string>

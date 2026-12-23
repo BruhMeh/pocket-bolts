@@ -524,7 +524,7 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
             if (ui.doneFor == e) ui.done?.let { Text(it, color = OkColor) }
             Text(
                 if (version == null) stringResource(R.string.emu_not_installed)
-                else stringResource(R.string.emu_installed, version) + if (e in ui.kept) " · " + stringResource(R.string.emu_yours) else "",
+                else stringResource(R.string.emu_installed, version),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             // ARMSX3's first setup needs the PS3 firmware: an opt-in download from Sony while it is missing.

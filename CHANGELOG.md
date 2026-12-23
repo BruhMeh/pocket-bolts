@@ -12,6 +12,8 @@
   after the update.
 - Filters: after a change of power in Systems, applying redoes the filters with the new power's
   picks instead of the old ones. Custom picks stay as you set them.
+- Emulators: a standalone installed from its card no longer says "you already had it"; the card shows
+  its version, and the In use and Our pick tags say the rest.
 
 ## 0.9.7
 
