@@ -480,7 +480,8 @@ fun CycleRow(label: String, value: String, onClick: () -> Unit, enabled: Boolean
         verticalArrangement = Arrangement.Center,
     ) {
         Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 12.dp))
-        Text("$value  ›", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.CenterVertically))
+        // Non-breaking spaces: the arrow wraps with the last word, never alone.
+        Text("$value\u00A0\u00A0›", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.CenterVertically))
     }
 }
 

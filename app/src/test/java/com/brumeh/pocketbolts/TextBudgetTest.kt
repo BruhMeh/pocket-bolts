@@ -85,7 +85,7 @@ class TextBudgetTest {
         val over = mutableListOf<String>()
         com.brumeh.pocketbolts.retroarch.Catalog.systems.forEach { if (lines(body, it.name, row) > 1) over += "name ${it.name}" }
         for (dir in listOf("values", "values-pt-rBR", "values-es")) for ((key, text) in strings(dir))
-            if ((key.startsWith("filter_") && !key.endsWith("_detail")) || key == "style_off") if (lines(body, "$text  ›", row) > 3 || text.split(' ').any { width(body, it) > row }) over += "$dir/$key: $text"
+            if ((key.startsWith("filter_") && !key.endsWith("_detail")) || key == "style_off") if (lines(body, "$text\u00A0\u00A0›", row) > 3 || text.split(' ').any { width(body, it) > row }) over += "$dir/$key: $text"
         assertEquals(emptyList<String>(), over)
     }
 
