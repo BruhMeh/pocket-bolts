@@ -283,7 +283,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     }
                     // Earlier saves or states left in RetroArch's own folder after "Use the new folders": said here once.
                     if (ui.leftNoteSetup) {
-                        Text(stringResource(R.string.folders_left_note), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp).textStop())
+                        // At the page's top, above the card that takes first focus: seen whole on arrival, so no stop.
+                        Text(stringResource(R.string.folders_left_note), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                         androidx.compose.runtime.LaunchedEffect(Unit) { vm.leftNoteSeen() }
                     }
                     when {
