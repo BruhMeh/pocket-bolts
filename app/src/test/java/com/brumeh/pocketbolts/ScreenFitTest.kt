@@ -75,6 +75,7 @@ class ScreenFitTest {
      * With the crop off Fit tests the 240 lines actually drawn: on the DMG ×4 needs 1280 px of
      * width, so NES goes full height (930 px), a little taller than ×4 with the crop (896 px).
      * Testing 224 lines would write ×4, which RetroArch drops to ×3 (720 px): smaller, not bigger.
+     * That is the 4:3 frame; the override files test each core's own shape.
      */
     @Test fun nesWithTheCropOffTestsTheDrawnFrame() {
         val off = ScreenFit.placement("nes", Aspect.FIT, 1240, 1080, crop = false)!!
@@ -83,7 +84,8 @@ class ScreenFitTest {
         val on = ScreenFit.placement("nes", Aspect.FIT, 1240, 1080, crop = true)!!
         assertEquals(896.0 / 1080, on.height, 1e-9)
         assertTrue(off.height > on.height)
-        assertFalse(ScreenFit.files(Aspect.FIT, 1240, 1080, crop = false).containsKey("Mesen/nes.cfg"))
+        // What the NES cores really draw is narrower (8:7 pixels, 1.219 at 240 lines): x4 needs 1170 px, so their files take x4.
+        assertTrue(ScreenFit.files(Aspect.FIT, 1240, 1080, crop = false).containsKey("Mesen/nes.cfg"))
         assertTrue(ScreenFit.files(Aspect.FIT, 1240, 1080, crop = true).containsKey("Mesen/nes.cfg"))
     }
 

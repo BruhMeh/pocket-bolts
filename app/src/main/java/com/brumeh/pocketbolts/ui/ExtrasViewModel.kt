@@ -88,6 +88,9 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     /** The device power in use (the chip's, or the one the user chose). */
     val tier get() = getApplication<Application>().picks().power
 
+    /** The core [system] opens in, for drawing what it really draws. */
+    fun coreLib(system: String) = getApplication<Application>().picks().core(Catalog.systems.first { it.id == system }).lib
+
     /** Retro Crisis masks are tuned per resolution: the short side of the screen. */
     val screenHeight: Int = app.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
         .let { minOf(it.width(), it.height()) }

@@ -419,8 +419,9 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         if (prefs.getString("aspect", null) != OLD_ASPECT || !prefs.getBoolean("looks_applied", false)) return emptyList()
         val (w, h) = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication())
         val crop = prefs.getBoolean(ExtrasViewModel.KEY_CROP, true)
-        return Catalog.systems.map { it.id }
-            .filter { p.enabled(it) && p.emulator(it) == com.brumeh.pocketbolts.emulators.RETROARCH && com.brumeh.pocketbolts.looks.ScreenFit.integer(it, w, h, crop) == null }
+        return Catalog.systems
+            .filter { p.enabled(it.id) && p.emulator(it.id) == com.brumeh.pocketbolts.emulators.RETROARCH && com.brumeh.pocketbolts.looks.ScreenFit.integer(it.id, w, h, crop, p.core(it).lib) == null }
+            .map { it.id }
             .map { com.brumeh.pocketbolts.systems.CurationChange(it, com.brumeh.pocketbolts.emulators.RETROARCH, com.brumeh.pocketbolts.emulators.RETROARCH) }
     }
 

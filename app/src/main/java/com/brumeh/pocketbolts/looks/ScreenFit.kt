@@ -48,8 +48,36 @@ object ScreenFit {
      */
     val alwaysFull = setOf("psx", "n64", "psp", "dreamcast", "nds")
 
-    fun frame(system: String, crop: Boolean): Frame? =
-        if (system == "nes" && crop) Frame(224, TV) else frames[system]
+    /** [system]'s frame in core [lib] (null: the system's own): what the core really draws where that is known. */
+    fun frame(system: String, crop: Boolean, lib: String? = null): Frame? =
+        lib?.let { drawn(system, it, crop) } ?: if (system == "nes" && crop) Frame(224, TV) else frames[system]
+
+    /**
+     * The lines and shape a core really draws (read in each core's source), where they differ from [frames]:
+     * NES and Master System pixels are 8:7 wide, Mega Drive's 320 columns 32:35; the crop off shows the
+     * overscan (Genesis Plus GX `full`: 14 more columns a side). Cores not listed keep [frames]; so does
+     * PicoDrive's Mega Drive, 320 or 256 wide by game.
+     */
+    private fun drawn(system: String, lib: String, crop: Boolean): Frame? {
+        fun par(width: Int, lines: Int, par: Double) = Frame(lines, width * par / lines)
+        val nes = 8.0 / 7
+        val h40 = 32.0 / 35
+        return when (lib) {
+            "mesen", "fceumm", "nestopia" -> par(256, if (crop) 224 else 240, nes)
+            "snes9x" -> if (crop) null else Frame(239, TV)
+            "genesis_plus_gx" -> when (system) {
+                "megadrive", "segacd" -> if (crop) par(320, 224, h40) else par(348, 240, h40)
+                "mastersystem" -> if (crop) par(256, 192, nes) else par(284, 240, nes)
+                "gamegear" -> if (crop) Frame(144, TV) else par(284, 240, nes)
+                else -> null
+            }
+            "picodrive" -> if (system == "sega32x") Frame(224, 320.0 / 224) else null
+            // A fixed 240-line window: aspect 1.2 × 243 / lines.
+            "mednafen_pce_fast" -> Frame(240, 1.2 * 243 / 240)
+            "mednafen_pce" -> par(256, 240, nes)
+            else -> null
+        }
+    }
 
     /** The largest whole factor that fits [w]×[h], or 0. */
     private fun factor(f: Frame, w: Int, h: Int): Int = min(h / f.height, floor(w / (f.height * f.aspect)).toInt())
@@ -57,20 +85,20 @@ object ScreenFit {
     /** The height of the full-height picture: the panel's, or less where the panel is narrower than the shape. */
     private fun fullHeight(f: Frame, w: Int, h: Int): Double = min(h.toDouble(), w / f.aspect)
 
-    /** Fit's whole-pixel factor for [system] on a [w]×[h] panel, or null for full height. */
-    fun integer(system: String, w: Int, h: Int, crop: Boolean): Int? {
+    /** Fit's whole-pixel factor for [system] in core [lib] on a [w]×[h] panel, or null for full height. */
+    fun integer(system: String, w: Int, h: Int, crop: Boolean, lib: String? = null): Int? {
         if (system in alwaysFull) return null
-        val f = frame(system, crop) ?: return null
+        val f = frame(system, crop, lib) ?: return null
         val k = factor(f, w, h)
         return k.takeIf { it >= 1 && it * f.height >= THRESHOLD * fullHeight(f, w, h) }
     }
 
     /** Where [system]'s picture sits under [aspect]; null for a system without a fixed frame. */
-    fun placement(system: String, aspect: Aspect, w: Int, h: Int, crop: Boolean): Placement? {
+    fun placement(system: String, aspect: Aspect, w: Int, h: Int, crop: Boolean, lib: String? = null): Placement? {
         if (aspect == Aspect.STRETCHED) return Placement(1.0, 1.0)
-        val f = frame(system, crop) ?: return null
+        val f = frame(system, crop, lib) ?: return null
         val k = when (aspect) {
-            Aspect.FIT -> integer(system, w, h, crop)
+            Aspect.FIT -> integer(system, w, h, crop, lib)
             else -> factor(f, w, h).takeIf { it >= 1 && system !in alwaysFull }
         }
         val drawn = k?.let { (it * f.height).toDouble() } ?: fullHeight(f, w, h)
@@ -90,18 +118,20 @@ object ScreenFit {
     /**
      * Per-system override files (`<core>/<system>.cfg`, RetroArch's content-folder overrides, read
      * for games in ROMs/<system>) for every core that runs the system: Fit turns whole pixels on
-     * where the rule gives ×k, Sharp pixels turns them off where full height stays.
+     * where the rule gives ×k for what that core draws, Sharp pixels turns them off where full height stays.
      */
     fun files(aspect: Aspect, w: Int, h: Int, crop: Boolean): Map<String, String> =
-        Catalog.systems.mapNotNull { s -> screen(s.id, aspect, w, h, crop)?.let { s.id to it } }.flatMap { (system, on) ->
-            cores(system).map { dir -> "$dir/$system.cfg" to "${RetroArch.OWN_MARK}\n${RetroArchCfg.format(KEY, "$on")}\n" }
+        Catalog.systems.flatMap { s ->
+            coreList(s.id).mapNotNull { c ->
+                screen(s.id, aspect, w, h, crop, c.lib)?.let { on -> "${c.configDir}/${s.id}.cfg" to "${RetroArch.OWN_MARK}\n${RetroArchCfg.format(KEY, "$on")}\n" }
+            }
         }.toMap()
 
     const val KEY = "video_scale_integer"
 
     /** [system]'s whole-pixel setting under [aspect]: true or false where it differs from the global one, else null. */
-    private fun screen(system: String, aspect: Aspect, w: Int, h: Int, crop: Boolean): Boolean? = when (aspect) {
-        Aspect.FIT -> true.takeIf { integer(system, w, h, crop) != null }
+    private fun screen(system: String, aspect: Aspect, w: Int, h: Int, crop: Boolean, lib: String? = null): Boolean? = when (aspect) {
+        Aspect.FIT -> true.takeIf { integer(system, w, h, crop, lib) != null }
         Aspect.SHARP -> false.takeIf { system in alwaysFull }
         Aspect.STRETCHED -> null
     }
@@ -113,7 +143,9 @@ object ScreenFit {
      * only. That file also holds the profile's per-core tuning: only this line is merged in ([withScreen]).
      */
     fun coreLevel(aspect: Aspect, w: Int, h: Int, crop: Boolean): Map<String, Boolean?> =
-        singleSystemCores.entries.associate { (dir, system) -> "$dir/$dir.cfg" to screen(system, aspect, w, h, crop) }
+        singleSystemCores.entries.associate { (dir, system) ->
+            "$dir/$dir.cfg" to screen(system, aspect, w, h, crop, coreList(system).first { it.configDir == dir }.lib)
+        }
 
     /** Core folder → its only system, for cores no other system uses on any tier. */
     val singleSystemCores: Map<String, String> = Catalog.systems.flatMap { s -> cores(s.id).map { it to s.id } }
@@ -133,9 +165,10 @@ object ScreenFit {
     /** Every path [files] can write, to take the old ones away before writing new ones. */
     fun allPaths(): Set<String> = Catalog.systems.flatMap { s -> cores(s.id).map { "$it/${s.id}.cfg" } }.toSet()
 
-    private fun cores(system: String): List<String> =
-        Catalog.systems.first { it.id == system }.let { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }
-            .map { it.configDir }.distinct()
+    private fun cores(system: String): List<String> = coreList(system).map { it.configDir }.distinct()
+
+    private fun coreList(system: String): List<com.brumeh.pocketbolts.retroarch.Core> =
+        Catalog.systems.first { it.id == system }.let { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }
 
     /**
      * Each core's options for the overscan TVs hid, from its option list: on crops it, off shows it.

@@ -335,7 +335,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
                         ChoiceTile(ui.aspect == a, { vm.setAspect(a) }, m) {
                             // A 4:3 game (SNES) on this panel's outline, as this choice draws it.
                             val sketch: @Composable (androidx.compose.ui.unit.Dp, Modifier) -> Unit = { w, sm ->
-                                fit.placement("snes", a, pw, ph, ui.crop)?.let { ShapeSketch(ScreenShape(pw.toFloat() / ph, it), w, sm) }
+                                fit.placement("snes", a, pw, ph, ui.crop, vm.coreLib("snes"))?.let { ShapeSketch(ScreenShape(pw.toFloat() / ph, it), w, sm) }
                             }
                             val text: @Composable () -> Unit = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
