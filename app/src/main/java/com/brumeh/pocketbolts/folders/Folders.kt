@@ -29,8 +29,8 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
      * What Create folders and Set up everything ask about before writing these folders into retroarch.cfg ([cfg]), in the
      * order ROMs, BIOS, saves, states. A: a path someone chose (not the new one, not Bolts' last in [saved], not empty or
      * "default", not RetroArch's own place); a ROMs value equal to [romsAnswered] was kept before and is not asked again.
-     * B: the saves or states key is "default", empty or RetroArch's own folder, and that folder ([DEFAULT_PLACES]) holds
-     * files. [count] gives a folder's files (0: empty or missing, null: could not be listed, which is not empty); every
+     * B: the saves or states key is RetroArch's own (a path in its folder or private data, or "default" / empty, which is
+     * [DEFAULT_PLACES]) and that folder holds files or cannot be listed. [count] gives a folder's files (0: empty or missing, null: could not be listed, which is not empty); every
      * listed saves or states folder carries it.
      */
     fun keepRows(cfg: Map<String, String>, saved: Folders?, romsAnswered: String?, count: (String) -> Int?): List<KeepRow> {
@@ -42,10 +42,12 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
             val files = key in DEFAULT_PLACES
             when {
                 key == ROMS_KEY && same(romsAnswered) -> null
-                !(same(new[key]) || same(ours[key]) || retroArchsOwn(key, now)) -> KeepRow(key, now, new.getValue(key), if (files) count(now) else null)
-                !files || (now.isNotEmpty() && now != "default" && now != DEFAULT_PLACES[key]) -> null
+                same(new[key]) || same(ours[key]) -> null
+                !retroArchsOwn(key, now) -> KeepRow(key, now, new.getValue(key), if (files) count(now) else null)
+                !files -> null
                 else -> {
-                    val place = DEFAULT_PLACES.getValue(key)
+                    // RetroArch's own saves or states folder: the path it names (inside its folder, its private data), else where "default" puts them.
+                    val place = if (now.startsWith("/")) now else DEFAULT_PLACES.getValue(key)
                     if (place == new.getValue(key).trimEnd('/') || place == ours[key]?.trimEnd('/')) null
                     else count(place).let { c -> if (c == null || c > 0) KeepRow(key, place, new.getValue(key), c) else null }
                 }

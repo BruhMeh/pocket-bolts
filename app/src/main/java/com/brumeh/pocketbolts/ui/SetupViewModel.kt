@@ -266,15 +266,30 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * (key to the place RetroArch uses) once answered; B or leaving the page runs nothing. A cfg that cannot be read: none.
      */
     private suspend fun askFirst(setup: Boolean, then: suspend (Map<String, String>) -> Unit): Boolean {
-        val f = _ui.value.folders ?: return false
-        val cfg = runCatching { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()) }.getOrNull() ?: return false
-        val rows = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            f.keepRows(cfg, savedFolders(), prefs.getString(KEY_ROMS_KEPT, null)) { Folders.countFiles(it) }
-        }
+        val rows = keepRowsNow()
         if (rows.isEmpty()) return false
         afterAnswer = then
         _ui.update { it.copy(keepAsk = KeepAsk(rows, setup)) }
         return true
+    }
+
+    /**
+     * [Folders.keepRows] for the folders on screen. No retroarch.cfg yet (RetroArch installed again): every key reads unset, so
+     * saves and states left in RetroArch's own folder are still found. A cfg that cannot be read otherwise: nothing to ask.
+     */
+    private suspend fun keepRowsNow(): List<Folders.KeepRow> {
+        val f = _ui.value.folders ?: return emptyList()
+        val cfg = try {
+            com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())
+        } catch (e: com.brumeh.pocketbolts.RetroArchNotOpened) {
+            emptyMap()
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            return emptyList()
+        }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            f.keepRows(cfg, savedFolders(), prefs.getString(KEY_ROMS_KEPT, null)) { Folders.countFiles(it) }
+        }
     }
 
     /** The question's answer: [keep] the listed folders, or use the new ones for all four. */
@@ -413,11 +428,13 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * tuning rewritten and, when the power changed, the filters and looks too.
      */
     fun applyPicks(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
+        // No place for the folders question here: a folder step that would ask is left undone, for Setup's own button.
+        val asks = applyLeavesFolders(prefs.getBoolean(KEY_FOLDERS, false), keepRowsNow())
         redo(true)
-        setUp(shaders, looks, emptyMap())
+        setUp(shaders, looks, emptyMap(), skipFolders = asks)
     }
 
-    private suspend fun setUp(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit, kept: Map<String, String>) {
+    private suspend fun setUp(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit, kept: Map<String, String>, skipFolders: Boolean = false) {
         if (!_ui.value.access.hasShell) throw com.brumeh.pocketbolts.Told(str(R.string.recommended_needs_access))
         fun step(label: String, p: Float? = null) = _ui.update { it.copy(busy = label, progress = p) }
         // The only moment the run needs the user: first, before any download.
@@ -433,7 +450,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         if (missingCores().isNotEmpty()) installCoresNow()
         installSystemFilesNow(::step)
         writeEsdeLabels()
-        if (!prefs.getBoolean(KEY_FOLDERS, false)) { step(str(R.string.busy_creating_folders)); applyFoldersNow(kept) }
+        if (!prefs.getBoolean(KEY_FOLDERS, false)) { if (!skipFolders) { step(str(R.string.busy_creating_folders)); applyFoldersNow(kept) } }
         // Systems turned on or new in this version since: their games folders.
         else _ui.value.folders?.let { f -> val p = systemPicks(); retroArch.createFolders(f.toCreate(p.systems().filter(p::enabled))) }
         if (!prefs.getBoolean(KEY_PROFILE, false)) { step(str(R.string.busy_recommended_settings)); applyProfileNow() }
@@ -739,6 +756,9 @@ fun tierLabel(t: com.brumeh.pocketbolts.retroarch.Tier) = when (t) {
     com.brumeh.pocketbolts.retroarch.Tier.HIGH -> R.string.tier_high
     com.brumeh.pocketbolts.retroarch.Tier.MAX -> R.string.tier_max
 }
+
+/** Systems' Apply: with the folders not written yet ([foldersDone] false) and something to ask ([rows]), its folder step is left for Setup. */
+internal fun applyLeavesFolders(foldersDone: Boolean, rows: List<Folders.KeepRow>) = !foldersDone && rows.isNotEmpty()
 
 /** The folders question: [rows] to keep or replace, raised by Set up everything ([setup]) or by Create folders. */
 data class KeepAsk(val rows: List<Folders.KeepRow>, val setup: Boolean)

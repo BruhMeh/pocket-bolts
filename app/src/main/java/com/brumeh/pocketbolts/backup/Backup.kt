@@ -157,6 +157,13 @@ object Backup {
         prefs.filter { (k, v) -> prefSection(k) != Section.CONTROLS || (padsLeft && (k != com.brumeh.pocketbolts.controls.PadLayouts.KEY_AUTO || v.content == model)) }
 
     /** Files of RetroArch's config folder worth sharing: core options, overrides, remaps, presets. */
+    /**
+     * Where saves or states ([key]) are for a backup: retroarch.cfg's path ([cfg]), else Bolts' [saved] folder only when it is
+     * RetroArch's own place (kept at the folders question with "default" left in the cfg); otherwise none, as before.
+     */
+    fun saveFolder(key: String, cfg: String?, saved: String?): String? =
+        cfg?.takeIf { it.startsWith("/") } ?: saved?.takeIf { it == com.brumeh.pocketbolts.folders.Folders.DEFAULT_PLACES[key] }
+
     fun isConfigFile(name: String) =
         name.substringAfterLast('.') in setOf("opt", "cfg", "rmp", "slangp", "glslp")
 }

@@ -83,4 +83,38 @@ class FoldersKeepTest {
         assertNull(Folders.countFiles(root.path, maxFiles = 1))
         root.deleteRecursively()
     }
+
+    @Test fun withNoRetroArchConfigTheSavesInItsFolderAreStillFound() {
+        // RetroArch installed again: no retroarch.cfg, every key reads unset; its old saves are still in its folder.
+        assertEquals(listOf(KeepRow("savefile_directory", raSaves, new.saves, 7)), rows(emptyMap(), mapOf(raSaves to 7)))
+        assertEquals(emptyList<KeepRow>(), rows(emptyMap()))
+    }
+
+    @Test fun aFolderInsideRetroArchsOwnIsCountedWhereItIs() {
+        val mine = "/storage/emulated/0/RetroArch/mysaves"
+        assertEquals(listOf(KeepRow("savefile_directory", mine, new.saves, 3)), rows(first + ("savefile_directory" to mine), mapOf(mine to 3)))
+        assertEquals(emptyList<KeepRow>(), rows(first + ("savefile_directory" to mine)))
+        // Its private data cannot be listed: listed with no count, never taken as empty.
+        val private = "/data/user/0/com.retroarch/states"
+        assertEquals(listOf(KeepRow("savestate_directory", private, new.states, null)), rows(first + ("savestate_directory" to private), mapOf(private to null)))
+    }
+
+    @Test fun systemsApplyLeavesTheFolderStepWhenItWouldAsk() {
+        val asks = rows(first, mapOf(raSaves to 2))
+        assertEquals(true, com.brumeh.pocketbolts.ui.applyLeavesFolders(foldersDone = false, rows = asks))
+        // Nothing to ask, or the folders written before: as today.
+        assertEquals(false, com.brumeh.pocketbolts.ui.applyLeavesFolders(foldersDone = false, rows = rows(first)))
+        assertEquals(false, com.brumeh.pocketbolts.ui.applyLeavesFolders(foldersDone = true, rows = asks))
+    }
+
+    @Test fun backupUsesBoltsFolderOnlyWhenItIsRetroArchsOwn() {
+        val b = com.brumeh.pocketbolts.backup.Backup
+        assertEquals("/storage/emulated/0/Saves", b.saveFolder("savefile_directory", "/storage/emulated/0/Saves", raSaves))
+        // Kept at the question with "default" left in the cfg: RetroArch's own folder.
+        assertEquals(raSaves, b.saveFolder("savefile_directory", "default", raSaves))
+        assertEquals(raStates, b.saveFolder("savestate_directory", null, raStates))
+        // "default" for another reason while Bolts' folder is elsewhere: not a folder RetroArch uses, skipped as before.
+        assertNull(b.saveFolder("savefile_directory", "default", "/storage/1A2B-3C4D/Saves"))
+        assertNull(b.saveFolder("savefile_directory", "default", null))
+    }
 }
