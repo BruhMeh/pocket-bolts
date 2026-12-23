@@ -4,7 +4,6 @@
     {
       "id": "pocket_dmg",
       "name": "AYANEO Pocket DMG",
-      "panel": "oled",
       "match": {
         "device": [
           "PocketDMG"
@@ -19,7 +18,6 @@
     {
       "id": "pocket_vert",
       "name": "AYANEO Pocket VERT",
-      "panel": "lcd",
       "match": {
         "device": [
           "PocketVERT"
@@ -34,7 +32,6 @@
     {
       "id": "pocket_ace",
       "name": "AYANEO Pocket ACE",
-      "panel": "lcd",
       "match": {
         "device": [
           "PocketACE"
@@ -49,7 +46,6 @@
     {
       "id": "pocket_ds",
       "name": "AYANEO Pocket DS",
-      "panel": "oled",
       "match": {
         "device": [
           "PocketDS"
@@ -64,7 +60,6 @@
     {
       "id": "pocket_s2_pro",
       "name": "AYANEO Pocket S2 Pro",
-      "panel": "lcd",
       "match": {
         "device": [
           "PocketS2Pro"
@@ -79,7 +74,6 @@
     {
       "id": "pocket_micro2",
       "name": "AYANEO Pocket MICRO 2",
-      "panel": "lcd",
       "match": {
         "model": [
           "AYANEO Pocket MICRO 2"
@@ -91,7 +85,6 @@
     {
       "id": "konkr_pocket_advance",
       "name": "Konkr Pocket Advance",
-      "panel": "lcd",
       "match": {
         "device": [
           "GT78-VN"
@@ -109,7 +102,6 @@
     {
       "id": "pocket_air_mini",
       "name": "AYANEO Pocket Air Mini",
-      "panel": "lcd",
       "match": {
         "device": [
           "GT78-VN"
@@ -127,7 +119,6 @@
     {
       "id": "pocket_evo",
       "name": "AYANEO Pocket EVO",
-      "panel": "oled",
       "match": {
         "device": [
           "PocketEVO"
@@ -142,7 +133,6 @@
     {
       "id": "pocket_s",
       "name": "AYANEO Pocket S",
-      "panel": "lcd",
       "match": {
         "device": [
           "PocketS"
@@ -157,7 +147,6 @@
     {
       "id": "pocket_s_mini",
       "name": "AYANEO Pocket S mini",
-      "panel": "lcd",
       "match": {
         "device": [
           "PocketSmini"
@@ -172,7 +161,6 @@
     {
       "id": "pocket_micro_classic",
       "name": "AYANEO Pocket Micro Classic",
-      "panel": "lcd",
       "match": {
         "device": [
           "Pocket_Micro_Classic"
@@ -188,7 +176,6 @@
     {
       "id": "pocket_micro",
       "name": "AYANEO Pocket Micro",
-      "panel": "lcd",
       "match": {
         "device": [
           "Pocket_Micro"
@@ -203,7 +190,6 @@
     {
       "id": "konkr_pocket_fit",
       "name": "Konkr Pocket FIT",
-      "panel": "lcd",
       "match": {
         "device": [
           "PocketFIT"
@@ -218,7 +204,6 @@
     {
       "id": "konkr_pocket_fit_elite",
       "name": "Konkr Pocket FIT Elite",
-      "panel": "lcd",
       "match": {
         "device": [
           "PocketFITElite"
@@ -233,7 +218,6 @@
     {
       "id": "konkr_pocket_block",
       "name": "Konkr Pocket Block",
-      "panel": "lcd",
       "match": {
         "device": [
           "Pocket_Block"
@@ -248,7 +232,6 @@
     {
       "id": "pocket_air",
       "name": "AYANEO Pocket AIR",
-      "panel": "oled",
       "match": {
         "device": [
           "AYANEO_Pocket_AIR"
