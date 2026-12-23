@@ -416,8 +416,15 @@ fun ConfirmBlock(
     val style = MaterialTheme.typography.labelLarge
     val need = listOf(cancelText, action).maxOf { measurer.measure(it, style, softWrap = false).size.width } +
         with(LocalDensity.current) { 34.dp.roundToPx() }
-    // The band: focus on either button keeps the question in view too.
-    Column(Modifier.fillMaxWidth().focusBand(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The band: focus on either button keeps the question in view too. No direction leaves an open confirm (the rail and the
+    // tabs neither); Up and Down at its ends scroll the page instead (dpadScroll), so a long question can be read. B cancels.
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    Column(
+        Modifier.fillMaxWidth().focusBand()
+            .focusProperties { exit = { androidx.compose.ui.focus.FocusRequester.Cancel } }
+            .focusGroup(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         WarnLine(ask, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         // Whole: what the user is about to lose is never cut short.
         Text(detail, style = MaterialTheme.typography.bodyMedium)
