@@ -306,6 +306,9 @@ class MainActivity : ComponentActivity() {
             return true
         }
         if (event.keyCode == tooSoonKey) tooSoonKey = -1
+        // A release judged by its press: a down let through on the rail or the tabs, focus moved into the page since, and Compose
+        // clicks on a release even when that control never saw the press. Android's DPAD_CENTER fallback carries the same down time.
+        if (event.action == KeyEvent.ACTION_UP && event.keyCode in CLICK_KEYS && !focusElsewhere() && com.brumeh.pocketbolts.ui.PageGuard.tooEarly(event.downTime)) return true
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in DPAD_MOVES) com.brumeh.pocketbolts.ui.PageGuard.moved()
         if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0 || event.keyCode !in CLICK_KEYS || focusElsewhere()) return false
         if (!com.brumeh.pocketbolts.ui.PageGuard.tooEarly(event.eventTime)) return false
