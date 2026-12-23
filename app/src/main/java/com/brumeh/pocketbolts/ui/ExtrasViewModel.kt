@@ -57,6 +57,18 @@ data class ExtrasUi(
     val menu: MenuDriver = MenuDriver.OZONE,
     val menuTheme: Int = 1,
     val looksApplied: Boolean = false,
+    /** The frame around games (null: Off). */
+    val frame: com.brumeh.pocketbolts.looks.Frames.Style? = null,
+    /** Console's SNES shell: "us" or "sfc". */
+    val snesLook: String = "us",
+    /** Systems where the person's own overlay stays, at the last apply. */
+    val framesKept: Int = 0,
+    /** The last apply could not draw the frames, so they were turned off. */
+    val framesFailed: Boolean = false,
+    /** This device's frame strength, from its panel. */
+    val frameStrength: com.brumeh.pocketbolts.looks.Frames.Strength = com.brumeh.pocketbolts.looks.Frames.Strength.DISCREET,
+    /** Cores Setup installed: whether SNES is there, and whether any frame fits. */
+    val cores: Set<String> = emptySet(),
     val busy: String? = null,
     val progress: Float? = null,
     val error: com.brumeh.pocketbolts.Failure? = null,
@@ -75,6 +87,9 @@ internal fun savedLooks(u: ExtrasUi, saved: Map<String, *>) = u.copy(
     palette = GbPalette.entries.firstOrNull { it.name == saved["gb_palette"] } ?: GbPalette.DMG,
     menu = MenuDriver.entries.firstOrNull { it.name == saved["menu_driver"] } ?: MenuDriver.OZONE,
     menuTheme = saved["menu_theme"] as? Int ?: 1,
+    frame = (saved[ExtrasViewModel.KEY_FRAME] as? String)?.let { runCatching { com.brumeh.pocketbolts.looks.Frames.Style.valueOf(it) }.getOrNull() },
+    snesLook = saved[ExtrasViewModel.KEY_SNES_LOOK] as? String ?: "us",
+    framesKept = saved[ExtrasViewModel.KEY_FRAME_KEPT] as? Int ?: 0,
 )
 
 /** Shaders and BIOS: both read and write shared storage with the app's own all-files access. */
@@ -128,6 +143,8 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
                 biosDir = biosDir(),
                 panel = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication()),
                 looksApplied = prefs.getBoolean(KEY_LOOKS, false),
+                frameStrength = com.brumeh.pocketbolts.looks.Frames.strength(com.brumeh.pocketbolts.device.DeviceCatalog.thisDevice(getApplication())?.panel),
+                cores = installedCores(prefs, tier),
             )
         }
     }
@@ -178,6 +195,10 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun nextMenuTheme() = _ui.update { it.copy(menuTheme = it.menu.nextTheme(it.menuTheme), looksApplied = false) }
 
+    fun setFrame(f: com.brumeh.pocketbolts.looks.Frames.Style?) = _ui.update { it.copy(frame = f, looksApplied = false) }
+
+    fun setSnesLook(look: String) = _ui.update { it.copy(snesLook = look, looksApplied = false) }
+
     /** Aspect and menu go to retroarch.cfg; the palette to the Game Boy folder's core options. */
     fun applyLooks() = run(getApplication<Application>().getString(R.string.busy_applying), LOOKS) { applyLooksNow() }
 
@@ -215,9 +236,31 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             if (!ours && on == null) continue
             com.brumeh.pocketbolts.retroarch.writeOwnFile(f, com.brumeh.pocketbolts.looks.ScreenFit.withScreen(if (ours) f.readText() else null, on))
         }
+        // Frames live in those system files, just rewritten: drawn again for this shape, crop, cores and panel.
+        val dir = File(retroArch.configDir())
+        var frame = u.frame
+        var kept = 0
+        if (frame == null) withContext(Dispatchers.IO) { com.brumeh.pocketbolts.looks.Frames.off(dir) }
+        // A frame that cannot be drawn (memory, storage full) turns frames off; the rest of Looks still applies.
+        else try {
+            val panel = com.brumeh.pocketbolts.device.DeviceCatalog.thisDevice(getApplication())?.panel
+            kept = withContext(Dispatchers.IO) {
+                com.brumeh.pocketbolts.looks.Frames.apply(
+                    dir, frame, com.brumeh.pocketbolts.looks.Frames.strength(panel), u.aspect, u.crop, w, h, ::writePng, mapOf("snes" to u.snesLook),
+                )
+            }.ownOverlay.size
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            android.util.Log.w("Looks", "frames not drawn", e)
+            withContext(Dispatchers.IO) { runCatching { com.brumeh.pocketbolts.looks.Frames.off(dir) } }
+            frame = null
+        }
+        _ui.update { it.copy(frame = frame, framesKept = kept, framesFailed = u.frame != null && frame == null) }
         retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
-            .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true).apply()
+            .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true)
+            .putString(KEY_FRAME, frame?.name).putString(KEY_SNES_LOOK, u.snesLook).putInt(KEY_FRAME_KEPT, kept).apply()
         _ui.update { it.copy(aspect = u.aspect, crop = u.crop, palette = u.palette, menu = u.menu, menuTheme = u.menuTheme, looksApplied = true) }
     }
 
@@ -323,5 +366,26 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_SHADERS = "shaders_applied"
         private const val KEY_LOOKS = "looks_applied"
         const val KEY_CROP = "crop_overscan"
+
+        /** The frame style (Frames.Style), absent while frames are off. */
+        const val KEY_FRAME = "frame_style"
+
+        /** Console's SNES shell, "us" (default) or "sfc"; kept across redraws. */
+        const val KEY_SNES_LOOK = "frame_snes_look"
+
+        /** How many systems kept the person's own overlay at the last apply. */
+        const val KEY_FRAME_KEPT = "frame_kept"
+
+        /** One frame picture from its rows, through a single bitmap. */
+        private fun writePng(file: File, w: Int, h: Int, row: (Int, IntArray) -> Unit) {
+            val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            try {
+                val line = IntArray(w)
+                for (y in 0 until h) { row(y, line); bmp.setPixels(line, 0, w, 0, y, w, 1) }
+                file.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            } finally {
+                bmp.recycle()
+            }
+        }
     }
 }

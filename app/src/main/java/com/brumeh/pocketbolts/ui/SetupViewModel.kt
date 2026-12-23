@@ -190,12 +190,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean(KEY_CORES, true).putBoolean("shaders_applied", false).putBoolean("looks_applied", false).apply()
     }
 
-    /**
-     * Cores this app installed. Before it kept the list, it installed one core per system (this
-     * device's pick), so an older install counts those.
-     */
-    private fun installedCores(): Set<String> = prefs.getStringSet(KEY_CORE_SET, null)?.toSet()
-        ?: if (prefs.getBoolean(KEY_CORES, false)) Catalog.systems.map { it.coreFor(tier).lib }.toSet() else emptySet()
+    private fun installedCores(): Set<String> = installedCores(prefs, tier)
 
     /** Data files installed cores of systems that are on need beside them (ScummVM's engine data and themes); skipped while their folder is there. */
     private suspend fun installSystemFilesNow(step: (String, Float?) -> Unit) {
@@ -467,6 +462,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     fun restoreConfig() = run(str(R.string.busy_restoring)) {
         // Before the old retroarch.cfg comes back: the override folder is read from the one Bolts wrote,
         // where its files are (the user's old cfg may name another folder, or none).
+        val dir = java.io.File(retroArch.configDir())
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.brumeh.pocketbolts.looks.Frames.off(dir) }
         retroArch.removeOverrides(ownOverrides())
         removeCropOptions()
         retroArch.restoreConfig()
@@ -622,14 +619,12 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
 
-        const val KEY_CORES = "cores_installed"
         const val PRESS_WAIT = 20_000L
         val MOTION_AXES = intArrayOf(
             android.view.MotionEvent.AXIS_X, android.view.MotionEvent.AXIS_Y, android.view.MotionEvent.AXIS_Z, android.view.MotionEvent.AXIS_RZ,
             android.view.MotionEvent.AXIS_HAT_X, android.view.MotionEvent.AXIS_HAT_Y, android.view.MotionEvent.AXIS_LTRIGGER,
             android.view.MotionEvent.AXIS_RTRIGGER, android.view.MotionEvent.AXIS_BRAKE, android.view.MotionEvent.AXIS_GAS,
         )
-        const val KEY_CORE_SET = "cores_installed_set"
         const val KEY_FOLDERS = "folders_applied"
         const val KEY_PROFILE = "profile_applied"
         const val KEY_LOOKS_CHECKED = "looks_profile_checked"
@@ -670,3 +665,13 @@ fun tierLabel(t: com.brumeh.pocketbolts.retroarch.Tier) = when (t) {
     com.brumeh.pocketbolts.retroarch.Tier.HIGH -> R.string.tier_high
     com.brumeh.pocketbolts.retroarch.Tier.MAX -> R.string.tier_max
 }
+
+private const val KEY_CORES = "cores_installed"
+private const val KEY_CORE_SET = "cores_installed_set"
+
+/**
+ * Cores this app installed, from the setup preferences. Before it kept the list, it installed one core per
+ * system (this device's pick), so an older install counts those.
+ */
+internal fun installedCores(prefs: android.content.SharedPreferences, tier: Tier): Set<String> = prefs.getStringSet(KEY_CORE_SET, null)?.toSet()
+    ?: if (prefs.getBoolean(KEY_CORES, false)) Catalog.systems.map { it.coreFor(tier).lib }.toSet() else emptySet()

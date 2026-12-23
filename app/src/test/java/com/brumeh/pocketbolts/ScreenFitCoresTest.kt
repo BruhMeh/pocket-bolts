@@ -20,6 +20,8 @@ class ScreenFitCoresTest {
     @Test fun nesCropOffGainsX4OnTheDmg() = row("nes", nesCores, false, null, 4, 6)
     @Test fun snes9xCropOn() = row("snes", listOf("snes9x"), true, null, 4, 6)
     @Test fun snes9xCropOffLosesX4OnTheDmg() = row("snes", listOf("snes9x"), false, null, null, 6)
+    // bsnes draws 8:7 pixels like the NES cores: 224 lines, or 240 with its overscan shown (crop off).
+    @Test fun bsnesCropOnAndOff() = row("snes", listOf("bsnes"), true, null, 4, 6).also { row("snes", listOf("bsnes"), false, null, 4, 6) }
     @Test fun genesisPlusGxMegaDriveCropOn() = row("megadrive", listOf("genesis_plus_gx"), true, null, 4, 6).also { row("segacd", listOf("genesis_plus_gx"), true, null, 4, 6) }
     @Test fun genesisPlusGxMegaDriveCropOffLosesX4OnTheDmg() = row("megadrive", listOf("genesis_plus_gx"), false, null, null, 6).also { row("segacd", listOf("genesis_plus_gx"), false, null, null, 6) }
     // 320 or 256 wide by game in the same folder: today's 4:3 frame stays.
@@ -35,7 +37,7 @@ class ScreenFitCoresTest {
     @Test fun beetlePce() = row("pcengine", listOf("mednafen_pce"), false, null, 4, 6)
 
     @Test fun coresNotReadKeepTodaysFrame() {
-        for ((system, lib) in listOf("snes" to "bsnes", "snes" to "snes9x2010", "gba" to "mgba", "gb" to "sameboy")) for (crop in listOf(true, false))
+        for ((system, lib) in listOf("snes" to "snes9x2010", "gba" to "mgba", "gb" to "sameboy")) for (crop in listOf(true, false))
             assertEquals("$system $lib", ScreenFit.frame(system, crop), ScreenFit.frame(system, crop, lib))
     }
 
