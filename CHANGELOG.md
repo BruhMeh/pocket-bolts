@@ -18,6 +18,11 @@
   its version, and the In use and Our pick tags say the rest.
 - Report on GitHub: a recognized device is named as in About (Konkr Pocket Advance, not ARBOR
   GT78-VN) in the title and the model field; the report keeps the raw brand and model.
+- Looks, Fit: whole pixels are worked out on the shape and height each core really draws (NES, Mega Drive,
+  Master System, Game Gear, PC Engine, 32X), so the picture is sized as predicted. On the Pocket DMG,
+  Master System in Genesis Plus GX now draws at x4; with the crop off, NES gains x4 and SNES, Mega
+  Drive, Master System and Game Gear draw at full height, as Master System and Game Gear do on 960x640
+  screens. The drawings in Looks follow.
 
 ## 0.9.7
 
