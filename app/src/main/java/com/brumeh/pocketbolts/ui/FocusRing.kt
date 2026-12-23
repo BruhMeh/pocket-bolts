@@ -245,6 +245,21 @@ val LocalPageEntry = androidx.compose.runtime.staticCompositionLocalOf<androidx.
     androidx.compose.runtime.mutableStateOf(null)
 }
 
+/** The open page's scrolling list: when nothing on screen can take focus, the app scrolls it back to the top. */
+val LocalPageList = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<androidx.compose.foundation.lazy.LazyListState?>> {
+    androidx.compose.runtime.mutableStateOf(null)
+}
+
+/** Makes [state] the open page's list while it is composed. */
+@androidx.compose.runtime.Composable
+fun PageList(state: androidx.compose.foundation.lazy.LazyListState) {
+    val holder = LocalPageList.current
+    androidx.compose.runtime.DisposableEffect(state) {
+        holder.value = state
+        onDispose { if (holder.value === state) holder.value = null }
+    }
+}
+
 /**
  * Text with no enabled control of its own (a disabled button's reason, a row whose button is gone): a
  * D-pad stop all the same, so the page scrolls to it and it can be read. Off when [on] is false.

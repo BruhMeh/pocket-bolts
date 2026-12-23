@@ -119,7 +119,8 @@ class MainActivity : ComponentActivity() {
                                 view.viewTreeObserver.addOnTouchModeChangeListener(listener)
                                 onDispose { view.viewTreeObserver.removeOnTouchModeChangeListener(listener) }
                             }
-                            val lostFocus = pageFocusLost({ entry.value ?: page }, { pageFocused }, { railOpen })
+                            val list = androidx.compose.runtime.remember { mutableStateOf<androidx.compose.foundation.lazy.LazyListState?>(null) }
+                            val lostFocus = pageFocusLost({ entry.value ?: page }, page, list, { pageFocused }, { railOpen })
                             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                                 androidx.compose.foundation.layout.Row {
                                     androidx.compose.foundation.layout.Spacer(Modifier.width(64.dp))
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
                                         androidx.compose.runtime.CompositionLocalProvider(
                                             com.brumeh.pocketbolts.ui.LocalRefocusPage provides { if (!pageFocused && !railOpen) runCatching { (entry.value ?: page).requestFocus() } },
                                             com.brumeh.pocketbolts.ui.LocalPageEntry provides entry,
+                                            com.brumeh.pocketbolts.ui.LocalPageList provides list,
                                         ) { Section() }
                                     }
                                 }
@@ -145,11 +147,13 @@ class MainActivity : ComponentActivity() {
                                 val page = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
                                 var pageFocused by androidx.compose.runtime.remember { mutableStateOf(false) }
                                 val entry = androidx.compose.runtime.remember { mutableStateOf<androidx.compose.ui.focus.FocusRequester?>(null) }
-                                val lostFocus = pageFocusLost({ entry.value ?: page }, { pageFocused }, { tabsFocused })
+                                val list = androidx.compose.runtime.remember { mutableStateOf<androidx.compose.foundation.lazy.LazyListState?>(null) }
+                                val lostFocus = pageFocusLost({ entry.value ?: page }, page, list, { pageFocused }, { tabsFocused })
                                 androidx.compose.foundation.layout.Box(Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.then(lostFocus).enterAt(entry).focusGroup()) {
                                     androidx.compose.runtime.CompositionLocalProvider(
                                         com.brumeh.pocketbolts.ui.LocalRefocusPage provides { if (!pageFocused) runCatching { (entry.value ?: page).requestFocus() } },
                                         com.brumeh.pocketbolts.ui.LocalPageEntry provides entry,
+                                        com.brumeh.pocketbolts.ui.LocalPageList provides list,
                                     ) { Section() }
                                 }
                             }
@@ -164,17 +168,36 @@ class MainActivity : ComponentActivity() {
      * Makes this page the one [refocusIfLost] serves while it is shown, and returns the modifier for
      * its container that follows its focused control. Lost: the page does not have focus and
      * neither does [elsewhere] (the rail or the tabs), or the control it last reported is no longer
-     * on screen.
+     * on screen. Giving focus back: the [page] entry; if that is scrolled out of its lazy list, a control on
+     * screen ([group]'s first); with none, the page's [list] goes back to the top and the entry takes it.
      */
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @Composable
-    private fun pageFocusLost(page: () -> androidx.compose.ui.focus.FocusRequester, hasFocus: () -> Boolean, elsewhere: () -> Boolean): Modifier {
+    private fun pageFocusLost(
+        page: () -> androidx.compose.ui.focus.FocusRequester,
+        group: androidx.compose.ui.focus.FocusRequester,
+        list: androidx.compose.runtime.State<androidx.compose.foundation.lazy.LazyListState?>,
+        hasFocus: () -> Boolean,
+        elsewhere: () -> Boolean,
+    ): Modifier {
         val focused = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
         androidx.compose.runtime.DisposableEffect(Unit) {
             focusLost = { !elsewhere() && (!hasFocus() || focused[0]?.isAttached == false) }
             focusPage = {
                 android.util.Log.i("BoltsFocus", "no focused control on $screen: the page takes focus")
                 runCatching { page().requestFocus() }
+                // A request that finds nothing fails silently: checked a frame later, then the next way.
+                scope.launch {
+                    androidx.compose.runtime.withFrameNanos { }
+                    if (hasFocus() || elsewhere()) return@launch
+                    runCatching { group.requestFocus() }
+                    androidx.compose.runtime.withFrameNanos { }
+                    if (hasFocus() || elsewhere()) return@launch
+                    list.value?.scrollToItem(0)
+                    androidx.compose.runtime.withFrameNanos { }
+                    runCatching { page().requestFocus() }
+                }
             }
             onDispose {
                 focusLost = { false }

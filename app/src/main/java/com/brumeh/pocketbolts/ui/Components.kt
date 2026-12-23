@@ -133,6 +133,7 @@ fun ScreenFrame(
     // its top; anything cut scrolls with the theme's margins. Whole means the focused control and the text
     // above it in its band, not text below it: that can still sit cut at the bottom edge.
     val presses = remember { KeyPresses.count }
+    PageList(listState)
     val margins = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
     val spec = remember(margins, arrival) {
         @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)

@@ -7,6 +7,8 @@
   run or a page change holds, and gives way as soon as you press a key; the reason under a disabled
   button, and Updates rows without a button, can be reached with the D-pad; on the DMG the last row
   of Setup's tiles is no longer cut; switches have labels for screen readers.
+- After scrolling by touch, the D-pad always finds a control again (on Setup it could stop
+  responding), and Setup's Done group can be reached with it.
 - Start no longer presses the selected control: Android sent it as a confirm press.
 - The temporary copy of an app update left in the system's temp folder with Shizuku is removed
   after the update.

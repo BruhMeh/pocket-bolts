@@ -1,6 +1,9 @@
 package com.brumeh.pocketbolts.ui
 
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
@@ -41,7 +44,7 @@ import com.brumeh.pocketbolts.Screen
 import com.brumeh.pocketbolts.ui.theme.OkColor
 import com.brumeh.pocketbolts.ui.theme.WarnColor
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 /** [onSystems] opens the Systems page, on a system or null; [backFromSystems]: B just closed it, its button takes focus. */
 fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: (String?) -> Unit, onApplyNew: () -> Unit, backFromSystems: Boolean = false, onBackHandled: () -> Unit = {}) {
@@ -255,6 +258,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
             val (finished, rest) = steps.partition { it.first == true }
             val open = rest.sortedBy { it.first == null }
             val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+            PageList(listState)
             // The check asks for presses: its card is first and in view, whatever was scrolled to.
             androidx.compose.runtime.LaunchedEffect(ui.padCheck != null) { if (ui.padCheck != null) listState.animateScrollToItem(0) }
             androidx.compose.foundation.lazy.LazyColumn(
@@ -283,9 +287,15 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     }
                 }
                 cardRows(open, columns) { step, m -> step.second(m) }
-                if (finished.isNotEmpty()) {
-                    item { DoneHeading(finished.size) }
-                    cardRows(finished, columns) { step, m -> step.second(m) }
+                // Done steps often have no button: the heading is the D-pad's stop for them and brings the whole
+                // group into view. Not a stop around the group, which would hide a button inside it from the D-pad.
+                if (finished.isNotEmpty()) item {
+                    val group = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    Column(Modifier.bringIntoViewRequester(group), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DoneHeading(finished.size, Modifier.textStop().onFocusChanged { if (it.isFocused) scope.launch { group.bringIntoView() } })
+                        finished.chunked(columns.coerceAtLeast(1)).forEach { CardRow(it, columns) { step, m -> step.second(m) } }
+                    }
                 }
             }
         }
@@ -427,8 +437,8 @@ private fun AllSet() {
 
 /** "Done" and how many, over the done steps: says why step 1 can sit at the bottom. */
 @Composable
-private fun DoneHeading(count: Int) {
-    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun DoneHeading(count: Int, modifier: Modifier = Modifier) {
+    Row(Modifier.padding(top = 8.dp).then(modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.setup_done_heading), style = MaterialTheme.typography.titleSmall)
         Text(
             count.toString(),
