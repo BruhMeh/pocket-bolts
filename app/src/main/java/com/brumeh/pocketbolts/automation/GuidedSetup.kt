@@ -19,8 +19,19 @@ object StopReasons {
         Regex("^(.+) is not installed$") to com.brumeh.pocketbolts.R.string.emu_why_not_installed,
         Regex("^(?:file|folder|save) picker did not open$") to com.brumeh.pocketbolts.R.string.emu_why_picker,
         Regex("^the firmware did not install$") to com.brumeh.pocketbolts.R.string.emu_why_firmware,
-        Regex("^(\\S+)'s setup did not (?:finish|show).*$") to com.brumeh.pocketbolts.R.string.emu_why_setup_app,
-        Regex("^(?:the )?setup did not (?:finish|show)$") to com.brumeh.pocketbolts.R.string.emu_why_setup,
+        Regex("^(\\S+)'s setup did not finish$") to com.brumeh.pocketbolts.R.string.emu_why_setup_app,
+        Regex("^(?:the )?setup did not finish$") to com.brumeh.pocketbolts.R.string.emu_why_setup,
+        // Did not show: the useful part is that it may be set up already.
+        Regex("^(\\S+)'s (?:setup|welcome) did not show.*$") to com.brumeh.pocketbolts.R.string.emu_why_not_shown_app,
+        Regex("^(?:the )?setup did not show.*$") to com.brumeh.pocketbolts.R.string.emu_why_not_shown,
+        // What the person can act on keeps its folder, file or path.
+        Regex("^no folder '(.+)'(?: in XenDroid)?$") to com.brumeh.pocketbolts.R.string.emu_why_folder_missing,
+        Regex("^no '(.+)' in (?:the folder picker|ARMSX3's file browser)$") to com.brumeh.pocketbolts.R.string.emu_why_folder_missing,
+        Regex("^could not reach (.+?)(?: in XenDroid)?$") to com.brumeh.pocketbolts.R.string.emu_why_folder_missing,
+        Regex("^no volume for (.+)$") to com.brumeh.pocketbolts.R.string.emu_why_folder_missing,
+        Regex("^no file '(.+)'$") to com.brumeh.pocketbolts.R.string.emu_why_file_missing,
+        Regex("^no usable BIOS in (.+)$") to com.brumeh.pocketbolts.R.string.emu_why_bios_unusable,
+        Regex("^(\\S+) could not use (.+)$") to com.brumeh.pocketbolts.R.string.emu_why_could_not_use,
         Regex("^no '(.+)' in (\\S+)$") to com.brumeh.pocketbolts.R.string.emu_why_missing_in,
         // The app's own label without quotes: "no Settings in SeedlessDS", "no + in Cemu".
         Regex("^no ([A-Z+]\\S*) in (\\S+)$") to com.brumeh.pocketbolts.R.string.emu_why_missing_in,

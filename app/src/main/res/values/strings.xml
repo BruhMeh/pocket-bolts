@@ -811,6 +811,12 @@
     <string name="emu_why_firmware">the firmware did not install</string>
     <string name="emu_why_setup_app">%1$s\'s first setup did not finish</string>
     <string name="emu_why_setup">the first setup did not finish</string>
+    <string name="emu_why_not_shown_app">%1$s\'s first setup did not appear; it may be set up already</string>
+    <string name="emu_why_not_shown">the first setup did not appear; it may be set up already</string>
+    <string name="emu_why_folder_missing">folder not found: %1$s</string>
+    <string name="emu_why_file_missing">file not found: %1$s</string>
+    <string name="emu_why_bios_unusable">no usable BIOS in %1$s</string>
+    <string name="emu_why_could_not_use">%1$s could not use the folder %2$s</string>
     <string name="emu_why_missing_in">%2$s showed no “%1$s”</string>
     <string name="emu_why_missing">no “%1$s” on screen</string>
     <string name="emu_why_not_open">%1$s did not open</string>
