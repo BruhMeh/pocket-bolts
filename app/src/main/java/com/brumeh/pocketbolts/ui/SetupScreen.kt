@@ -271,6 +271,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                 val done = mapOf("step:FOLDERS" to ui.foldersApplied, "step:CONTROLS" to padSet, "step:SHADERS" to ui.shadersApplied, "step:LOOKS" to ui.looksApplied)
                 if (done[id] == true || (id.startsWith("picked:") && !ui.autoDone)) return@LaunchedEffect
                 androidx.compose.runtime.withFrameNanos { }
+                val presses = com.brumeh.pocketbolts.ui.KeyPresses.count
                 var steps = 0
                 while (id !in tiles.shown && steps < 8) {
                     steps++
@@ -278,7 +279,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     androidx.compose.runtime.withFrameNanos { }
                 }
                 if (id in tiles.shown) tiles.of(id).take()
-                if (!tiles.of(id).focused && steps > 0) listState.scrollToItem(0)
+                // A press meanwhile: the user moved on from the tile, so the page stays where it is.
+                if (!tiles.of(id).focused && steps > 0 && com.brumeh.pocketbolts.ui.KeyPresses.count == presses) listState.scrollToItem(0)
             }
             // The check asks for presses: its card is first and in view, whatever was scrolled to.
             androidx.compose.runtime.LaunchedEffect(ui.padCheck != null) { if (ui.padCheck != null) listState.animateScrollToItem(0) }
