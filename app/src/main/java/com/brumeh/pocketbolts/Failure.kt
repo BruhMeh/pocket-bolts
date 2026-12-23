@@ -42,21 +42,36 @@ class NotEnoughSpace(val missing: Long) : IllegalStateException("not enough spac
 
 /** Free space before a download or an unpack. */
 object Space {
-    /** Kept free besides what is written: Android refuses installs on a nearly full disk. */
+    /** Kept free besides what an install writes ([ensure]'s reserve): Android refuses installs on a nearly full disk. */
     const val RESERVE = 64L shl 20
 
-    /** Bytes still missing for [need] with [free] bytes free (0: it fits). */
-    fun missing(need: Long, free: Long): Long = (need + RESERVE - free).coerceAtLeast(0)
+    /**
+     * Bytes still missing for [need] with [free] of [total] bytes free (0: it fits); [reserve] adds [RESERVE]. A [total] of 0 is
+     * free space that could not be read: nothing is missing, so the download goes on as before.
+     */
+    fun missing(need: Long, free: Long, reserve: Boolean = false, total: Long = Long.MAX_VALUE): Long =
+        if (total == 0L) 0 else (need + (if (reserve) RESERVE else 0) - free).coerceAtLeast(0)
 
-    /** Throws [NotEnoughSpace] when [need] bytes do not fit where [dir] is (its nearest existing folder). */
-    fun ensure(dir: java.io.File, need: Long) {
+    /**
+     * Throws [NotEnoughSpace] when [need] bytes do not fit where [dir] is (its nearest existing folder); [reserve] for what
+     * is installed (APKs, cores). Free space it cannot read (statvfs failed: total 0) goes on, as before.
+     */
+    fun ensure(dir: java.io.File, need: Long, reserve: Boolean = false) {
         val d = generateSequence(dir.absoluteFile) { it.parentFile }.firstOrNull { it.exists() } ?: return
-        missing(need, d.usableSpace).takeIf { it > 0 }?.let { throw NotEnoughSpace(it) }
+        missing(need, d.usableSpace, reserve, d.totalSpace).takeIf { it > 0 }?.let { throw NotEnoughSpace(it) }
     }
 
-    /** What [zip]'s files take unpacked (entries [keep] says), from its directory; nothing is read. */
-    fun unzipped(zip: java.io.File, keep: (String) -> Boolean = { true }): Long =
-        java.util.zip.ZipFile(zip).use { z -> z.entries().asSequence().filter { !it.isDirectory && keep(it.name) }.sumOf { it.size.coerceAtLeast(0) } }
+    /**
+     * What unpacking [zip] adds, from its directory (nothing is read): each entry [into] places (null: skipped) counts its size
+     * minus the file already there, so a pack unpacked again over itself needs only what is new. No [into]: every entry, nothing there.
+     */
+    fun unzipped(zip: java.io.File, into: ((String) -> java.io.File?)? = null): Long =
+        java.util.zip.ZipFile(zip).use { z ->
+            z.entries().asSequence().filter { !it.isDirectory }.sumOf { e ->
+                val size = e.size.coerceAtLeast(0)
+                if (into == null) size else into(e.name)?.let { f -> (size - (if (f.isFile) f.length() else 0)).coerceAtLeast(0) } ?: 0
+            }
+        }
 
     /** [bytes] for a sentence, rounded up: "1.4 GB", "320 MB". */
     fun text(bytes: Long): String =

@@ -52,20 +52,28 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
         retroArch.grantOwnStorage()
         val cache = File(context.externalCacheDir, "shaders").apply { mkdirs() }
         val slangZip = File(cache, "shaders_slang.zip")
-        Apk.download(ShaderPlan.SLANG_ZIP, slangZip) { onProgress(context.getString(R.string.progress_dl_shaders), it) }
-        onProgress(context.getString(R.string.progress_unpack_shaders), null)
-        com.brumeh.pocketbolts.Space.ensure(slang, com.brumeh.pocketbolts.Space.unzipped(slangZip))
-        unzip(slangZip, slang) { it }
-        slangZip.delete()
+        try {
+            Apk.download(ShaderPlan.SLANG_ZIP, slangZip) { onProgress(context.getString(R.string.progress_dl_shaders), it) }
+            onProgress(context.getString(R.string.progress_unpack_shaders), null)
+            // Unpacked over an earlier copy: only what is new or larger counts.
+            com.brumeh.pocketbolts.Space.ensure(slang, com.brumeh.pocketbolts.Space.unzipped(slangZip) { File(slang, it) })
+            unzip(slangZip, slang) { it }
+        } finally {
+            slangZip.delete()
+        }
 
         val rcUrl = com.brumeh.pocketbolts.shell.Github.latest(ShaderPlan.RC_REPO).assets
             .first { it.name.endsWith(".zip") }.browser_download_url
         val rcZip = File(cache, "retro-crisis.zip")
-        Apk.download(rcUrl, rcZip) { onProgress(context.getString(R.string.progress_dl_rc), it) }
         // The zip holds "retro crisis/<resolution>/…" plus macOS leftovers.
-        com.brumeh.pocketbolts.Space.ensure(slang, com.brumeh.pocketbolts.Space.unzipped(rcZip) { "__MACOSX" !in it })
-        unzip(rcZip, slang) { name -> name.takeUnless { "__MACOSX" in it || it.endsWith(".DS_Store") } }
-        rcZip.delete()
+        val rcName = { name: String -> name.takeUnless { "__MACOSX" in it || it.endsWith(".DS_Store") } }
+        try {
+            Apk.download(rcUrl, rcZip) { onProgress(context.getString(R.string.progress_dl_rc), it) }
+            com.brumeh.pocketbolts.Space.ensure(slang, com.brumeh.pocketbolts.Space.unzipped(rcZip) { n -> rcName(n)?.let { File(slang, it) } })
+            unzip(rcZip, slang, rcName)
+        } finally {
+            rcZip.delete()
+        }
     }
 
     /**

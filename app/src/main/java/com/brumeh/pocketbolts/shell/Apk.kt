@@ -49,13 +49,13 @@ internal object Apk {
 
     /**
      * [url] into [target]. When the server gives the size, nothing starts unless [times] that size fits where [target] goes
-     * (an APK: the file, pm's copy and the installed app); a size it does not give goes on as before.
+     * (an APK: the file, pm's copy and the installed app; installs keep Space.RESERVE free too); a size it does not give goes on as before.
      */
     fun download(url: String, target: File, times: Int = 1, onProgress: (Float?) -> Unit) = com.brumeh.pocketbolts.download {
         target.parentFile?.mkdirs()
         val conn = connection(url)
         val total = length(conn)
-        if (total != null) try { com.brumeh.pocketbolts.Space.ensure(target.parentFile ?: target, total * times) } catch (e: com.brumeh.pocketbolts.NotEnoughSpace) { conn.disconnect(); throw e }
+        if (total != null) try { com.brumeh.pocketbolts.Space.ensure(target.parentFile ?: target, total * times, reserve = times > 1) } catch (e: com.brumeh.pocketbolts.NotEnoughSpace) { conn.disconnect(); throw e }
         conn.inputStream.use { input ->
             target.outputStream().use { out ->
                 val buf = ByteArray(64 * 1024)
