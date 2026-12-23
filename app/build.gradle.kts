@@ -22,8 +22,8 @@ android {
         // Android 11: the Pocket Air Mini, the oldest handheld of the family.
         minSdk = 30
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.9.7"
+        versionCode = 9
+        versionName = "0.9.8"
         // Every supported handheld is 64-bit ARM.
         ndk { abiFilters += "arm64-v8a" }
     }

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Folders: Move my library copies your ROMs, BIOS, saves and states to another SD card or folder,
+  checks the copy, and points RetroArch (folders, playlists, history and favourites) at it. It says
+  beforehand which apps you set up again with Set it up for me and which you change in the app. The
+  old copy stays until you delete it; the delete first compares every file with its copy and waits
+  while an app Bolts can check still uses the old folder. Until then, Go back puts everything as it
+  was. The copy runs in the background with a notification and resumes after a stop or a restart.
+
+## 0.9.8
+
 - Controller navigation: pages open at their top when their first control is already in view; after a
   tap, the first D-pad or A press lands on the page's first control; focus moved by the app after a
   run or a page change holds, and gives way as soon as you press a key; the reason under a disabled
@@ -22,13 +31,8 @@
   Master System, Game Gear, PC Engine, 32X), so the picture is sized as predicted. On the Pocket DMG,
   Master System in Genesis Plus GX now draws at x4; with the crop off, NES gains x4 and SNES, Mega
   Drive, Master System and Game Gear draw at full height, as Master System and Game Gear do on 960x640
-  screens. The drawings in Looks follow.
-- Folders: Move my library copies your ROMs, BIOS, saves and states to another SD card or folder,
-  checks the copy, and points RetroArch (folders, playlists, history and favourites) at it. It says
-  beforehand which apps you set up again with Set it up for me and which you change in the app. The
-  old copy stays until you delete it; the delete first compares every file with its copy and waits
-  while an app Bolts can check still uses the old folder. Until then, Go back puts everything as it
-  was. The copy runs in the background with a notification and resumes after a stop or a restart.
+  screens. The drawings in Looks follow. Looks applied with an older version keeps its sizes until you
+  press Use these looks again.
 
 ## 0.9.7
 
