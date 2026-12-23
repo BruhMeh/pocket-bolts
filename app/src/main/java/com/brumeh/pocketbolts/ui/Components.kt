@@ -380,6 +380,7 @@ fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifie
  * It sits in Setup's card rows, which measure intrinsic heights ([CardRow]): no subcomposition
  * here (BoxWithConstraints, [ButtonGroup]), or opening it crashes the app.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ConfirmBlock(
     c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit, danger: Boolean = true,
@@ -389,6 +390,7 @@ fun ConfirmBlock(
 ) {
     androidx.activity.compose.BackHandler { c.cancel(); onCancel() }
     val cancel = remember { androidx.compose.ui.focus.FocusRequester() }
+    val whole = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     // Opened by a tap, the focus request below is dropped (touch mode): the first pad press then
     // gives the page focus, and it must land on Cancel, not on the page's first control.
     val entry = LocalPageEntry.current
@@ -416,7 +418,7 @@ fun ConfirmBlock(
     // the tabs neither); Up and Down at its ends scroll the page instead (dpadScroll), so a long question can be read. B cancels.
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     Column(
-        Modifier.fillMaxWidth().focusBand()
+        Modifier.fillMaxWidth().bringIntoViewRequester(whole).focusBand()
             .focusProperties { exit = { d -> if (d in CONFIRM_HELD) androidx.compose.ui.focus.FocusRequester.Cancel else androidx.compose.ui.focus.FocusRequester.Default } }
             .focusGroup(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -441,7 +443,13 @@ fun ConfirmBlock(
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
+    LaunchedEffect(Unit) {
+        runCatching { cancel.requestFocus() }
+        // After the focus move's own scroll and the band's (which stops at its reach): the whole question and its buttons, or,
+        // taller than the page, its first line at the top (marginScroll), with Up and Down to scroll the rest.
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        whole.bringIntoView()
+    }
 }
 
 /** The D-pad's moves an open confirm keeps inside it; any other exit (a focus request from code, a tap elsewhere) goes as usual. */
