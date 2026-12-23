@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.7
 
 - About opens at its top on small screens in every language, with the slogan in full.
 - Applying changed picks (after an app update or a change in Systems) no longer undoes Looks:
