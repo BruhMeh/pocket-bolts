@@ -17,4 +17,12 @@ class ArrivalTest {
         // Taller than the list: never whole, so it scrolls as today.
         assertFalse(wholeInView(0f, 900f, 600f))
     }
+
+    @Test fun wholeCountsTheRingDrawnOutsideTheControl() {
+        // A ring reaching 10 px past the control: at the bottom edge the control fits but its ring would be cut.
+        assertFalse(wholeInView(528f, 72f, 600f, reach = 10f))
+        assertTrue(wholeInView(518f, 72f, 600f, reach = 10f))
+        assertFalse("ring cut at the top", wholeInView(5f, 72f, 600f, reach = 10f))
+        assertTrue(wholeInView(10f, 72f, 600f, reach = 10f))
+    }
 }

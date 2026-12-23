@@ -102,10 +102,11 @@ fun ProgressRing(done: Int, total: Int, description: String, size: Dp = 52.dp, c
 }
 
 /**
- * The span [offset]..[offset]+[size] lies whole in a [container]-long view. The page list ends above the
- * hint bar and draws no fade, so the list's own height is the visible area.
+ * The span [offset]..[offset]+[size] lies whole in a [container]-long view, with [reach] to spare on both ends: the
+ * focus ring is drawn outside the control. The page list ends above the hint bar and draws no fade, so the list's own
+ * height is the visible area.
  */
-fun wholeInView(offset: Float, size: Float, container: Float): Boolean = offset >= 0f && offset + size <= container
+fun wholeInView(offset: Float, size: Float, container: Float, reach: Float = 0f): Boolean = offset - reach >= 0f && offset + size + reach <= container
 
 /**
  * A section's page: title and intro on top, the hint bar at the foot. On landscape screens [side]
@@ -135,11 +136,13 @@ fun ScreenFrame(
     val presses = remember { KeyPresses.count }
     PageList(listState)
     val margins = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
-    val spec = remember(margins, arrival) {
+    // Whole includes the ring around the control.
+    val ring = with(LocalDensity.current) { FocusLook.REACH.dp.toPx() }
+    val spec = remember(margins, arrival, ring) {
         @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
         object : androidx.compose.foundation.gestures.BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-                return if (arrival && KeyPresses.count == presses && wholeInView(offset, size, containerSize)) 0f
+                return if (arrival && KeyPresses.count == presses && wholeInView(offset, size, containerSize, ring)) 0f
                 else margins.calculateScrollDistance(offset, size, containerSize)
             }
         }
