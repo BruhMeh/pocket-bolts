@@ -20,8 +20,15 @@ import kotlin.math.sqrt
  * Flat shapes, gradients and seeded grain only, so nothing ships in the APK.
  */
 object Frames {
-    /** The frame styles. */
-    enum class Style { PATTERN }
+    /** The frame styles: each draws a system's frame from its hole, the panel's size and the strength, row by row. */
+    enum class Style {
+        PATTERN {
+            override fun painter(system: String, hole: Hole, w: Int, h: Int, strength: Strength): (Int, IntArray) -> Unit =
+                Painter(looks.getValue(system), strength, w, h, hole)::row
+        };
+
+        abstract fun painter(system: String, hole: Hole, w: Int, h: Int, strength: Strength): (Int, IntArray) -> Unit
+    }
 
     /** Pattern's strength: discreet on OLED and unknown panels, more visible on LCD. */
     enum class Strength { DISCREET, VISIBLE }
@@ -278,7 +285,6 @@ object Frames {
         configDir: File, style: Style, strength: Strength, aspect: Aspect, crop: Boolean, w: Int, h: Int,
         png: (File, Int, Int, (Int, IntArray) -> Unit) -> Unit,
     ): Result {
-        check(style == Style.PATTERN)
         val dir = overlayDir(configDir)
         off(configDir)
         val framed = mutableSetOf<String>()
@@ -297,7 +303,7 @@ object Frames {
                 val cfg = File(dir, "$name.cfg")
                 if (!cfg.isFile) {
                     dir.mkdirs()
-                    png(File(dir, "$name.png"), w, h, Painter(look, strength, w, h, hole)::row)
+                    png(File(dir, "$name.png"), w, h, style.painter(s.id, hole, w, h, strength))
                     cfg.writeText(overlayCfg("$name.png"))
                 }
                 writeOwnFile(file, RetroArchCfg.merge(if (file.isFile) file.readText() else "${Marks.MARK}\n", keys(cfg.path)))
