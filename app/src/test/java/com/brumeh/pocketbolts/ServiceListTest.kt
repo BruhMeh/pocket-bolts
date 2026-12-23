@@ -2,6 +2,8 @@ package com.brumeh.pocketbolts
 
 import com.brumeh.pocketbolts.automation.ServiceList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ServiceListTest {
@@ -32,5 +34,23 @@ class ServiceListTest {
         assertEquals(listOf(other), ServiceList.remove(listOf(short, other), pkg, cls))
         // The debug build's class is not under its package: only the full form names it.
         assertEquals(listOf("$pkg.debug/$cls"), ServiceList.add(emptyList(), "$pkg.debug", cls))
+    }
+
+    @Test fun aMarkedServiceIsNeverThePersonsOwn() {
+        // On with no mark: the person turned it on, and it stays on.
+        assertTrue(ServiceList.personsOwn(listOf(other, ours), pkg, cls, mark = null))
+        // On with the mark (a run killed or cut from its shell): Bolts', so the next run turns it off at its end.
+        assertFalse(ServiceList.personsOwn(listOf(other, ours), pkg, cls, mark = "0"))
+        // Off: nothing of the person's to keep, with or without a mark.
+        assertFalse(ServiceList.personsOwn(listOf(other), pkg, cls, mark = null))
+        assertFalse(ServiceList.personsOwn(listOf("$pkg/.automation.SetupAutomation"), pkg, cls, mark = "1"))
+    }
+
+    @Test fun accessibilityGoesOffOnlyAsItWasBefore() {
+        assertTrue(ServiceList.accessibilityOff(emptyList(), mark = "0"))
+        assertTrue(ServiceList.accessibilityOff(emptyList(), mark = "null"))
+        // On before Bolts, or another service left: it stays on.
+        assertFalse(ServiceList.accessibilityOff(emptyList(), mark = "1"))
+        assertFalse(ServiceList.accessibilityOff(listOf(other), mark = "0"))
     }
 }

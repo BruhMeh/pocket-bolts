@@ -766,6 +766,9 @@
     <string name="emu_state_not_installed">Not installed</string>
     <string name="automation_service_description">Lets Pocket Bolts fill in an emulator’s first setup for you (folders, BIOS, driver). It is on only while that setup runs.</string>
     <string name="emu_guided">Set it up for me</string>
+    <string name="emu_guided_a11y">Set it up for me turns on Pocket Bolts\' accessibility service to tap through the emulator\'s first screens, and turns it off at the end.</string>
+    <string name="emu_a11y_cleaned">A setup that stopped had left Pocket Bolts\' accessibility service on; it is off now.</string>
+    <string name="emu_a11y_left_on">A setup that stopped left Pocket Bolts\' accessibility service on. Turn it off in Settings &gt; Accessibility.</string>
     <string name="emu_guided_running">Setting up %1$s for you…</string>
     <string name="emu_guided_need_folders">Set up the game and BIOS folders first (Folders).</string>
     <string name="emu_guided_no_service">Could not start the helper that fills in the setup.</string>

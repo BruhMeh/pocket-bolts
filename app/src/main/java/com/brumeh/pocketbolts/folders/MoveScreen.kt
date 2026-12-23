@@ -461,6 +461,7 @@ private fun LazyListScope.appRows(runner: MoveRunner, emulators: com.brumeh.pock
                 if (act) {
                     if (emu.doneFor == e) emu.done?.let { Text(it, color = OkColor) }
                     if (emu.errorFor == e) emu.error?.let { ErrorNote(it) }
+                    com.brumeh.pocketbolts.emulators.GuidedA11yLines(emu.a11yLeft)
                     AppButton(stringResource(R.string.emu_guided), { emulators.guidedSetup(e, newRoms) }, enabled = emu.busy == null && newRoms != null)
                 }
             }

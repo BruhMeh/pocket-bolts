@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Emulators: a line above Set it up for me says it turns on the app's accessibility service and turns it off at the end.
+  That now holds when a setup is cancelled while it starts, when the app is closed mid-setup or system access stops:
+  the service switches itself off, or the next opening turns it off and says so. A service you turned on yourself stays on.
 - Folders: Move my library copies your ROMs, BIOS, saves and states to another SD card or folder,
   checks the copy, and points RetroArch (folders, playlists, history and favourites) at it. It says
   beforehand which apps you set up again with Set it up for me and which you change in the app. The
