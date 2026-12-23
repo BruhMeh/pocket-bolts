@@ -75,8 +75,8 @@
     <string name="frames_failed">Não deu para desenhar as molduras (falta memória ou espaço), então elas ficaram desligadas. O resto do Visual foi aplicado.</string>
     <string name="looks_frame">Moldura</string>
     <string name="frame_off">Desligada</string>
-    <string name="frame_pattern">Padrão</string>
-    <string name="frame_pattern_detail">Cada sistema ganha um padrão e uma cor.</string>
+    <string name="frame_pattern">Estampa</string>
+    <string name="frame_pattern_detail">Cada sistema ganha uma estampa e uma cor.</string>
     <string name="frame_console">Console</string>
     <string name="frame_console_detail">A máquina de cada sistema: cor, plástico e linhas.</string>
     <string name="frame_tv_wood">TV de madeira</string>
