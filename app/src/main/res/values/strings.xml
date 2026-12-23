@@ -264,6 +264,10 @@
     <string name="folders_internal">Internal storage</string>
     <string name="folders_pick_error">Pick a folder on internal storage or an SD card.</string>
     <string name="folders_apply">Create folders and use them in RetroArch</string>
+    <string name="folders_replace_ask">RetroArch uses other folders now. Replace them?</string>
+    <string name="folders_replace_line">%1$s: %2$s → %3$s</string>
+    <string name="folders_replace_keep">Your files stay where they are.</string>
+    <string name="folders_replace_action">Use the new folders</string>
     <string name="folders_needs_ra">Install RetroArch and open it once first.</string>
     <string name="folders_done">Done. RetroArch uses these folders.</string>
     <string name="aspect_fit">Fit</string>
