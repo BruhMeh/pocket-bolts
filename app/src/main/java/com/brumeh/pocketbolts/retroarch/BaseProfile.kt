@@ -4,12 +4,12 @@ package com.brumeh.pocketbolts.retroarch
  * The common RetroArch setup (from retro_arch_common_auto_config.sh). Hotkeys come with the
  * controller mapping (PadMapping.hotkeys), since their binds depend on the pad. Run-ahead and
  * rewind are off here: each known core turns them on in its own override ([CoreTuning]), so a core
- * this app does not know never pays for them.
+ * this app does not know never pays for them. Screen shape and menu are Looks' keys (Aspect.cfg,
+ * MenuDriver.cfg): written here too, every rerun of the profile would undo the user's choice.
  */
 object BaseProfile {
     val settings = linkedMapOf(
         "video_driver" to "vulkan",
-        "video_scale_integer" to "true",
         "run_ahead_enabled" to "false",
         "run_ahead_frames" to "1",
         "run_ahead_secondary_instance" to "false",
@@ -32,7 +32,6 @@ object BaseProfile {
         "video_shader_preset_save_reference_enable" to "true",
         "auto_shaders_enable" to "true",
         "enable_device_vibration" to "true",
-        "menu_driver" to "ozone",
     )
 
     fun forTier(tier: Tier): Map<String, String> = settings + ("audio_latency" to listOf("128", "96", "64", "64")[tier.ordinal])

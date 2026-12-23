@@ -119,6 +119,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         if (prefs.getString(KEY_PICKS, null) == null && prefs.getBoolean(KEY_PROFILE, false)) prefs.edit().putString(KEY_PICKS, signature(systemPicks())).apply()
         viewModelScope.launch {
             val access = shell.refresh()
+            checkLooksOnce()
             _ui.update {
                 it.copy(
                     access = access,
@@ -215,6 +216,21 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean(KEY_PROFILE, true).apply()
     }
 
+    /**
+     * Once: an older profile, rerun by a setup after Looks, wrote whole pixels and the Ozone menu over
+     * the saved shape and menu. If retroarch.cfg still shows that, Looks becomes a step to apply again
+     * (nothing is written here). Checked only once, since the same values may be set by hand later;
+     * a config that cannot be read is tried at the next start.
+     */
+    private suspend fun checkLooksOnce() {
+        if (prefs.getBoolean(KEY_LOOKS_CHECKED, false)) return
+        if (prefs.getBoolean("looks_applied", false)) {
+            val cfg = runCatching { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()) }.getOrNull() ?: return
+            if (looksOverwritten(cfg, prefs.getString("aspect", null), prefs.getString("menu_driver", null))) prefs.edit().putBoolean("looks_applied", false).apply()
+        }
+        prefs.edit().putBoolean(KEY_LOOKS_CHECKED, true).apply()
+    }
+
     /** SD card by default when there is one: that is where most people keep games. */
     fun chooseVolume(v: Volume) = _ui.update { it.copy(folders = Folders.under(v.path), foldersApplied = false) }
 
@@ -256,7 +272,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     /** Clears the done flags [stepsToRedo] names, so the setup that follows writes them again. */
     private fun redo(changed: Boolean) {
         val powerChanged = prefs.getString(KEY_PICKS, null)?.substringBefore('|') != systemPicks().power.name
-        val keys = stepsToRedo(changed, powerChanged, prefs.getString("aspect", null) == OLD_ASPECT)
+        val keys = stepsToRedo(changed, powerChanged)
         prefs.edit().apply { keys.forEach { putBoolean(it, false) } }.apply()
     }
 
@@ -604,6 +620,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_CORE_SET = "cores_installed_set"
         const val KEY_FOLDERS = "folders_applied"
         const val KEY_PROFILE = "profile_applied"
+        const val KEY_LOOKS_CHECKED = "looks_profile_checked"
         const val KEY_MANUAL = "setup_manual"
         const val KEY_PICKS = "picks_applied"
         const val KEY_ESDE = "esde_label_"
@@ -618,12 +635,21 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
 /**
  * The done flags a setup clears first when picks or our curation [changed] since the last one: the
- * profile (per-core tuning), and filters and looks when the power changed or Looks still holds the
- * shape saved before Fit ([oldAspect]). None when nothing changed.
+ * profile (per-core tuning) and Looks with it, whose screen lines sit beside the tuning and which
+ * puts back a screen or menu an older profile overwrote; filters too when the power changed. None
+ * when nothing changed.
  */
-internal fun stepsToRedo(changed: Boolean, powerChanged: Boolean, oldAspect: Boolean): Set<String> =
+internal fun stepsToRedo(changed: Boolean, powerChanged: Boolean): Set<String> =
     if (!changed) emptySet()
-    else setOfNotNull("profile_applied", "shaders_applied".takeIf { powerChanged }, "looks_applied".takeIf { powerChanged || oldAspect })
+    else setOfNotNull("profile_applied", "looks_applied", "shaders_applied".takeIf { powerChanged })
+
+/**
+ * retroarch.cfg [cfg] holds what an older profile wrote over Looks: whole pixels on while the saved
+ * shape ([aspect], a saved name) is not Sharp pixels, or Ozone while another menu ([menu]) is saved.
+ */
+internal fun looksOverwritten(cfg: Map<String, String>, aspect: String?, menu: String?): Boolean =
+    (cfg[com.brumeh.pocketbolts.looks.ScreenFit.KEY] == "true" && com.brumeh.pocketbolts.looks.Aspect.saved(aspect) != com.brumeh.pocketbolts.looks.Aspect.SHARP) ||
+        (cfg["menu_driver"] == "ozone" && menu != null && menu != com.brumeh.pocketbolts.looks.MenuDriver.OZONE.name)
 
 /** Chip power in words. */
 fun tierLabel(t: com.brumeh.pocketbolts.retroarch.Tier) = when (t) {

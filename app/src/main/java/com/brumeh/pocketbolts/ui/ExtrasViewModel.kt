@@ -64,6 +64,15 @@ data class ExtrasUi(
     val failedOn: String? = null,
 )
 
+/** [u] with the looks last applied, from the setup preferences [saved] (defaults before any). */
+internal fun savedLooks(u: ExtrasUi, saved: Map<String, *>) = u.copy(
+    aspect = Aspect.saved(saved["aspect"] as? String),
+    crop = saved[ExtrasViewModel.KEY_CROP] as? Boolean ?: true,
+    palette = GbPalette.entries.firstOrNull { it.name == saved["gb_palette"] } ?: GbPalette.DMG,
+    menu = MenuDriver.entries.firstOrNull { it.name == saved["menu_driver"] } ?: MenuDriver.OZONE,
+    menuTheme = saved["menu_theme"] as? Int ?: 1,
+)
+
 /** Shaders and BIOS: both read and write shared storage with the app's own all-files access. */
 class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     private val retroArch = (app as PocketBoltsApp).retroArch
@@ -82,9 +91,18 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(ExtrasUi())
     val ui: StateFlow<ExtrasUi> = _ui.asStateFlow()
 
+    // Kept in a field: preferences hold their listeners weakly.
+    private val looksFlag = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
+        // A setup or the start-up check can clear it while this screen's state is cached.
+        if (key == KEY_LOOKS) _ui.update { it.copy(looksApplied = p.getBoolean(KEY_LOOKS, false)) }
+    }
+
     init {
         reload()
+        prefs.registerOnSharedPreferenceChangeListener(looksFlag)
     }
+
+    override fun onCleared() = prefs.unregisterOnSharedPreferenceChangeListener(looksFlag)
 
     /** Reads the saved choices again (after an import). */
     fun reload() {
@@ -95,18 +113,13 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
                 ?.takeIf { style == ShaderStyle.CUSTOM } ?: ShaderPlan.pick(style, s, tier, screenHeight))
         }
         _ui.update {
-            it.copy(
+            savedLooks(it, prefs.all).copy(
                 style = style,
                 choice = saved,
                 packsInstalled = installer.packsInstalled(),
                 shadersApplied = prefs.getBoolean(KEY_SHADERS, false),
                 biosDir = biosDir(),
-                aspect = Aspect.saved(prefs.getString("aspect", null)),
-                crop = prefs.getBoolean(KEY_CROP, true),
                 panel = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication()),
-                palette = enumOr(prefs.getString("gb_palette", null), GbPalette.DMG),
-                menu = enumOr(prefs.getString("menu_driver", null), MenuDriver.OZONE),
-                menuTheme = prefs.getInt("menu_theme", 1),
                 looksApplied = prefs.getBoolean(KEY_LOOKS, false),
             )
         }
@@ -160,8 +173,12 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     /** Aspect and menu go to retroarch.cfg; the palette to the Game Boy folder's core options. */
     fun applyLooks() = run(getApplication<Application>().getString(R.string.busy_applying), LOOKS) { applyLooksNow() }
 
-    suspend fun applyLooksNow() {
-        val u = _ui.value
+    /**
+     * [saved]: the choices last applied, once there are any, not unapplied edits on screen. The setup
+     * uses it to put Looks back after rewriting the profile.
+     */
+    suspend fun applyLooksNow(saved: Boolean = false) {
+        val u = if (saved && prefs.contains("aspect")) savedLooks(_ui.value, prefs.all) else _ui.value
         retroArch.grantOwnStorage()
         // Each Game Boy core that has palettes (SameBoy, Gambatte): a frontend may launch either.
         for (core in Catalog.systems.first { it.id == "gb" }.cores(tier).filter { u.palette.options(it.lib).isNotEmpty() }) {
@@ -193,7 +210,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true).apply()
-        _ui.update { it.copy(looksApplied = true) }
+        _ui.update { it.copy(aspect = u.aspect, crop = u.crop, palette = u.palette, menu = u.menu, menuTheme = u.menuTheme, looksApplied = true) }
     }
 
     /** Looks for BIOS by content in the BIOS folder, Download and everything near the games. */
@@ -298,8 +315,5 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_SHADERS = "shaders_applied"
         private const val KEY_LOOKS = "looks_applied"
         const val KEY_CROP = "crop_overscan"
-
-        private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
-            name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default
     }
 }
