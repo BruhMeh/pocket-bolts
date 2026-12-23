@@ -16,6 +16,27 @@ open class DownloadFailed(cause: Throwable? = null) : IOException(cause) {
 /** GitHub's limit for unsigned-in requests from this address is used up until [resetAt] (epoch seconds). */
 class GithubLimit(val resetAt: Long) : DownloadFailed()
 
+/** When automatic update checks may ask again: only an answered check counts as checked; a failed one waits a little. */
+object Checks {
+    /** After a check that got no connection. */
+    const val RETRY_MS = 5 * 60_000L
+
+    /** After an answered error (a source gone, a server error, a reply that does not parse): asking sooner would only spend GitHub's limit. */
+    const val ANSWERED_MS = 60 * 60_000L
+
+    /** Whether a check may ask at [now]: the last answered one ([checkedAt]) is [maxAge] old and no retry time ([retryAt]) is ahead. */
+    fun mayAsk(now: Long, checkedAt: Long, maxAge: Long, retryAt: Long) = now - checkedAt >= maxAge && now >= retryAt
+
+    /** After [t] failed a check at [now]: GitHub's limit waits for its reset (epoch seconds), no connection [RETRY_MS], an answered error [ANSWERED_MS]. */
+    fun retryAt(now: Long, t: Throwable): Long =
+        limit(t)?.let { maxOf(it.resetAt * 1000, now) } ?: (now + if (offline(t)) RETRY_MS else ANSWERED_MS)
+
+    /** Whether a check should stop at [t]: no connection or GitHub's limit fail the next sources too; an answered error is that source's own. */
+    fun stops(t: Throwable) = limit(t) != null || offline(t)
+
+    private fun limit(t: Throwable) = generateSequence(t) { it.cause }.filterIsInstance<GithubLimit>().firstOrNull()
+}
+
 /** No connection somewhere in [t]'s causes. */
 fun offline(t: Throwable?) = generateSequence(t) { it.cause }.any {
     it is java.net.UnknownHostException || it is java.net.ConnectException || it is java.net.SocketTimeoutException ||

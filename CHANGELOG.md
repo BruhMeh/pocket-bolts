@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Update checks (emulators, RetroArch and the app itself): a check that got no answer no longer counts as checked. Offline it asks
+  again a few minutes later instead of an hour later; when GitHub's request limit is used up it waits until the limit resets. An
+  emulator whose download source is gone no longer keeps the ones after it from being checked.
 - Downloads (RetroArch, cores, filters, emulators, Shizuku, app updates, system files) check free space first, counting what
   installing or unpacking needs: when it would not fit, nothing starts and the error says how much more space is needed.
 - Emulators: a line above Set it up for me says it turns on the app's accessibility service and turns it off at the end.
