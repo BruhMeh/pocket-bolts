@@ -106,11 +106,11 @@ fun ProgressRing(done: Int, total: Int, description: String, size: Dp = 52.dp, c
  * (a preview, the main action) sits in a column beside the scrolling [content]; on near-square and
  * vertical ones it scrolls at the top. Lists keep 8 dp of padding so focus rings are not clipped.
  */
-/** At least half of a control spanning [offset]..[offset]+[size] shows in a [container]-long view, or [enough] of a tall one. */
-fun inViewEnough(offset: Float, size: Float, container: Float, enough: Float): Boolean {
-    val shown = (minOf(offset + size, container) - maxOf(offset, 0f)).coerceAtLeast(0f)
-    return shown >= size / 2 || shown >= enough
-}
+/**
+ * The span [offset]..[offset]+[size] lies whole in a [container]-long view. The page list ends above the
+ * hint bar and draws no fade, so the list's own height is the visible area.
+ */
+fun wholeInView(offset: Float, size: Float, container: Float): Boolean = offset >= 0f && offset + size <= container
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -129,16 +129,15 @@ fun ScreenFrame(
     arrival: Boolean = true,
     content: LazyListScope.() -> Unit,
 ) {
-    // Arrival: until the first key, focus moving to a control at least half in view (or 48 dp of a tall one)
-    // does not scroll the page, so it opens at its top; less in view, it scrolls with the theme's margins.
+    // Arrival: until the first key, a control (and, through its band, its text) already whole in view does
+    // not scroll the page, so it opens at its top; anything cut scrolls with the theme's margins.
     val presses = remember { KeyPresses.count }
     val margins = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
-    val enough = with(LocalDensity.current) { 48.dp.toPx() }
-    val spec = remember(margins, enough, arrival) {
+    val spec = remember(margins, arrival) {
         @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
         object : androidx.compose.foundation.gestures.BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-                return if (arrival && KeyPresses.count == presses && inViewEnough(offset, size, containerSize, enough)) 0f
+                return if (arrival && KeyPresses.count == presses && wholeInView(offset, size, containerSize)) 0f
                 else margins.calculateScrollDistance(offset, size, containerSize)
             }
         }

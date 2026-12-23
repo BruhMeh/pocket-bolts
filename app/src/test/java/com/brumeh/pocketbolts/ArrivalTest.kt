@@ -1,20 +1,20 @@
 package com.brumeh.pocketbolts
 
-import com.brumeh.pocketbolts.ui.inViewEnough
+import com.brumeh.pocketbolts.ui.wholeInView
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ArrivalTest {
-    @Test fun halfAControlOr48dpOfATallOneIsEnough() {
-        // A 72 px button in a 600 px view.
-        assertTrue("whole", inViewEnough(400f, 72f, 600f, 48f))
-        assertTrue("half shows at the bottom", inViewEnough(564f, 72f, 600f, 96f))
-        assertFalse("one pixel shows", inViewEnough(599f, 72f, 600f, 48f))
-        assertFalse("wholly below", inViewEnough(700f, 72f, 600f, 48f))
-        // A 900 px card: 48 px of it is enough, 20 px is not.
-        assertTrue(inViewEnough(552f, 900f, 600f, 48f))
-        assertFalse(inViewEnough(580f, 900f, 600f, 48f))
-        assertTrue("above, half shows", inViewEnough(-30f, 60f, 600f, 48f))
+    @Test fun onlyAControlWholeInViewKeepsThePageStill() {
+        // A 72 px button in a 600 px list (the list ends above the hint bar).
+        assertTrue("whole", wholeInView(400f, 72f, 600f))
+        assertTrue("touching the bottom edge", wholeInView(528f, 72f, 600f))
+        assertFalse("one pixel cut at the bottom", wholeInView(529f, 72f, 600f))
+        assertFalse("half shows", wholeInView(564f, 72f, 600f))
+        assertFalse("wholly below", wholeInView(700f, 72f, 600f))
+        assertFalse("cut at the top", wholeInView(-1f, 72f, 600f))
+        // Taller than the list: never whole, so it scrolls as today.
+        assertFalse(wholeInView(0f, 900f, 600f))
     }
 }
