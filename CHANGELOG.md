@@ -4,6 +4,10 @@
 
 - Controller navigation: a quick second A after opening a section, a step or a page no longer presses the new page's
   first button (Create folders, a BIOS copy, an install); A works again a moment after focus lands there.
+- Filters and Looks: on small screens a row with a long value keeps its name; the value goes under it.
+- BIOS: without system access the reason shows once, not twice.
+- First start: the line about root under the access steps can be reached with the D-pad when the
+  button hints cover it.
 
 ## 0.9.8
 

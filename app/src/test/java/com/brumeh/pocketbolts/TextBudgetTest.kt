@@ -78,6 +78,17 @@ class TextBudgetTest {
         assertEquals(3, lines(body, "one two three", width(body, "three")))
     }
 
+    @Test fun filterRowsKeepTheNameWhole() {
+        // Filters' rows on the Micro Classic: 261 dp, 229 dp of text inside the padding. With the value under the name
+        // when both do not fit, the name keeps one whole line; the value wraps at words (three lines for the longest pt-BR and es ones).
+        val row = 229f
+        val over = mutableListOf<String>()
+        com.brumeh.pocketbolts.retroarch.Catalog.systems.forEach { if (lines(body, it.name, row) > 1) over += "name ${it.name}" }
+        for (dir in listOf("values", "values-pt-rBR", "values-es")) for ((key, text) in strings(dir))
+            if ((key.startsWith("filter_") && !key.endsWith("_detail")) || key == "style_off") if (lines(body, "$text  ›", row) > 3 || text.split(' ').any { width(body, it) > row }) over += "$dir/$key: $text"
+        assertEquals(emptyList<String>(), over)
+    }
+
     @Test fun cardTextsFitTheirBudget() {
         val over = mutableListOf<String>()
         for (dir in listOf("values", "values-pt-rBR", "values-es")) {

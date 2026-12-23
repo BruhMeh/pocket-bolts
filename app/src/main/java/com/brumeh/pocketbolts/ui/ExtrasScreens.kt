@@ -138,7 +138,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
             // Looking and copying in use this app's own file access; a shell is only needed to grant it.
             val blocked = missing(Need.FILES)
             blocked?.let { WarnLine(it, Modifier.textStop()) }
-            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS })
+            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS }, gated = blocked != null)
             // Actions first, then the tiles and rows (focus stops of their own). The first action is the
             // page's entry, so arrival and the refocus after a scan land on it, not on a tile.
             val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
