@@ -451,9 +451,9 @@ class LibraryMoveTest {
     }
 
     // Measured with 5,000 files on the build PC (NTFS): copy 25.5 s, check and delete 7.0 s, about 5 ms a file, nearly all
-    // of it the three flushes per file. A wall-clock limit fails on a busy PC, so the test checks growth instead: what the
-    // journal adds per file stays flat from the first hundred files to the last, so no step rewrites or re-reads it whole.
-    @Test fun manySmallFilesTakeLinearTime() {
+    // of it the three flushes per file. No wall-clock limit: it fails on a busy PC. The test checks that all of them
+    // move and that a file's journal lines do not grow with the files before it; a slower copy it does not catch.
+    @Test fun manySmallFilesMoveAndTheJournalGrowsEvenly() {
         File(old, "ROMs").mkdirs()
         repeat(1_000) { put(old, "Saves/s${it / 100}/game $it.srm", "save $it") }
         val m = move()
