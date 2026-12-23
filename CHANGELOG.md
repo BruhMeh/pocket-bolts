@@ -6,6 +6,8 @@
   for each system, the console itself, or a wood or black TV, drawn for this screen. It is off by default, never
   covers or stretches the picture, and leaves your own overlays alone. With Console, SNES games can have the US
   or the Super Famicom and PAL look.
+- PPSSPP: without root, a memory stick two or more folders down (for example Saves/PPSSPP on the SD card) is now found, so
+  Set it up for me no longer starts over on a PPSSPP already set up, and its settings and sign-in go to the right place.
 - Controller navigation: a page opens at its top only when the focus ring is whole too; an open confirm keeps the focus
   (Up and Down scroll a long one, B cancels); B in a section opened from a Setup tile goes back to that tile; at the end of
   a page Down scrolls two thirds of it, so Setup's done cards come into view; on Backup, Right from Save settings file goes

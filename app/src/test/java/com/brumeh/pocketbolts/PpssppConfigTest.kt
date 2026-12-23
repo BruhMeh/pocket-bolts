@@ -2,6 +2,7 @@ package com.brumeh.pocketbolts
 
 import com.brumeh.pocketbolts.emulators.Ppsspp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PpssppConfigTest {
@@ -39,5 +40,21 @@ class PpssppConfigTest {
         // "Skip for now": the stick in PPSSPP's app storage needs no grant.
         assertEquals(Ppsspp.APP_INI, Ppsspp.pick(mapOf(Ppsspp.APP_INI to 1L), emptySet()))
         assertEquals(Ppsspp.APP_INI, Ppsspp.pick(mapOf(oldSd to 9L, Ppsspp.APP_INI to 1L), emptySet()))
+    }
+
+    @Test fun aMemoryStickTwoLevelsDownIsFoundThroughItsGrant() {
+        val granted = setOf("1A2B-3C4D:Saves/PPSSPP", "primary:", "5E6F-7A8B:My Games/PSP's stick")
+        val deep = "/storage/1A2B-3C4D/Saves/PPSSPP/PSP/SYSTEM/ppsspp.ini"
+        assertEquals(deep, Ppsspp.iniIn("1A2B-3C4D:Saves/PPSSPP"))
+        assertEquals("/storage/emulated/0/PSP/SYSTEM/ppsspp.ini", Ppsspp.iniIn("primary:"))
+        // Each granted folder's ini is stat'ed too, quoted (a space and an apostrophe stay whole).
+        val find = Ppsspp.findConfig(granted)
+        assertTrue(find.startsWith("stat -c '%Y %n' ") && find.endsWith(" 2>/dev/null"))
+        assertTrue(com.brumeh.pocketbolts.shell.sq(deep) in find)
+        assertTrue(com.brumeh.pocketbolts.shell.sq("/storage/5E6F-7A8B/My Games/PSP's stick/PSP/SYSTEM/ppsspp.ini") in find)
+        // Then picked as today: it is inside a granted folder.
+        assertEquals(deep, Ppsspp.pick(Ppsspp.found("1765400000 $deep\n"), granted))
+        // A granted games folder with no ini changes nothing.
+        assertEquals(null, Ppsspp.pick(Ppsspp.found(""), setOf("1A2B-3C4D:ROMs")))
     }
 }
