@@ -72,8 +72,9 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                 autoconfig.forEach { (name, text) -> put(Backup.AUTOCONFIG + name, text.toByteArray()) }
                 if (full) {
                     // "default" (unset) saves live next to the games: nothing of ours to take.
-                    values["savefile_directory"]?.takeIf { it.startsWith("/") }?.let { putTree(Backup.SAVES, File(it)) { true } }
-                    values["savestate_directory"]?.takeIf { it.startsWith("/") }?.let { putTree(Backup.STATES, File(it)) { true } }
+                    // RetroArch's own folder kept at the folders question stays "default" in its cfg: Bolts' saved folder names it.
+                    Backup.saveFolder("savefile_directory", values["savefile_directory"], prefs.getString("saves", null))?.let { putTree(Backup.SAVES, File(it)) { true } }
+                    Backup.saveFolder("savestate_directory", values["savestate_directory"], prefs.getString("states", null))?.let { putTree(Backup.STATES, File(it)) { true } }
                 }
             }
         }
@@ -157,7 +158,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                 for ((prefix, key) in listOf(Backup.SAVES to "savefile_directory", Backup.STATES to "savestate_directory")) {
                     val part = entries.filter { it.name.startsWith(prefix) }
                     if (part.isEmpty()) continue
-                    val dir = retroArch.cfgPath(key)
+                    val dir = Backup.saveFolder(key, retroArch.cfgPath(key), prefs.getString(if (key == "savefile_directory") "saves" else "states", null))
                     if (dir == null) {
                         notes += context.getString(R.string.backup_skipped, label(key))
                         continue

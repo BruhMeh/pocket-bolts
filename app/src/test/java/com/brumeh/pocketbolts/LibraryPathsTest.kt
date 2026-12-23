@@ -127,6 +127,25 @@ class LibraryPathsTest {
         assertTrue("/storage/1A2B-3C4D/ROMs/snes/Already there.sfc" in LibraryPaths.strings(f.readText()))
     }
 
+    @Test fun keptDefaultSavesMoveAndGoBackToDefault() = run {
+        // Kept at the folders question: RetroArch's own folders, its cfg still says "default" (states unset).
+        val paths = LibraryPaths(File(tmp.root, "move-paths.json"))
+        val sink = Sink(mutableMapOf("savefile_directory" to "default", "rgui_browser_directory" to "/storage/emulated/0/ROMs"))
+        val kept = mapOf("/storage/emulated/0/RetroArch/saves" to "/storage/1A2B-3C4D/Saves", "/storage/emulated/0/RetroArch/states" to "/storage/1A2B-3C4D/States")
+        paths.switch(kept, emptyList(), sink)
+        assertEquals("/storage/1A2B-3C4D/Saves", sink.cfg["savefile_directory"])
+        assertEquals("/storage/1A2B-3C4D/States", sink.cfg["savestate_directory"])
+        assertEquals("/storage/emulated/0/ROMs", sink.cfg["rgui_browser_directory"])
+        paths.back(emptyList(), sink)
+        assertEquals("default", sink.cfg["savefile_directory"])
+        assertEquals("", sink.cfg["savestate_directory"])
+        // "default" while Bolts' saves are elsewhere: not moved.
+        val other = LibraryPaths(File(tmp.root, "move-paths-2.json"))
+        val sink2 = Sink(mutableMapOf("savefile_directory" to "default"))
+        other.switch(mapOf("/storage/emulated/0/Saves" to "/storage/1A2B-3C4D/Saves"), emptyList(), sink2)
+        assertEquals("default", sink2.cfg["savefile_directory"])
+    }
+
     @Test fun theRecordIsCompleteOnlyAfterTheFolders() = run {
         val paths = LibraryPaths(File(tmp.root, "move-paths.json"))
         val sink = Sink(mutableMapOf("rgui_browser_directory" to "/storage/emulated/0/ROMs"))

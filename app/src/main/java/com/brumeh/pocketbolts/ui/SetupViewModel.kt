@@ -35,8 +35,11 @@ data class SetupUi(
     val volumes: List<Volume> = emptyList(),
     val folders: Folders? = null,
     val foldersApplied: Boolean = false,
-    /** The folders RetroArch uses now that Create folders would replace (key, now, new), for its question. */
-    val foldersAsk: List<Triple<String, String, String>> = emptyList(),
+    /** The folders RetroArch uses now that the next write would replace, asked about in Setup ([KeepAsk.setup]) or Folders. */
+    val keepAsk: KeepAsk? = null,
+    /** Earlier saves or states are still in RetroArch's own folder after "Use the new folders": said in Folders while there, in Setup once. */
+    val leftNote: Boolean = false,
+    val leftNoteSetup: Boolean = false,
     val controlsSaved: Boolean = false,
     val profileApplied: Boolean = false,
     val shadersApplied: Boolean = false,
@@ -122,6 +125,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() = prefs.unregisterOnSharedPreferenceChangeListener(foldersMoved)
 
     fun refresh() {
+        checkLeft()
         // Filters written by an older plan (Retro Crisis on Beetle PSX HW) are open again, so the next setup rewrites them.
         if (prefs.getBoolean("shaders_applied", false) && prefs.getInt(com.brumeh.pocketbolts.shaders.ShaderPlan.KEY_PLAN, 1) < com.brumeh.pocketbolts.shaders.ShaderPlan.PLAN) {
             prefs.edit().putBoolean("shaders_applied", false).apply()
@@ -249,28 +253,86 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun changeFolder(f: Folders) = _ui.update { it.copy(folders = f, foldersApplied = false) }
 
-    /**
-     * Creates the folders and points RetroArch at them; when that would replace folders someone chose in RetroArch
-     * ([Folders.replaced]), it only names them ([SetupUi.foldersAsk]) and calls [onAsk]. A cfg that cannot be read: as before.
-     */
-    fun applyFolders(onAsk: () -> Unit = {}) = run(str(R.string.busy_creating_folders)) {
-        val f = _ui.value.folders ?: return@run
-        val replaced = runCatching { f.replaced(com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()), savedFolders()) }.getOrDefault(emptyList())
-        if (replaced.isEmpty()) applyFoldersNow()
-        else { _ui.update { it.copy(foldersAsk = replaced) }; onAsk() }
+    /** Creates the folders and points RetroArch at them, after asking about folders it would replace ([askFirst]). */
+    fun applyFolders() = run(str(R.string.busy_creating_folders)) {
+        if (!askFirst(setup = false) { kept -> applyFoldersNow(kept) }) applyFoldersNow(emptyMap())
     }
 
-    /** After the question: the new folders replace the ones RetroArch had. */
-    fun replaceFolders() = run(str(R.string.busy_creating_folders)) { applyFoldersNow() }
+    private var afterAnswer: (suspend (Map<String, String>) -> Unit)? = null
 
-    private suspend fun applyFoldersNow() {
-        val f = _ui.value.folders ?: return
+    /**
+     * Before anything is written: the folders RetroArch uses now that writing ours would replace ([Folders.keepRows]).
+     * None: false, the caller goes on. Some: they are asked about ([SetupUi.keepAsk]) and [then] runs with the kept ones
+     * (key to the place RetroArch uses) once answered; B or leaving the page runs nothing. A cfg that cannot be read: none.
+     */
+    private suspend fun askFirst(setup: Boolean, then: suspend (Map<String, String>) -> Unit): Boolean {
+        val rows = keepRowsNow()
+        if (rows.isEmpty()) return false
+        afterAnswer = then
+        _ui.update { it.copy(keepAsk = KeepAsk(rows, setup)) }
+        return true
+    }
+
+    /**
+     * [Folders.keepRows] for the folders on screen. No retroarch.cfg yet (RetroArch installed again): every key reads unset, so
+     * saves and states left in RetroArch's own folder are still found. A cfg that cannot be read otherwise: nothing to ask.
+     */
+    private suspend fun keepRowsNow(): List<Folders.KeepRow> {
+        val f = _ui.value.folders ?: return emptyList()
+        val cfg = try {
+            com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())
+        } catch (e: com.brumeh.pocketbolts.RetroArchNotOpened) {
+            emptyMap()
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            return emptyList()
+        }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            f.keepRows(cfg, savedFolders(), prefs.getString(KEY_ROMS_KEPT, null)) { Folders.countFiles(it) }
+        }
+    }
+
+    /** The question's answer: [keep] the listed folders, or use the new ones for all four. */
+    fun answerKeep(keep: Boolean) {
+        val ask = _ui.value.keepAsk ?: return
+        val then = afterAnswer ?: return
+        clearKeepAsk()
+        val kept = if (keep) ask.rows.associate { it.key to it.now } else emptyMap()
+        if (!keep && ask.rows.any { it.key in Folders.DEFAULT_PLACES && it.now == Folders.DEFAULT_PLACES[it.key] && it.files != 0 })
+            prefs.edit().putBoolean(KEY_LEFT, true).putBoolean(KEY_LEFT_SETUP, true).apply()
+        run(str(if (ask.setup) R.string.busy_setting_up else R.string.busy_creating_folders)) { then(kept) }
+    }
+
+    /** B, leaving the page, or a folder changed on it: the question goes and nothing is written. */
+    fun clearKeepAsk() {
+        afterAnswer = null
+        _ui.update { it.copy(keepAsk = null) }
+    }
+
+    /**
+     * Writes the folders: [kept] keys stay in retroarch.cfg as they are, and kept BIOS, saves and states become Bolts'
+     * folders too (Backup, BIOS copy and Move follow them); a kept ROMs value is remembered, Bolts' games folder stays new.
+     */
+    private suspend fun applyFoldersNow(kept: Map<String, String>) {
+        val f = _ui.value.folders?.keeping(kept) ?: return
         val p = systemPicks()
         retroArch.createFolders(f.toCreate(p.systems().filter(p::enabled)))
-        retroArch.applyConfig(f.retroArchKeys())
+        retroArch.applyConfig(f.retroArchKeys() - kept.keys)
         prefs.edit().putString("roms", f.roms).putString("bios", f.bios).putString("saves", f.saves)
-            .putString("states", f.states).putBoolean(KEY_FOLDERS, true).apply()
+            .putString("states", f.states).putBoolean(KEY_FOLDERS, true)
+            .apply { kept[Folders.ROMS_KEY]?.let { putString(KEY_ROMS_KEPT, it) } }.apply()
     }
+
+    /** Folders: whether RetroArch's own folder still holds the earlier saves or states the left note speaks of (a listing, off the main thread). */
+    fun checkLeft() = viewModelScope.launch {
+        if (!prefs.getBoolean(KEY_LEFT, false)) return@launch
+        val left = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Folders.DEFAULT_PLACES.values.any { (Folders.countFiles(it) ?: 1) > 0 } }
+        if (!left) prefs.edit().remove(KEY_LEFT).remove(KEY_LEFT_SETUP).apply()
+        _ui.update { it.copy(leftNote = left, leftNoteSetup = left && prefs.getBoolean(KEY_LEFT_SETUP, false)) }
+    }
+
+    /** Setup said the left note once. */
+    fun leftNoteSeen() = prefs.edit().remove(KEY_LEFT_SETUP).apply()
 
     private fun savedFolders(): Folders? {
         val roms = prefs.getString("roms", null) ?: return null
@@ -289,9 +351,13 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * screen, which owns those choices.
      */
     fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
-        // After an update or a Systems change its steps are marked done, but what moved is written again.
-        redo(prefs.getString(KEY_PICKS, null) != null && (picksPending() || curationChanges().isNotEmpty()))
-        setUp(shaders, looks)
+        val go: suspend (Map<String, String>) -> Unit = { kept ->
+            // After an update or a Systems change its steps are marked done, but what moved is written again.
+            redo(prefs.getString(KEY_PICKS, null) != null && (picksPending() || curationChanges().isNotEmpty()))
+            setUp(shaders, looks, kept)
+        }
+        // Asked first, only when the run will write the folders; nothing runs before the answer.
+        if (prefs.getBoolean(KEY_FOLDERS, false) || !askFirst(setup = true, go)) go(emptyMap())
     }
 
     /** Clears the done flags [stepsToRedo] names, so the setup that follows writes them again. */
@@ -362,11 +428,13 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * tuning rewritten and, when the power changed, the filters and looks too.
      */
     fun applyPicks(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
+        // No place for the folders question here: a folder step that would ask is left undone, for Setup's own button.
+        val asks = applyLeavesFolders(prefs.getBoolean(KEY_FOLDERS, false), keepRowsNow())
         redo(true)
-        setUp(shaders, looks)
+        setUp(shaders, looks, emptyMap(), skipFolders = asks)
     }
 
-    private suspend fun setUp(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) {
+    private suspend fun setUp(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit, kept: Map<String, String>, skipFolders: Boolean = false) {
         if (!_ui.value.access.hasShell) throw com.brumeh.pocketbolts.Told(str(R.string.recommended_needs_access))
         fun step(label: String, p: Float? = null) = _ui.update { it.copy(busy = label, progress = p) }
         // The only moment the run needs the user: first, before any download.
@@ -382,7 +450,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         if (missingCores().isNotEmpty()) installCoresNow()
         installSystemFilesNow(::step)
         writeEsdeLabels()
-        if (!prefs.getBoolean(KEY_FOLDERS, false)) { step(str(R.string.busy_creating_folders)); applyFoldersNow() }
+        if (!prefs.getBoolean(KEY_FOLDERS, false)) { if (!skipFolders) { step(str(R.string.busy_creating_folders)); applyFoldersNow(kept) } }
         // Systems turned on or new in this version since: their games folders.
         else _ui.value.folders?.let { f -> val p = systemPicks(); retroArch.createFolders(f.toCreate(p.systems().filter(p::enabled))) }
         if (!prefs.getBoolean(KEY_PROFILE, false)) { step(str(R.string.busy_recommended_settings)); applyProfileNow() }
@@ -645,6 +713,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         )
         const val KEY_CORE_SET = "cores_installed_set"
         const val KEY_FOLDERS = "folders_applied"
+        /** RetroArch's ROMs folder value kept at the folders question: not asked again while RetroArch has it. */
+        const val KEY_ROMS_KEPT = "folders_roms_kept"
+        const val KEY_LEFT = "folders_left"
+        const val KEY_LEFT_SETUP = "folders_left_setup"
         const val KEY_PROFILE = "profile_applied"
         const val KEY_LOOKS_CHECKED = "looks_profile_checked"
         const val KEY_MANUAL = "setup_manual"
@@ -684,3 +756,9 @@ fun tierLabel(t: com.brumeh.pocketbolts.retroarch.Tier) = when (t) {
     com.brumeh.pocketbolts.retroarch.Tier.HIGH -> R.string.tier_high
     com.brumeh.pocketbolts.retroarch.Tier.MAX -> R.string.tier_max
 }
+
+/** Systems' Apply: with the folders not written yet ([foldersDone] false) and something to ask ([rows]), its folder step is left for Setup. */
+internal fun applyLeavesFolders(foldersDone: Boolean, rows: List<Folders.KeepRow>) = !foldersDone && rows.isNotEmpty()
+
+/** The folders question: [rows] to keep or replace, raised by Set up everything ([setup]) or by Create folders. */
+data class KeepAsk(val rows: List<Folders.KeepRow>, val setup: Boolean)

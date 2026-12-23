@@ -26,20 +26,71 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
         listOf(bios, "$bios/${com.brumeh.pocketbolts.bios.Bios.PS2_BIOS_DIR.trimEnd('/')}", saves, states) + systems.map { "$roms/$it" }
 
     /**
-     * The folders in retroarch.cfg ([cfg]) that writing these would replace and that someone chose: a path that is not
-     * the new one, not Bolts' last ([saved]), not empty or "default", not RetroArch's own place. Key, now, new.
+     * What Create folders and Set up everything ask about before writing these folders into retroarch.cfg ([cfg]), in the
+     * order ROMs, BIOS, saves, states. A: a path someone chose (not the new one, not Bolts' last in [saved], not empty or
+     * "default", not RetroArch's own place); a ROMs value equal to [romsAnswered] was kept before and is not asked again.
+     * B: the saves or states key is RetroArch's own (a path in its folder or private data, or "default" / empty, which is
+     * [DEFAULT_PLACES]) and that folder holds files or cannot be listed. [count] gives a folder's files (0: empty or missing, null: could not be listed, which is not empty); every
+     * listed saves or states folder carries it.
      */
-    fun replaced(cfg: Map<String, String>, saved: Folders?): List<Triple<String, String, String>> {
+    fun keepRows(cfg: Map<String, String>, saved: Folders?, romsAnswered: String?, count: (String) -> Int?): List<KeepRow> {
+        val new = retroArchKeys()
         val ours = saved?.retroArchKeys().orEmpty()
-        return retroArchKeys().mapNotNull { (key, new) ->
+        return ORDER.mapNotNull { key ->
             val now = cfg[key]?.trim()?.trimEnd('/').orEmpty()
             val same = { p: String? -> p != null && p.trimEnd('/') == now }
-            if (same(new) || same(ours[key]) || retroArchsOwn(key, now)) null else Triple(key, now, new)
+            val files = key in DEFAULT_PLACES
+            when {
+                key == ROMS_KEY && same(romsAnswered) -> null
+                same(new[key]) || same(ours[key]) -> null
+                !retroArchsOwn(key, now) -> KeepRow(key, now, new.getValue(key), if (files) count(now) else null)
+                !files -> null
+                else -> {
+                    // RetroArch's own saves or states folder: the path it names (inside its folder, its private data), else where "default" puts them.
+                    val place = if (now.startsWith("/")) now else DEFAULT_PLACES.getValue(key)
+                    if (place == new.getValue(key).trimEnd('/') || place == ours[key]?.trimEnd('/')) null
+                    else count(place).let { c -> if (c == null || c > 0) KeepRow(key, place, new.getValue(key), c) else null }
+                }
+            }
         }
     }
 
+    /** These folders with the kept ones' places ([kept]: key to the place RetroArch uses) for BIOS, saves and states; ROMs stays. */
+    fun keeping(kept: Map<String, String>) = copy(
+        bios = kept["system_directory"] ?: bios,
+        saves = kept["savefile_directory"] ?: saves,
+        states = kept["savestate_directory"] ?: states,
+    )
+
+    /** A folder [key] that RetroArch uses now ([now]) and that writing [new] would replace; [files] for saves and states (null: not counted). */
+    data class KeepRow(val key: String, val now: String, val new: String, val files: Int?)
+
     companion object {
         fun under(root: String) = Folders("$root/ROMs", "$root/BIOS", "$root/Saves", "$root/States")
+
+        const val ROMS_KEY = "rgui_browser_directory"
+        private val ORDER = listOf(ROMS_KEY, "system_directory", "savefile_directory", "savestate_directory")
+
+        /** RetroArch's own saves and states folders: where its "default" puts them on Android. */
+        val DEFAULT_PLACES = mapOf("savefile_directory" to "/storage/emulated/0/RetroArch/saves", "savestate_directory" to "/storage/emulated/0/RetroArch/states")
+
+        /**
+         * Files under [path], subfolders included, by listing only: 0 when it is missing or empty; null when a folder
+         * cannot be listed or the listing runs past [maxFiles] or [maxMs] (a huge folder must not hold up the press).
+         */
+        fun countFiles(path: String, maxFiles: Int = 100_000, maxMs: Long = 1_500): Int? {
+            val root = java.io.File(path)
+            if (!root.isDirectory) return 0
+            val end = System.currentTimeMillis() + maxMs
+            val stack = ArrayDeque(listOf(root))
+            var n = 0
+            while (stack.isNotEmpty()) {
+                val kids = stack.removeLast().listFiles() ?: return null
+                for (k in kids) if (k.isDirectory) stack += k else if (k.isFile) n++
+                if (n > maxFiles || System.currentTimeMillis() > end) return null
+            }
+            return n
+        }
 
         /** RetroArch's own places on a first run: nothing someone picked. The browser starts at a storage root. */
         private fun retroArchsOwn(key: String, path: String) =
