@@ -53,4 +53,13 @@ class ServiceListTest {
         assertFalse(ServiceList.accessibilityOff(emptyList(), mark = "1"))
         assertFalse(ServiceList.accessibilityOff(listOf(other), mark = "0"))
     }
+
+    @Test fun aMarkWhoseServiceIsOffMeansNothingIsLeftOn() {
+        // Turned off in Settings after the warning: the mark goes, no warning at the next opening.
+        assertTrue(ServiceList.markStale(listOf(other), pkg, cls, mark = "0"))
+        assertTrue(ServiceList.markStale(emptyList(), pkg, cls, mark = "1"))
+        // Still on: the warning stays true.
+        assertFalse(ServiceList.markStale(listOf(other, "$pkg/.automation.SetupAutomation"), pkg, cls, mark = "0"))
+        assertFalse(ServiceList.markStale(listOf(other), pkg, cls, mark = null))
+    }
 }
