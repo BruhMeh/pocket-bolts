@@ -96,6 +96,10 @@ class TextBudgetTest {
                 val text = fill(all.getValue(key), "WatermelonDS")
                 if (lines(body, text, card) > max) over += "$dir/$key: $text"
             }
+            // About's Report panel on the MICRO 2: 468 dp of text, where the longer pt-BR and es texts left one word
+            // on a third line and the page scrolled at arrival.
+            val report = fill(all.getValue("about_this_device"), "AYANEO Pocket MICRO 2") + " " + all.getValue("report_detail_known")
+            if (lines(body, report, 468f) > 2) over += "$dir/report_detail_known: $report"
             // The button, one line inside its 16 dp padding.
             if (lines(body, all.getValue("emu_restore"), card - 32f) > 1) over += "$dir/emu_restore"
             // Hotkeys' confirms (details capped at 3 lines): leaving, in the right pane; back to Bolts' buttons, in

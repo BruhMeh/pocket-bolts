@@ -129,8 +129,9 @@ fun ScreenFrame(
     arrival: Boolean = true,
     content: LazyListScope.() -> Unit,
 ) {
-    // Arrival: until the first key, a control (and, through its band, its text) already whole in view does
-    // not scroll the page, so it opens at its top; anything cut scrolls with the theme's margins.
+    // Arrival: until the first key, a control already whole in view does not scroll the page, so it opens at
+    // its top; anything cut scrolls with the theme's margins. Whole means the focused control and the text
+    // above it in its band, not text below it: that can still sit cut at the bottom edge.
     val presses = remember { KeyPresses.count }
     val margins = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
     val spec = remember(margins, arrival) {
