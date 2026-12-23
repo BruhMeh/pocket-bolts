@@ -59,9 +59,9 @@ class MainActivity : ComponentActivity() {
     /** B just closed the Systems page opened from Setup: its button there takes focus. */
     private var backFromSystems by mutableStateOf(false)
     /** The section opened from a Setup tile (its Open or a "We picked" button); B there returns to that tile. */
-    private var fromTile by mutableStateOf<Screen?>(null)
-    /** B just closed [fromTile]'s section: Setup's focus goes back to that tile. */
-    private var backToTile by mutableStateOf<Screen?>(null)
+    private var fromTile by mutableStateOf<Pair<Screen, String>?>(null)
+    /** B just closed [fromTile]'s section: Setup's focus goes back to that tile (its id). */
+    private var backToTile by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -232,7 +232,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         when (screen) {
-            Screen.SETUP -> SetupScreen(setup, onOpen = { go(it, tile = true) }, onEmulator = { emulators.showNext(it); go(Screen.EMULATORS, tile = true) }, backToTile = backToTile, onRecommended = {
+            Screen.SETUP -> SetupScreen(setup, onOpen = { s, tile -> go(s, tile) }, onEmulator = { e, tile -> emulators.showNext(e); go(Screen.EMULATORS, tile) }, backToTile = backToTile, onRecommended = {
                 setup.recommended(extras::applyShadersNow) { extras.applyLooksNow(saved = true) }
             }, onAccess = {
                 accessOnly = true
@@ -258,9 +258,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Leaving a section: a capture stops, an import's choices are read again, the checklist re-reads the device. */
-    private fun go(to: Screen, tile: Boolean = false) {
+    private fun go(to: Screen, tile: String? = null) {
         systemsFrom = null
-        fromTile = to.takeIf { tile }
+        fromTile = tile?.let { to to it }
         backToTile = null
         if (to == screen) return
         controls.cancel()
@@ -444,5 +444,5 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** B in [screen]: the Setup tile to return to, when the section was opened from one ([fromTile]); null after the rail or L1/R1. */
-internal fun backTile(fromTile: Screen?, screen: Screen): Screen? = fromTile?.takeIf { it == screen }
+/** B in [screen]: the Setup tile (its id) to return to, when the section was opened from one ([fromTile]); null after the rail or L1/R1. */
+internal fun backTile(fromTile: Pair<Screen, String>?, screen: Screen): String? = fromTile?.takeIf { it.first == screen }?.second
