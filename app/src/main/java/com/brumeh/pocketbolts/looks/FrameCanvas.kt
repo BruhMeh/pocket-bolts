@@ -43,9 +43,21 @@ internal abstract class FrameCanvas(protected val sw: Int, protected val sh: Int
     private fun ch(v: Float) = v.coerceIn(0f, 255f).toInt()
 
     /** After drawing: the OLED strength when [discreet] (with [keep] the purple keys keep more colour), then the thin sides. */
-    protected fun finish(fallback: DoubleArray, keep: Boolean = false) {
+    protected fun finish(fallback: DoubleArray, keep: Boolean = false, light: DoubleArray? = null) {
         if (discreet) darker(keep)
+        // The OLED's second rule (darker blacks, lines and lights kept) goes here once chosen: after darker, before the thin sides.
+        // [light] (x, y, diameter) in a thin side survives its plain fill: its pixels are kept from before the fill.
+        val spot = light?.let { (lx, ly, d) -> box(lx - 0.8 * d - 3 * u, ly - 0.8 * d - 3 * u, lx + 0.8 * d + 3 * u, ly + 0.8 * d + 3 * u) }
+        val kept = spot?.let { b -> FloatArray((b[2] - b[0]) * (b[3] - b[1]) * 3).also { k -> var n = 0; each(b) { i, _, _ -> for (q in 0..2) k[n++] = c[i + q] } } }
         fillThin(fallback)
+        if (light != null && spot != null && kept != null) {
+            val (lx, ly, d) = light
+            var n = 0
+            each(spot) { i, x, y ->
+                val m = (1 - smooth(0.8 * d, 0.8 * d + 3 * u, hypot(x - lx, y - ly))).toFloat()
+                for (q in 0..2) c[i + q] = c[i + q] * (1 - m) + kept[n++] * m
+            }
+        }
     }
 
     // ---------- geometry ----------

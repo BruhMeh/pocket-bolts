@@ -20,6 +20,7 @@ import kotlin.math.sin
  */
 internal class ConsolePainter(private val key: String, discreet: Boolean, sw: Int, sh: Int, hole: Frames.Hole) : FrameCanvas(sw, sh, hole, discreet) {
     init {
+        var light: DoubleArray? = null
         when (key) {
             "snes-us" -> snesUs()
             "snes-sfc" -> snesSfc()
@@ -28,11 +29,11 @@ internal class ConsolePainter(private val key: String, discreet: Boolean, sw: In
             "megadrive" -> megaDrive()
             "gb" -> handheld(col(134, 132, 123), 91, col(66, 68, 82), 104.0, 16.0, 70.0, 0.10, col(235, 40, 30), 0.36, true, ::speakerGb)
             "gbc" -> handheld(col(112, 76, 142), 101, col(26, 26, 30), 92.0, 24.0, null, 0.25, col(235, 60, 30), 0.24, true, ::speakerGbc)
-            "gba" -> gba()
+            "gba" -> light = gba()
             else -> error(key)
         }
         // OLED: the SNES's purple keys are its only mark, so they keep more colour.
-        finish(col(24, 24, 26), keep = key.startsWith("snes"))
+        finish(col(24, 24, 26), keep = key.startsWith("snes"), light = light)
     }
 
     // ---------- placing parts ----------
@@ -383,9 +384,12 @@ internal class ConsolePainter(private val key: String, discreet: Boolean, sw: In
     // ---------- handhelds, front ----------
 
     /** A raised lens bezel (lit outer bevel, shadow on the shell), an inner lip stepping down to the glass, a dark edge at the picture. */
-    private fun lensBezel(col: DoubleArray, marginU: Double, rad: Double, radBr: Double?, gloss: Double): Pair<Double, Double> {
+    private fun lensBezel(col: DoubleArray, marginU: Double, rad: Double, radBr: Double?, gloss: Double, pastEdge: Boolean = false): Pair<Double, Double> {
         val (m0x, m0y) = margin(marginU * u)
-        val (mx, my, rmax) = cornerSafe(m0x, m0y, max(rad, radBr ?: 0.0) * u)
+        val want = max(rad, radBr ?: 0.0) * u
+        val (safeX, my, rmax) = cornerSafe(m0x, m0y, want)
+        // [pastEdge]: the side outline beyond the screen by twice the radius, so no shell is left at the side corners.
+        val mx = if (pastEdge) fpx + 2 * want else safeX
         val cx = wx + ww / 2
         val cy = wy + wh / 2
         val hx = ww / 2 + mx
@@ -475,13 +479,28 @@ internal class ConsolePainter(private val key: String, discreet: Boolean, sw: In
         each(box(cx - size, cy - size, cx + size, cy + size)) { i, x, y -> sunk(i, x, y, 0.22, 0.18 * pitch / u, slot) }
     }
 
-    /** GBA: indigo shell, light grey shoulders at the two top corners, the light right of the lens, a slot speaker. */
-    private fun gba() {
-        val (mx, my) = handheld(col(86, 76, 150), 111, col(42, 42, 48), 56.0, 30.0, null, 0.15, col(70, 230, 90), 0.30, false) { b, vert ->
+    /**
+     * GBA: indigo shell, light grey shoulders at the two top corners, the light right of the lens, a slot speaker.
+     * Sides under the lens bezel + 40 u: the lens runs past the side edges, the light sits in its strip right of the
+     * picture (returned, so the thin side's fill keeps it), and only a whole speaker below fits.
+     */
+    private fun gba(): DoubleArray? {
+        val speaker = { b: IntArray, vert: Boolean ->
             val s = 74 * u
             val (cx, cy) = speakerAt(b, vert)
             if (fits(b, cx, cy, s)) slots(cx, cy, s, 6, 0.0)
         }
+        if (fpx < (56 + 40) * u) {
+            each(full) { i, x, y -> set(i, col(86, 76, 150), plasticK(x, y, 111) * (1 + grain(x, y, 0.7 * u, 118, 0.008))) }
+            val (mx, my) = lensBezel(col(42, 42, 48), 56.0, 30.0, null, 0.15, pastEdge = true)
+            val strip = sw - (wx + ww)
+            val d = (0.5 * strip).coerceIn(6.5 * u, 24 * u)
+            val light = doubleArrayOf(wx + ww + strip / 2, if (wh > 0.9 * sh) 0.30 * sh else wy + 0.30 * wh, d)
+            led(light[0], light[1], d, d, col(70, 230, 90), 0.16)
+            for ((side, b) in zones(mx + 6 * u, my + 6 * u)) if (side == "bottom") speaker(b, false)
+            return light
+        }
+        val (mx, my) = handheld(col(86, 76, 150), 111, col(42, 42, 48), 56.0, 30.0, null, 0.15, col(70, 230, 90), 0.30, false, speaker)
         for ((side, b) in zones(mx + 6 * u, my + 6 * u)) {
             val w = (b[2] - b[0]).toDouble()
             if ((side == "left" || side == "right") && w >= 50 * u) {
@@ -493,6 +512,7 @@ internal class ConsolePainter(private val key: String, discreet: Boolean, sw: In
                 }
             }
         }
+        return null
     }
 
     companion object {

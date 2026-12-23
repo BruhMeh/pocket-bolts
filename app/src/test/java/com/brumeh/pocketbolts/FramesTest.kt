@@ -59,10 +59,11 @@ class FramesTest {
         assertEquals(Frames.Hole(55, 32, 1170, 896, false, false), Frames.hole("nes", "fceumm", Aspect.FIT, true, 1280, 960))
         fits("snes", "snes9x", 1280, 960, 1196, 896)
         assertEquals(Frames.Hole(43, 32, 1194, 896, false, false), Frames.hole("snes", "snes9x", Aspect.FIT, true, 1280, 960))
-        // PlayStation in PCSX ReARMed: 4:3 at full height, 1240x930 at 0,75 on the DMG (measured); other cores not yet.
+        // PlayStation in PCSX ReARMed: 4:3 at full height, 1240x930 at 0,75 on the DMG (measured); Beetle PSX HW not yet.
         assertEquals(Frames.Hole(0, 75, 1240, 930, false, false), Frames.hole("psx", "pcsx_rearmed", Aspect.FIT, true, 1240, 1080))
         assertEquals(Frames.Hole(320, 0, 1920, 1440, false, false), Frames.hole("psx", "pcsx_rearmed", Aspect.FIT, true, 2560, 1440))
-        assertNull(Frames.hole("psx", "swanstation", Aspect.FIT, true, 1240, 1080))
+        // SwanStation draws the same 4:3 picture at full height (measured on the DMG).
+        assertEquals(Frames.hole("psx", "pcsx_rearmed", Aspect.FIT, true, 1240, 1080), Frames.hole("psx", "swanstation", Aspect.FIT, true, 1240, 1080))
         assertNull(Frames.hole("psx", "mednafen_psx_hw", Aspect.FIT, true, 1240, 1080))
         // bsnes, 8:7 pixels: 1172x896 measured on the DMG with whole pixels.
         fits("snes", "bsnes", 1240, 1080, 1172, 896)
@@ -85,7 +86,7 @@ class FramesTest {
         assertNull(Frames.hole("megadrive", "picodrive", Aspect.FIT, true, 2560, 1440))
         assertNull(Frames.hole("gb", "mgba", Aspect.FIT, true, 2560, 1440))
         assertNull(Frames.hole("mastersystem", "picodrive", Aspect.FIT, true, 2560, 1440))
-        assertNull(Frames.hole("psx", "swanstation", Aspect.FIT, true, 2560, 1440))
+        assertNull(Frames.hole("psx", "mednafen_psx_hw", Aspect.FIT, true, 2560, 1440))
         // No fit: Game Boy fills the VERT; GBA fills the MICRO 2.
         assertNull(Frames.hole("gb", "gambatte", Aspect.FIT, true, 1600, 1440))
         assertNull(Frames.hole("gba", "mgba", Aspect.FIT, true, 960, 640))
@@ -258,6 +259,30 @@ class FramesTest {
         File(out, "luma-console.txt").writeText(lines.toString())
     }
 
+    @Test fun theGbaLensRunsToTheSidesWhereTheyAreNarrow() {
+        // PAM: 40 px beside the picture, under the lens bezel + 40 u: lens past the sides, light in its right strip.
+        val hole = window(1280, 960, 1200, 800)
+        val img = draw(com.brumeh.pocketbolts.looks.ConsolePainter("gba", false, 1280, 960, hole)::row, 1280, 960, hole).third
+        for (y in listOf(100, 480, 860)) for (x in listOf(2, 1277)) assertTrue("no indigo shell at $x,$y", (img[y * 1280 + x] and 255) < 100)
+        val light = (1240 until 1280).flatMap { x -> (300 until 360).map { y -> img[y * 1280 + x] shr 8 and 255 } }.max()
+        assertTrue("light $light", light > 150)
+        // 16:9 keeps its shell beside the lens.
+        val wide = window(2560, 1440, 2160, 1440)
+        val w = draw(com.brumeh.pocketbolts.looks.ConsolePainter("gba", false, 2560, 1440, wide)::row, 2560, 1440, wide).third
+        assertTrue((w[720 * 2560 + 20] and 255) > 100)
+    }
+
+    @Test fun patternReachesIntoThinStrips() {
+        // PAM NES: 32 px above and below. Wide sides faded the pattern out before 26 u; the strip now shows its lines.
+        val hole = window(1280, 960, 1195, 896)
+        val img = draw(Frames.Style.PATTERN.painter("nes", null, hole, 1280, 960, Strength.VISIBLE), 1280, 960, hole).third
+        val top = (0 until 20).flatMap { y -> (hole.x until hole.x + hole.w).map { x -> luma(img[y * 1280 + x]) } }
+        assertTrue("brightest in the strip ${top.max()}", top.max() > 90)
+        // The well still darkens the rows at the picture.
+        val edge = (hole.x until hole.x + hole.w).map { x -> luma(img[(hole.y - 1) * 1280 + x]) }
+        assertTrue("at the picture ${edge.max()}", edge.max() < 60)
+    }
+
     @Test fun aConsolesThinSideContinuesTheBarsWithNoStep() {
         val hole = window(1240, 1080, 1195, 896)
         for (key in listOf("snes-us", "snes-sfc", "nes")) {
@@ -381,9 +406,9 @@ class FramesTest {
     @Test fun aFrameFitsOnlyWhereAnInstalledCoreLeavesRoom() {
         assertTrue(Frames.fitsAny(Aspect.FIT, true, 1920, 1080, emptySet()))
         assertTrue(Frames.fitsAny(Aspect.FIT, true, 1920, 1080, setOf("snes9x")))
-        // Stretched fills the screen; a core with no frame (SwanStation, not measured) leaves none.
+        // Stretched fills the screen; a core with no frame (Beetle PSX HW, not measured) leaves none.
         assertFalse(Frames.fitsAny(Aspect.STRETCHED, true, 1920, 1080, emptySet()))
-        assertFalse(Frames.fitsAny(Aspect.FIT, true, 1920, 1080, setOf("swanstation")))
+        assertFalse(Frames.fitsAny(Aspect.FIT, true, 1920, 1080, setOf("mednafen_psx_hw")))
     }
 
     @Test fun offTakesOutExactlyWhatApplyWrote() {
