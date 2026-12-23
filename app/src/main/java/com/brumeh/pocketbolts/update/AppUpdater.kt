@@ -69,13 +69,21 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
     suspend fun check(force: Boolean = false): CheckResult {
         if (BuildConfig.DEBUG && !force) return CheckResult.SKIPPED
         if (_state.value !is UpdateState.None && _state.value !is UpdateState.Available) return CheckResult.SKIPPED
-        val last = prefs.getLong(KEY_CHECKED_AT, 0)
-        if (!force && System.currentTimeMillis() - last < CHECK_EVERY_MS) return CheckResult.SKIPPED
-        val release = runCatching { withContext(Dispatchers.IO) { parseLatest(latest()) } }
-            .getOrElse { if (force) throw it else return CheckResult.SKIPPED }
+        val now = System.currentTimeMillis()
+        // Automatic checks: once a day after an answer; after a failure (offline, GitHub's limit) not at every opening.
+        if (!force && !com.brumeh.pocketbolts.Checks.mayAsk(now, prefs.getLong(KEY_CHECKED_AT, 0), CHECK_EVERY_MS, prefs.getLong(KEY_RETRY_AT, 0))) return CheckResult.SKIPPED
+        val release = try {
+            withContext(Dispatchers.IO) { parseLatest(latest()) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            prefs.edit { putLong(KEY_RETRY_AT, com.brumeh.pocketbolts.Checks.retryAt(now, e)) }
+            if (force) throw e else return CheckResult.SKIPPED
+        }
         val newer = release?.takeIf { outcome(it, BuildConfig.VERSION_NAME) == CheckResult.NEWER }
         prefs.edit {
             putLong(KEY_CHECKED_AT, System.currentTimeMillis())
+            remove(KEY_RETRY_AT)
             if (newer != null) putString(KEY_RELEASE, json.encodeToString(Release.serializer(), newer)) else remove(KEY_RELEASE)
         }
         _state.value = cached()?.let { UpdateState.Available(it) } ?: UpdateState.None
@@ -190,6 +198,7 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         const val REPO = "BruhMeh/pocket-bolts"
         private const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
         private const val KEY_CHECKED_AT = "checked_at"
+        private const val KEY_RETRY_AT = "retry_at"
         private const val KEY_RELEASE = "release"
         private const val KEY_REOPEN = "reopen"
         private const val INSTALL_TIMEOUT_MS = 600_000L
