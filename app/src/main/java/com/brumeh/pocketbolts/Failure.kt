@@ -36,6 +36,47 @@ class NeverOpened(val app: String) : IllegalStateException("$app never opened")
 class NotSettingsFile : IllegalStateException("not a settings file")
 class FileUnreadable(cause: Throwable? = null) : IOException(cause)
 class NoSpace : IOException("no space")
+
+/** A download or unpack would not fit: [missing] bytes more are needed. Not an IOException, so download { } does not take it for the network. */
+class NotEnoughSpace(val missing: Long) : IllegalStateException("not enough space: $missing bytes missing")
+
+/** Free space before a download or an unpack. */
+object Space {
+    /** Kept free besides what an install writes ([ensure]'s reserve): Android refuses installs on a nearly full disk. */
+    const val RESERVE = 64L shl 20
+
+    /**
+     * Bytes still missing for [need] with [free] of [total] bytes free (0: it fits); [reserve] adds [RESERVE]. A [total] of 0 is
+     * free space that could not be read: nothing is missing, so the download goes on as before.
+     */
+    fun missing(need: Long, free: Long, reserve: Boolean = false, total: Long = Long.MAX_VALUE): Long =
+        if (total == 0L) 0 else (need + (if (reserve) RESERVE else 0) - free).coerceAtLeast(0)
+
+    /**
+     * Throws [NotEnoughSpace] when [need] bytes do not fit where [dir] is (its nearest existing folder); [reserve] for what
+     * is installed (APKs, cores). Free space it cannot read (statvfs failed: total 0) goes on, as before.
+     */
+    fun ensure(dir: java.io.File, need: Long, reserve: Boolean = false) {
+        val d = generateSequence(dir.absoluteFile) { it.parentFile }.firstOrNull { it.exists() } ?: return
+        missing(need, d.usableSpace, reserve, d.totalSpace).takeIf { it > 0 }?.let { throw NotEnoughSpace(it) }
+    }
+
+    /**
+     * What unpacking [zip] adds, from its directory (nothing is read): each entry [into] places (null: skipped) counts its size
+     * minus the file already there, so a pack unpacked again over itself needs only what is new. No [into]: every entry, nothing there.
+     */
+    fun unzipped(zip: java.io.File, into: ((String) -> java.io.File?)? = null): Long =
+        java.util.zip.ZipFile(zip).use { z ->
+            z.entries().asSequence().filter { !it.isDirectory }.sumOf { e ->
+                val size = e.size.coerceAtLeast(0)
+                if (into == null) size else into(e.name)?.let { f -> (size - (if (f.isFile) f.length() else 0)).coerceAtLeast(0) } ?: 0
+            }
+        }
+
+    /** [bytes] for a sentence, rounded up: "1.4 GB", "320 MB". */
+    fun text(bytes: Long): String =
+        if (bytes >= 1L shl 30) "%.1f GB".format(Math.ceil(bytes * 10.0 / (1L shl 30)) / 10) else "${(bytes + (1L shl 20) - 1) shr 20} MB"
+}
 class CopyIncomplete : IOException("copy incomplete")
 class RetroArchNotOpened(detail: String) : IllegalStateException(detail)
 class FirstRunTimeout : IllegalStateException("RetroArch did not create its config")
@@ -80,6 +121,7 @@ data class Failure(@StringRes val title: Int, @StringRes val hint: Int? = null, 
                 t is Told -> Failure(R.string.err_said, arg = t.message)
                 t is GithubLimit -> Failure(R.string.err_github_limit, R.string.err_github_limit_hint, resetTime(t.resetAt))
                 t is DownloadFailed -> if (t.offline) Failure(R.string.err_offline, R.string.err_offline_hint) else Failure(R.string.err_server, R.string.err_server_hint)
+                chain.any { it is NotEnoughSpace } -> Failure(R.string.err_space_missing, R.string.err_no_space_hint, Space.text(chain.filterIsInstance<NotEnoughSpace>().first().missing))
                 t is NoSpace || chain.any { it is android.system.ErrnoException && it.errno == android.system.OsConstants.ENOSPC } -> Failure(R.string.err_no_space, R.string.err_no_space_hint)
                 t is RetroArchNotOpened -> Failure(R.string.folders_needs_ra)
                 t is FirstRunTimeout -> Failure(R.string.err_first_run, R.string.err_first_run_hint)

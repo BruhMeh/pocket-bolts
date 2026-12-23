@@ -6,6 +6,8 @@
   for each system, the console itself, or a wood or black TV, drawn for this screen. It is off by default, never
   covers or stretches the picture, and leaves your own overlays alone. With Console, SNES games can have the US
   or the Super Famicom and PAL look.
+- Downloads (RetroArch, cores, filters, emulators, Shizuku, app updates, system files) check free space first, counting what
+  installing or unpacking needs: when it would not fit, nothing starts and the error says how much more space is needed.
 - Emulators: a line above Set it up for me says it turns on the app's accessibility service and turns it off at the end.
   That now holds when a setup is cancelled while it starts, when the app is closed mid-setup or system access stops:
   the service switches itself off, or the next opening turns it off and says so. A service you turned on yourself stays on.

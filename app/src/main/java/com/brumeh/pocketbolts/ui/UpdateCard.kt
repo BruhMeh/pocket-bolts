@@ -65,6 +65,7 @@ fun UpdateCard(modifier: Modifier = Modifier, installModifier: Modifier = Modifi
                 is UpdateState.Failed -> WarnLine(
                     when {
                         s.rejected -> stringResource(R.string.update_rejected)
+                        s.missing != null -> stringResource(R.string.err_space_missing, com.brumeh.pocketbolts.Space.text(s.missing))
                         s.offline -> stringResource(R.string.update_offline)
                         else -> stringResource(R.string.update_failed, s.reason)
                     },
