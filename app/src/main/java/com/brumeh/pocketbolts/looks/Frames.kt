@@ -101,13 +101,13 @@ object Frames {
      * Cores whose picture size is known for the system ([ScreenFit.frame] with the core): any other
      * core could draw past the hole, so it gets no frame. PicoDrive's Mega Drive switches width by game,
      * mGBA may add a Super Game Boy border, Snes9x 2010 is not measured, Lynx and WonderSwan games may turn the
-     * picture upright. PlayStation: only cores measured at 4:3 full height ([placement]). N64, Dreamcast, PSP and
+     * picture upright. PlayStation: only cores measured at 4:3 full height ([placement]): PCSX ReARMed and SwanStation (Beetle PSX HW not yet). N64, Dreamcast, PSP and
      * DS have no placement: no frame.
      */
     val cores: Map<String, Set<String>> = mapOf(
         "nes" to setOf("mesen", "fceumm", "nestopia"),
         "snes" to setOf("snes9x", "bsnes"),
-        "psx" to setOf("pcsx_rearmed"),
+        "psx" to setOf("pcsx_rearmed", "swanstation"),
         "gb" to setOf("sameboy", "gambatte"),
         "gbc" to setOf("sameboy", "gambatte"),
         "gba" to setOf("mgba", "gpsp", "vba_next"),
@@ -179,6 +179,9 @@ object Frames {
     /** Colour of a thin side: one flat dark tone. */
     fun plain(strength: Strength): Int = if (strength == Strength.DISCREET) rgb(24, 24, 26) else rgb(30, 30, 32)
 
+    /** Free space per side (u) from which Pattern draws as on a wide screen: its fade ends at 90 u, plus 30 u of full pattern. */
+    private const val FULL_U = 120.0
+
     /** Draws one frame row by row, so a caller holds one picture at most. */
     class Painter(private val look: Look, private val strength: Strength, private val w: Int, private val h: Int, private val hole: Hole) {
         private val u = h / 1080.0
@@ -186,6 +189,18 @@ object Frames {
         private val vivid = strength == Strength.VISIBLE
         private val acc: DoubleArray
         private val accL: Double
+
+        // Thin strips: per axis k = free space per side / 120 u (1 from 120 u on: today's drawing). The fade's distance
+        // is scaled by k, the well's by k but never under half; motif cells shrink with the widest side that is not thin.
+        private val fx = (w - hole.w) / 2.0
+        private val fy = (h - hole.h) / 2.0
+        private val kx = min(1.0, fx / u / FULL_U)
+        private val ky = min(1.0, fy / u / FULL_U)
+        private val wkx = max(kx, 0.5)
+        private val wky = max(ky, 0.5)
+        private val cs = listOfNotNull((fx / u).takeIf { fx / w >= 0.03 }, (fy / u).takeIf { fy / h >= 0.03 }).maxOrNull()
+            ?.let { (it / FULL_U).coerceIn(0.6, 1.0) } ?: 1.0
+        private val cu = cs * u
 
         init {
             var a = doubleArrayOf(look.r.toDouble(), look.g.toDouble(), look.b.toDouble())
@@ -213,7 +228,9 @@ object Frames {
         private fun pixel(px: Double, py: Double): Int {
             val vx = px - px.coerceIn(hole.x.toDouble(), (hole.x + hole.w).toDouble())
             val vy = py - py.coerceIn(hole.y.toDouble(), (hole.y + hole.h).toDouble())
-            val d = sqrt(vx * vx + vy * vy)
+            val d0 = sqrt(vx * vx + vy * vy)
+            val d = if (kx >= 1 && ky >= 1) d0 else sqrt(sq(vx / max(kx, 1e-6)) + sq(vy / max(ky, 1e-6)))
+            val dw = if (wkx >= 1 && wky >= 1) d0 else sqrt(sq(vx / wkx) + sq(vy / wky))
             val r = sqrt(sq((px - w / 2.0) / (w / 2.0)) + sq((py - h / 2.0) / (h / 2.0)))
             val fade = smooth(26 * u, 90 * u, d)                 // no pattern near the picture
             val m = if (fade > 0) mask(px, py) * fade else 0.0
@@ -222,7 +239,7 @@ object Frames {
             val tint = if (vivid) 0.35 to 0.65 else 0.72 to 0.28
             val lineL = if (vivid) 108.0 else 60.0
             val mix = (if (vivid) 0.85 else 0.8) * m
-            val well = 1 - smooth(0.0, (if (vivid) 22 else 14) * u, d)
+            val well = 1 - smooth(0.0, (if (vivid) 22 else 14) * u, dw)
             val dark = 1 - (if (vivid) 0.7 else 0.55) * well     // shaded well at the picture
             val c = IntArray(3) { i ->
                 val base = baseL * (tint.first + tint.second * acc[i] / accL)
@@ -235,31 +252,31 @@ object Frames {
             1 - smooth(lw * 0.5, lw * 0.5 + 1, period / 2 - abs(frac(coord / period) - 0.5) * period)
 
         private fun mask(x: Double, y: Double): Double = when (look.kind) {
-            Kind.PINSTRIPE -> lines((x + y) / sqrt(2.0), 26 * u)
+            Kind.PINSTRIPE -> lines((x + y) / sqrt(2.0), 26 * cu)
             Kind.DOTS -> {
-                val c = 30 * u
+                val c = 30 * cu
                 val row = floor(y / c)
                 val xx = frac((x + (row % 2) * c / 2) / c) * c - c / 2
                 val yy = frac(y / c) * c - c / 2
-                1 - smooth(4.0 * u, 5.4 * u, sqrt(xx * xx + yy * yy))
+                1 - smooth(4.0 * cu, 5.4 * cu, sqrt(xx * xx + yy * yy))
             }
             Kind.CHEVRON -> {
-                val c = 40 * u
-                lines(y + abs(frac(x / c) - 0.5) * c * 0.8, 28 * u)
+                val c = 40 * cu
+                lines(y + abs(frac(x / c) - 0.5) * c * 0.8, 28 * cu)
             }
             Kind.BRICKS -> {
-                val c = 22 * u
+                val c = 22 * cu
                 val row = floor(y / c)
                 max(lines(y, c), lines(x + (row % 2) * c, 2 * c))
             }
             Kind.TRIGRID -> {
-                val p = 44 * u * 0.866
+                val p = 44 * cu * 0.866
                 max(lines(y, p), max(lines(y * 0.5 + x * 0.866, p), lines(y * 0.5 - x * 0.866, p)))
             }
-            Kind.WAVES -> lines(y + 7 * u * sin(x / (24 * u)), 24 * u)
+            Kind.WAVES -> lines(y + 7 * cu * sin(x / (24 * cu)), 24 * cu)
             Kind.HEX -> {
                 // Pointy-top hexagon outlines: where the nearest and second-nearest cell centres are equally far.
-                val s = 26 * u
+                val s = 26 * cu
                 val r3 = sqrt(3.0)
                 val r0 = floor(y / (1.5 * s))
                 var best = 1e9
