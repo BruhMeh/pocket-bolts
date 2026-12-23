@@ -81,6 +81,7 @@ fun OnboardingScreen(vm: SetupViewModel, accessOnly: Boolean, onRecommended: () 
     // On disk: low-memory handhelds kill the app while the user is in Settings or Shizuku.
     val prefs = remember { context.getSharedPreferences(PREFS, 0) }
     var step by remember { mutableStateOf(if (accessOnly) Step.ACCESS else Step.entries.getOrElse(prefs.getInt(KEY_STEP, 0)) { Step.WELCOME }) }
+    NewPage(step)
     LaunchedEffect(step) {
         if (accessOnly) return@LaunchedEffect
         prefs.edit {

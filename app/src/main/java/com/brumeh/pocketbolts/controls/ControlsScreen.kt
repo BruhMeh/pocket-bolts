@@ -58,6 +58,7 @@ fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.l
         vm.reload()
         editHotkeys.take()
     }
+    com.brumeh.pocketbolts.ui.NewPage(hk.open)
     if (hk.open) {
         HotkeysPage(hotkeys, hk)
         return

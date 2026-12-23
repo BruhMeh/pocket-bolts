@@ -1,0 +1,32 @@
+package com.brumeh.pocketbolts
+
+import com.brumeh.pocketbolts.ui.PageGuard
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PageGuardTest {
+    @Test fun aClickWaitsForFocusToSettleOnTheNewPage() {
+        // Focus lands 120 ms after the change: a click waits 350 ms from then.
+        assertTrue(PageGuard.tooEarly(now = 1_100, changedAt = 1_000, placedAt = 1_120))
+        assertTrue(PageGuard.tooEarly(now = 1_469, changedAt = 1_000, placedAt = 1_120))
+        assertFalse(PageGuard.tooEarly(now = 1_470, changedAt = 1_000, placedAt = 1_120))
+        // Before focus lands, and on a page that places none: the cap, never a dead A.
+        assertTrue(PageGuard.tooEarly(now = 1_050, changedAt = 1_000, placedAt = null))
+        assertFalse(PageGuard.tooEarly(now = 1_500, changedAt = 1_000, placedAt = null))
+        // Focus placed for the page before (older than the change) does not count.
+        assertFalse(PageGuard.tooEarly(now = 1_500, changedAt = 1_000, placedAt = 900))
+        // Long after any change: nothing waits.
+        assertFalse(PageGuard.tooEarly(now = 60_000, changedAt = 1_000, placedAt = 1_120))
+    }
+
+    @Test fun onlyFocusPlacedWhileTheChangeIsFreshCounts() {
+        PageGuard.changed(now = 10_000)
+        PageGuard.placed(now = 10_120)
+        assertTrue(PageGuard.tooEarly(10_400))
+        assertFalse(PageGuard.tooEarly(10_470))
+        // A focus move well after the change (the person moving on the page) starts no new wait.
+        PageGuard.placed(now = 20_000)
+        assertFalse(PageGuard.tooEarly(20_100))
+    }
+}

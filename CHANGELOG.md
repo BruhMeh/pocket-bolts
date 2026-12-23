@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Controller navigation: a quick second A after opening a section, a step or a page no longer presses the new page's
+  first button (Create folders, a BIOS copy, an install); A works again a moment after focus lands there.
+
 ## 0.9.8
 
 - Controller navigation: pages open at their top when their first control is already in view; after a
