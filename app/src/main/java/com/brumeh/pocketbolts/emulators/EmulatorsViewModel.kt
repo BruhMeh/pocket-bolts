@@ -188,25 +188,41 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
      * [maxAge]. Cached: GitHub allows 60 unauthenticated requests an hour and a check costs ~10.
      */
     fun checkUpdates(maxAge: Long) {
-        if (checking || System.currentTimeMillis() - cache.getLong("checked", 0) < maxAge) return
+        if (checking || !com.brumeh.pocketbolts.Checks.mayAsk(System.currentTimeMillis(), cache.getLong("checked", 0), maxAge, cache.getLong(KEY_RETRY_AT, 0))) return
         checking = true
+        val hadShell = bolts.shell.status.value.hasShell
         viewModelScope.launch {
-            var failure: com.brumeh.pocketbolts.Failure? = null
+            var error: Throwable? = null
+            var stopped: Throwable? = null
             val rows = updateRows(Standalone.entries.associateWith(setup::version)).filter { !it.store }
-            for (r in rows) failure = failure ?: checkLatest(r.app)
-            cache.edit().putLong("checked", System.currentTimeMillis()).apply()
+            // A source gone is its own: the rest are still asked. No connection or GitHub's limit stop the check (the rest would fail too).
+            for (r in rows) {
+                val e = checkLatest(r.app) ?: continue
+                error = error ?: e
+                if (com.brumeh.pocketbolts.Checks.stops(e)) { stopped = e; break }
+            }
+            // Only a check that got its answers counts; a failed one (offline, GitHub's limit) asks again later, not every opening.
+            val now = System.currentTimeMillis()
+            cache.edit().apply {
+                if (error == null) putLong("checked", now).remove(KEY_RETRY_AT) else putLong(KEY_RETRY_AT, com.brumeh.pocketbolts.Checks.retryAt(now, stopped ?: error))
+            }.apply()
             checking = false
-            _ui.update { it.copy(checkError = failure) }
+            _ui.update { it.copy(checkError = error?.let { e -> com.brumeh.pocketbolts.Failure.report(getApplication(), "Updates", e, hadShell) }) }
             refresh()
         }
     }
 
-    /** Asks [app]'s source (null: RetroArch) for its newest version and caches it; a failure comes back. */
-    private suspend fun checkLatest(app: Standalone?) = com.brumeh.pocketbolts.attempt(getApplication(), "Updates") {
+    /** Asks [app]'s source (null: RetroArch) for its newest version and caches it; what failed comes back. */
+    private suspend fun checkLatest(app: Standalone?): Throwable? = try {
         val latest = withContext(Dispatchers.IO) {
             if (app == null) bolts.retroArch.latestVersion()?.let { Latest(it, null) } else setup.latest(app)
         }
         if (latest != null) cache.edit().putString("v_${app?.name ?: RETROARCH}", latest.version).putLong("p_${app?.name ?: RETROARCH}", latest.published ?: 0).apply()
+        null
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e
     }
 
     /**
@@ -553,5 +569,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         const val HOUR_MS = 3_600_000L
         /** The user opted in to fetching the PS3 firmware from Sony (off by default). */
         const val KEY_PS3_DOWNLOAD = "ps3_firmware_download"
+        /** After a failed update check: not before this time (epoch ms). */
+        private const val KEY_RETRY_AT = "retry_at"
     }
 }
