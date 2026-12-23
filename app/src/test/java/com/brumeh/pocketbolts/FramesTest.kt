@@ -13,6 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 import java.io.File
 import java.nio.file.Files
 import java.io.ByteArrayOutputStream
@@ -72,9 +73,14 @@ class FramesTest {
     }
 
     /** Draws a frame, checks nothing is drawn in the hole, returns (mean, max) luma of the frame and the picture. */
-    private fun draw(look: String, st: Strength, w: Int, h: Int, hole: Frames.Hole): Triple<Double, Int, IntArray> {
+    private fun draw(look: String, st: Strength, w: Int, h: Int, hole: Frames.Hole) =
+        draw(Frames.Painter(Frames.looks.getValue(look), st, w, h, hole)::row, w, h, hole)
+
+    private fun draw(style: Frames.Style, st: Strength, w: Int, h: Int, hole: Frames.Hole) = draw(style.painter("snes", hole, w, h, st), w, h, hole)
+
+    private fun draw(paint: (Int, IntArray) -> Unit, w: Int, h: Int, hole: Frames.Hole): Triple<Double, Int, IntArray> {
         val img = IntArray(w * h)
-        val p = Frames.Painter(Frames.looks.getValue(look), st, w, h, hole)
+        val p = object { fun row(y: Int, out: IntArray) = paint(y, out) }
         val row = IntArray(w)
         var sum = 0.0
         var n = 0
@@ -148,6 +154,66 @@ class FramesTest {
         file.writeBytes(out.toByteArray())
     }
 
+    /** The hole as the reference draws it: exactly the window, thin by the window's own share. */
+    private fun window(w: Int, h: Int, pw: Int, ph: Int): Frames.Hole {
+        val x = (w - pw) / 2
+        val y = (h - ph) / 2
+        val fx = x.toDouble() / w
+        val fy = y.toDouble() / h
+        return Frames.Hole(x, y, pw, ph, fx > 0 && fx < 0.03, fy > 0 && fy < 0.03)
+    }
+
+    private fun luma(c: Int) = 0.299 * (c shr 16 and 255) + 0.587 * (c shr 8 and 255) + 0.114 * (c and 255)
+
+    @Test fun tvsKeepThePictureDarkAndStayInTheirBrightness() {
+        val out = File("build/frames-samples").apply { mkdirs() }
+        val cases = listOf(
+            Triple("2560x1440-ps1", window(2560, 1440, 1920, 1440), Strength.VISIBLE),
+            Triple("1240x1080-gbc", window(1240, 1080, 1120, 1008), Strength.DISCREET),
+            Triple("1280x960-gbc", window(1280, 960, 960, 864), Strength.VISIBLE),
+        )
+        val lines = StringBuilder()
+        for (style in listOf(Frames.Style.WOOD_TV, Frames.Style.BLACK_TV)) for ((name, hole, st) in cases) {
+            val (w, h) = name.substringBefore('-').split('x').map(String::toInt)
+            val (mean, max, img) = draw(style, st, w, h, hole)
+            val u = h / 1080.0
+            // Next to the picture: under 60 within 2 u, nothing over 90 within 4 u.
+            for (y in 0 until h) for (x in 0 until w) {
+                val d = Math.hypot(x + 0.5 - (x + 0.5).coerceIn(hole.x.toDouble(), (hole.x + hole.w).toDouble()), y + 0.5 - (y + 0.5).coerceIn(hole.y.toDouble(), (hole.y + hole.h).toDouble()))
+                if (d > 0 && d <= 2 * u) assertTrue("$style $name band", luma(img[y * w + x]) < 60)
+                if (d > 0 && d <= 4 * u) assertTrue("$style $name near", luma(img[y * w + x]) < 90)
+            }
+            val range = when {
+                st == Strength.DISCREET -> 30.0..36.0
+                style == Frames.Style.WOOD_TV -> 50.0..72.0
+                else -> 40.0..56.0
+            }
+            assertTrue("$style $name mean $mean", mean in range)
+            assertTrue("$style $name max $max", st == Strength.VISIBLE || max <= 110)
+            val file = "$name-${style.name.lowercase()}-${if (st == Strength.DISCREET) "oled" else "lcd"}"
+            png(File(out, "$file.png"), w, h, img)
+            lines.append("%s mean %.1f max %d\n".format(file, mean, max))
+        }
+        File(out, "luma-tv.txt").writeText(lines.toString())
+    }
+
+    @Test fun aTvsThinSideContinuesTheBarsWithNoStep() {
+        // SNES on the DMG: 22 px a side (under 3 %).
+        val hole = window(1240, 1080, 1195, 896)
+        for (style in listOf(Frames.Style.WOOD_TV, Frames.Style.BLACK_TV)) {
+            val (_, _, img) = draw(style, Strength.DISCREET, 1240, 1080, hole)
+            for ((inner, outer) in listOf(hole.y to hole.y - 1, hole.y + hole.h - 1 to hole.y + hole.h)) {
+                val steps = (0 until hole.x).map { abs(luma(img[inner * 1240 + it]) - luma(img[outer * 1240 + it])) }
+                assertTrue("$style ${steps.average()}", steps.average() <= 3 && steps.max() <= 12)
+            }
+            // A plain run top to bottom: no texture, no line.
+            for (x in 0 until hole.x) for (y in hole.y + 9 until hole.y + hole.h - 9) for (k in listOf(16, 8, 0)) {
+                val v = { yy: Int -> img[yy * 1240 + x] shr k and 255 }
+                assertTrue("$style $x $y", abs(v(y - 1) - 2 * v(y) + v(y + 1)) <= 2)
+            }
+        }
+    }
+
     @Test fun aThinSideIsOnePlainTone() {
         // SNES on the DMG: 22 px a side (under 3 %), 92 px top and bottom.
         val hole = Frames.hole("snes", "snes9x", Aspect.FIT, true, 1240, 1080)!!
@@ -206,6 +272,17 @@ class FramesTest {
         Frames.off(config)
         assertEquals(before, tree(root))
         assertEquals(beforeDirs, dirs(root))
+        root.deleteRecursively()
+    }
+
+    @Test fun aTvIsOnePictureForEverySystemWithTheSameHole() {
+        val (root, config) = retroArch()
+        Frames.apply(config, Frames.Style.WOOD_TV, Strength.VISIBLE, Aspect.FIT, true, 2560, 1440, fakePng)
+        val pngs = File(root, "overlays/pocketbolts").listFiles()!!.map { it.name }.filter { it.endsWith(".png") }
+        assertTrue(pngs.isNotEmpty() && pngs.all { it.startsWith("wood_tv-") })
+        // Game Boy and Game Boy Color (and the Sega CD with the Mega Drive) share their hole: one picture each.
+        assertEquals(pngs.size, pngs.toSet().size)
+        assertEquals(RetroArchCfg.parse(File(config, "Gambatte/gb.cfg").readText())["input_overlay"], RetroArchCfg.parse(File(config, "Gambatte/gbc.cfg").readText())["input_overlay"])
         root.deleteRecursively()
     }
 

@@ -20,11 +20,22 @@ import kotlin.math.sqrt
  * Flat shapes, gradients and seeded grain only, so nothing ships in the APK.
  */
 object Frames {
-    /** The frame styles: each draws a system's frame from its hole, the panel's size and the strength, row by row. */
-    enum class Style {
-        PATTERN {
+    /**
+     * The frame styles: each draws a system's frame from its hole, the panel's size and the strength, row by row.
+     * [bySystem]: the drawing changes with the system (else one picture serves every system with that hole).
+     */
+    enum class Style(val bySystem: Boolean) {
+        PATTERN(true) {
             override fun painter(system: String, hole: Hole, w: Int, h: Int, strength: Strength): (Int, IntArray) -> Unit =
                 Painter(looks.getValue(system), strength, w, h, hole)::row
+        },
+        WOOD_TV(false) {
+            override fun painter(system: String, hole: Hole, w: Int, h: Int, strength: Strength): (Int, IntArray) -> Unit =
+                TvPainter(black = false, discreet = strength == Strength.DISCREET, w, h, hole)::row
+        },
+        BLACK_TV(false) {
+            override fun painter(system: String, hole: Hole, w: Int, h: Int, strength: Strength): (Int, IntArray) -> Unit =
+                TvPainter(black = true, discreet = strength == Strength.DISCREET, w, h, hole)::row
         };
 
         abstract fun painter(system: String, hole: Hole, w: Int, h: Int, strength: Strength): (Int, IntArray) -> Unit
@@ -229,15 +240,18 @@ object Frames {
 
     private fun frac(v: Double) = v - floor(v)
 
-    private fun smooth(e0: Double, e1: Double, v: Double): Double {
+    internal fun smooth(e0: Double, e1: Double, v: Double): Double {
         val t = ((v - e0) / (e1 - e0)).coerceIn(0.0, 1.0)
         return t * t * (3 - 2 * t)
     }
 
     /** Seeded value noise, about unit spread, one sample every [cell] px, bilinear: fine grain. */
-    private fun noise(x: Double, y: Double, cell: Double, seed: Int): Double {
-        val gx = x / cell
-        val gy = y / cell
+    private fun noise(x: Double, y: Double, cell: Double, seed: Int): Double = noise(x, y, cell, cell, seed)
+
+    /** The same with cells [cellX] wide and [cellY] tall: streaks (wood figure, brushed metal). */
+    internal fun noise(x: Double, y: Double, cellX: Double, cellY: Double, seed: Int): Double {
+        val gx = x / cellX
+        val gy = y / cellY
         val i = floor(gx).toInt()
         val j = floor(gy).toInt()
         val tx = gx - i
@@ -299,7 +313,7 @@ object Frames {
                 val file = File(coreDir, "${s.id}.cfg")
                 if (file.isFile && !Marks.ours(file.readText())) { kept += "${core.configDir}/${file.name}"; continue }
                 if (own.any { it.name == "${core.configDir}.cfg" }) continue
-                val name = "${look.id}-${hole.w}x${hole.h}"
+                val name = "${if (style.bySystem) look.id else style.name.lowercase()}-${hole.w}x${hole.h}"
                 val cfg = File(dir, "$name.cfg")
                 if (!cfg.isFile) {
                     dir.mkdirs()
