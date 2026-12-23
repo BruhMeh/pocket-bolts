@@ -792,7 +792,7 @@
     <string name="emu_guided_step_start">Opening %1$s…</string>
     <string name="emu_guided_step_data">Choosing its data folder…</string>
     <string name="emu_guided_step_bios">Choosing the BIOS…</string>
-    <string name="emu_guided_step_firmware">Installing the PS3 firmware (takes a few minutes)…</string>
+    <string name="emu_guided_step_firmware">Installing the PS3 firmware…</string>
     <string name="emu_guided_step_switch_firmware">Installing the Switch firmware…</string>
     <string name="emu_guided_firmware_refused">%1$s is set up, but it did not accept the firmware zip. Try another one in %1$s.</string>
     <string name="emu_guided_need_ps2_bios">Put the PS2 BIOS in BIOS/ps2 first (BIOS screen).</string>
@@ -805,6 +805,17 @@
     <string name="emu_guided_already">%1$s was already set up.</string>
     <string name="emu_guided_done_ps3">ARMSX3 is set up. Open it once and let it compile the firmware (a few minutes, only the first time).</string>
     <string name="emu_guided_stopped">The guided setup stopped (%1$s). Finish it with the steps below.</string>
+    <string name="emu_why_closed">%1$s closed or left the screen</string>
+    <string name="emu_why_not_installed">%1$s is not installed</string>
+    <string name="emu_why_picker">the system\'s file picker did not open</string>
+    <string name="emu_why_firmware">the firmware did not install</string>
+    <string name="emu_why_setup_app">%1$s\'s first setup did not finish</string>
+    <string name="emu_why_setup">the first setup did not finish</string>
+    <string name="emu_why_missing_in">%2$s showed no “%1$s”</string>
+    <string name="emu_why_missing">no “%1$s” on screen</string>
+    <string name="emu_why_not_open">%1$s did not open</string>
+    <string name="emu_why_not_taken">%1$s did not take “%2$s”</string>
+    <string name="emu_why_step">a step did not go as planned</string>
     <string name="emu_guided_add_games">%1$s was set up before. For ES-DE, add %2$s as a games folder in %1$s.</string>
     <string name="err_said">%1$s</string>
     <string name="err_shizuku_stopped">Shizuku stopped.</string>

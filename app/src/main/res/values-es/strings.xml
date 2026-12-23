@@ -826,7 +826,7 @@
     <string name="emu_guided_step_start">Abriendo %1$s…</string>
     <string name="emu_guided_step_data">Eligiendo su carpeta de datos…</string>
     <string name="emu_guided_step_bios">Eligiendo la BIOS…</string>
-    <string name="emu_guided_step_firmware">Instalando el firmware de PS3 (tarda unos minutos)…</string>
+    <string name="emu_guided_step_firmware">Instalando el firmware de PS3…</string>
     <string name="emu_guided_step_switch_firmware">Instalando el firmware de Switch…</string>
     <string name="emu_guided_firmware_refused">%1$s está configurado, pero no aceptó el zip del firmware. Prueba con otro en %1$s.</string>
     <string name="emu_guided_need_ps2_bios">Primero pon la BIOS de PS2 en BIOS/ps2 (pantalla de BIOS).</string>
@@ -839,6 +839,17 @@
     <string name="emu_guided_already">%1$s ya estaba configurado.</string>
     <string name="emu_guided_done_ps3">ARMSX3 está configurado. Ábrelo una vez y deja que compile el firmware (unos minutos, solo la primera vez).</string>
     <string name="emu_guided_stopped">La configuración guiada se detuvo (%1$s). Termínala con los pasos de abajo.</string>
+    <string name="emu_why_closed">%1$s se cerró o salió de la pantalla</string>
+    <string name="emu_why_not_installed">%1$s no está instalado</string>
+    <string name="emu_why_picker">el selector de archivos del sistema no se abrió</string>
+    <string name="emu_why_firmware">el firmware no se instaló</string>
+    <string name="emu_why_setup_app">la primera configuración de %1$s no terminó</string>
+    <string name="emu_why_setup">la primera configuración no terminó</string>
+    <string name="emu_why_missing_in">%2$s no mostró “%1$s”</string>
+    <string name="emu_why_missing">“%1$s” no apareció en pantalla</string>
+    <string name="emu_why_not_open">%1$s no se abrió</string>
+    <string name="emu_why_not_taken">%1$s no aceptó “%2$s”</string>
+    <string name="emu_why_step">un paso no salió como se esperaba</string>
     <string name="emu_guided_add_games">%1$s ya estaba configurado. Para ES-DE, añade %2$s como carpeta de juegos en %1$s.</string>
     <string name="err_said">%1$s</string>
     <string name="err_shizuku_stopped">Shizuku se detuvo.</string>

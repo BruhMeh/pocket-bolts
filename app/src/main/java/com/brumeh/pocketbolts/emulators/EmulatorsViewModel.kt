@@ -301,6 +301,12 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun open(e: Standalone) = setup.open(e)
 
+    /** A stop reason in the person's language; a shape [com.brumeh.pocketbolts.automation.StopReasons] does not know: as written in English, else a plain line. */
+    private fun stopReason(reason: String): String {
+        com.brumeh.pocketbolts.automation.StopReasons.of(reason)?.let { (id, args) -> return str(id, *args.toTypedArray()) }
+        return if (getApplication<Application>().resources.configuration.locales[0].language == "en") reason else str(R.string.emu_why_step)
+    }
+
     /** On opening the GPU drivers page: which driver Eden uses, read from its config over the shell. Unreadable: no tag. */
     fun readDrivers() {
         viewModelScope.launch {
@@ -514,7 +520,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         } catch (stop: com.brumeh.pocketbolts.automation.AlreadySetUp) {
             throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_add_games, e.label, if (e == Standalone.AZAHAR || e == Standalone.AZAHAR_RF) "$roms/n3ds" else games))
         } catch (stop: com.brumeh.pocketbolts.automation.GuidedSetupStopped) {
-            throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_stopped, stop.message ?: ""))
+            throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_stopped, stopReason(stop.message.orEmpty())))
         } finally {
             cover.hide()
             // Also when the run is cancelled: a suspend call in a cancelled finally would throw before writing.
