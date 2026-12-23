@@ -83,7 +83,7 @@ class FramesTest {
     private fun draw(look: String, st: Strength, w: Int, h: Int, hole: Frames.Hole) =
         draw(Frames.Painter(Frames.looks.getValue(look), st, w, h, hole)::row, w, h, hole)
 
-    private fun draw(style: Frames.Style, st: Strength, w: Int, h: Int, hole: Frames.Hole) = draw(style.painter("snes", hole, w, h, st), w, h, hole)
+    private fun draw(style: Frames.Style, st: Strength, w: Int, h: Int, hole: Frames.Hole) = draw(style.painter("snes", null, hole, w, h, st), w, h, hole)
 
     private fun draw(paint: (Int, IntArray) -> Unit, w: Int, h: Int, hole: Frames.Hole): Triple<Double, Int, IntArray> {
         val img = IntArray(w * h)
@@ -204,6 +204,85 @@ class FramesTest {
         File(out, "luma-tv.txt").writeText(lines.toString())
     }
 
+    /** Next to the picture: under 60 within 2 u, nothing over 90 within 4 u. */
+    private fun darkAtThePicture(what: String, img: IntArray, w: Int, h: Int, hole: Frames.Hole) {
+        val u = h / 1080.0
+        for (y in 0 until h) for (x in 0 until w) {
+            val d = Math.hypot(x + 0.5 - (x + 0.5).coerceIn(hole.x.toDouble(), (hole.x + hole.w).toDouble()), y + 0.5 - (y + 0.5).coerceIn(hole.y.toDouble(), (hole.y + hole.h).toDouble()))
+            if (d > 0 && d <= 2 * u) assertTrue("$what band", luma(img[y * w + x]) < 60)
+            if (d > 0 && d <= 4 * u) assertTrue("$what near", luma(img[y * w + x]) < 90)
+        }
+    }
+
+    @Test fun consolesKeepThePictureDarkAndStayInTheirBrightness() {
+        val out = File("build/frames-samples").apply { mkdirs() }
+        // Case, panel, picture, drawing, strength, the reference's mean luma (LCD; OLED is 34 for all).
+        val cases = listOf(
+            listOf("2560x1440-snes", 1792, 1344, "snes-us", 82.6), listOf("2560x1440-snes", 1792, 1344, "snes-sfc", 82.8),
+            listOf("2560x1440-ps1", 1920, 1440, "psx", 115.2), listOf("2560x1440-gbc", 1600, 1440, "gb", 107.7),
+            listOf("2560x1440-gbc", 1600, 1440, "gbc", 73.2), listOf("2560x1440-gba", 2160, 1440, "gba", 68.7),
+            listOf("2560x1440-snes", 1792, 1344, "nes", 88.0), listOf("2560x1440-snes", 1792, 1344, "megadrive", 44.0),
+            listOf("1240x1080-snes", 1195, 896, "snes-us", 0.0), listOf("1240x1080-snes", 1195, 896, "snes-sfc", 0.0),
+            listOf("1240x1080-ps1", 1240, 930, "psx", 0.0), listOf("1240x1080-gbc", 1120, 1008, "gbc", 0.0),
+            listOf("1240x1080-gbc", 1120, 1008, "gb", 0.0), listOf("1240x1080-gba", 1200, 800, "gba", 0.0),
+            listOf("1240x1080-snes", 1195, 896, "nes", 0.0),
+        )
+        val lines = StringBuilder()
+        for (case in cases) {
+            val name = case[0] as String
+            val key = case[3] as String
+            val ref = case[4] as Double
+            val (w, h) = name.substringBefore('-').split('x').map(String::toInt)
+            val hole = window(w, h, case[1] as Int, case[2] as Int)
+            val oled = ref == 0.0
+            val (mean, max, img) = draw(com.brumeh.pocketbolts.looks.ConsolePainter(key, oled, w, h, hole)::row, w, h, hole)
+            darkAtThePicture("$key $name", img, w, h, hole)
+            if (oled) assertTrue("$key $name mean $mean max $max", mean in 30.0..36.0 && max <= 110)
+            else assertTrue("$key $name mean $mean (reference $ref)", abs(mean - ref) <= 8)
+            val file = "$name-console-$key-${if (oled) "oled" else "lcd"}"
+            png(File(out, "$file.png"), w, h, img)
+            lines.append("%s mean %.1f max %d\n".format(file, mean, max))
+        }
+        File(out, "luma-console.txt").writeText(lines.toString())
+    }
+
+    @Test fun aConsolesThinSideContinuesTheBarsWithNoStep() {
+        val hole = window(1240, 1080, 1195, 896)
+        for (key in listOf("snes-us", "snes-sfc", "nes")) {
+            val (_, _, img) = draw(com.brumeh.pocketbolts.looks.ConsolePainter(key, true, 1240, 1080, hole)::row, 1240, 1080, hole)
+            for ((inner, outer) in listOf(hole.y to hole.y - 1, hole.y + hole.h - 1 to hole.y + hole.h)) {
+                val steps = (0 until hole.x).map { abs(luma(img[inner * 1240 + it]) - luma(img[outer * 1240 + it])) }
+                assertTrue("$key ${steps.average()}", steps.average() <= 3 && steps.max() <= 12)
+            }
+        }
+    }
+
+    @Test fun theSnesLookChangesOnlyTheSnesFiles() {
+        val (root, config) = retroArch()
+        // A picture's file holds a checksum of every row, so a change in any pixel shows.
+        val sum: (File, Int, Int, (Int, IntArray) -> Unit) -> Unit = { f, w, h, row ->
+            val crc = java.util.zip.CRC32()
+            val line = IntArray(w)
+            for (y in 0 until h) { row(y, line); line.forEach { crc.update(it) } }
+            f.writeText(crc.value.toString())
+        }
+        fun console(look: String): Map<String, String> {
+            Frames.apply(config, Frames.Style.CONSOLE, Strength.VISIBLE, Aspect.FIT, true, 1280, 960, sum, mapOf("snes" to look))
+            return tree(root)
+        }
+        val us = console("us")
+        val sfc = console("sfc")
+        val changed = (us.keys + sfc.keys).filter { us[it] != sfc[it] }
+        assertTrue(changed.isNotEmpty())
+        assertTrue(changed.toString(), changed.all { "snes" in it.lowercase() })
+        assertTrue(changed.any { it.startsWith("overlays/pocketbolts/snes-sfc-") } && changed.any { it.startsWith("overlays/pocketbolts/snes-us-") })
+        // Game Boy and Color have drawings of their own: two pictures, not one shared.
+        assertTrue(sfc.keys.any { it.startsWith("overlays/pocketbolts/gb-") } && sfc.keys.any { it.startsWith("overlays/pocketbolts/gbc-") })
+        // Game Gear has no drawing: Pattern's.
+        assertTrue(sfc.keys.any { it.startsWith("overlays/pocketbolts/gamegear-") })
+        root.deleteRecursively()
+    }
+
     @Test fun aTvsThinSideContinuesTheBarsWithNoStep() {
         // SNES on the DMG: 22 px a side (under 3 %).
         val hole = window(1240, 1080, 1195, 896)
@@ -284,7 +363,7 @@ class FramesTest {
 
     @Test fun aTvIsOnePictureForEverySystemWithTheSameHole() {
         val (root, config) = retroArch()
-        Frames.apply(config, Frames.Style.WOOD_TV, Strength.VISIBLE, Aspect.FIT, true, 2560, 1440, fakePng)
+        Frames.apply(config, Frames.Style.WOOD_TV, Strength.VISIBLE, Aspect.FIT, true, 1280, 960, fakePng)
         val pngs = File(root, "overlays/pocketbolts").listFiles()!!.map { it.name }.filter { it.endsWith(".png") }
         assertTrue(pngs.isNotEmpty() && pngs.all { it.startsWith("wood_tv-") })
         // Game Boy and Game Boy Color (and the Sega CD with the Mega Drive) share their hole: one picture each.

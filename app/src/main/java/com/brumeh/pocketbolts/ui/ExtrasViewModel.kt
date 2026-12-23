@@ -220,7 +220,10 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             val dir = File(retroArch.configDir())
             val panel = com.brumeh.pocketbolts.device.DeviceCatalog.thisDevice(getApplication())?.panel
             withContext(Dispatchers.IO) {
-                com.brumeh.pocketbolts.looks.Frames.apply(dir, style, com.brumeh.pocketbolts.looks.Frames.strength(panel), u.aspect, u.crop, w, h, ::writePng)
+                com.brumeh.pocketbolts.looks.Frames.apply(
+                    dir, style, com.brumeh.pocketbolts.looks.Frames.strength(panel), u.aspect, u.crop, w, h, ::writePng,
+                    mapOf("snes" to (prefs.getString(KEY_SNES_LOOK, null) ?: "us")),
+                )
             }
         }
         retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
@@ -334,6 +337,9 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
 
         /** The frame style (Frames.Style), absent while frames are off. */
         const val KEY_FRAME = "frame_style"
+
+        /** Console's SNES shell, "us" (default) or "sfc"; kept across redraws. */
+        const val KEY_SNES_LOOK = "frame_snes_look"
 
         /** One frame picture from its rows, through a single bitmap. */
         private fun writePng(file: File, w: Int, h: Int, row: (Int, IntArray) -> Unit) {

@@ -22,24 +22,42 @@ import kotlin.math.sqrt
  */
 object Frames {
     /**
-     * The frame styles: each draws a system's frame from its hole, the panel's size and the strength, row by row.
-     * [bySystem]: the drawing changes with the system (else one picture serves every system with that hole).
+     * The frame styles, in the order Looks lists them: each draws a system's frame from its hole, the panel's size,
+     * the strength and the system's variant (a second drawing of the same style: SNES "us" or "sfc"), row by row.
      */
-    enum class Style(val bySystem: Boolean) {
-        PATTERN(true) {
-            override fun painter(system: String, hole: Hole, w: Int, h: Int, strength: Strength): (Int, IntArray) -> Unit =
+    enum class Style {
+        PATTERN {
+            override fun painter(system: String, variant: String?, hole: Hole, w: Int, h: Int, strength: Strength) =
                 Painter(looks.getValue(system), strength, w, h, hole)::row
         },
-        WOOD_TV(false) {
-            override fun painter(system: String, hole: Hole, w: Int, h: Int, strength: Strength): (Int, IntArray) -> Unit =
-                TvPainter(black = false, discreet = strength == Strength.DISCREET, w, h, hole)::row
+        /** The system's own machine; Pattern for a system without a drawing. */
+        CONSOLE {
+            override fun painter(system: String, variant: String?, hole: Hole, w: Int, h: Int, strength: Strength) =
+                if (system in ConsolePainter.systems) ConsolePainter(key(system, variant), strength == Strength.DISCREET, w, h, hole)::row
+                else PATTERN.painter(system, variant, hole, w, h, strength)
+
+            override fun id(system: String, variant: String?) = if (system in ConsolePainter.systems) key(system, variant) else looks.getValue(system).id
+
+            private fun key(system: String, variant: String?) =
+                if (system == "snes") "snes-" + (variant?.takeIf { it in ConsolePainter.snesLooks } ?: ConsolePainter.snesLooks[0]) else system
         },
-        BLACK_TV(false) {
-            override fun painter(system: String, hole: Hole, w: Int, h: Int, strength: Strength): (Int, IntArray) -> Unit =
+        WOOD_TV {
+            override fun painter(system: String, variant: String?, hole: Hole, w: Int, h: Int, strength: Strength) =
+                TvPainter(black = false, discreet = strength == Strength.DISCREET, w, h, hole)::row
+
+            override fun id(system: String, variant: String?) = name.lowercase()
+        },
+        BLACK_TV {
+            override fun painter(system: String, variant: String?, hole: Hole, w: Int, h: Int, strength: Strength) =
                 TvPainter(black = true, discreet = strength == Strength.DISCREET, w, h, hole)::row
+
+            override fun id(system: String, variant: String?) = name.lowercase()
         };
 
-        abstract fun painter(system: String, hole: Hole, w: Int, h: Int, strength: Strength): (Int, IntArray) -> Unit
+        abstract fun painter(system: String, variant: String?, hole: Hole, w: Int, h: Int, strength: Strength): (Int, IntArray) -> Unit
+
+        /** Names the picture: systems (and variants) that draw the same share one; a TV is one picture for every system. */
+        open fun id(system: String, variant: String?): String = looks.getValue(system).id
     }
 
     /** Pattern's strength: discreet on OLED and unknown panels, more visible on LCD. */
@@ -295,11 +313,12 @@ object Frames {
      * Takes out the frames written before, then draws one for each system and core that has a hole on
      * a [w]×[h] panel. Each is skipped where the person has their own system file or an overlay in
      * the core file; an overlay in a game file is counted and left alone (it wins for that game).
-     * [png] writes one picture from its rows.
+     * [png] writes one picture from its rows; [variants] picks a system's second drawing (SNES: "us" or "sfc").
      */
     fun apply(
         configDir: File, style: Style, strength: Strength, aspect: Aspect, crop: Boolean, w: Int, h: Int,
         png: (File, Int, Int, (Int, IntArray) -> Unit) -> Unit,
+        variants: Map<String, String> = emptyMap(),
     ): Result {
         val dir = overlayDir(configDir)
         off(configDir)
@@ -315,11 +334,11 @@ object Frames {
                 val file = File(coreDir, "${s.id}.cfg")
                 if (file.isFile && !Marks.ours(file.readText())) { kept += "${core.configDir}/${file.name}"; continue }
                 if (own.any { it.name == "${core.configDir}.cfg" }) continue
-                val name = "${if (style.bySystem) look.id else style.name.lowercase()}-${hole.w}x${hole.h}"
+                val name = "${style.id(s.id, variants[s.id])}-${hole.w}x${hole.h}"
                 val cfg = File(dir, "$name.cfg")
                 if (!cfg.isFile) {
                     dir.mkdirs()
-                    png(File(dir, "$name.png"), w, h, style.painter(s.id, hole, w, h, strength))
+                    png(File(dir, "$name.png"), w, h, style.painter(s.id, variants[s.id], hole, w, h, strength))
                     cfg.writeText(overlayCfg("$name.png"))
                 }
                 writeOwnFile(file, RetroArchCfg.merge(if (file.isFile) file.readText() else "${Marks.MARK}\n", keys(cfg.path)))
