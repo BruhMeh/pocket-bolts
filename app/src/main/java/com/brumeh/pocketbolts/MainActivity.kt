@@ -293,12 +293,18 @@ class MainActivity : ComponentActivity() {
         val lostBefore = padKey && !onboarding && focusLost()
         if (padKey) padMode()
         if (event.action == KeyEvent.ACTION_DOWN) leftTouch = false
-        if (onboarding) return super.dispatchKeyEvent(event)
+        if (onboarding) return event.keyCode == KeyEvent.KEYCODE_BUTTON_START || super.dispatchKeyEvent(event)
         // Set up everything's two-press check: every key of the pad is its while it asks.
         if (setup.onPadKey(event)) return true
         if (screen == Screen.CONTROLS && controls.onKey(event)) return true
+        // Start has no action of its own. Left unhandled, Android sends its key map's fallback, DPAD_CENTER,
+        // which clicked the focused control; consumed (down and up), it only brings the ring back after a tap.
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
+            if (fromTouch || lostBefore) focusPage()
+            return true
+        }
         // After a tap, the first D-pad or A press only puts focus on the page's entry (an open confirm's
-        // Cancel), so it cannot move past it or press it. B, L1, R1, Start and Select act at once.
+        // Cancel), so it cannot move past it or press it. B, L1, R1 and Select act at once.
         if ((fromTouch || lostBefore) && event.keyCode in FOCUS_KEYS) {
             focusPage()
             swallowUp = event.keyCode
