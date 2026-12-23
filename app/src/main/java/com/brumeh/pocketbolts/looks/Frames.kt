@@ -179,6 +179,35 @@ object Frames {
     /** Colour of a thin side: one flat dark tone. */
     fun plain(strength: Strength): Int = if (strength == Strength.DISCREET) rgb(24, 24, 26) else rgb(30, 30, 32)
 
+    /**
+     * The OLED strength's blacks, one rule for every style: neutral darks spread down to 0 under the line level [p]
+     * (black point 0.3 p, a quadratic toe of 6 levels, so no corner), the line level stays, lights above it rise a
+     * little, coloured pixels keep their level (one gain for all three channels, so the hue stays), cap 110. [v] in place.
+     */
+    internal fun oledTone(v: DoubleArray, p: Double) {
+        val l = 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]
+        val bk = 0.3 * p
+        val g = p / (p - bk)
+        val x = l - bk
+        val toe = if (x <= -OLED_TOE) 0.0 else if (x < OLED_TOE) (x + OLED_TOE) * (x + OLED_TOE) / (4 * OLED_TOE) else x
+        val t = if (l <= p) toe * g else p + (l - p) * (1 + (g - 1) * kotlin.math.exp(-max(l - p, 0.0) / p))
+        val sat = (maxOf(v[0], v[1], v[2]) - minOf(v[0], v[1], v[2])) / max(l, 12.0)
+        val gain = 1 - (1 - smooth(0.2, 0.38, sat)) * (1 - t / max(l, 1e-6))
+        for (k in 0..2) v[k] = min(v[k] * gain, 110.0)
+    }
+
+    private const val OLED_TOE = 6.0
+
+    /** Pattern's line level for [oledTone]: 0.8 x its line luma 60 + 0.2 x its base. */
+    private const val OLED_PATTERN_P = 54.0
+
+    /** Interleaved gradient noise, 0 until 1, added before writing to 8 bits on OLED: no bands near black, and 0 stays 0. */
+    internal fun dither(x: Int, y: Int): Double {
+        val a = 0.06711056 * x + 0.00583715 * y
+        val b = 52.9829189 * (a - floor(a))
+        return b - floor(b)
+    }
+
     /** Free space per side (u) from which Pattern draws as on a wide screen: its fade ends at 90 u, plus 30 u of full pattern. */
     private const val FULL_U = 120.0
 
@@ -219,13 +248,21 @@ object Frames {
                 val inX = x < hole.x || x >= hole.x + hole.w
                 out[x] = when {
                     !inX && !inY -> 0
-                    (!inX || hole.thinX) && (!inY || hole.thinY) -> plain(strength)
-                    else -> pixel(x + 0.5, y + 0.5)
+                    (!inX || hole.thinX) && (!inY || hole.thinY) -> if (vivid) plain(strength) else oled(doubleArrayOf(24.0, 24.0, 26.0), x, y)
+                    else -> pixel(x + 0.5, y + 0.5, x, y)
                 }
             }
         }
 
-        private fun pixel(px: Double, py: Double): Int {
+        /** OLED: [v] through [oledTone] at Pattern's line level, dithered to 8 bits at pixel [x], [y]. */
+        private fun oled(v: DoubleArray, x: Int, y: Int): Int {
+            oledTone(v, OLED_PATTERN_P)
+            val t = dither(x, y)
+            val c = IntArray(3) { floor(v[it] + t).toInt().coerceIn(0, 255) }
+            return rgb(c[0], c[1], c[2])
+        }
+
+        private fun pixel(px: Double, py: Double, x: Int, y: Int): Int {
             val vx = px - px.coerceIn(hole.x.toDouble(), (hole.x + hole.w).toDouble())
             val vy = py - py.coerceIn(hole.y.toDouble(), (hole.y + hole.h).toDouble())
             val d0 = sqrt(vx * vx + vy * vy)
@@ -241,11 +278,12 @@ object Frames {
             val mix = (if (vivid) 0.85 else 0.8) * m
             val well = 1 - smooth(0.0, (if (vivid) 22 else 14) * u, dw)
             val dark = 1 - (if (vivid) 0.7 else 0.55) * well     // shaded well at the picture
-            val c = IntArray(3) { i ->
+            val v = DoubleArray(3) { i ->
                 val base = baseL * (tint.first + tint.second * acc[i] / accL)
-                ((base * (1 - mix) + acc[i] * lineL / accL * mix) * dark).toInt().coerceIn(0, 255)
+                (base * (1 - mix) + acc[i] * lineL / accL * mix) * dark
             }
-            return rgb(c[0], c[1], c[2])
+            if (!vivid) return oled(v, x, y)
+            return rgb(v[0].toInt().coerceIn(0, 255), v[1].toInt().coerceIn(0, 255), v[2].toInt().coerceIn(0, 255))
         }
 
         private fun lines(coord: Double, period: Double): Double =

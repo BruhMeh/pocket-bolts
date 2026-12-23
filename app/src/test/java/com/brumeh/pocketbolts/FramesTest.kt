@@ -133,12 +133,12 @@ class FramesTest {
         val dmg = Frames.hole("gb", "gambatte", Aspect.FIT, true, 1240, 1080)!!
         // 16:9: discreet means 31-33 and nothing above 56; more visible 65-67, brightest line 103.
         val (wideMean, wideMax, a) = draw("snes", Strength.DISCREET, 2560, 1440, wide)
-        assertTrue("$wideMean", wideMean in 28.0..36.0); assertTrue("$wideMax", wideMax <= 60)
+        assertTrue("$wideMean", wideMean in 18.0..34.05); assertTrue("$wideMax", wideMax <= 60)
         val (vMean, vMax, b) = draw("snes", Strength.VISIBLE, 2560, 1440, wide)
         assertTrue("$vMean", vMean in 60.0..72.0); assertTrue("$vMax", vMax <= 110)
         // Thin borders: the dark well takes a larger share.
         val (dMean, dMax, c) = draw("gb", Strength.DISCREET, 1240, 1080, dmg)
-        assertTrue("$dMean", dMean in 20.0..34.0); assertTrue("$dMax", dMax <= 60)
+        assertTrue("$dMean", dMean in 12.0..34.05); assertTrue("$dMax", dMax <= 60)
         val (dvMean, dvMax, d) = draw("gb", Strength.VISIBLE, 1240, 1080, dmg)
         assertTrue("$dvMean", dvMean in 40.0..72.0); assertTrue("$dvMax", dvMax <= 110)
         png(File(out, "2560x1440-snes-discreet.png"), 2560, 1440, a)
@@ -204,7 +204,7 @@ class FramesTest {
                 if (d > 0 && d <= 4 * u) assertTrue("$style $name near", luma(img[y * w + x]) < 90)
             }
             val range = when {
-                st == Strength.DISCREET -> 30.0..36.0
+                st == Strength.DISCREET -> 25.0..34.05
                 style == Frames.Style.WOOD_TV -> 50.0..72.0
                 else -> 40.0..56.0
             }
@@ -250,7 +250,7 @@ class FramesTest {
             val oled = ref == 0.0
             val (mean, max, img) = draw(com.brumeh.pocketbolts.looks.ConsolePainter(key, oled, w, h, hole)::row, w, h, hole)
             darkAtThePicture("$key $name", img, w, h, hole)
-            if (oled) assertTrue("$key $name mean $mean max $max", mean in 30.0..36.0 && max <= 110)
+            if (oled) assertTrue("$key $name mean $mean max $max", mean in 22.0..34.05 && max <= 110)
             else assertTrue("$key $name mean $mean (reference $ref)", abs(mean - ref) <= 8)
             val file = "$name-console-$key-${if (oled) "oled" else "lcd"}"
             png(File(out, "$file.png"), w, h, img)
@@ -344,7 +344,9 @@ class FramesTest {
         val row = IntArray(1240)
         val p = Frames.Painter(Frames.looks.getValue("snes"), Strength.DISCREET, 1240, 1080, hole)
         p.row(540, row)
-        assertTrue((0 until hole.x).all { row[it] == Frames.plain(Strength.DISCREET) })
+        // OLED: the plain tone through the blacks rule, dithered by at most one level.
+        val v = doubleArrayOf(24.0, 24.0, 26.0).also { Frames.oledTone(it, 54.0) }
+        assertTrue((0 until hole.x).all { x -> listOf(row[x] shr 16 and 255, row[x] shr 8 and 255, row[x] and 255).withIndex().all { (k, c) -> c - v[k].toInt() in 0..1 } })
         p.row(20, row)
         assertTrue((0 until 1240).any { row[it] != Frames.plain(Strength.DISCREET) })
     }
@@ -495,5 +497,45 @@ class FramesTest {
         // A system without a frame keeps the global off.
         assertFalse(File(config, "Mupen64Plus-Next/n64.cfg").exists())
         root.deleteRecursively()
+    }
+
+    @Test fun lcdFramesStayAsTheyWere() {
+        // Every style at LCD strength on the PAM, byte for byte as before the OLED blacks.
+        val nes = window(1280, 960, 1195, 896)
+        val gba = window(1280, 960, 1200, 800)
+        val gbc = window(1280, 960, 960, 864)
+        val cases = mapOf(
+            "6aa8ef19d8751f0b4633306475869be0" to Frames.Style.PATTERN.painter("nes", null, nes, 1280, 960, Strength.VISIBLE),
+            "ed59bd8e17bef729c955b96b6800f5b1" to Frames.Style.CONSOLE.painter("snes", "us", nes, 1280, 960, Strength.VISIBLE),
+            "00c66297725214d685c3365b7e107ad1" to Frames.Style.CONSOLE.painter("gba", null, gba, 1280, 960, Strength.VISIBLE),
+            "3ef26e57c0301e23ddced637c282f64b" to Frames.Style.WOOD_TV.painter("gbc", null, gbc, 1280, 960, Strength.VISIBLE),
+            "285891c97057ac7e07da06ed1e55b4f7" to Frames.Style.BLACK_TV.painter("gbc", null, gbc, 1280, 960, Strength.VISIBLE),
+        )
+        for ((want, paint) in cases) {
+            val md = java.security.MessageDigest.getInstance("MD5")
+            val line = IntArray(1280)
+            val buf = java.nio.ByteBuffer.allocate(1280 * 4)
+            for (y in 0 until 960) { paint(y, line); buf.clear(); buf.asIntBuffer().put(line); md.update(buf.array()) }
+            assertEquals(want, md.digest().joinToString("") { "%02x".format(it) })
+        }
+    }
+
+    @Test fun oledBlacksGoToExactZeroAndKeepLinesAndColour() {
+        // Neutral darks at or under 0.3 P - 6 are 0, and a 0 stays 0 through the dither.
+        for (l in listOf(0.0, 5.0, 10.2)) assertEquals(0.0, doubleArrayOf(l, l, l).also { Frames.oledTone(it, 54.0) }.max(), 1e-9)
+        for (y in 0 until 64) for (x in 0 until 64) { val t = Frames.dither(x, y); assertTrue(t >= 0 && t < 1 && kotlin.math.floor(0 + t) == 0.0) }
+        val mean = (0 until 64).flatMap { y -> (0 until 64).map { x -> Frames.dither(x, y) } }.average()
+        assertEquals(0.5, mean, 0.02)
+        // The line level stays; lights above it rise a little, under the cap; coloured parts keep their level.
+        assertEquals(54.0, doubleArrayOf(54.0, 54.0, 54.0).also { Frames.oledTone(it, 54.0) }[1], 1e-6)
+        val light = doubleArrayOf(100.0, 100.0, 100.0).also { Frames.oledTone(it, 54.0) }[1]
+        assertTrue("$light", light in 100.0..110.0)
+        val wood = doubleArrayOf(60.0, 38.0, 20.0)
+        assertTrue(wood.copyOf().also { Frames.oledTone(it, 64.0) }.contentEquals(wood))
+        // A drawn OLED frame: its black plastic is exactly 0 in places.
+        val hole = window(1240, 1080, 1120, 1008)
+        val img = draw(Frames.Style.BLACK_TV, Strength.DISCREET, 1240, 1080, hole).third
+        val zero = img.indices.count { img[it] == (0xFF shl 24) }.toDouble() / img.count { it ushr 24 == 255 }
+        assertTrue("share at 0: $zero", zero > 0.05)
     }
 }
