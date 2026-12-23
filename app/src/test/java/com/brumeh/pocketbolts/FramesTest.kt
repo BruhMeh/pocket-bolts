@@ -56,9 +56,15 @@ class FramesTest {
     }
 
     @Test fun onlyKnownCoresAndSystemsWithALookGetAFrame() {
+        // 19 looks; Game Boy Color uses Game Boy's.
+        assertEquals(20, Frames.looks.size)
+        assertEquals(Frames.looks["gb"], Frames.looks["gbc"])
+        assertTrue(Frames.cores.keys.all { it in Frames.looks })
+        assertNull(Frames.hole("wonderswan", "mednafen_wswan", Aspect.FIT, true, 2560, 1440))
+        assertNull(Frames.hole("atarilynx", "handy", Aspect.FIT, true, 2560, 1440))
         assertNull(Frames.hole("megadrive", "picodrive", Aspect.FIT, true, 2560, 1440))
         assertNull(Frames.hole("gb", "mgba", Aspect.FIT, true, 2560, 1440))
-        assertNull(Frames.hole("mastersystem", "genesis_plus_gx", Aspect.FIT, true, 2560, 1440))
+        assertNull(Frames.hole("mastersystem", "picodrive", Aspect.FIT, true, 2560, 1440))
         assertNull(Frames.hole("psx", "swanstation", Aspect.FIT, true, 2560, 1440))
         // No fit: Game Boy fills the VERT; GBA fills the MICRO 2.
         assertNull(Frames.hole("gb", "gambatte", Aspect.FIT, true, 1600, 1440))
@@ -195,7 +201,7 @@ class FramesTest {
         val before = tree(root)
         val beforeDirs = dirs(root)
         val r = apply(config)
-        assertTrue(r.framed.containsAll(setOf("snes", "nes", "gb", "gbc", "gba", "megadrive", "pcengine")))
+        assertTrue(r.framed.containsAll(setOf("snes", "nes", "gb", "gbc", "gba", "megadrive", "pcengine", "mastersystem", "segacd", "sega32x")))
         assertTrue(File(root, "overlays/pocketbolts").listFiles()!!.isNotEmpty())
         Frames.off(config)
         assertEquals(before, tree(root))

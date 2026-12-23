@@ -35,7 +35,7 @@ object Frames {
 
     private val gbLook = Look("gb", Kind.HEX, 104, 90, 150)
 
-    /** Only these systems get a frame: no other has an accent yet. */
+    /** Each system's pattern and accent; no two systems of one maker share a pattern (Game Boy and Color on purpose). */
     val looks: Map<String, Look> = mapOf(
         "psx" to Look("psx", Kind.PINSTRIPE, 70, 118, 118),
         "snes" to Look("snes", Kind.DOTS, 138, 112, 66),
@@ -45,13 +45,25 @@ object Frames {
         "gbc" to gbLook,
         "gba" to Look("gba", Kind.TRIGRID, 136, 92, 70),
         "pcengine" to Look("pcengine", Kind.WAVES, 96, 124, 84),
+        "mastersystem" to Look("mastersystem", Kind.DOTS, 150, 72, 70),
+        "segacd" to Look("segacd", Kind.BRICKS, 90, 100, 130),
+        "sega32x" to Look("sega32x", Kind.TRIGRID, 140, 70, 92),
+        "gamegear" to Look("gamegear", Kind.HEX, 66, 112, 122),
+        "dreamcast" to Look("dreamcast", Kind.PINSTRIPE, 160, 100, 60),
+        "n64" to Look("n64", Kind.CHEVRON, 70, 120, 90),
+        "virtualboy" to Look("virtualboy", Kind.PINSTRIPE, 140, 60, 60),
+        "nds" to Look("nds", Kind.WAVES, 118, 118, 150),
+        "psp" to Look("psp", Kind.DOTS, 84, 96, 124),
+        "ngp" to Look("ngp", Kind.CHEVRON, 104, 92, 124),
+        "wonderswan" to Look("wonderswan", Kind.TRIGRID, 88, 120, 140),
+        "atarilynx" to Look("atarilynx", Kind.HEX, 128, 110, 64),
     )
 
     /**
      * Cores whose picture size is known for the system ([ScreenFit.frame] with the core): any other
      * core could draw past the hole, so it gets no frame. PicoDrive's Mega Drive switches width by game,
-     * mGBA may add a Super Game Boy border, bsnes and Snes9x 2010 are not measured; PlayStation has no
-     * placement in ScreenFit.
+     * mGBA may add a Super Game Boy border, bsnes and Snes9x 2010 are not measured, Lynx and WonderSwan
+     * games may turn the picture upright. PlayStation, N64, Dreamcast, PSP and DS have no placement in ScreenFit.
      */
     val cores: Map<String, Set<String>> = mapOf(
         "nes" to setOf("mesen", "fceumm", "nestopia"),
@@ -61,6 +73,12 @@ object Frames {
         "gba" to setOf("mgba", "gpsp", "vba_next"),
         "megadrive" to setOf("genesis_plus_gx"),
         "pcengine" to setOf("mednafen_pce_fast", "mednafen_pce"),
+        "mastersystem" to setOf("genesis_plus_gx"),
+        "gamegear" to setOf("genesis_plus_gx"),
+        "segacd" to setOf("genesis_plus_gx"),
+        "sega32x" to setOf("picodrive"),
+        "ngp" to setOf("mednafen_ngp"),
+        "virtualboy" to setOf("mednafen_vb"),
     )
 
     /** The transparent hole in pixels; [thinX]/[thinY]: that axis's border is under 3 % and drawn plain. */
