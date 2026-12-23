@@ -481,6 +481,14 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
     // --- journal state
 
     /** Files not copied (a different file there, too big for FAT32): they stay at the old place. */
+    /** What [deleteOld] removes when every file still compares equal: files and bytes per folder (pair index). */
+    fun toDelete(): Map<Int, Pair<Int, Long>> {
+        val kept = kept()
+        return latest().filter { (k, l) -> (l.e == "done" || l.e == "same") && k !in kept }.keys
+            .mapNotNull { (r, p) -> source(r, p).takeIf { it.isFile }?.let { r to it.length() } }
+            .groupBy({ it.first }, { it.second }).mapValues { (_, sizes) -> sizes.size to sizes.sum() }
+    }
+
     fun notCopied(): List<MoveItem> = latest().values.filter { it.e == "conflict" || it.e == "big" }.map { MoveItem(it.r, it.p) }
 
     private fun latest(): Map<Pair<Int, String>, MoveLine> {

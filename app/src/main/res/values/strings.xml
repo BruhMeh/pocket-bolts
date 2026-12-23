@@ -1063,6 +1063,23 @@
     <string name="move_choose">Choose where</string>
     <string name="move_tiles_stay">Your games stay on %1$s. To take them along, use Move my library below.</string>
     <string name="move_measuring">Measuring your folders</string>
+    <string name="move_choose_target">Choose where the library goes in Where to first.</string>
+    <plurals name="move_count_games">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <plurals name="move_count_bios">
+        <item quantity="one">%1$d BIOS file</item>
+        <item quantity="other">%1$d BIOS files</item>
+    </plurals>
+    <plurals name="move_count_saves">
+        <item quantity="one">%1$d save</item>
+        <item quantity="other">%1$d saves</item>
+    </plurals>
+    <plurals name="move_count_states">
+        <item quantity="one">%1$d state</item>
+        <item quantity="other">%1$d states</item>
+    </plurals>
     <string name="move_where">Where to</string>
     <string name="move_what">What moves</string>
     <string name="move_other_folder">Another folder…</string>
@@ -1132,13 +1149,13 @@
     <string name="move_preparing">Looking for files changed since the copy</string>
     <string name="move_still_used">Still on the old folder: %1$s. Give each one the new folder first, in its row below.</string>
     <string name="move_ra_still_old">RetroArch still uses the old folder and Bolts could not change it. Check System access, then Check again.</string>
-    <string name="move_cant_check">Bolts can\'t see which folder %1$s uses. Open it and find your games before you delete the old copy.</string>
+    <string name="move_cant_check">Bolts can\'t check the folder set in: %1$s. Open each and find your games before you delete the old copy.</string>
     <string name="move_no_access_check">Without system access Bolts can\'t check which folder your apps use: %1$s. Open each and find your games first.</string>
     <string name="move_full_check">Checking every file before the delete</string>
     <string name="move_full_check_why">Compares each file\'s content in both places, ROMs too, so a bad or fake card is caught. Stop leaves everything in place.</string>
     <string name="move_check_progress">%1$d of %2$d files</string>
     <string name="move_confirm_ask">Delete the old copy on %1$s?</string>
-    <string name="move_confirm_detail">%1$s: %2$d games, %3$d BIOS files, %4$d saves and %5$d states. Each is compared with its copy first. This can\'t be undone.</string>
+    <string name="move_confirm_detail">%1$s: %2$s. Each is compared with its copy first. This can\'t be undone.</string>
     <string name="move_deleted">Old copy deleted: %1$d files, %2$s freed.</string>
     <string name="move_again">To go back, move your library again.</string>
     <plurals name="move_confirm_kept">

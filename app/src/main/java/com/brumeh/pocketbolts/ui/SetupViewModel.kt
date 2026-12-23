@@ -106,9 +106,18 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(SetupUi())
     val ui: StateFlow<SetupUi> = _ui.asStateFlow()
 
+    // Kept in a field: preferences hold their listeners weakly. A move, its way back or its cancel rewrites
+    // the saved folders: the rows follow, so applying them cannot point RetroArch back at the old ones.
+    private val foldersMoved = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key in setOf("roms", "bios", "saves", "states")) savedFolders()?.let { f -> _ui.update { it.copy(folders = f) } }
+    }
+
     init {
         viewModelScope.launch { shell.shizuku.state.collect { refresh() } }
+        prefs.registerOnSharedPreferenceChangeListener(foldersMoved)
     }
+
+    override fun onCleared() = prefs.unregisterOnSharedPreferenceChangeListener(foldersMoved)
 
     fun refresh() {
         // Filters written by an older plan (Retro Crisis on Beetle PSX HW) are open again, so the next setup rewrites them.

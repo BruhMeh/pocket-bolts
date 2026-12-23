@@ -57,6 +57,8 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
     val mover = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.pocketbolts.PocketBoltsApp).mover
     val move by mover.state.collectAsStateWithLifecycle()
     var moveOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // Back from the move's page: focus goes to the Move panel's button, not to the apply button.
+    var backToMove by remember { mutableStateOf(false) }
     val folders = ui.folders
     var editing by remember { mutableStateOf<((String) -> Folders)?>(null) }
     var pickError by remember { mutableStateOf(false) }
@@ -124,7 +126,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
     }
     val saved = mover.current()
     if (moveOpen && saved != null) {
-        MovePage(mover, move, saved, ui.volumes, emulators) { moveOpen = false }
+        MovePage(mover, move, saved, ui.volumes, emulators) { moveOpen = false; backToMove = true }
         return
     }
 
@@ -166,6 +168,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                     val leftBehind = remember(saved?.roms, folders.roms) { saved != null && saved.roms != folders.roms && java.io.File(saved.roms).list()?.isNotEmpty() == true }
                     if (leftBehind) WarnLine(stringResource(R.string.move_tiles_stay, placeLabel(saved!!.roms.substringBeforeLast('/'), ui.volumes)), Modifier.textStop())
                     val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH, com.brumeh.pocketbolts.ui.Need.MOVE)
+                        ?: stringResource(R.string.move_busy_reason).takeIf { MoveRunner.rowsStale(move.phase, folders, saved) }
                     blocked?.let { WarnLine(it, Modifier.textStop()) }
                     // The page's primary action takes focus on arrival while it can run.
                     androidx.compose.runtime.DisposableEffect(Unit) { applyComposed[0] = true; onDispose { applyComposed[0] = false } }
@@ -178,7 +181,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                     ui.error?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
                 }
             }
-            saved?.let { moveItems(mover, move, it, ui.volumes) { moveOpen = true } }
+            saved?.let { moveItems(mover, move, it, ui.volumes, backToMove, { backToMove = false }) { moveOpen = true } }
             organizerItems(organizer, org, folders, orgComposed)
             duplicatesItems(duplicates, dup, folders, ui.volumes, dupComposed)
             renamerItems(renamer, ren, folders, renComposed)

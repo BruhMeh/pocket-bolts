@@ -39,6 +39,7 @@
         <package android:name="xendroid.compose" />
         <package android:name="com.joeysretro.joey64" />
         <package android:name="com.raofflineproxy" />
+        <package android:name="org.es_de.frontend" />
         <!-- The system file picker: guided setups read its button texts in the device language. -->
         <package android:name="com.android.documentsui" />
         <package android:name="com.google.android.documentsui" />

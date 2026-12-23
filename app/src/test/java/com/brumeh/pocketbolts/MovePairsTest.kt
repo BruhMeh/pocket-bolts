@@ -11,6 +11,18 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class MovePairsTest {
+    @Test fun rowsThatDifferFromTheMovedFoldersCannotBeApplied() {
+        val moved = Folders.under("/storage/5E6F-7A8B")
+        val old = Folders.under("/storage/emulated/0")
+        // Paths at the new place, rows still on the old folders: applying would point RetroArch back.
+        assertEquals(true, MoveRunner.rowsStale(MoveRunner.Phase.MOVED, old, moved))
+        assertEquals(true, MoveRunner.rowsStale(MoveRunner.Phase.CONFIRM_DELETE, old, moved))
+        // Rows reloaded with the moved folders, or no move in progress: apply as usual.
+        assertEquals(false, MoveRunner.rowsStale(MoveRunner.Phase.MOVED, moved, moved))
+        assertEquals(false, MoveRunner.rowsStale(MoveRunner.Phase.IDLE, old, moved))
+        assertEquals(false, MoveRunner.rowsStale(MoveRunner.Phase.BACK, old, moved))
+    }
+
     @get:Rule val tmp = TemporaryFolder()
 
     private val old by lazy { tmp.newFolder("old").invariantSeparatorsPath }
