@@ -7,8 +7,11 @@
   run or a page change holds, and gives way as soon as you press a key; the reason under a disabled
   button, and Updates rows without a button, can be reached with the D-pad; on the DMG the last row
   of Setup's tiles is no longer cut; switches have labels for screen readers.
+- Start no longer presses the selected control: Android sent it as a confirm press.
 - The temporary copy of an app update left in the system's temp folder with Shizuku is removed
   after the update.
+- Filters: after a change of power in Systems, applying redoes the filters with the new power's
+  picks instead of the old ones. Custom picks stay as you set them.
 
 ## 0.9.7
 

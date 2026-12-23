@@ -64,6 +64,10 @@ data class ExtrasUi(
     val failedOn: String? = null,
 )
 
+/** Every system's filter for [style] at [tier]; Custom keeps the user's own [current] picks. */
+internal fun stylePicks(style: ShaderStyle, current: Map<String, ShaderOption>, tier: com.brumeh.pocketbolts.retroarch.Tier, screenHeight: Int) =
+    if (style == ShaderStyle.CUSTOM) current else Catalog.systems.associate { it.id to ShaderPlan.pick(style, it, tier, screenHeight) }
+
 /** [u] with the looks last applied, from the setup preferences [saved] (defaults before any). */
 internal fun savedLooks(u: ExtrasUi, saved: Map<String, *>) = u.copy(
     aspect = Aspect.saved(saved["aspect"] as? String),
@@ -131,7 +135,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         u.copy(
             style = style,
             // Custom starts from what is on screen; the other styles fill every system.
-            choice = if (style == ShaderStyle.CUSTOM) u.choice else Catalog.systems.associate { it.id to ShaderPlan.pick(style, it, tier, screenHeight) },
+            choice = stylePicks(style, u.choice, tier, screenHeight),
             shadersApplied = false,
         )
     }
@@ -149,7 +153,8 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The filters on screen, without the busy wrapper: the Recommended setup calls it too. */
     suspend fun applyShadersNow(onProgress: (String, Float?) -> Unit) {
-        val u = _ui.value
+        // The picks on screen were made at the power of that moment: a power changed since gets its own.
+        val u = _ui.value.let { it.copy(choice = stylePicks(it.style, it.choice, tier, screenHeight)) }
         // Every file the chosen presets reference, not just a pack folder: an older pack lacks newer passes.
         installer.ensureFiles(ShaderPlan.files(u.choice, tier).values.filterNotNull().filter { it.endsWith(".slangp") }.toSet(), onProgress)
         onProgress(getApplication<Application>().getString(R.string.progress_writing_presets), null)
@@ -157,7 +162,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString(KEY_STYLE, u.style.name).putBoolean(KEY_SHADERS, true).putInt(com.brumeh.pocketbolts.shaders.ShaderPlan.KEY_PLAN, com.brumeh.pocketbolts.shaders.ShaderPlan.PLAN).apply {
             u.choice.forEach { (id, o) -> putString("shader_$id", o.id) }
         }.apply()
-        _ui.update { it.copy(packsInstalled = true, shadersApplied = true) }
+        _ui.update { it.copy(choice = u.choice, packsInstalled = true, shadersApplied = true) }
     }
 
     fun setAspect(a: Aspect) = _ui.update { it.copy(aspect = a, looksApplied = false) }
