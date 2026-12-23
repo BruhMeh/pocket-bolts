@@ -278,11 +278,18 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                         CurationNotice(news, vm.systemPicks().changedCount(), idle, onApplyNew) { onSystems((news.firstOrNull { it.added } ?: news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
                         Spacer(Modifier.size(8.dp))
                     }
+                    // Earlier saves or states left in RetroArch's own folder after "Use the new folders": said here once.
+                    if (ui.leftNoteSetup) {
+                        Text(stringResource(R.string.folders_left_note), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp).textStop())
+                        androidx.compose.runtime.LaunchedEffect(Unit) { vm.leftNoteSeen() }
+                    }
                     when {
                         // The run's two-press check (above) takes the place of this card while the run lasts.
                         ui.padCheck != null -> Unit
+                        // Set up everything's folders question, in its card whichever card showed before.
+                        ui.keepAsk?.setup == true -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
                         ui.autoDone -> Picked(ui, idle, onOpen, onEmulator, { onSystems(null) }, systemsButton)
-                        !ui.manual -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton)
+                        !ui.manual -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
                         done == total -> AllSet()
                     }
                 }
@@ -304,7 +311,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
 }
 
 @Composable
-private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onChoose: () -> Unit, changed: Int, chooseFocus: androidx.compose.ui.focus.FocusRequester) {
+private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onChoose: () -> Unit, changed: Int, chooseFocus: androidx.compose.ui.focus.FocusRequester, ui: SetupUi, vm: SetupViewModel) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.recommended_title), style = MaterialTheme.typography.titleMedium)
@@ -316,9 +323,18 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
             if (!access) WarnLine(stringResource(R.string.recommended_needs_access))
             val moving = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.MOVE)
             moving?.let { WarnLine(it) }
-            Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                AppButton(stringResource(R.string.recommended_go), onRecommended, enabled = idle && access && moving == null, primary = true)
+            val keep = rememberConfirm()
+            val go = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+            val ask = ui.keepAsk?.takeIf { it.setup }
+            if (ask != null) {
+                // Leaving Setup: the question goes and nothing runs.
+                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (vm.ui.value.keepAsk?.setup == true) vm.clearKeepAsk() } }
+                com.brumeh.pocketbolts.folders.KeepFoldersBlock(keep, ask, ui.volumes, vm)
+            } else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                AppButton(stringResource(R.string.recommended_go), onRecommended, Modifier.focusRequester(go), enabled = idle && access && moving == null, primary = true)
                 AppButton(stringResource(R.string.recommended_choose), onChoose, Modifier.focusRequester(chooseFocus), enabled = idle)
+                // B on the question: focus back on Set up everything.
+                androidx.compose.runtime.LaunchedEffect(Unit) { if (keep.refocus) { keep.refocus = false; runCatching { go.requestFocus() } } }
             }
         }
     }

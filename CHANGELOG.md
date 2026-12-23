@@ -11,8 +11,10 @@
   old copy stays until you delete it; the delete first compares every file with its copy and waits
   while an app Bolts can check still uses the old folder. Until then, Go back puts everything as it
   was. The copy runs in the background with a notification and resumes after a stop or a restart.
-- Folders: when RetroArch already uses folders you chose (saves, states, BIOS or games), Create folders names each one
-  with the folder it would use instead and asks first. Your files stay where they are either way.
+- Folders and Set up everything: before pointing RetroArch at new folders, they ask when RetroArch uses folders you
+  chose, or keeps saves and states in its own folder. Each folder is named with where it would go, with its file count
+  for saves and states. Keep these leaves them as they are (Backup, BIOS copy and Move then use them); Use the new
+  folders changes all four. Your files stay where they are either way, and B changes nothing.
 - Controller navigation: a quick second A after opening a section, a step or a page no longer presses the new page's
   first button (Create folders, a BIOS copy, an install); A works again a moment after focus lands there.
 - Filters and Looks: on small screens a row with a long value keeps its name; the value goes under it.
