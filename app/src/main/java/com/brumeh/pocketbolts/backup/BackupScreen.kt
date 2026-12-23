@@ -26,6 +26,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.pocketbolts.ui.Busy
@@ -56,15 +58,25 @@ fun BackupScreen(vm: BackupViewModel) {
             item {
                 // Save and Load side by side when the pane is wide enough, equal heights, buttons on the bottom line.
                 androidx.compose.foundation.layout.BoxWithConstraints {
-                    com.brumeh.pocketbolts.ui.CardGrid(listOf(true, false), if (maxWidth >= 576.dp) 2 else 1) { isSave, m ->
+                    val two = maxWidth >= 576.dp
+                    // Right from Save goes to Load beside it, not up to the nearest chip; Left from Load back to Save.
+                    val saveFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                    val loadFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                    val loadBlocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH, com.brumeh.pocketbolts.ui.Need.MOVE)
+                    val undoImport = com.brumeh.pocketbolts.ui.rememberConfirm()
+                    val saveNeeds = arrayOf(com.brumeh.pocketbolts.ui.Need.RA_CFG, com.brumeh.pocketbolts.ui.Need.FILES, com.brumeh.pocketbolts.ui.Need.RETROARCH)
+                    val saveBlocked = com.brumeh.pocketbolts.ui.missing(*saveNeeds) != null
+                    val beside = { usable: Boolean, to: androidx.compose.ui.focus.FocusRequester ->
+                        if (two && usable && !undoImport.open) to else androidx.compose.ui.focus.FocusRequester.Default
+                    }
+                    com.brumeh.pocketbolts.ui.CardGrid(listOf(true, false), if (two) 2 else 1) { isSave, m ->
                         if (isSave) {
-                            val saveNeeds = arrayOf(com.brumeh.pocketbolts.ui.Need.RA_CFG, com.brumeh.pocketbolts.ui.Need.FILES, com.brumeh.pocketbolts.ui.Need.RETROARCH)
-                            val saveBlocked = com.brumeh.pocketbolts.ui.missing(*saveNeeds) != null
                             Panel(m, actions = {
                                 Button(
                                     onClick = { save.launch("PocketBolts-${Backup.thisDeviceName(context).replace(' ', '-')}-${LocalDate.now()}.zip") },
                                     enabled = idle && !saveBlocked,
-                                    modifier = Modifier.focusRing().keepsFocus(idle && !saveBlocked),
+                                    modifier = Modifier.focusRing().keepsFocus(idle && !saveBlocked).focusRequester(saveFocus)
+                                        .focusProperties { right = beside(idle && loadBlocked == null, loadFocus) },
                                 ) { Text(stringResource(R.string.backup_save_file)) }
                             }) {
                                 Text(stringResource(R.string.backup_save), style = MaterialTheme.typography.titleMedium)
@@ -84,12 +96,11 @@ fun BackupScreen(vm: BackupViewModel) {
                                 if (ui.inSave) Status(ui, gated = saveBlocked)
                             }
                         } else {
-                            val loadBlocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH, com.brumeh.pocketbolts.ui.Need.MOVE)
-                            val undoImport = com.brumeh.pocketbolts.ui.rememberConfirm()
                             Panel(m, actions = {
                                 if (undoImport.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoImport, stringResource(R.string.confirm_undo_import_ask), stringResource(R.string.confirm_undo_import_detail), stringResource(R.string.confirm_undo), vm::undo)
                                 else {
-                                    OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null)) {
+                                    OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null).focusRequester(loadFocus)
+                                        .focusProperties { left = beside(idle && !saveBlocked, saveFocus) }) {
                                         Text(stringResource(R.string.backup_load_file))
                                     }
                                     if (ui.canUndo) com.brumeh.pocketbolts.ui.ConfirmTrigger(undoImport, stringResource(R.string.backup_undo), enabled = idle && loadBlocked == null)
