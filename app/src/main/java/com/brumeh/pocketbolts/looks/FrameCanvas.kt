@@ -36,7 +36,9 @@ internal abstract class FrameCanvas(protected val sw: Int, protected val sh: Int
         for (x in 0 until sw) {
             if (inY && x >= hole.x && x < hole.x + hole.w) { out[x] = 0; continue }
             val i = (y * sw + x) * 3
-            out[x] = (0xFF shl 24) or (ch(c[i]) shl 16) or (ch(c[i + 1]) shl 8) or ch(c[i + 2])
+            // OLED: dithered to 8 bits (0 stays 0); LCD: as drawn.
+            val t = if (discreet) Frames.dither(x, y).toFloat() else 0f
+            out[x] = (0xFF shl 24) or (ch(c[i] + t) shl 16) or (ch(c[i + 1] + t) shl 8) or ch(c[i + 2] + t)
         }
     }
 
@@ -44,8 +46,7 @@ internal abstract class FrameCanvas(protected val sw: Int, protected val sh: Int
 
     /** After drawing: the OLED strength when [discreet] (with [keep] the purple keys keep more colour), then the thin sides. */
     protected fun finish(fallback: DoubleArray, keep: Boolean = false, light: DoubleArray? = null) {
-        if (discreet) darker(keep)
-        // The OLED's second rule (darker blacks, lines and lights kept) goes here once chosen: after darker, before the thin sides.
+        if (discreet) { darker(keep); oledBlacks() }
         // [light] (x, y, diameter) in a thin side survives its plain fill: its pixels are kept from before the fill.
         val spot = light?.let { (lx, ly, d) -> box(lx - 0.8 * d - 3 * u, ly - 0.8 * d - 3 * u, lx + 0.8 * d + 3 * u, ly + 0.8 * d + 3 * u) }
         val kept = spot?.let { b -> FloatArray((b[2] - b[0]) * (b[3] - b[1]) * 3).also { k -> var n = 0; each(b) { i, _, _ -> for (q in 0..2) k[n++] = c[i + q] } } }
@@ -327,6 +328,33 @@ internal abstract class FrameCanvas(protected val sw: Int, protected val sh: Int
                 val w = ((rgb[j * 3 + 2] - rgb[j * 3 + 1] - 18) / 18f).coerceIn(0f, 1f)
                 for (q in 0..2) c[p * 3 + q] = c[p * 3 + q] * (1 - w) + w * min(rgb[j * 3 + q] * 0.6f, 110f)
             }
+        }
+    }
+
+    /**
+     * OLED: [Frames.oledTone] over the whole canvas at the frame's line level, the 99th percentile of luma over the
+     * art (not the hole, not thin sides), read from a histogram in 0.01 steps so no second picture is held.
+     */
+    private fun oledBlacks() {
+        val bins = IntArray(25601)
+        var n = 0
+        for (y in 0 until sh) for (x in 0 until sw) {
+            if (inHole(x, y) || plain(x, y)) continue
+            val i = (y * sw + x) * 3
+            bins[((0.299 * c[i] + 0.587 * c[i + 1] + 0.114 * c[i + 2]) * 100).toInt().coerceIn(0, bins.size - 1)]++
+            n++
+        }
+        if (n == 0) return
+        val rank = 0.99 * (n - 1)
+        var seen = 0
+        var bin = 0
+        while (seen + bins[bin] <= rank) seen += bins[bin++]
+        val p = (bin + 0.5) / 100
+        val v = DoubleArray(3)
+        for (i in 0 until sw * sh) {
+            for (k in 0..2) v[k] = c[i * 3 + k].toDouble()
+            Frames.oledTone(v, p)
+            for (k in 0..2) c[i * 3 + k] = v[k].toFloat()
         }
     }
 
