@@ -59,6 +59,29 @@ class BackupTest {
         assertEquals(mapOf("roms" to JsonPrimitive("/storage/emulated/0/ROMs"), "menu_theme" to JsonPrimitive(3)), imported)
     }
 
+    @Test fun framesNeverTravelButTheirPicksDo() {
+        // Our system file: the frame keys stay behind, the rest goes; a file left with nothing else stays behind too.
+        val frame = com.brumeh.pocketbolts.looks.Frames.keys("/sdcard/RetroArch/overlays/pocketbolts/snes-us-1172x896.cfg")
+        val ours = RetroArchCfg.merge("${com.brumeh.pocketbolts.retroarch.Marks.MARK}\nvideo_scale_integer = \"true\"\n", frame)
+        val out = RetroArchCfg.parse(Backup.portableConfig(ours)!!)
+        assertEquals("true", out["video_scale_integer"])
+        assertTrue(out.keys.none { it.startsWith("input_overlay") })
+        assertNull(Backup.portableConfig(RetroArchCfg.merge("${com.brumeh.pocketbolts.retroarch.Marks.MARK}\n", frame)))
+        // The person's own overlay is theirs: it travels as it is.
+        val own = "input_overlay_enable = \"true\"\ninput_overlay = \"/sdcard/mine.cfg\"\n"
+        assertEquals(own, Backup.portableConfig(own))
+        // The picks go with the settings; the count of kept overlays is this device's.
+        val exported = Backup.exportPrefs(mapOf("frame_style" to "CONSOLE", "frame_snes_look" to "sfc", "frame_kept" to 2))
+        assertEquals(setOf("frame_style", "frame_snes_look"), exported.keys)
+        assertEquals(exported, Backup.importPrefs(exported, setOf(Section.SETTINGS), null))
+        // Looks is due after an import or undo that picks a frame or changes the pick; an old file without the keys changes nothing.
+        assertTrue(Backup.framesToDraw("OFF", mapOf("frame_style" to "CONSOLE")))
+        assertTrue(Backup.framesToDraw("CONSOLE", mapOf("frame_style" to "CONSOLE")))
+        assertTrue(Backup.framesToDraw("PATTERN", mapOf("frame_style" to "OFF")))
+        assertFalse(Backup.framesToDraw("OFF", mapOf("frame_style" to "OFF")))
+        assertFalse(Backup.framesToDraw(null, emptyMap<String, Any>()))
+    }
+
     @Test fun warnsWhenTheControllerModeDiffers() {
         val aya = "# Made by RetroSetup\ninput_device = \"AYANEO Controller\"\ninput_vendor_id = \"16385\"\ninput_product_id = \"1064\"\n"
         val xbox = com.brumeh.pocketbolts.controls.Pad(7, "Microsoft X-box 360 pad", 1118, 654, true, true)

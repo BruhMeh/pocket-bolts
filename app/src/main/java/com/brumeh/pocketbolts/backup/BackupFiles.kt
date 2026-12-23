@@ -56,9 +56,9 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                 fun put(name: String, bytes: ByteArray) {
                     z.putNextEntry(ZipEntry(name)); z.write(bytes); z.closeEntry()
                 }
-                fun putTree(prefix: String, dir: File, keep: (File) -> Boolean) =
-                    dir.walkTopDown().filter { it.isFile && keep(it) && !com.brumeh.pocketbolts.retroarch.Marks.isKept(it.name) }.forEach {
-                        put(prefix + it.relativeTo(dir).invariantSeparatorsPath, it.readBytes())
+                fun putTree(prefix: String, dir: File, bytes: (File) -> ByteArray? = { it.readBytes() }, keep: (File) -> Boolean) =
+                    dir.walkTopDown().filter { it.isFile && keep(it) && !com.brumeh.pocketbolts.retroarch.Marks.isKept(it.name) }.forEach { f ->
+                        bytes(f)?.let { put(prefix + f.relativeTo(dir).invariantSeparatorsPath, it) }
                     }
                 val manifest = Manifest(
                     app = BuildConfig.VERSION_NAME,
@@ -68,7 +68,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                 )
                 put(Backup.MANIFEST, json.encodeToString(Manifest.serializer(), manifest).toByteArray())
                 put(Backup.CFG, Backup.exportCfg(cfg, signIns).toByteArray())
-                putTree(Backup.CONFIG, configDir) { Backup.isConfigFile(it.name) }
+                putTree(Backup.CONFIG, configDir, { f -> if (f.name.endsWith(".cfg")) Backup.portableConfig(f.readText())?.toByteArray() else f.readBytes() }) { Backup.isConfigFile(it.name) }
                 autoconfig.forEach { (name, text) -> put(Backup.AUTOCONFIG + name, text.toByteArray()) }
                 if (full) {
                     // "default" (unset) saves live next to the games: nothing of ours to take.
@@ -117,6 +117,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
         retroArch.snapshotConfig()
         val written = mutableListOf<Written?>()
         val prefsBefore = Backup.exportPrefs(prefs.all)
+        val frameBefore = prefs.all["frame_style"]
         val sd = sdCard()
         // Logged even when the import stops half way, so what it did can still be undone.
         try { ZipFile(preview.file).use { zip ->
@@ -171,6 +172,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             withContext(Dispatchers.IO) {
                 logFile.writeText(json.encodeToString(ImportLog.serializer(), ImportLog(written.filterNotNull(), prefsBefore)))
             }
+            framesToDraw(frameBefore)
         }
         return notes
     }
@@ -194,9 +196,16 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             }
         }
         retroArch.restoreSnapshot()
+        val frameBefore = prefs.all["frame_style"]
         prefs.edit().apply { prefs.all.keys.filter { Backup.prefSection(it) != null }.forEach { remove(it) } }.apply()
         putPrefs(log.prefs)
         logFile.delete()
+        framesToDraw(frameBefore)
+    }
+
+    /** Frames are drawn for this panel and never travel: Setup and Looks then ask for Looks again. */
+    private fun framesToDraw(before: Any?) {
+        if (Backup.framesToDraw(before, prefs.all)) prefs.edit().putBoolean("looks_applied", false).apply()
     }
 
     private fun putPrefs(values: Map<String, JsonPrimitive>) = prefs.edit().apply {

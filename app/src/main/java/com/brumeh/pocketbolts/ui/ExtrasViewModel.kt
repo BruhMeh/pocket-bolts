@@ -260,7 +260,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true)
-            .putString(KEY_FRAME, frame?.name).putString(KEY_SNES_LOOK, u.snesLook).putInt(KEY_FRAME_KEPT, kept).apply()
+            .putString(KEY_FRAME, frame?.name ?: OFF).putString(KEY_SNES_LOOK, u.snesLook).putInt(KEY_FRAME_KEPT, kept).apply()
         _ui.update { it.copy(aspect = u.aspect, crop = u.crop, palette = u.palette, menu = u.menu, menuTheme = u.menuTheme, looksApplied = true) }
     }
 
@@ -367,8 +367,11 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_LOOKS = "looks_applied"
         const val KEY_CROP = "crop_overscan"
 
-        /** The frame style (Frames.Style), absent while frames are off. */
+        /** The frame style (Frames.Style), [OFF] once applied without one; absent before any apply. */
         const val KEY_FRAME = "frame_style"
+
+        /** Frames off, written so an imported settings file says so (an absent key keeps this device's pick). */
+        const val OFF = "OFF"
 
         /** Console's SNES shell, "us" (default) or "sfc"; kept across redraws. */
         const val KEY_SNES_LOOK = "frame_snes_look"
