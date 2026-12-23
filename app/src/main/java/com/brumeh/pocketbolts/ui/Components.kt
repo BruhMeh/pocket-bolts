@@ -412,12 +412,12 @@ fun ConfirmBlock(
     val style = MaterialTheme.typography.labelLarge
     val need = listOf(cancelText, action).maxOf { measurer.measure(it, style, softWrap = false).size.width } +
         with(LocalDensity.current) { 34.dp.roundToPx() }
-    // The band: focus on either button keeps the question in view too. No direction leaves an open confirm (the rail and the
-    // tabs neither); Up and Down at its ends scroll the page instead (dpadScroll), so a long question can be read. B cancels.
+    // The band: focus on either button keeps the question in view too. No D-pad move leaves an open confirm (to the rail and
+    // the tabs neither); Up and Down at its ends scroll the page instead (dpadScroll), so a long question can be read. B cancels.
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     Column(
         Modifier.fillMaxWidth().focusBand()
-            .focusProperties { exit = { androidx.compose.ui.focus.FocusRequester.Cancel } }
+            .focusProperties { exit = { d -> if (d in CONFIRM_HELD) androidx.compose.ui.focus.FocusRequester.Cancel else androidx.compose.ui.focus.FocusRequester.Default } }
             .focusGroup(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -443,6 +443,13 @@ fun ConfirmBlock(
     }
     LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
 }
+
+/** The D-pad's moves an open confirm keeps inside it; any other exit (a focus request from code, a tap elsewhere) goes as usual. */
+private val CONFIRM_HELD = setOf(
+    androidx.compose.ui.focus.FocusDirection.Up, androidx.compose.ui.focus.FocusDirection.Down,
+    androidx.compose.ui.focus.FocusDirection.Left, androidx.compose.ui.focus.FocusDirection.Right,
+    androidx.compose.ui.focus.FocusDirection.Next, androidx.compose.ui.focus.FocusDirection.Previous,
+)
 
 /** Cancel and the action side by side when each half of [width] holds the wider label ([need]). */
 fun confirmSideBySide(width: Int, need: Int, gap: Int) = (width - gap) / 2 >= need
