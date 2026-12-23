@@ -111,6 +111,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
     androidx.compose.runtime.LaunchedEffect(dup.open) { if (!dup.open && duplicates.backToPanel) backTo(dupComposed, 2) }
     androidx.compose.runtime.LaunchedEffect(ren.open) { if (!ren.open && renamer.backToPanel) backTo(renComposed, 1) }
     // Those pages replace Folders while open; the list keeps its place for the way back.
+    com.brumeh.pocketbolts.ui.NewPage(dup.open to ren.open)
     if (dup.open && folders != null) {
         DuplicatesPage(duplicates, dup, folders.roms)
         return
