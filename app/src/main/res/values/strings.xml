@@ -1146,4 +1146,6 @@
         <item quantity="other">%1$d files stay at the old place: not copied, or changed in both places.</item>
     </plurals>
     <string name="move_check_again">Check again</string>
+    <string name="move_nothing">Nothing to move: the chosen folders on %1$s hold no files.</string>
+    <string name="move_target_has_files">%1$s already has files in these folders. Yours are added to them; nothing there is replaced.</string>
 </resources>

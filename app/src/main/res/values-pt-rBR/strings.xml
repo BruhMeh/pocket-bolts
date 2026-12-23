@@ -1183,4 +1183,6 @@
         <item quantity="other">%1$d arquivos ficam no lugar antigo: não copiados, ou mudados nos dois lugares.</item>
     </plurals>
     <string name="move_check_again">Conferir de novo</string>
+    <string name="move_nothing">Nada para mover: as pastas escolhidas em %1$s não têm arquivos.</string>
+    <string name="move_target_has_files">%1$s já tem arquivos nestas pastas. Os seus são somados a eles; nada lá é substituído.</string>
 </resources>

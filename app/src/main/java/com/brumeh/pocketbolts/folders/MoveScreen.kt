@@ -131,22 +131,28 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
     }
     if (s.cardOut) WarnLine(stringResource(R.string.move_card_out), Modifier.textStop())
     s.failure?.let { ErrorNote(it) }
+    // Steps that write paths need system access; the deletes only the access to files.
+    val noShell = missing(Need.SHELL)
+    val noFiles = missing(Need.FILES)
+    if (s.phase in setOf(Phase.STOPPED, Phase.NOT_COPIED, Phase.FAILED, Phase.MOVED, Phase.CONFIRM_DELETE, Phase.BACK)) (noShell ?: noFiles)?.let { WarnLine(it, Modifier.textStop()) }
+    val shellOk = noShell == null
+    val filesOk = noFiles == null
     when (s.phase) {
         Phase.STOPPED -> {
             if (!s.cardOut && s.failure == null) Text(if (s.total > 0) stringResource(R.string.move_stopped, size(s.done), size(s.total)) else stringResource(R.string.move_stopped_unknown))
-            AppButton(stringResource(R.string.move_continue), { go(MoveRunner.Action.RUN) }, primary = true)
-            AppButton(stringResource(R.string.move_cancel), { go(MoveRunner.Action.CANCEL) })
+            AppButton(stringResource(R.string.move_continue), { go(MoveRunner.Action.RUN) }, primary = true, enabled = shellOk)
+            AppButton(stringResource(R.string.move_cancel), { go(MoveRunner.Action.CANCEL) }, enabled = shellOk)
         }
         Phase.NOT_COPIED -> {
             WarnLine(pluralStringResource(R.plurals.move_not_copied, s.notCopied.size, s.notCopied.size) + " " + names(s.notCopied), Modifier.textStop())
-            AppButton(stringResource(R.string.move_use_new), { go(MoveRunner.Action.USE_NEW) }, primary = true)
-            AppButton(stringResource(R.string.move_cancel), { go(MoveRunner.Action.CANCEL) })
+            AppButton(stringResource(R.string.move_use_new), { go(MoveRunner.Action.USE_NEW) }, primary = true, enabled = shellOk)
+            AppButton(stringResource(R.string.move_cancel), { go(MoveRunner.Action.CANCEL) }, enabled = shellOk)
         }
         Phase.FAILED -> {
             if (s.bad.isNotEmpty()) Text(stringResource(R.string.move_bad, names(s.bad)), color = MaterialTheme.colorScheme.error, modifier = Modifier.textStop())
             if (s.roots.isNotEmpty()) {
-                AppButton(stringResource(R.string.move_continue), { go(MoveRunner.Action.RUN) }, primary = true)
-                AppButton(stringResource(R.string.move_cancel), { go(MoveRunner.Action.CANCEL) })
+                AppButton(stringResource(R.string.move_continue), { go(MoveRunner.Action.RUN) }, primary = true, enabled = shellOk)
+                AppButton(stringResource(R.string.move_cancel), { go(MoveRunner.Action.CANCEL) }, enabled = shellOk)
             }
         }
         Phase.MOVED -> {
@@ -156,8 +162,8 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
             }
             Results(s, names)
             Text(stringResource(R.string.move_old_copy, oldPlace), style = MaterialTheme.typography.bodySmall)
-            AppButton(stringResource(R.string.move_delete_old), { go(MoveRunner.Action.PREPARE_DELETE) })
-            AppButton(stringResource(R.string.move_go_back), { go(MoveRunner.Action.BACK) })
+            AppButton(stringResource(R.string.move_delete_old), { go(MoveRunner.Action.PREPARE_DELETE) }, enabled = filesOk)
+            AppButton(stringResource(R.string.move_go_back), { go(MoveRunner.Action.BACK) }, enabled = shellOk)
         }
         Phase.CONFIRM_DELETE -> {
             Text(stringResource(R.string.move_old_copy, oldPlace), style = MaterialTheme.typography.titleSmall)
@@ -180,9 +186,9 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
                 stringResource(R.string.delete), { go(MoveRunner.Action.DELETE_OLD) },
             )
             else {
-                ConfirmTrigger(confirm, stringResource(R.string.move_delete_old), enabled = s.blockers.isEmpty(), danger = true)
+                ConfirmTrigger(confirm, stringResource(R.string.move_delete_old), enabled = s.blockers.isEmpty() && filesOk, danger = true)
                 if (s.blockers.isNotEmpty() || s.cantSee.isNotEmpty()) AppButton(stringResource(R.string.move_check_again), runner::recheck)
-                AppButton(stringResource(R.string.move_go_back), { go(MoveRunner.Action.BACK) })
+                AppButton(stringResource(R.string.move_go_back), { go(MoveRunner.Action.BACK) }, enabled = shellOk)
             }
         }
         Phase.BACK -> {
@@ -190,7 +196,7 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
             Results(s, names)
             val confirm = rememberConfirm()
             if (confirm.open) ConfirmBlock(confirm, stringResource(R.string.move_confirm_new_ask, newPlace), stringResource(R.string.move_confirm_new_detail), stringResource(R.string.move_delete_new), { go(MoveRunner.Action.DELETE_NEW) })
-            else ConfirmTrigger(confirm, stringResource(R.string.move_delete_new), enabled = true)
+            else ConfirmTrigger(confirm, stringResource(R.string.move_delete_new), enabled = filesOk)
         }
         else -> Unit
     }
@@ -271,11 +277,17 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                         return@Panel
                     }
                     val place = placeLabel(s.target, volumes)
+                    // Folders that hold nothing are not a "0 B" move with a dead button.
+                    if (scan.files == 0) {
+                        WarnLine(stringResource(R.string.move_nothing, placeLabel(folders.roms.substringBeforeLast('/'), volumes)), Modifier.textStop())
+                        return@Panel
+                    }
                     Text(stringResource(R.string.move_summary_title, size(scan.bytes), place), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        s.kinds.sortedBy { it.ordinal }.map { k -> stringResource(R.string.move_kind_size, kindName(k), size(s.sizes[k] ?: 0)) }.joinToString(" · "),
+                        s.kinds.sortedBy { it.ordinal }.filter { (s.sizes[it] ?: 0) > 0 }.map { k -> stringResource(R.string.move_kind_size, kindName(k), size(s.sizes[k] ?: 0)) }.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    if (s.targetHasFiles) WarnLine(stringResource(R.string.move_target_has_files, place), Modifier.textStop())
                     val roomy = s.free >= scan.needed
                     if (roomy) Text(stringResource(R.string.move_space_ok, size(scan.needed), size(s.free)), color = OkColor, style = MaterialTheme.typography.bodySmall)
                     else WarnLine(stringResource(R.string.move_space_short, place, size(scan.needed), size(s.free)), Modifier.textStop())
