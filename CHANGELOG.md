@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- About opens at its top on small screens in every language, with the slogan in full.
 - About: when Check for updates finds a new version, focus goes to Update instead of Report on
   GitHub. Organize ROMs: back from the folder picker, focus returns to One folder.
 - With system access, the in-app update installs through the shell, with no "Install unknown apps"
