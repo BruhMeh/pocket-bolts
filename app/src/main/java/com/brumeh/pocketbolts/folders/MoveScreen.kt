@@ -69,8 +69,10 @@ fun placeLabel(path: String?, volumes: List<Volume>): String {
  * Move my library on Folders, under the folder rows: where the library is now and Choose where; a move
  * in progress, done or gone back shows its state and buttons here too, after a kill as well.
  */
-fun LazyListScope.moveItems(runner: MoveRunner, state: MoveRunner.State, folders: Folders, volumes: List<Volume>, back: Boolean, onBack: () -> Unit, onOpen: () -> Unit) {
+fun LazyListScope.moveItems(runner: MoveRunner, state: MoveRunner.State, folders: Folders, volumes: List<Volume>, back: Boolean, onBack: () -> Unit, composed: BooleanArray, onOpen: () -> Unit) {
     item {
+        // Folders scrolls until this panel is composed when its button must take focus on the way back.
+        androidx.compose.runtime.DisposableEffect(Unit) { composed[0] = true; onDispose { composed[0] = false } }
         Panel {
             Text(stringResource(R.string.move_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.move_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

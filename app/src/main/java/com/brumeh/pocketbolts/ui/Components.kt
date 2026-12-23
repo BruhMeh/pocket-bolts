@@ -102,10 +102,11 @@ fun ProgressRing(done: Int, total: Int, description: String, size: Dp = 52.dp, c
 }
 
 /**
- * The span [offset]..[offset]+[size] lies whole in a [container]-long view. The page list ends above the
- * hint bar and draws no fade, so the list's own height is the visible area.
+ * The span [offset]..[offset]+[size] lies whole in a [container]-long view, with [reach] to spare on both ends: the
+ * focus ring is drawn outside the control. The page list ends above the hint bar and draws no fade, so the list's own
+ * height is the visible area.
  */
-fun wholeInView(offset: Float, size: Float, container: Float): Boolean = offset >= 0f && offset + size <= container
+fun wholeInView(offset: Float, size: Float, container: Float, reach: Float = 0f): Boolean = offset - reach >= 0f && offset + size + reach <= container
 
 /**
  * A section's page: title and intro on top, the hint bar at the foot. On landscape screens [side]
@@ -135,11 +136,13 @@ fun ScreenFrame(
     val presses = remember { KeyPresses.count }
     PageList(listState)
     val margins = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
-    val spec = remember(margins, arrival) {
+    // Whole includes the ring around the control.
+    val ring = with(LocalDensity.current) { FocusLook.REACH.dp.toPx() }
+    val spec = remember(margins, arrival, ring) {
         @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
         object : androidx.compose.foundation.gestures.BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-                return if (arrival && KeyPresses.count == presses && wholeInView(offset, size, containerSize)) 0f
+                return if (arrival && KeyPresses.count == presses && wholeInView(offset, size, containerSize, ring)) 0f
                 else margins.calculateScrollDistance(offset, size, containerSize)
             }
         }
@@ -251,13 +254,9 @@ fun Modifier.dpadScroll(state: ScrollableState): Modifier = composed {
             scope.launch {
                 withFrameNanos { }
                 if (seen.focused !== before) return@launch
-                // At most until the focused control reaches the edge: scrolled out of view, it looks as
-                // if focus were gone (no ring). Text further on needs a focus stop of its own.
-                val f = before?.takeIf { it.isAttached }
-                val room = f?.let { pane.localBoundingBoxOf(it, clipBounds = false) }
-                    ?.let { r -> if (down) r.top - margin else pane.size.height - r.bottom - margin } ?: Float.MAX_VALUE
-                val by = minOf(pane.size.height * 2f / 3f, room)
-                if (by > 0f) state.animateScrollBy((if (down) 1f else -1f) * by)
+                // Two thirds of the pane, also past the focused control (the family rule): what lies further on, such as
+                // Setup's done cards without a button, comes into view. A on the control scrolled away brings it back.
+                state.animateScrollBy((if (down) 1f else -1f) * pane.size.height * 2f / 3f)
             }
             false
         }
@@ -413,8 +412,15 @@ fun ConfirmBlock(
     val style = MaterialTheme.typography.labelLarge
     val need = listOf(cancelText, action).maxOf { measurer.measure(it, style, softWrap = false).size.width } +
         with(LocalDensity.current) { 34.dp.roundToPx() }
-    // The band: focus on either button keeps the question in view too.
-    Column(Modifier.fillMaxWidth().focusBand(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The band: focus on either button keeps the question in view too. No D-pad move leaves an open confirm (to the rail and
+    // the tabs neither); Up and Down at its ends scroll the page instead (dpadScroll), so a long question can be read. B cancels.
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    Column(
+        Modifier.fillMaxWidth().focusBand()
+            .focusProperties { exit = { d -> if (d in CONFIRM_HELD) androidx.compose.ui.focus.FocusRequester.Cancel else androidx.compose.ui.focus.FocusRequester.Default } }
+            .focusGroup(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         WarnLine(ask, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         // Whole: what the user is about to lose is never cut short.
         Text(detail, style = MaterialTheme.typography.bodyMedium)
@@ -437,6 +443,13 @@ fun ConfirmBlock(
     }
     LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
 }
+
+/** The D-pad's moves an open confirm keeps inside it; any other exit (a focus request from code, a tap elsewhere) goes as usual. */
+private val CONFIRM_HELD = setOf(
+    androidx.compose.ui.focus.FocusDirection.Up, androidx.compose.ui.focus.FocusDirection.Down,
+    androidx.compose.ui.focus.FocusDirection.Left, androidx.compose.ui.focus.FocusDirection.Right,
+    androidx.compose.ui.focus.FocusDirection.Next, androidx.compose.ui.focus.FocusDirection.Previous,
+)
 
 /** Cancel and the action side by side when each half of [width] holds the wider label ([need]). */
 fun confirmSideBySide(width: Int, need: Int, gap: Int) = (width - gap) / 2 >= need

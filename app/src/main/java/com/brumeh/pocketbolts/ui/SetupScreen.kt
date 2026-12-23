@@ -1,6 +1,7 @@
 package com.brumeh.pocketbolts.ui
 
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import kotlinx.coroutines.launch
@@ -47,8 +48,10 @@ import com.brumeh.pocketbolts.ui.theme.WarnColor
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 /** [onSystems] opens the Systems page, on a system or null; [backFromSystems]: B just closed it, its button takes focus. */
-fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: (String?) -> Unit, onApplyNew: () -> Unit, backFromSystems: Boolean = false, onBackHandled: () -> Unit = {}) {
+fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone, String) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: (String?) -> Unit, onApplyNew: () -> Unit, backFromSystems: Boolean = false, onBackHandled: () -> Unit = {}, backToTile: String? = null) {
     val systemsButton = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    // Each button that opens a section, by its own id ("step:BIOS" and "picked:BIOS" are two): B there brings focus back to it.
+    val tiles = androidx.compose.runtime.remember { Tiles() }
     androidx.compose.runtime.LaunchedEffect(backFromSystems) {
         if (!backFromSystems) return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
@@ -148,7 +151,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     first = if (ra.version == null) first(access to accessName) else null,
                     warn = ra.version == null,
                     actions = if (ra.version != null) null else ({
-                        Action(R.string.retroarch_install, idle && access) { vm.installRetroArch() }
+                        Action(R.string.retroarch_install, idle && access, { vm.installRetroArch() })
                         // The nightly takes cores only through root.
                         if (ui.access.hasRoot) {
                             OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
@@ -191,7 +194,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     done = ui.foldersApplied,
                     first = first(access to accessName),
                     // A done step loses its Open: the rail reaches the section.
-                    actions = if (ui.foldersApplied) null else ({ Action(R.string.open, idle && access, { onOpen(Screen.FOLDERS) }) }),
+                    actions = if (ui.foldersApplied) null else ({ Action(R.string.open, idle && access, { onOpen(Screen.FOLDERS, "step:FOLDERS") }, tiles, "step:FOLDERS") }),
                 )
             },
             padSet to { m ->
@@ -201,7 +204,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     stringResource(when { ui.controlsSaved -> R.string.controls_done; ui.padAuto -> R.string.controls_done_auto; else -> R.string.controls_todo }),
                     done = padSet,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                    actions = if (padSet) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.CONTROLS) }) }),
+                    actions = if (padSet) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.CONTROLS, "step:CONTROLS") }, tiles, "step:CONTROLS") }),
                 )
             },
             ui.shadersApplied to { m ->
@@ -211,7 +214,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     stringResource(R.string.shaders_detail),
                     done = ui.shadersApplied,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                    actions = if (ui.shadersApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.SHADERS) }) }),
+                    actions = if (ui.shadersApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.SHADERS, "step:SHADERS") }, tiles, "step:SHADERS") }),
                 )
             },
             ui.looksApplied to { m ->
@@ -221,7 +224,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     stringResource(R.string.looks_detail),
                     done = ui.looksApplied,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                    actions = if (ui.looksApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.LOOKS) }) }),
+                    actions = if (ui.looksApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.LOOKS, "step:LOOKS") }, tiles, "step:LOOKS") }),
                 )
             },
             null to { m ->
@@ -232,7 +235,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     done = null,
                     first = first(access to accessName),
                 ) {
-                    Action(R.string.open, idle && access, { onOpen(Screen.BIOS) })
+                    Action(R.string.open, idle && access, { onOpen(Screen.BIOS, "step:BIOS") }, tiles, "step:BIOS")
                 }
             },
             ui.profileApplied to { m ->
@@ -248,7 +251,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
             },
             null to { m ->
                 Step(m, stringResource(R.string.step_backup), stringResource(R.string.backup_detail), done = null, first = first(access to accessName, ra.firstRunDone to firstRunName)) {
-                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.BACKUP) })
+                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.BACKUP, "step:BACKUP") }, tiles, "step:BACKUP")
                 }
             },
         )
@@ -259,6 +262,24 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
             val open = rest.sortedBy { it.first == null }
             val listState = androidx.compose.foundation.lazy.rememberLazyListState()
             PageList(listState)
+            // B from a section opened on a tile: Setup came back at its top, where a step row below the fold is not composed and its
+            // button cannot take focus. Scroll until it is, then hold focus there. No such button (its step done since, or disabled):
+            // back to the top, where arrival put focus on Setup's primary control.
+            androidx.compose.runtime.LaunchedEffect(backToTile) {
+                val id = backToTile ?: return@LaunchedEffect
+                // Known to be gone (its step done, or the "We picked" card not shown): focus stays where arrival put it, no scrolling.
+                val done = mapOf("step:FOLDERS" to ui.foldersApplied, "step:CONTROLS" to padSet, "step:SHADERS" to ui.shadersApplied, "step:LOOKS" to ui.looksApplied)
+                if (done[id] == true || (id.startsWith("picked:") && !ui.autoDone)) return@LaunchedEffect
+                androidx.compose.runtime.withFrameNanos { }
+                var steps = 0
+                while (id !in tiles.shown && steps < 8) {
+                    steps++
+                    if (listState.scrollBy(listState.layoutInfo.viewportSize.height * 0.8f) == 0f) break
+                    androidx.compose.runtime.withFrameNanos { }
+                }
+                if (id in tiles.shown) tiles.of(id).take()
+                if (!tiles.of(id).focused && steps > 0) listState.scrollToItem(0)
+            }
             // The check asks for presses: its card is first and in view, whatever was scrolled to.
             androidx.compose.runtime.LaunchedEffect(ui.padCheck != null) { if (ui.padCheck != null) listState.animateScrollToItem(0) }
             androidx.compose.foundation.lazy.LazyColumn(
@@ -280,7 +301,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     }
                     // Earlier saves or states left in RetroArch's own folder after "Use the new folders": said here once.
                     if (ui.leftNoteSetup) {
-                        Text(stringResource(R.string.folders_left_note), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp).textStop())
+                        // At the page's top, above the card that takes first focus: seen whole on arrival, so no stop.
+                        Text(stringResource(R.string.folders_left_note), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                         androidx.compose.runtime.LaunchedEffect(Unit) { vm.leftNoteSeen() }
                     }
                     when {
@@ -288,7 +310,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                         ui.padCheck != null -> Unit
                         // Set up everything's folders question, in its card whichever card showed before.
                         ui.keepAsk?.setup == true -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
-                        ui.autoDone -> Picked(ui, idle, onOpen, onEmulator, { onSystems(null) }, systemsButton)
+                        ui.autoDone -> Picked(ui, idle, onOpen, onEmulator, { onSystems(null) }, systemsButton, tiles)
                         !ui.manual -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
                         done == total -> AllSet()
                     }
@@ -382,7 +404,7 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
 /** After the setup: what was picked, a way to change each part, and what still needs the user. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester) {
+private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen, String) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone, String) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester, tiles: Tiles) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
             Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
@@ -408,10 +430,10 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onEmula
                     AppButton(label, {
                         when (to) {
                             null -> onSystems()
-                            Screen.EMULATORS -> ui.standaloneTodo?.let(onEmulator)
-                            else -> onOpen(to)
+                            Screen.EMULATORS -> ui.standaloneTodo?.let { onEmulator(it, "picked:${to.name}") }
+                            else -> onOpen(to, "picked:${to.name}")
                         }
-                    }, Modifier.weight(1f).then(if (to == null) Modifier.focusRequester(systemsFocus) else Modifier), enabled = idle, primary = to in next)
+                    }, Modifier.weight(1f).then(if (to == null) Modifier.focusRequester(systemsFocus) else Modifier.tile(tiles, "picked:${to.name}")), enabled = idle, primary = to in next)
                 }
             }
         }
@@ -468,6 +490,20 @@ private fun DoneHeading(count: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Action(label: Int, enabled: Boolean, onClick: () -> Unit) {
-    AppButton(stringResource(label), onClick, enabled = enabled, primary = true)
+private fun Action(label: Int, enabled: Boolean, onClick: () -> Unit, tiles: Tiles? = null, tile: String? = null) {
+    AppButton(stringResource(label), onClick, if (tiles != null && tile != null) Modifier.tile(tiles, tile) else Modifier, enabled = enabled, primary = true)
+}
+
+/** Setup's buttons that open a section, by id: each one's held focus, and which are composed now (the step rows are lazy). */
+private class Tiles {
+    private val held = mutableMapOf<String, com.brumeh.pocketbolts.ui.HeldFocus>()
+    val shown = mutableSetOf<String>()
+    fun of(id: String) = held.getOrPut(id) { com.brumeh.pocketbolts.ui.HeldFocus() }
+}
+
+/** This button is Setup tile [id]: B in the section it opens brings focus back here. */
+@Composable
+private fun Modifier.tile(tiles: Tiles, id: String): Modifier {
+    androidx.compose.runtime.DisposableEffect(id) { tiles.shown += id; onDispose { tiles.shown -= id } }
+    return then(tiles.of(id).modifier)
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Controller navigation: a page opens at its top only when the focus ring is whole too; an open confirm keeps the focus
+  (Up and Down scroll a long one, B cancels); B in a section opened from a Setup tile goes back to that tile; at the end of
+  a page Down scrolls two thirds of it, so Setup's done cards come into view; on Backup, Right from Save settings file goes
+  to Load a settings file; back from Move my library, its panel takes focus again.
 - Controls: the hotkey button is named (Start, Select, L1…) instead of "button 108" before any buttons are mapped, and on
   small screens its label goes above Change and Select instead of breaking inside words.
 - Set it up for me: the reason a guided setup stopped is now in your language (the emulator's own button names stay as it
