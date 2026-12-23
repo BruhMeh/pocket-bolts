@@ -224,6 +224,8 @@ private fun Access(vm: SetupViewModel, b: com.brumeh.pocketbolts.shell.BackendsS
     val busy = setup is ShizukuSetupState.Downloading || setup is ShizukuSetupState.Installing
     val action = remember { FocusRequester() }
     val skip = remember { FocusRequester() }
+    // A step done by itself (Shizuku installed, debugging on) moves focus to the next step's action: a new page.
+    NewPage(current)
     // Focus on the step's action; while it is disabled (installing), on Skip.
     LaunchedEffect(current, busy) { runCatching { if (busy && current == 0) skip.requestFocus() else action.requestFocus() } }
 
