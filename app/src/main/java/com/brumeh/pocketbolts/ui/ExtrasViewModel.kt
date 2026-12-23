@@ -95,22 +95,26 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
                 ?.takeIf { style == ShaderStyle.CUSTOM } ?: ShaderPlan.pick(style, s, tier, screenHeight))
         }
         _ui.update {
-            it.copy(
+            savedLooks(it).copy(
                 style = style,
                 choice = saved,
                 packsInstalled = installer.packsInstalled(),
                 shadersApplied = prefs.getBoolean(KEY_SHADERS, false),
                 biosDir = biosDir(),
-                aspect = Aspect.saved(prefs.getString("aspect", null)),
-                crop = prefs.getBoolean(KEY_CROP, true),
                 panel = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication()),
-                palette = enumOr(prefs.getString("gb_palette", null), GbPalette.DMG),
-                menu = enumOr(prefs.getString("menu_driver", null), MenuDriver.OZONE),
-                menuTheme = prefs.getInt("menu_theme", 1),
                 looksApplied = prefs.getBoolean(KEY_LOOKS, false),
             )
         }
     }
+
+    /** [u] with the looks last applied (defaults before any). */
+    private fun savedLooks(u: ExtrasUi) = u.copy(
+        aspect = Aspect.saved(prefs.getString("aspect", null)),
+        crop = prefs.getBoolean(KEY_CROP, true),
+        palette = enumOr(prefs.getString("gb_palette", null), GbPalette.DMG),
+        menu = enumOr(prefs.getString("menu_driver", null), MenuDriver.OZONE),
+        menuTheme = prefs.getInt("menu_theme", 1),
+    )
 
     fun options(systemId: String) = ShaderPlan.options(Catalog.systems.first { it.id == systemId }, screenHeight, tier)
 
@@ -160,8 +164,12 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     /** Aspect and menu go to retroarch.cfg; the palette to the Game Boy folder's core options. */
     fun applyLooks() = run(getApplication<Application>().getString(R.string.busy_applying), LOOKS) { applyLooksNow() }
 
-    suspend fun applyLooksNow() {
-        val u = _ui.value
+    /**
+     * [saved]: the choices last applied, once there are any, not unapplied edits on screen. The setup
+     * uses it to put Looks back after rewriting the profile.
+     */
+    suspend fun applyLooksNow(saved: Boolean = false) {
+        val u = if (saved && prefs.contains("aspect")) savedLooks(_ui.value) else _ui.value
         retroArch.grantOwnStorage()
         // Each Game Boy core that has palettes (SameBoy, Gambatte): a frontend may launch either.
         for (core in Catalog.systems.first { it.id == "gb" }.cores(tier).filter { u.palette.options(it.lib).isNotEmpty() }) {
@@ -193,7 +201,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true).apply()
-        _ui.update { it.copy(looksApplied = true) }
+        _ui.update { it.copy(aspect = u.aspect, crop = u.crop, palette = u.palette, menu = u.menu, menuTheme = u.menuTheme, looksApplied = true) }
     }
 
     /** Looks for BIOS by content in the BIOS folder, Download and everything near the games. */

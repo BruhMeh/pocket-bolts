@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
                     if (onboarding) {
                         com.brumeh.pocketbolts.ui.OnboardingScreen(
                             setup, accessOnly,
-                            onRecommended = { setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() } },
+                            onRecommended = { setup.recommended(extras::applyShadersNow) { extras.applyLooksNow(saved = true) } },
                             onDone = {
                                 onboarding = false
                                 accessOnly = false
@@ -190,20 +190,20 @@ class MainActivity : ComponentActivity() {
             com.brumeh.pocketbolts.ui.SystemsScreen(setup, onSetUp = {
                 systemsFrom = null
                 screen = Screen.SETUP
-                setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() }
-            }, onApply = { setup.applyPicks(extras::applyShadersNow) { extras.applyLooksNow() } }, startOn = systemsStart)
+                setup.recommended(extras::applyShadersNow) { extras.applyLooksNow(saved = true) }
+            }, onApply = { setup.applyPicks(extras::applyShadersNow) { extras.applyLooksNow(saved = true) } }, startOn = systemsStart)
             return
         }
         when (screen) {
             Screen.SETUP -> SetupScreen(setup, onOpen = ::go, onEmulator = { emulators.showNext(it); go(Screen.EMULATORS) }, onRecommended = {
-                setup.recommended(extras::applyShadersNow) { extras.applyLooksNow() }
+                setup.recommended(extras::applyShadersNow) { extras.applyLooksNow(saved = true) }
             }, onAccess = {
                 accessOnly = true
                 onboarding = true
             }, onSystems = { s ->
                 systemsStart = s
                 systemsFrom = Screen.SETUP
-            }, onApplyNew = { setup.applyPicks(extras::applyShadersNow) { extras.applyLooksNow() } },
+            }, onApplyNew = { setup.applyPicks(extras::applyShadersNow) { extras.applyLooksNow(saved = true) } },
                 backFromSystems = backFromSystems, onBackHandled = { backFromSystems = false })
             Screen.EMULATORS -> com.brumeh.pocketbolts.emulators.EmulatorsScreen(emulators) {
                 systemsStart = null

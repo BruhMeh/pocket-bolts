@@ -256,7 +256,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     /** Clears the done flags [stepsToRedo] names, so the setup that follows writes them again. */
     private fun redo(changed: Boolean) {
         val powerChanged = prefs.getString(KEY_PICKS, null)?.substringBefore('|') != systemPicks().power.name
-        val keys = stepsToRedo(changed, powerChanged, prefs.getString("aspect", null) == OLD_ASPECT)
+        val keys = stepsToRedo(changed, powerChanged)
         prefs.edit().apply { keys.forEach { putBoolean(it, false) } }.apply()
     }
 
@@ -618,12 +618,13 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
 /**
  * The done flags a setup clears first when picks or our curation [changed] since the last one: the
- * profile (per-core tuning), and filters and looks when the power changed or Looks still holds the
- * shape saved before Fit ([oldAspect]). None when nothing changed.
+ * profile (per-core tuning) and Looks with it, whose screen lines sit beside the tuning and which
+ * puts back a screen or menu an older profile overwrote; filters too when the power changed. None
+ * when nothing changed.
  */
-internal fun stepsToRedo(changed: Boolean, powerChanged: Boolean, oldAspect: Boolean): Set<String> =
+internal fun stepsToRedo(changed: Boolean, powerChanged: Boolean): Set<String> =
     if (!changed) emptySet()
-    else setOfNotNull("profile_applied", "shaders_applied".takeIf { powerChanged }, "looks_applied".takeIf { powerChanged || oldAspect })
+    else setOfNotNull("profile_applied", "looks_applied", "shaders_applied".takeIf { powerChanged })
 
 /** Chip power in words. */
 fun tierLabel(t: com.brumeh.pocketbolts.retroarch.Tier) = when (t) {
