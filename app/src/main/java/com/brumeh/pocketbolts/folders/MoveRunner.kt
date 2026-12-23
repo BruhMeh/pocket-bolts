@@ -169,11 +169,14 @@ class MoveRunner(private val app: PocketBoltsApp) {
         }
     }
 
-    /** Back to Folders' panel from Summary or the delete's confirm: a measure in flight is dropped; nothing on disk changes. */
+    /**
+     * Back to Folders' panel from Summary or the delete's confirm: a measure in flight is dropped; nothing on disk
+     * changes. The chosen target and folders stay while the app runs, measured again when the page opens.
+     */
     fun close() {
         measuring?.cancel()
         if (_state.value.phase == Phase.CONFIRM_DELETE) scope.launch { lock.withLock { if (_state.value.phase == Phase.CONFIRM_DELETE) restore() } }
-        _state.update { s -> if (s.phase in setOf(Phase.MEASURING, Phase.READY, Phase.FAILED) && s.roots.isEmpty() && !journalFile.exists()) State() else s }
+        _state.update { s -> if (s.phase in setOf(Phase.MEASURING, Phase.READY, Phase.FAILED) && s.roots.isEmpty() && !journalFile.exists()) State(target = s.target, kinds = s.kinds) else s }
     }
 
     fun stop() { stopping = true }
@@ -306,12 +309,14 @@ class MoveRunner(private val app: PocketBoltsApp) {
         val o = steps(m).prepareDelete(fat32(), { stopping })
         if (o !is MoveSteps.Outcome.Ready) return show(m, o)
         val check = appCheck(m) ?: return restore()
-        val counts = m.pairs.associate { p -> kindOf(p.to) to LibraryMove(File(files, "library-move-scan.json")).scan(listOf(MovePair(p.from, p.from)), fat32 = false) }
+        // Only what the delete removes: files that stay (not copied, changed in both places) are not counted.
+        val gone = m.toDelete()
+        val counts = m.pairs.indices.groupBy({ kindOf(m.pairs[it].to) }, { gone[it]?.first ?: 0 }).mapValues { (_, n) -> n.sum() }
         _state.update {
             it.copy(
                 phase = Phase.CONFIRM_DELETE, roots = m.pairs.associate { p -> p.from to p.to },
                 blockers = check.blockers, noShell = check.noShell, cantSee = check.cantSee,
-                oldCounts = counts.mapValues { (_, s) -> s.files }, oldBytes = counts.values.sumOf { s -> s.bytes },
+                oldCounts = counts, oldBytes = gone.values.sumOf { g -> g.second },
                 kept = m.notCopied().size + o.bothKept.size, bothKept = o.bothKept.map { i -> name(m, i) },
             )
         }
@@ -451,6 +456,12 @@ class MoveRunner(private val app: PocketBoltsApp) {
 
         /** Standalones that take a games folder through a folder grant Bolts can read: checked before the delete. */
         val GRANT_APPS = setOf(Standalone.DOLPHIN, Standalone.SEEDLESSDS, Standalone.ARMSX1, Standalone.ARMSX2, Standalone.CEMU, Standalone.WATERMELONDS, Standalone.AZAHAR, Standalone.AZAHAR_RF, Standalone.JOEY64, Standalone.EDEN, Standalone.HAKUX)
+
+        /**
+         * Folders' rows differ from the folders RetroArch uses while the paths point at the new place: applying them
+         * would point RetroArch back at the old copy, or at empty folders once it is deleted.
+         */
+        fun rowsStale(phase: Phase, rows: Folders?, saved: Folders?) = phase in setOf(Phase.MOVED, Phase.CONFIRM_DELETE) && rows != null && rows != saved
 
         /** Whether the card [id] is mounted as vfat in [mounts] (/proc/mounts). */
         fun isFat32(mounts: String, id: String) = mounts.lines().any { l -> l.split(' ').let { it.size > 2 && it[1] == "/mnt/media_rw/$id" && it[2] == "vfat" } }

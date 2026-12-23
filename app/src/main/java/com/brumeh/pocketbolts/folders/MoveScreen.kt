@@ -69,7 +69,7 @@ fun placeLabel(path: String?, volumes: List<Volume>): String {
  * Move my library on Folders, under the folder rows: where the library is now and Choose where; a move
  * in progress, done or gone back shows its state and buttons here too, after a kill as well.
  */
-fun LazyListScope.moveItems(runner: MoveRunner, state: MoveRunner.State, folders: Folders, volumes: List<Volume>, onOpen: () -> Unit) {
+fun LazyListScope.moveItems(runner: MoveRunner, state: MoveRunner.State, folders: Folders, volumes: List<Volume>, back: Boolean, onBack: () -> Unit, onOpen: () -> Unit) {
     item {
         Panel {
             Text(stringResource(R.string.move_title), style = MaterialTheme.typography.titleMedium)
@@ -87,20 +87,34 @@ fun LazyListScope.moveItems(runner: MoveRunner, state: MoveRunner.State, folders
                 if (state.phase == Phase.IDLE && state.notCopied.isNotEmpty()) WarnLine(stringResource(R.string.move_left_there, state.notCopied.take(3).joinToString(", ") { it.substringAfterLast('/') }), Modifier.textStop())
                 val blocked = missing(Need.SHELL, Need.RETROARCH)
                 blocked?.let { WarnLine(it, Modifier.textStop()) }
-                AppButton(stringResource(R.string.move_choose), onOpen, enabled = blocked == null)
-            } else MoveState(runner, state, volumes)
+                val choose = com.brumeh.pocketbolts.ui.rememberHeldFocus()
+                LaunchedEffect(back) { if (back) { choose.take(); onBack() } }
+                AppButton(stringResource(R.string.move_choose), onOpen, choose.modifier, enabled = blocked == null)
+            } else {
+                // Each step from this panel runs on the page, where focus follows the phase.
+                MoveState(runner, state, volumes, focus = back, onAct = onOpen, onFocused = onBack)
+            }
         }
     }
 }
 
-/** The move's state past Summary: the step running, Continue or Cancel, the result, Go back and the new copy's delete. */
+/**
+ * The move's state past Summary: the step running, Continue or Cancel, the result, Go back and the new copy's delete.
+ * With [focus], each phase gives focus to its primary control, then [onFocused] runs. [onAct] runs with every step started here.
+ */
 @Composable
-private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Volume>) {
+private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Volume>, focus: Boolean, onAct: () -> Unit = {}, onFocused: () -> Unit = {}) {
     val context = LocalContext.current
     val newPlace = placeLabel(s.target, volumes)
     val oldPlace = placeLabel(s.roots.keys.firstOrNull()?.substringBeforeLast('/'), volumes)
     val names: (List<String>) -> String = { l -> l.take(3).joinToString(", ") { it.substringAfterLast('/') } + if (l.size > 3) "…" else "" }
-    val go: (MoveRunner.Action) -> Unit = { runner.request(context, it) }
+    val go: (MoveRunner.Action) -> Unit = { runner.request(context, it); onAct() }
+    val primary = com.brumeh.pocketbolts.ui.rememberHeldFocus()
+    LaunchedEffect(s.phase, focus) {
+        if (!focus) return@LaunchedEffect
+        if (!s.working) primary.take()
+        onFocused()
+    }
     if (s.working) {
         val title = when (s.phase) {
             Phase.COPYING -> R.string.move_copying
@@ -140,18 +154,18 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
     when (s.phase) {
         Phase.STOPPED -> {
             if (!s.cardOut && s.failure == null) Text(if (s.total > 0) stringResource(R.string.move_stopped, size(s.done), size(s.total)) else stringResource(R.string.move_stopped_unknown))
-            AppButton(stringResource(R.string.move_continue), { go(MoveRunner.Action.RUN) }, primary = true, enabled = shellOk)
+            AppButton(stringResource(R.string.move_continue), { go(MoveRunner.Action.RUN) }, primary.modifier, primary = true, enabled = shellOk)
             AppButton(stringResource(R.string.move_cancel), { go(MoveRunner.Action.CANCEL) }, enabled = shellOk)
         }
         Phase.NOT_COPIED -> {
             WarnLine(pluralStringResource(R.plurals.move_not_copied, s.notCopied.size, s.notCopied.size) + " " + names(s.notCopied), Modifier.textStop())
-            AppButton(stringResource(R.string.move_use_new), { go(MoveRunner.Action.USE_NEW) }, primary = true, enabled = shellOk)
+            AppButton(stringResource(R.string.move_use_new), { go(MoveRunner.Action.USE_NEW) }, primary.modifier, primary = true, enabled = shellOk)
             AppButton(stringResource(R.string.move_cancel), { go(MoveRunner.Action.CANCEL) }, enabled = shellOk)
         }
         Phase.FAILED -> {
             if (s.bad.isNotEmpty()) Text(stringResource(R.string.move_bad, names(s.bad)), color = MaterialTheme.colorScheme.error, modifier = Modifier.textStop())
             if (s.roots.isNotEmpty()) {
-                AppButton(stringResource(R.string.move_continue), { go(MoveRunner.Action.RUN) }, primary = true, enabled = shellOk)
+                AppButton(stringResource(R.string.move_continue), { go(MoveRunner.Action.RUN) }, primary.modifier, primary = true, enabled = shellOk)
                 AppButton(stringResource(R.string.move_cancel), { go(MoveRunner.Action.CANCEL) }, enabled = shellOk)
             }
         }
@@ -162,7 +176,7 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
             }
             Results(s, names)
             Text(stringResource(R.string.move_old_copy, oldPlace), style = MaterialTheme.typography.bodySmall)
-            AppButton(stringResource(R.string.move_delete_old), { go(MoveRunner.Action.PREPARE_DELETE) }, enabled = filesOk)
+            AppButton(stringResource(R.string.move_delete_old), { go(MoveRunner.Action.PREPARE_DELETE) }, primary.modifier, enabled = filesOk)
             AppButton(stringResource(R.string.move_go_back), { go(MoveRunner.Action.BACK) }, enabled = shellOk)
         }
         Phase.CONFIRM_DELETE -> {
@@ -179,16 +193,16 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
             if (confirm.open) ConfirmBlock(
                 confirm,
                 stringResource(R.string.move_confirm_ask, oldPlace),
-                stringResource(
-                    R.string.move_confirm_detail, size(s.oldBytes), s.oldCounts[Kind.ROMS] ?: 0, s.oldCounts[Kind.BIOS] ?: 0,
-                    s.oldCounts[Kind.SAVES] ?: 0, s.oldCounts[Kind.STATES] ?: 0,
-                ),
+                stringResource(R.string.move_confirm_detail, size(s.oldBytes), counts(s.oldCounts)),
                 stringResource(R.string.delete), { go(MoveRunner.Action.DELETE_OLD) },
             )
             else {
-                ConfirmTrigger(confirm, stringResource(R.string.move_delete_old), enabled = s.blockers.isEmpty() && filesOk, danger = true)
-                if (s.blockers.isNotEmpty() || s.cantSee.isNotEmpty()) AppButton(stringResource(R.string.move_check_again), runner::recheck)
-                AppButton(stringResource(R.string.move_go_back), { go(MoveRunner.Action.BACK) }, enabled = shellOk)
+                // The delete when it can run, else Check again when it shows, else Go back.
+                val canDelete = s.blockers.isEmpty() && filesOk
+                val check = s.blockers.isNotEmpty() || s.cantSee.isNotEmpty()
+                ConfirmTrigger(confirm, stringResource(R.string.move_delete_old), enabled = canDelete, modifier = if (canDelete) primary.modifier else Modifier, danger = true)
+                if (check) AppButton(stringResource(R.string.move_check_again), runner::recheck, if (!canDelete) primary.modifier else Modifier)
+                AppButton(stringResource(R.string.move_go_back), { go(MoveRunner.Action.BACK) }, if (!canDelete && !check) primary.modifier else Modifier, enabled = shellOk)
             }
         }
         Phase.BACK -> {
@@ -196,7 +210,7 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
             Results(s, names)
             val confirm = rememberConfirm()
             if (confirm.open) ConfirmBlock(confirm, stringResource(R.string.move_confirm_new_ask, newPlace), stringResource(R.string.move_confirm_new_detail), stringResource(R.string.move_delete_new), { go(MoveRunner.Action.DELETE_NEW) })
-            else ConfirmTrigger(confirm, stringResource(R.string.move_delete_new), enabled = filesOk)
+            else ConfirmTrigger(confirm, stringResource(R.string.move_delete_new), enabled = filesOk, modifier = primary.modifier)
         }
         else -> Unit
     }
@@ -227,7 +241,7 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
         val resumed = lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
         LaunchedEffect(resumed, emu.busy == null) { if (resumed && emu.busy == null) runner.recheck() }
         ScreenFrame(title, null, hint) {
-            item { Panel { MoveState(runner, s, volumes) } }
+            item { Panel { MoveState(runner, s, volumes, focus = true) } }
             // After the switch: the apps still to give the new folder, guided ones first.
             if (s.phase == Phase.MOVED || s.phase == Phase.CONFIRM_DELETE) {
                 item { Text(stringResource(R.string.move_your_turn), style = MaterialTheme.typography.titleSmall) }
@@ -238,14 +252,17 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
     }
     val current = volumes.filter { folders.roms.startsWith("${it.path}/") }.maxByOrNull { it.path.length }
     val others = volumes.filter { it != current }
-    // With exactly one other volume it is chosen for the user, so Summary is ready.
-    LaunchedEffect(Unit) { if (s.target == null && others.size == 1) runner.measure(others[0].path, s.kinds) }
-    var tile by remember { mutableStateOf(if (s.target == null && others.size != 1) 1 else 0) }
+    // The target chosen before (kept while the app runs) is measured again; with exactly one other volume it is
+    // chosen for the user. Either way Summary is ready; without one Where to comes first.
+    val choose = s.target == null && others.size != 1
+    LaunchedEffect(Unit) { (s.target ?: others.singleOrNull()?.path)?.let { if (s.phase == Phase.IDLE) runner.measure(it, s.kinds) } }
+    var tile by remember { mutableStateOf(if (choose) 1 else 0) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let(Folders::pathOf)?.let { runner.measure(it, s.kinds); tile = 0 }
     }
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { runner.request(context, MoveRunner.Action.RUN) }
     val summary = remember { FocusRequester() }
+    val where = remember { FocusRequester() }
     ScreenFrame(
         title, null, hint,
         side = {
@@ -257,12 +274,12 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                     stringResource(R.string.move_apps) to "",
                 )
                 tiles.forEachIndexed { i, (name, line) ->
-                    ChoiceTile(tile == i, { tile = i }, (if (i == 0) Modifier.focusRequester(summary) else Modifier).onFocusChanged { if (it.isFocused) tile = i }) {
+                    ChoiceTile(tile == i, { tile = i }, (if (i == 0) Modifier.focusRequester(summary) else if (i == 1) Modifier.focusRequester(where) else Modifier).onFocusChanged { if (it.isFocused) tile = i }) {
                         Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                PageEntry(summary)
+                PageEntry(if (choose) where else summary)
             }
         },
         sideFrom = 420.dp,
@@ -271,6 +288,10 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
             0 -> item {
                 Panel {
                     val scan = s.scan
+                    if (s.target == null) {
+                        Text(stringResource(R.string.move_choose_target), style = MaterialTheme.typography.titleSmall)
+                        return@Panel
+                    }
                     if (s.phase == Phase.MEASURING || scan == null) {
                         Text(stringResource(R.string.move_measuring), style = MaterialTheme.typography.titleSmall)
                         if (s.phase == Phase.MEASURING) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -339,7 +360,8 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, contentDescription = null, modifier = Modifier.size(20.dp))
                             Column {
-                                Text(stringResource(R.string.move_kind_size, kindName(k), size(s.sizes[k] ?: 0)), style = MaterialTheme.typography.titleSmall)
+                                // Sizes are measured with a target: before one is chosen, the name alone.
+                                Text(s.sizes[k]?.let { stringResource(R.string.move_kind_size, kindName(k), size(it)) } ?: kindName(k), style = MaterialTheme.typography.titleSmall)
                                 Text(kindPath(k, folders), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -348,6 +370,14 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
             }
         }
     }
+}
+
+/** "3 games, 1 BIOS file, 2 saves" for what the delete removes, folders with nothing left out. */
+@Composable
+private fun counts(c: Map<Kind, Int>): String {
+    val plural = mapOf(Kind.ROMS to R.plurals.move_count_games, Kind.BIOS to R.plurals.move_count_bios, Kind.SAVES to R.plurals.move_count_saves, Kind.STATES to R.plurals.move_count_states)
+    val parts = Kind.entries.filter { (c[it] ?: 0) > 0 }.map { pluralStringResource(plural.getValue(it), c.getValue(it), c.getValue(it)) }
+    return parts.ifEmpty { listOf(pluralStringResource(R.plurals.move_count_games, 0, 0)) }.joinToString(", ")
 }
 
 @Composable

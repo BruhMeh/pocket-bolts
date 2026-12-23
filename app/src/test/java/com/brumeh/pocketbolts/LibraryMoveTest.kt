@@ -175,6 +175,21 @@ class LibraryMoveTest {
         assertTrue(strayOld.exists())
     }
 
+    @Test fun theConfirmCountsOnlyWhatTheDeleteRemoves() {
+        library()
+        // Not copied (another file of that name there): it stays, so the confirm does not count it.
+        put(new, "Saves/Golden Sun.srm", "save-b".repeat(8))
+        val m = move()
+        m.start(folders)
+        m.copy(fat32 = false)
+        m.newerFiles(fat32 = false)
+        val gone = m.toDelete()
+        assertEquals(setOf(0), gone.keys)
+        val d = m.deleteOld()!!
+        assertEquals(d.files to d.bytes, gone.getValue(0))
+        assertEquals(3, d.files)
+    }
+
     @Test fun deleteRemovesOnlyFilesJustComparedEqual() {
         val m = moved()
         put(new, "Saves/Golden Sun.srm", "played at the new place")

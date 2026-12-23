@@ -1100,6 +1100,23 @@
     <string name="move_choose">Escolher para onde</string>
     <string name="move_tiles_stay">Seus jogos ficam em %1$s. Para levá-los junto, use Mover minha biblioteca abaixo.</string>
     <string name="move_measuring">Medindo suas pastas</string>
+    <string name="move_choose_target">Escolha antes para onde a biblioteca vai, em Para onde.</string>
+    <plurals name="move_count_games">
+        <item quantity="one">%1$d jogo</item>
+        <item quantity="other">%1$d jogos</item>
+    </plurals>
+    <plurals name="move_count_bios">
+        <item quantity="one">%1$d BIOS</item>
+        <item quantity="other">%1$d BIOS</item>
+    </plurals>
+    <plurals name="move_count_saves">
+        <item quantity="one">%1$d save</item>
+        <item quantity="other">%1$d saves</item>
+    </plurals>
+    <plurals name="move_count_states">
+        <item quantity="one">%1$d state</item>
+        <item quantity="other">%1$d states</item>
+    </plurals>
     <string name="move_where">Para onde</string>
     <string name="move_what">O que vai</string>
     <string name="move_other_folder">Outra pasta…</string>
@@ -1169,13 +1186,13 @@
     <string name="move_preparing">Procurando arquivos mudados desde a cópia</string>
     <string name="move_still_used">Ainda na pasta antiga: %1$s. Dê a nova pasta a cada um primeiro, na linha dele abaixo.</string>
     <string name="move_ra_still_old">O RetroArch ainda usa a pasta antiga e o Bolts não conseguiu mudar. Confira o acesso ao sistema e toque em Conferir de novo.</string>
-    <string name="move_cant_check">O Bolts não consegue ver que pasta o %1$s usa. Abra e encontre seus jogos antes de apagar a cópia antiga.</string>
+    <string name="move_cant_check">O Bolts não consegue conferir a pasta escolhida em: %1$s. Abra cada um e encontre seus jogos antes de apagar a cópia antiga.</string>
     <string name="move_no_access_check">Sem acesso ao sistema, o Bolts não consegue conferir que pasta seus apps usam: %1$s. Abra cada um e encontre seus jogos antes.</string>
     <string name="move_full_check">Conferindo cada arquivo antes de apagar</string>
     <string name="move_full_check_why">Compara o conteúdo de cada arquivo nos dois lugares, ROMs também, para pegar um cartão ruim ou falso. Parar deixa tudo como está.</string>
     <string name="move_check_progress">%1$d de %2$d arquivos</string>
     <string name="move_confirm_ask">Apagar a cópia antiga em %1$s?</string>
-    <string name="move_confirm_detail">%1$s: %2$d jogos, %3$d BIOS, %4$d saves e %5$d states. Cada um é comparado com a cópia antes. Não dá para desfazer.</string>
+    <string name="move_confirm_detail">%1$s: %2$s. Cada um é comparado com a cópia antes. Não dá para desfazer.</string>
     <string name="move_deleted">Cópia antiga apagada: %1$d arquivos, %2$s liberados.</string>
     <string name="move_again">Para voltar, mova sua biblioteca de novo.</string>
     <plurals name="move_confirm_kept">

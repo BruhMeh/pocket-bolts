@@ -1100,6 +1100,23 @@
     <string name="move_choose">Elegir adónde</string>
     <string name="move_tiles_stay">Tus juegos se quedan en %1$s. Para llevarlos, usa Mover mi biblioteca abajo.</string>
     <string name="move_measuring">Midiendo tus carpetas</string>
+    <string name="move_choose_target">Elige antes adónde va la biblioteca, en Adónde.</string>
+    <plurals name="move_count_games">
+        <item quantity="one">%1$d juego</item>
+        <item quantity="other">%1$d juegos</item>
+    </plurals>
+    <plurals name="move_count_bios">
+        <item quantity="one">%1$d BIOS</item>
+        <item quantity="other">%1$d BIOS</item>
+    </plurals>
+    <plurals name="move_count_saves">
+        <item quantity="one">%1$d save</item>
+        <item quantity="other">%1$d saves</item>
+    </plurals>
+    <plurals name="move_count_states">
+        <item quantity="one">%1$d state</item>
+        <item quantity="other">%1$d states</item>
+    </plurals>
     <string name="move_where">Adónde</string>
     <string name="move_what">Qué se mueve</string>
     <string name="move_other_folder">Otra carpeta…</string>
@@ -1169,13 +1186,13 @@
     <string name="move_preparing">Buscando archivos cambiados desde la copia</string>
     <string name="move_still_used">Aún en la carpeta antigua: %1$s. Dale la carpeta nueva a cada una primero, en su fila de abajo.</string>
     <string name="move_ra_still_old">RetroArch aún usa la carpeta antigua y Bolts no pudo cambiarla. Revisa el acceso al sistema y pulsa Revisar otra vez.</string>
-    <string name="move_cant_check">Bolts no puede ver qué carpeta usa %1$s. Ábrela y busca tus juegos antes de borrar la copia antigua.</string>
+    <string name="move_cant_check">Bolts no puede revisar la carpeta elegida en: %1$s. Abre cada una y busca tus juegos antes de borrar la copia antigua.</string>
     <string name="move_no_access_check">Sin acceso al sistema, Bolts no puede revisar qué carpeta usan tus apps: %1$s. Abre cada una y busca tus juegos antes.</string>
     <string name="move_full_check">Revisando cada archivo antes de borrar</string>
     <string name="move_full_check_why">Compara el contenido de cada archivo en los dos lugares, ROMs también, para detectar una tarjeta mala o falsa. Detener deja todo como está.</string>
     <string name="move_check_progress">%1$d de %2$d archivos</string>
     <string name="move_confirm_ask">¿Borrar la copia antigua en %1$s?</string>
-    <string name="move_confirm_detail">%1$s: %2$d juegos, %3$d BIOS, %4$d saves y %5$d states. Cada uno se compara antes con su copia. No se puede deshacer.</string>
+    <string name="move_confirm_detail">%1$s: %2$s. Cada uno se compara antes con su copia. No se puede deshacer.</string>
     <string name="move_deleted">Copia antigua borrada: %1$d archivos, %2$s liberados.</string>
     <string name="move_again">Para volver, mueve tu biblioteca otra vez.</string>
     <plurals name="move_confirm_kept">
