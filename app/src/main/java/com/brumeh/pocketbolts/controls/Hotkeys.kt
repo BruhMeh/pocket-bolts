@@ -153,4 +153,17 @@ object Hotkeys {
 
     /** The hotkey button's position among [binds]; null when it is not one of them. */
     fun roleOf(bind: Bind?, binds: Map<Role, Bind>): Role? = bind?.let { b -> binds.entries.firstOrNull { it.value == b }?.key }
+
+    /**
+     * The hotkey button's position for its name: from the captured mapping [binds], else from its keycode where Android's
+     * keycode says it for sure (Start, Select, the shoulders and the stick clicks). Never the face buttons: pads put A, B, X
+     * and Y in different places. Null: no sure name.
+     */
+    fun hotkeyRole(bind: Bind, binds: Map<Role, Bind>): Role? = roleOf(bind, binds) ?: SURE_KEYCODES[bind.value]
+
+    /** KeyEvent.KEYCODE_BUTTON_L1 (102) to KEYCODE_BUTTON_SELECT (109). */
+    private val SURE_KEYCODES = mapOf(
+        "102" to Role.L1, "103" to Role.R1, "104" to Role.L2, "105" to Role.R2,
+        "106" to Role.L3, "107" to Role.R3, "108" to Role.START, "109" to Role.SELECT,
+    )
 }

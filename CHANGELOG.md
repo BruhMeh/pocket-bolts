@@ -6,6 +6,8 @@
   for each system, the console itself, or a wood or black TV, drawn for this screen. It is off by default, never
   covers or stretches the picture, and leaves your own overlays alone. With Console, SNES games can have the US
   or the Super Famicom and PAL look.
+- Controls: the hotkey button is named (Start, Select, L1…) instead of "button 108" before any buttons are mapped, and on
+  small screens its label goes above Change and Select instead of breaking inside words.
 - Set it up for me: the reason a guided setup stopped is now in your language (the emulator's own button names stay as it
   writes them), and the PS3 firmware step no longer says it takes a few minutes.
 - Update checks (emulators, RetroArch and the app itself): a check that got no answer no longer counts as checked. Offline it asks
