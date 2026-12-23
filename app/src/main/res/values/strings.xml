@@ -1004,6 +1004,11 @@
     <string name="confirm_restore_detail">All RetroArch changes since are lost.</string>
     <string name="confirm_undo_import_ask">Undo the import?</string>
     <string name="confirm_undo_import_detail">Its files are deleted and yours come back. Import the file again to redo it.</string>
+    <string name="confirm_undo_import_played">Anything played since the import, saves and states included, is kept as a .before-pocketbolts copy, not deleted.</string>
+    <plurals name="confirm_undo_import_changed">
+        <item quantity="one">%1$d of its files changed since the import (a save or state played on, for example). It is kept as a .before-pocketbolts copy, not deleted.</item>
+        <item quantity="other">%1$d of its files changed since the import (saves or states played on, for example). They are kept as .before-pocketbolts copies, not deleted.</item>
+    </plurals>
     <string name="confirm_undo_run_ask">Undo the last run?</string>
     <string name="confirm_undo_run_detail">Games go back where they were; copies and playlists it made are deleted.</string>
     <string name="confirm_restore">Restore</string>

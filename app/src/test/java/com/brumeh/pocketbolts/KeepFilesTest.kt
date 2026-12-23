@@ -109,8 +109,10 @@ class KeepFilesTest {
             ImportFiles.write(dir, "gba/game.srm", "from the file\n".toByteArray()),
             ImportFiles.write(dir, "gba/new.srm", "from the file\n".toByteArray()),
         )
+        assertEquals(0, ImportFiles.changed(log))
         save.writeText("played on\n")
         made.writeText("played on too\n")
+        assertEquals(2, ImportFiles.changed(log))
         ImportFiles.undo(log)
         assertEquals("mine\n", save.readText())
         assertFalse(made.exists())
@@ -125,16 +127,37 @@ class KeepFilesTest {
         assertEquals(emptyMap<String, String>(), others(save))
     }
 
+    @Test fun aFailedRenameOnUndoLosesNothing() {
+        val save = File(dir, "gba/game.srm").apply { parentFile!!.mkdirs(); writeText("mine\n") }
+        val log = listOfNotNull(ImportFiles.write(dir, "gba/game.srm", "from the file\n".toByteArray()))
+        save.writeText("played on\n")
+        ImportFiles.undo(log) { _, _ -> false }
+        // Put back by a checked copy instead: the person's file in place, the one played on kept.
+        assertEquals("mine\n", save.readText())
+        assertEquals(setOf("mine\n", "played on\n"), others(save).values.toSet())
+    }
+
+    @Test fun undoLeavesAFileWhoseCopyIsGone() {
+        val save = File(dir, "gba/game.srm").apply { parentFile!!.mkdirs(); writeText("mine\n") }
+        val log = listOfNotNull(ImportFiles.write(dir, "gba/game.srm", "from the file\n".toByteArray()))
+        File(log.single().keptAs!!).delete()
+        ImportFiles.undo(log)
+        assertEquals("from the file\n", save.readText())
+    }
+
     @Test fun aLogFromAnOlderVersionStillUndoes() {
         val save = File(dir, "gba/game.srm").apply { parentFile!!.mkdirs(); writeText("imported\n") }
         File(dir, "gba/game.srm.before-pocketbolts").writeText("mine\n")
         val made = File(dir, "gba/new.srm").apply { writeText("imported\n") }
         val p = { f: File -> f.path.replace("\\", "\\\\") }
         val old = """{"files":[{"path":"${p(save)}","kept":true,"wasThere":true},{"path":"${p(made)}","kept":false,"wasThere":false}],"prefs":{}}"""
-        ImportFiles.undo(Json { ignoreUnknownKeys = true }.decodeFromString(ImportLog.serializer(), old).files)
+        val files = Json { ignoreUnknownKeys = true }.decodeFromString(ImportLog.serializer(), old).files
+        assertNull(ImportFiles.changed(files))
+        ImportFiles.undo(files)
         assertEquals("mine\n", save.readText())
         assertFalse(made.exists())
-        assertNull(Marks.newest(save))
+        // No hashes: what is there may have been played on, so it is set aside, never deleted.
+        assertEquals(mapOf("gba/game.srm.before-pocketbolts-2" to "imported\n", "gba/new.srm.before-pocketbolts" to "imported\n"), others(save))
     }
 
     @Test fun numberedCopiesAreCopies() {

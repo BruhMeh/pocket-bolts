@@ -1041,6 +1041,12 @@
     <string name="confirm_restore_detail">Se pierden los cambios en RetroArch.</string>
     <string name="confirm_undo_import_ask">¿Deshacer la importación?</string>
     <string name="confirm_undo_import_detail">Se borran sus archivos y vuelven los tuyos. Para rehacerlo, impórtalo otra vez.</string>
+    <string name="confirm_undo_import_played">Lo jugado desde la importación, partidas y estados incluidos, se guarda como copia .before-pocketbolts, no se borra.</string>
+    <plurals name="confirm_undo_import_changed">
+        <item quantity="one">%1$d de sus archivos cambió desde la importación (una partida o un estado jugado después, por ejemplo). Se guarda como copia .before-pocketbolts, no se borra.</item>
+        <item quantity="many">%1$d de sus archivos cambiaron desde la importación (partidas o estados jugados después, por ejemplo). Se guardan como copias .before-pocketbolts, no se borran.</item>
+        <item quantity="other">%1$d de sus archivos cambiaron desde la importación (partidas o estados jugados después, por ejemplo). Se guardan como copias .before-pocketbolts, no se borran.</item>
+    </plurals>
     <string name="confirm_undo_run_ask">¿Deshacer la última organización?</string>
     <string name="confirm_undo_run_detail">Los juegos vuelven a donde estaban; se borran las copias y listas que creó.</string>
     <string name="confirm_restore">Restaurar</string>

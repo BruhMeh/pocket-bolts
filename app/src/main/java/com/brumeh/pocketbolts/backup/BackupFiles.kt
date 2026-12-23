@@ -64,20 +64,35 @@ internal object ImportFiles {
 
     /**
      * Puts back the files [files] wrote: the person's own come back from the name they were kept under, new ones go. A file
-     * changed since the import (a save played on) is set aside first, not deleted; one that can't be is left as it is.
+     * changed since the import (a save played on), or any file under a log with no hashes (an older version), is set aside
+     * first, never deleted; one that can't be is left as it is. Nothing is deleted until the person's copy is back in place.
      */
-    fun undo(files: List<Written>) {
+    fun undo(files: List<Written>, rename: (File, File) -> Boolean = File::renameTo) {
         for (w in files) {
             val f = File(w.path)
-            if (w.sha != null && f.isFile && sha(f.readBytes()) != w.sha && runCatching { setAside(f) }.isFailure) continue
-            when {
-                w.keptAs != null -> File(w.keptAs).takeIf { it.isFile }?.let { k -> if (w.madeCopy) { f.delete(); k.renameTo(f) } else k.copyTo(f, overwrite = true) }
-                w.kept -> Marks.kept(f).takeIf { it.isFile }?.let { k -> f.delete(); k.renameTo(f) }
-                !w.wasThere -> f.delete()
-                // Written over by an older version while a copy already held the first name: left as is.
+            val changed = f.isFile && (w.sha == null || sha(f.readBytes()) != w.sha)
+            val older = when {
+                w.keptAs != null -> File(w.keptAs)
+                w.kept -> Marks.kept(f)
+                else -> null
+            }?.takeIf { it.isFile }
+            if (older == null && w.wasThere) continue // Its copy is gone (or an older version wrote over it): left as is.
+            val now = if (f.isFile) runCatching { setAside(f) }.getOrNull() ?: continue else null
+            // The bytes now in f are kept in now.copy (moved, or a copy checked by content): f may go.
+            if (f.isFile) f.delete()
+            if (older != null) {
+                // A copy that held these bytes before the import stays; one the import made comes back by name.
+                val back = if (w.keptAs != null && !w.madeCopy) moveOrCopy(older, f) { _, _ -> false } else moveOrCopy(older, f, rename)
+                if (!back) { now?.takeIf { it.made }?.copy?.renameTo(f); continue }
             }
+            // Only what the import wrote, unchanged, is dropped.
+            if (!changed && now != null && now.made) now.copy.delete()
         }
     }
+
+    /** How many of [files] changed since the import; null when the log has no hashes (an older version). */
+    fun changed(files: List<Written>): Int? =
+        if (files.any { it.sha == null }) null else files.count { w -> File(w.path).let { it.isFile && sha(it.readBytes()) != w.sha } }
 
     fun sha(bytes: ByteArray): String = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }
@@ -97,6 +112,9 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
     private val logFile = File(context.filesDir, "last-import.json")
 
     fun canUndo() = logFile.exists()
+
+    /** Files the last import wrote that changed since; null when its log has no hashes. */
+    fun changedSinceImport(): Int? = json.decodeFromString(ImportLog.serializer(), logFile.readText()).files.let(ImportFiles::changed)
 
     suspend fun export(out: OutputStream, full: Boolean, signIns: Boolean) {
         retroArch.grantOwnStorage()

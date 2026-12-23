@@ -6,8 +6,9 @@
   the first time (since 0.9.0): a core override, remap or shader preset you saved after a setup was lost the next time the setup or Looks
   ran, and importing a settings file a second time wrote over the saves and states played since the first import. Every
   file of yours is now kept (.before-pocketbolts, then .before-pocketbolts-2, -3...), the same file is never kept twice,
-  and a file that can't be kept is left as it is and named. Undoing an import keeps a save played since then instead of
-  deleting it, and removing the app's overrides brings back your newest one.
+  and a file that can't be kept is left as it is and named. Undoing an import keeps a save or state played since then as a
+  copy instead of deleting it (its confirm says how many files changed), and removing the app's overrides brings back your
+  newest one.
 
 ## 0.9.9
 

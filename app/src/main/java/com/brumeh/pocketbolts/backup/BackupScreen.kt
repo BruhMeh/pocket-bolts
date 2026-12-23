@@ -86,8 +86,14 @@ fun BackupScreen(vm: BackupViewModel) {
                         } else {
                             val loadBlocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH)
                             val undoImport = com.brumeh.pocketbolts.ui.rememberConfirm()
+                            androidx.compose.runtime.LaunchedEffect(undoImport.open) { if (undoImport.open) vm.countChanged() }
+                            val undoDetail = stringResource(R.string.confirm_undo_import_detail) + when (val n = ui.undoChanged) {
+                                0 -> ""
+                                null -> " " + stringResource(R.string.confirm_undo_import_played)
+                                else -> " " + androidx.compose.ui.res.pluralStringResource(R.plurals.confirm_undo_import_changed, n, n)
+                            }
                             Panel(m, actions = {
-                                if (undoImport.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoImport, stringResource(R.string.confirm_undo_import_ask), stringResource(R.string.confirm_undo_import_detail), stringResource(R.string.confirm_undo), vm::undo)
+                                if (undoImport.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoImport, stringResource(R.string.confirm_undo_import_ask), undoDetail, stringResource(R.string.confirm_undo), vm::undo)
                                 else {
                                     OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null)) {
                                         Text(stringResource(R.string.backup_load_file))

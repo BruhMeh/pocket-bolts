@@ -29,6 +29,8 @@ data class BackupUi(
     val inSave: Boolean = false,
     /** The last import can be undone. */
     val canUndo: Boolean = false,
+    /** Files the last import wrote that changed since (kept as copies on undo); null when unknown (an older log). */
+    val undoChanged: Int? = 0,
     /** What the last export or import did, in words. */
     val done: String? = null,
 )
@@ -80,6 +82,12 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     fun undo() = run(getApplication<Application>().getString(R.string.busy_undoing)) {
         files.undoLastImport()
         _ui.update { it.copy(done = getApplication<Application>().getString(R.string.backup_undone)) }
+    }
+
+    /** Counts, for the undo confirm, the imported files that changed since. */
+    fun countChanged() = viewModelScope.launch {
+        val n = withContext(Dispatchers.IO) { runCatching { files.changedSinceImport() }.getOrNull() }
+        _ui.update { it.copy(undoChanged = n) }
     }
 
     fun closePreview() = _ui.update { it.copy(preview = null) }
