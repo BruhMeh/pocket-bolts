@@ -330,5 +330,25 @@ class MoveStepsTest {
         assertEquals("/storage/5E6F-7A8B/Games", MoveRunner.gamesFolder("/storage/5E6F-7A8B/Games", "/storage/5E6F-7A8B/ROMs", old))
         assertEquals("/storage/emulated/0/ROMs2", MoveRunner.gamesFolder("/storage/emulated/0/ROMs2", "/storage/5E6F-7A8B/ROMs", old))
     }
+
+    @Test fun aStepWhoseFileAccessFailsLeavesJournalRecordAndFilesAlone() = go {
+        moved()
+        val journal = File(tmp.root, "move.json")
+        val record = File(tmp.root, "paths.json")
+        fun disk() = listOf(journal.readText(), record.readText(), old.walkTopDown().filter { it.isFile }.map { it.path to it.readText() }.toList().toString(),
+            new.walkTopDown().filter { it.isFile }.map { it.path to it.readText() }.toList().toString(), playlist.readText(), sink.cfg.toString())
+        val before = disk()
+        // Without the access every file reads as missing: each step must stop before it reads anything.
+        val denied = MoveSteps(LibraryMove(journal), paths, sink, { listOf(playlist) }, {}) { throw com.brumeh.pocketbolts.NoFileAccess("refused") }
+        val steps: List<suspend () -> Any> = listOf(
+            { denied.cancel() }, { denied.deleteOld(false, { false }) { _, _ -> } }, { denied.prepareDelete(false) { false } },
+            { denied.back {} }, { denied.deleteNew() }, { denied.switch(false, { false }) {} },
+            { denied.copy(false, { false }, {}) { _, _, _ -> } },
+        )
+        for (step in steps) {
+            try { step(); org.junit.Assert.fail() } catch (e: com.brumeh.pocketbolts.NoFileAccess) {}
+            assertEquals(before, disk())
+        }
+    }
 }
 

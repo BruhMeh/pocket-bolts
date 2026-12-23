@@ -77,6 +77,8 @@ class MoveRunner(private val app: PocketBoltsApp) {
         val scan: LibraryMove.Scan? = null,
         /** Each folder's size, ticked or not, for What moves. */
         val sizes: Map<Kind, Long> = emptyMap(),
+        /** A chosen folder at the target already holds files: the library is added to them. */
+        val targetHasFiles: Boolean = false,
         val free: Long = 0,
         val fat32: Boolean = false,
         val done: Long = 0,
@@ -151,13 +153,17 @@ class MoveRunner(private val app: PocketBoltsApp) {
         measuring = scope.launch {
             fun asked() = _state.value.let { it.phase == Phase.MEASURING && it.target == target && it.kinds == kinds }
             val failure = com.brumeh.pocketbolts.attempt(app, "Move") {
+                // Without the access every folder reads as empty: "0 B to move".
+                app.retroArch.grantOwnStorage()
                 val fat32 = fat32(target)
                 val scanner = LibraryMove(File(files, "library-move-scan.json"))
-                val scan = scanner.scan(pairs(folders, target, kinds), fat32)
+                val chosen = pairs(folders, target, kinds)
+                val scan = scanner.scan(chosen, fat32)
+                val targetHasFiles = chosen.any { p -> File(p.to).walkTopDown().any { it.isFile } }
                 val own = mapOf(Kind.ROMS to folders.roms, Kind.BIOS to folders.bios, Kind.SAVES to folders.saves, Kind.STATES to folders.states)
                 val sizes = own.filterValues { it.isNotEmpty() }.mapValues { (_, f) -> scanner.scan(listOf(MovePair(f, f)), fat32 = false).bytes }
                 val free = free(target)
-                _state.update { s -> if (!asked()) s else s.copy(phase = Phase.READY, scan = scan, sizes = sizes, fat32 = fat32, free = free) }
+                _state.update { s -> if (!asked()) s else s.copy(phase = Phase.READY, scan = scan, sizes = sizes, fat32 = fat32, free = free, targetHasFiles = targetHasFiles) }
             }
             if (failure != null) _state.update { s -> if (!asked()) s else s.copy(phase = Phase.FAILED, failure = failure) }
         }
@@ -195,6 +201,9 @@ class MoveRunner(private val app: PocketBoltsApp) {
             stopping = false
             try {
                 guarded {
+                    // Before anything is read: without it files read as missing, and a delete or a cancel would
+                    // drop the journal or the paths record over files it did not see.
+                    app.retroArch.grantOwnStorage()
                     val m = LibraryMove(journalFile, present = { present() })
                     when (action) {
                         Action.RUN -> run(m, progress)
@@ -223,7 +232,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
         }
     }
 
-    private fun steps(m: LibraryMove) = MoveSteps(m, paths, sink, ::pathFiles, ::closeFrontends)
+    private fun steps(m: LibraryMove) = MoveSteps(m, paths, sink, ::pathFiles, ::closeFrontends) { app.retroArch.grantOwnStorage() }
 
     private fun onStep(step: MoveSteps.Step) = _state.update {
         it.copy(phase = when (step) {
@@ -259,7 +268,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
 
     private suspend fun goBack(m: LibraryMove) = show(m, steps(m).back(::onStep))
 
-    private fun deleteNew(m: LibraryMove) = show(m, steps(m).deleteNew())
+    private suspend fun deleteNew(m: LibraryMove) = show(m, steps(m).deleteNew())
 
     private suspend fun cancel(m: LibraryMove) = show(m, steps(m).cancel())
 
@@ -313,7 +322,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
         scope.launch {
             lock.withLock {
                 if (_state.value.phase != Phase.CONFIRM_DELETE) return@withLock
-                val check = runCatching { appCheck(LibraryMove(journalFile)) }.getOrNull() ?: return@withLock
+                val check = runCatching { app.retroArch.grantOwnStorage(); appCheck(LibraryMove(journalFile)) }.getOrNull() ?: return@withLock
                 _state.update { s -> if (s.phase != Phase.CONFIRM_DELETE) s else s.copy(blockers = check.blockers, cantSee = check.cantSee, noShell = check.noShell) }
             }
         }

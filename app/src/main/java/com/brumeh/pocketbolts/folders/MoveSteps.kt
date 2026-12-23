@@ -5,7 +5,10 @@ import java.io.File
 /**
  * The order of Move my library's steps that write, without Android: the copy and its check, the switch
  * (newer files and the check again first), going back, the new copy's delete and cancel. [closeApps]
- * closes RetroArch and ES-DE; [files] lists the files that name games by path.
+ * closes RetroArch and ES-DE; [files] lists the files that name games by path. [access] gets Bolts the
+ * access to shared storage: every step asks it first, as without it files read as missing (a delete would
+ * finish with nothing deleted, a cancel would drop the journal and leave the copies). It throws when it
+ * cannot, before anything is read or written.
  */
 class MoveSteps(
     private val m: LibraryMove,
@@ -13,6 +16,7 @@ class MoveSteps(
     private val sink: LibraryPaths.Sink,
     private val files: suspend () -> List<File>,
     private val closeApps: suspend () -> Unit,
+    private val access: suspend () -> Unit = {},
 ) {
     sealed interface Outcome {
         data object Stopped : Outcome
@@ -39,6 +43,7 @@ class MoveSteps(
      * switches when nothing is left out.
      */
     suspend fun copy(fat32: Boolean, stop: () -> Boolean, step: (Step) -> Unit, progress: (Long, Long, String) -> Unit): Outcome {
+        access()
         when (paths.stage) {
             LibraryPaths.Stage.UNDOING -> return back(step)
             LibraryPaths.Stage.SWITCHING -> return switch(fat32, stop, step)
@@ -63,6 +68,7 @@ class MoveSteps(
      * opened during a long copy, files not copied that waited for days) and the check again.
      */
     suspend fun switch(fat32: Boolean, stop: () -> Boolean, step: (Step) -> Unit): Outcome {
+        access()
         step(Step.SWITCHING)
         closeApps()
         val newer = m.newerFiles(fat32, stop)
@@ -75,6 +81,7 @@ class MoveSteps(
 
     /** Saves and states made at the new place come back first, then the paths; the new copy stays. */
     suspend fun back(step: (Step) -> Unit): Outcome {
+        access()
         step(Step.GOING_BACK)
         closeApps()
         val b = m.copyBack()
@@ -84,6 +91,7 @@ class MoveSteps(
 
     /** Before the delete's confirm: the apps closed, and what changed at the old place since copied over. */
     suspend fun prepareDelete(fat32: Boolean, stop: () -> Boolean): Outcome {
+        access()
         closeApps()
         val newer = m.newerFiles(fat32, stop)
         if (newer.stopped) return Outcome.Stopped
@@ -98,6 +106,7 @@ class MoveSteps(
      * compare: the confirm can stay open for hours, and an app set back to the old place meanwhile waits.
      */
     suspend fun deleteOld(fat32: Boolean, stop: () -> Boolean, blocked: suspend () -> List<String> = { emptyList() }, progress: (Int, Int) -> Unit): Outcome {
+        access()
         closeApps()
         val newer = m.newerFiles(fat32, stop)
         if (newer.stopped) return Outcome.Stopped
@@ -108,7 +117,10 @@ class MoveSteps(
     }
 
     /** After going back: only Bolts' files, still as written and held at the old place too. */
-    fun deleteNew(): Outcome = Outcome.Over(m.deleteNew())
+    suspend fun deleteNew(): Outcome {
+        access()
+        return Outcome.Over(m.deleteNew())
+    }
 
     /**
      * Before the old copy is deleted. Once paths have moved (a half switch, where RetroArch may already have
@@ -117,6 +129,7 @@ class MoveSteps(
      * holds too are deleted, so one that could not come back stays (and is listed).
      */
     suspend fun cancel(): Outcome {
+        access()
         if (paths.stage == LibraryPaths.Stage.NONE) return Outcome.Over(m.cancel())
         closeApps()
         val b = m.copyBack()
