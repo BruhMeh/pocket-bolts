@@ -29,4 +29,20 @@ class PageGuardTest {
         PageGuard.placed(now = 20_000)
         assertFalse(PageGuard.tooEarly(20_100))
     }
+
+    @Test fun aDpadMoveAfterFocusLandedEndsTheWait() {
+        PageGuard.changed(now = 30_000)
+        // Before focus lands a move changes nothing: the page has not been seen.
+        PageGuard.moved()
+        assertTrue(PageGuard.tooEarly(30_100))
+        PageGuard.placed(now = 30_120)
+        assertTrue(PageGuard.tooEarly(30_200))
+        // Down, then A at once: the A counts, and the focus the move placed starts no new wait.
+        PageGuard.moved()
+        PageGuard.placed(now = 30_210)
+        assertFalse(PageGuard.tooEarly(30_220))
+        assertTrue(PageGuard.seen(changedAt = 1_000, placedAt = 1_120))
+        assertFalse(PageGuard.seen(changedAt = 1_000, placedAt = 900))
+        assertFalse(PageGuard.seen(changedAt = 1_000, placedAt = null))
+    }
 }

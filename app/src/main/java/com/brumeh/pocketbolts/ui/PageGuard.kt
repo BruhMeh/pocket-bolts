@@ -30,11 +30,21 @@ object PageGuard {
         if (now - changedAt <= CAP_MS) placedAt = now
     }
 
+    /** A D-pad move: once focus was on the new page, whoever moved has seen it, so the wait ends. */
+    fun moved() {
+        if (!seen(changedAt, placedAt)) return
+        changedAt = Long.MIN_VALUE / 2
+        placedAt = null
+    }
+
     fun tooEarly(now: Long) = tooEarly(now, changedAt, placedAt)
+
+    /** Whether focus landed on the page after its change at [changedAt] ([placedAt]: last placed, null: none yet). */
+    fun seen(changedAt: Long, placedAt: Long?) = placedAt != null && placedAt >= changedAt
 
     /** Whether a click at [now] is too early after a page change at [changedAt], with focus last placed at [placedAt] (null: none yet). */
     fun tooEarly(now: Long, changedAt: Long, placedAt: Long?): Boolean =
-        now < if (placedAt != null && placedAt >= changedAt) placedAt + SETTLE_MS else changedAt + CAP_MS
+        now < if (seen(changedAt, placedAt)) placedAt!! + SETTLE_MS else changedAt + CAP_MS
 }
 
 /** The page shown changes with [key]: a click waits until focus has settled on it. */

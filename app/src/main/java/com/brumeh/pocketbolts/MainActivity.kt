@@ -288,10 +288,14 @@ class MainActivity : ComponentActivity() {
      * repeats and release: the second A of a double press would press the new page's first control.
      */
     private fun tooSoon(event: KeyEvent): Boolean {
-        if (event.keyCode == tooSoonKey) {
+        val fresh = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        // A new press of that key: its old up never came (another window took focus), so it is judged afresh.
+        if (event.keyCode == tooSoonKey && !fresh) {
             if (event.action == KeyEvent.ACTION_UP) tooSoonKey = -1
             return true
         }
+        if (event.keyCode == tooSoonKey) tooSoonKey = -1
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in DPAD_MOVES) com.brumeh.pocketbolts.ui.PageGuard.moved()
         if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0 || event.keyCode !in CLICK_KEYS || focusElsewhere()) return false
         if (!com.brumeh.pocketbolts.ui.PageGuard.tooEarly(event.eventTime)) return false
         tooSoonKey = event.keyCode
@@ -414,6 +418,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_ENTER,
         )
+        val DPAD_MOVES = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
         val CLICK_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
     }
 
