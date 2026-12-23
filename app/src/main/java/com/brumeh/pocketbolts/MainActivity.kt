@@ -283,7 +283,8 @@ class MainActivity : ComponentActivity() {
 
     // The controls screen reads the pad itself: while it asks for a button, every press is its.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) com.brumeh.pocketbolts.ui.KeyPresses.count++
+        // A held button's repeats are the same press: the one that started an action must not end its focus move.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) com.brumeh.pocketbolts.ui.KeyPresses.count++
         // A pad button after a tap: back to pad mode. If that leaves nothing focused, this press
         // only brings focus back, so it cannot press whatever just took focus.
         val padKey = event.action == KeyEvent.ACTION_DOWN && KeyEvent.isGamepadButton(event.keyCode) && window.decorView.isInTouchMode
@@ -365,8 +366,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch { (application as PocketBoltsApp).updater.check() }
-        // After an update, and on any start with system access: the update's leftover APK goes.
-        lifecycleScope.launch { (application as PocketBoltsApp).updater.removeLeftover() }
         // Killed with an install cover up: the status bar it quieted comes back.
         com.brumeh.pocketbolts.ui.QuietStatusBar.restoreIfLeft(this)
         setup.refresh()

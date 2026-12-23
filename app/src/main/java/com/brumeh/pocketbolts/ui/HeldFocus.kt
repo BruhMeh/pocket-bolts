@@ -8,7 +8,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 
-/** Key presses the activity has seen: a focus move asked by the app gives way once the user presses a key. */
+/** Key presses the activity has seen (first downs, not repeats): a focus move asked by the app gives way once the user presses a key. */
 object KeyPresses {
     @Volatile var count = 0
 }

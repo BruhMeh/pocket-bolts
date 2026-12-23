@@ -102,16 +102,16 @@ fun ProgressRing(done: Int, total: Int, description: String, size: Dp = 52.dp, c
 }
 
 /**
- * A section's page: title and intro on top, the hint bar at the foot. On landscape screens [side]
- * (a preview, the main action) sits in a column beside the scrolling [content]; on near-square and
- * vertical ones it scrolls at the top. Lists keep 8 dp of padding so focus rings are not clipped.
- */
-/**
  * The span [offset]..[offset]+[size] lies whole in a [container]-long view. The page list ends above the
  * hint bar and draws no fade, so the list's own height is the visible area.
  */
 fun wholeInView(offset: Float, size: Float, container: Float): Boolean = offset >= 0f && offset + size <= container
 
+/**
+ * A section's page: title and intro on top, the hint bar at the foot. On landscape screens [side]
+ * (a preview, the main action) sits in a column beside the scrolling [content]; on near-square and
+ * vertical ones it scrolls at the top. Lists keep 8 dp of padding so focus rings are not clipped.
+ */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ScreenFrame(

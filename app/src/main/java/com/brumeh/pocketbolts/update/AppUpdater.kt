@@ -144,13 +144,12 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         }
     }
 
-    /** After the update replaced the app: open it again if the user started the update here. */
     private var leftoverGone = false
 
     /**
      * Removes pm's copy of the update in /data/local/tmp: with Shizuku the shell that installed it can
      * end with the replaced app before its rm runs. That one file, once per run with system access,
-     * never while an update installs.
+     * never while an update installs. Called after the shell status is read (Setup's refresh).
      */
     suspend fun removeLeftover() {
         if (leftoverGone || !shell.status.value.hasShell || _state.value is UpdateState.Installing) return
@@ -158,6 +157,7 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         runCatching { shell.exec(Privilege.SHELL, REMOVE_LEFTOVER) }
     }
 
+    /** After the update replaced the app: open it again if the user started the update here. */
     fun onReplaced() {
         apkFile.delete()
         // Where versions before this one kept it.
