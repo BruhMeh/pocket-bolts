@@ -5,7 +5,8 @@
 - About opens at its top on small screens in every language, with the slogan in full.
 - Applying changed picks (after an app update or a change in Systems) no longer undoes Looks:
   NES, SNES and Mega Drive stay full height with Fit, and the chosen screen shape and menu stay.
-  The next Apply also repairs a device where it already happened.
+  Where it already happened, Setup shows Looks as a step again, with your choices, so one Apply
+  puts them back.
 
 ## 0.9.6
 
