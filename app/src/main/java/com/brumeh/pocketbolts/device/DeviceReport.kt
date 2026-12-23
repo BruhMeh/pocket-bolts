@@ -154,8 +154,8 @@ object DeviceReport {
      */
     fun openIssue(context: Context): Boolean {
         val report = build(context)
-        val known = runCatching { DeviceCatalog.thisDevice(context) }.getOrNull() != null
-        val url = issueUrl("${Build.MANUFACTURER} ${Build.MODEL}", BuildConfig.VERSION_NAME, report, known)
+        val name = runCatching { DeviceCatalog.thisDevice(context) }.getOrNull()?.name
+        val url = issueUrl(name, "${Build.MANUFACTURER} ${Build.MODEL}", BuildConfig.VERSION_NAME, report)
         val inLink = "&report=" in url
         if (!inLink) context.getSystemService(android.content.ClipboardManager::class.java)
             .setPrimaryClip(android.content.ClipData.newPlainText("Pocket Bolts device report", report))
@@ -173,12 +173,14 @@ object DeviceReport {
 
     /**
      * The GitHub form with title, model, version and the report filled in; the report is left out when
-     * the link would pass [MAX_ISSUE_URL]. A [known] model gets the bug form (it is in the list, so
-     * something went wrong); an unknown one the device form, to add it.
+     * the link would pass [MAX_ISSUE_URL]. A model in the list ([name], the list's name for it) gets the
+     * bug form under that name (something went wrong); an unknown one the device form, to add it, under
+     * its [raw] brand and model. The report itself always holds the raw ones.
      */
-    fun issueUrl(model: String, version: String, report: String, known: Boolean): String {
+    fun issueUrl(name: String?, raw: String, version: String, report: String): String {
         fun q(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
-        val form = if (known) "bug_report.yml&title=${q("Problem on $model")}" else "device_report.yml&title=${q("Device report: $model")}"
+        val model = name ?: raw
+        val form = if (name != null) "bug_report.yml&title=${q("Problem on $model")}" else "device_report.yml&title=${q("Device report: $model")}"
         val base = "$ISSUE_FORM$form&model=${q(model)}&version=${q(version)}"
         return "$base&report=${q("```\n${report.trimEnd()}\n```")}".takeIf { it.length <= MAX_ISSUE_URL } ?: base
     }

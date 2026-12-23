@@ -38,7 +38,7 @@ class IssueLinkTest {
     }
 
     @Test fun aLongReportFitsInTheLink() {
-        val url = DeviceReport.issueUrl("AYANEO Pocket DS", "0.9.5", longReport, known = true)
+        val url = DeviceReport.issueUrl("AYANEO Pocket DS", "AYANEO Pocket DS", "0.9.5", longReport)
         println("report ${longReport.length} chars, link ${url.length} chars (limit ${DeviceReport.MAX_ISSUE_URL})")
         assertTrue(url.length <= DeviceReport.MAX_ISSUE_URL)
         val p = params(url)
@@ -51,7 +51,7 @@ class IssueLinkTest {
     }
 
     @Test fun tooLongForTheLinkLeavesTheReportOut() {
-        val url = DeviceReport.issueUrl("AYANEO Pocket DS", "0.9.5", longReport.repeat(3), known = false)
+        val url = DeviceReport.issueUrl(null, "AYANEO Pocket DS", "0.9.5", longReport.repeat(3))
         assertFalse("&report=" in url)
         val p = params(url)
         assertEquals("device_report.yml", p["template"])
@@ -59,9 +59,19 @@ class IssueLinkTest {
         assertEquals("AYANEO Pocket DS", p["model"])
     }
 
+    @Test fun aKnownDeviceGoesByTheListsNameAnUnknownOneByItsBuildName() {
+        val kpa = params(DeviceReport.issueUrl("Konkr Pocket Advance", "ARBOR GT78-VN", "0.9.6", "manufacturer=ARBOR model=GT78-VN"))
+        assertEquals("Problem on Konkr Pocket Advance", kpa["title"])
+        assertEquals("Konkr Pocket Advance", kpa["model"])
+        assertEquals("```\nmanufacturer=ARBOR model=GT78-VN\n```", kpa["report"])
+        val unknown = params(DeviceReport.issueUrl(null, "ARBOR GT78-VN", "0.9.6", "short"))
+        assertEquals("Device report: ARBOR GT78-VN", unknown["title"])
+        assertEquals("ARBOR GT78-VN", unknown["model"])
+    }
+
     @Test fun everyFilledFieldIsInItsForm() {
         for (known in listOf(true, false)) {
-            val p = params(DeviceReport.issueUrl("AYANEO Pocket S", "0.9.5", "short", known))
+            val p = params(DeviceReport.issueUrl("AYANEO Pocket S".takeIf { known }, "AYANEO Pocket S", "0.9.5", "short"))
             val form = File("../.github/ISSUE_TEMPLATE/${p.getValue("template")}").readText()
             val ids = Regex("""(?m)^\s+id:\s*(\S+)""").findAll(form).map { it.groupValues[1] }.toSet()
             // title and template are GitHub's own parameters; the rest must name a field of the form.

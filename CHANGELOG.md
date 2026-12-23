@@ -12,6 +12,8 @@
   after the update.
 - Filters: after a change of power in Systems, applying redoes the filters with the new power's
   picks instead of the old ones. Custom picks stay as you set them.
+- Report on GitHub: a recognized device is named as in About (Konkr Pocket Advance, not ARBOR
+  GT78-VN) in the title and the model field; the report keeps the raw brand and model.
 
 ## 0.9.7
 
