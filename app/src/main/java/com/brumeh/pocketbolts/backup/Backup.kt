@@ -156,7 +156,6 @@ object Backup {
     fun fitPrefs(prefs: Map<String, JsonPrimitive>, model: String?, padsLeft: Boolean): Map<String, JsonPrimitive> =
         prefs.filter { (k, v) -> prefSection(k) != Section.CONTROLS || (padsLeft && (k != com.brumeh.pocketbolts.controls.PadLayouts.KEY_AUTO || v.content == model)) }
 
-    /** Files of RetroArch's config folder worth sharing: core options, overrides, remaps, presets. */
     /**
      * A config file as it travels: without our frame keys, whose pictures are drawn for this device's panel (the person's
      * own overlay lines stay); null when nothing else is left in it.
@@ -173,6 +172,7 @@ object Backup {
     fun framesToDraw(before: Any?, after: Map<String, *>) =
         before != after["frame_style"] || com.brumeh.pocketbolts.looks.Frames.Style.entries.any { it.name == after["frame_style"] }
 
+    /** Files of RetroArch's config folder worth sharing: core options, overrides, remaps, presets. */
     fun isConfigFile(name: String) =
         name.substringAfterLast('.') in setOf("opt", "cfg", "rmp", "slangp", "glslp")
 }
