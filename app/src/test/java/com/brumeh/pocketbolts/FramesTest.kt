@@ -413,6 +413,40 @@ class FramesTest {
         assertFalse(Frames.fitsAny(Aspect.FIT, true, 1920, 1080, setOf("mednafen_psx_hw")))
     }
 
+    @Test fun eachFrameGoesToItsOwnSystemNeverANeighbours() {
+        val (root, config) = retroArch()
+        Frames.apply(config, Frames.Style.PATTERN, Strength.DISCREET, Aspect.FIT, true, 2560, 1440, fakePng)
+        val written = config.walkTopDown().filter { it.isFile && it.name.endsWith(".cfg") && Frames.overlayDir(config).absolutePath !in it.absolutePath }
+            .map { it.relativeTo(config).invariantSeparatorsPath }.toSet()
+        fun dir(lib: String) = com.brumeh.pocketbolts.retroarch.Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) + s.others }
+            .first { it.lib == lib }.configDir
+        // Pairs that share a core or a name: (games folder, core, frame expected). The file is the core's override for that folder only.
+        val table = listOf(
+            Triple("gb", "gambatte", true), Triple("gb", "sameboy", true), Triple("gb", "mgba", false),
+            Triple("gbc", "gambatte", true), Triple("gbc", "sameboy", true), Triple("gbc", "mgba", false),
+            Triple("mastersystem", "genesis_plus_gx", true), Triple("mastersystem", "picodrive", false),
+            Triple("gamegear", "genesis_plus_gx", true), Triple("gamegear", "picodrive", false),
+            Triple("sg1000", "genesis_plus_gx", false),
+            Triple("nes", "mesen", true), Triple("nes", "fceumm", true), Triple("fds", "fceumm", false), Triple("fds", "mesen", false),
+            Triple("snes", "snes9x", true), Triple("snes", "bsnes", true), Triple("sfc", "snes9x", false),
+            Triple("atari2600", "stella", false), Triple("atari7800", "stella", false),
+            Triple("megadrive", "genesis_plus_gx", true), Triple("megadrive", "picodrive", false),
+            Triple("sega32x", "picodrive", true), Triple("segacd", "genesis_plus_gx", true), Triple("segacd", "picodrive", false),
+            Triple("pcengine", "mednafen_pce_fast", true), Triple("pcenginecd", "mednafen_pce_fast", false),
+        )
+        for ((folder, lib, framed) in table) assertEquals("$folder in $lib", framed, "${dir(lib)}/$folder.cfg" in written)
+        // Never a core's own override, which every system of that core would read; only folders of systems with a look.
+        for (path in written) {
+            val (d, f) = path.split('/')
+            assertTrue(path, f != "$d.cfg" && f.removeSuffix(".cfg") in Frames.looks)
+        }
+        // Game Boy and Color: one picture with Pattern (one look), two drawings with Console; SNES' two shells are one system file.
+        assertEquals(Frames.Style.PATTERN.id("gb", null), Frames.Style.PATTERN.id("gbc", null))
+        assertTrue(Frames.Style.CONSOLE.id("gb", null) != Frames.Style.CONSOLE.id("gbc", null))
+        assertTrue(Frames.Style.CONSOLE.id("snes", "us") != Frames.Style.CONSOLE.id("snes", "sfc"))
+        root.deleteRecursively()
+    }
+
     @Test fun offTakesOutExactlyWhatApplyWrote() {
         val (root, config) = retroArch()
         File(config, "Gambatte").mkdirs()
