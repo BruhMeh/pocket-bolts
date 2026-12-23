@@ -45,4 +45,12 @@ class PageGuardTest {
         assertFalse(PageGuard.seen(changedAt = 1_000, placedAt = 900))
         assertFalse(PageGuard.seen(changedAt = 1_000, placedAt = null))
     }
+
+    @Test fun aReleaseIsJudgedByWhenItsPressBegan() {
+        // The second A pressed on the rail 100 ms after the first: focus lands in the page at 1 120, the release comes at 1 180.
+        // Judged by its down time it is too early, so it is used up and does not press the page's first control.
+        assertTrue(PageGuard.tooEarly(now = 1_100, changedAt = 1_000, placedAt = 1_120))
+        // A press that began after the wait clicks on its release.
+        assertFalse(PageGuard.tooEarly(now = 1_480, changedAt = 1_000, placedAt = 1_120))
+    }
 }
