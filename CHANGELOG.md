@@ -8,6 +8,10 @@
   old copy stays until you delete it; the delete first compares every file with its copy and waits
   while an app Bolts can check still uses the old folder. Until then, Go back puts everything as it
   was. The copy runs in the background with a notification and resumes after a stop or a restart.
+- Filters and Looks: on small screens a row with a long value keeps its name; the value goes under it.
+- BIOS: without system access the reason shows once, not twice.
+- First start: the line about root under the access steps can be reached with the D-pad when the
+  button hints cover it.
 
 ## 0.9.8
 

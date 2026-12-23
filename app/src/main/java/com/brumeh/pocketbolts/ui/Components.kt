@@ -463,17 +463,20 @@ fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Mod
 fun CheckMark() = androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
 
 /** A row whose value changes with each press of A: no menu to open with a D-pad. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun CycleRow(label: String, value: String, onClick: () -> Unit, enabled: Boolean = true) {
-    Row(
+    // The name and the value on one line when both fit, else the value under the name: neither is squeezed.
+    androidx.compose.foundation.layout.FlowRow(
         Modifier.focusRing(12).fillMaxWidth().clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(enabled = enabled, onClick = onClick)
-            .heightIn(min = Dimens.control).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .heightIn(min = Dimens.control).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        Text("$value  ›", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 12.dp))
+        Text("$value  ›", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.CenterVertically))
     }
 }
 
