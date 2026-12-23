@@ -27,7 +27,7 @@ class FramesTest {
     @Test fun holeIsThePlacementRoundedInward() {
         var framed = 0
         for ((w, h) in panels) for ((s, libs) in Frames.cores) for (lib in libs) for (a in Aspect.entries) for (crop in listOf(true, false)) {
-            val p = ScreenFit.placement(s, a, w, h, crop, lib)
+            val p = Frames.placement(s, a, w, h, crop, lib)
             val hole = Frames.hole(s, lib, a, crop, w, h)
             assertEquals("$s $lib $a $crop ${w}x$h", p != null && Frames.fits(p), hole != null)
             if (hole == null) continue
@@ -59,6 +59,18 @@ class FramesTest {
         assertEquals(Frames.Hole(55, 32, 1170, 896, false, false), Frames.hole("nes", "fceumm", Aspect.FIT, true, 1280, 960))
         fits("snes", "snes9x", 1280, 960, 1196, 896)
         assertEquals(Frames.Hole(43, 32, 1194, 896, false, false), Frames.hole("snes", "snes9x", Aspect.FIT, true, 1280, 960))
+        // PlayStation in PCSX ReARMed: 4:3 at full height, 1240x930 at 0,75 on the DMG (measured); other cores not yet.
+        assertEquals(Frames.Hole(0, 75, 1240, 930, false, false), Frames.hole("psx", "pcsx_rearmed", Aspect.FIT, true, 1240, 1080))
+        assertEquals(Frames.Hole(320, 0, 1920, 1440, false, false), Frames.hole("psx", "pcsx_rearmed", Aspect.FIT, true, 2560, 1440))
+        assertNull(Frames.hole("psx", "swanstation", Aspect.FIT, true, 1240, 1080))
+        assertNull(Frames.hole("psx", "mednafen_psx_hw", Aspect.FIT, true, 1240, 1080))
+        // bsnes, 8:7 pixels: 1172x896 measured on the DMG with whole pixels.
+        fits("snes", "bsnes", 1240, 1080, 1172, 896)
+        // Mesen follows the crop: 224 lines (overscan 8 px top and bottom) or 240.
+        assertEquals(896, Frames.hole("nes", "mesen", Aspect.FIT, true, 1240, 1080)!!.h)
+        assertEquals(960, Frames.hole("nes", "mesen", Aspect.FIT, false, 1240, 1080)!!.h)
+        assertEquals(mapOf("mesen_overscan_up" to "8px", "mesen_overscan_down" to "8px"), ScreenFit.cropOptions("mesen", true))
+        assertEquals(960, Frames.hole("snes", "bsnes", Aspect.FIT, false, 1240, 1080)!!.h)
         // With whole pixels on RetroArch adds a viewport's x/y to its own centring: frames write none.
         assertTrue(Frames.KEYS.none { it.startsWith("custom_viewport") || it == "aspect_ratio_index" })
     }
@@ -384,7 +396,8 @@ class FramesTest {
         assertEquals(own.keys.sorted(), r.kept)
         own.forEach { (p, t) -> assertEquals(t, File(config, p).readText()) }
         assertFalse(File(config, "Snes9x/snes.cfg").exists())
-        assertFalse("snes" in r.framed)
+        // Snes9x's folder is the person's own; bsnes still gets the SNES frame.
+        assertTrue("snes" in r.framed && File(config, "bsnes/snes.cfg").exists())
         // A game's own overlay wins for that game only: the system still gets its frame.
         assertTrue(RetroArchCfg.parse(File(config, "Gambatte/gb.cfg").readText())["input_overlay_enable"] == "true")
         // Another NES core still gets one.

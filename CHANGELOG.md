@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Looks: turning the overscan crop off now also shows the overscan in bsnes, which kept it hidden before.
+
 ## 0.9.8
 
 - Controller navigation: pages open at their top when their first control is already in view; after a

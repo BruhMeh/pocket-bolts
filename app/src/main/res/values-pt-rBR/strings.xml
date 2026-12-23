@@ -72,6 +72,7 @@
     <string name="step_backup">Backup</string>
     <string name="backup_detail">Salve ou carregue sua configuração</string>
     <string name="step_looks">Visual</string>
+    <string name="frames_failed">Não deu para desenhar as molduras (falta memória ou espaço), então elas ficaram desligadas. O resto do Visual foi aplicado.</string>
     <string name="looks_detail">Formato da tela, cores e menu</string>
 
     <string name="section_settings">Configurações do RetroArch</string>

@@ -99,12 +99,14 @@ object Frames {
     /**
      * Cores whose picture size is known for the system ([ScreenFit.frame] with the core): any other
      * core could draw past the hole, so it gets no frame. PicoDrive's Mega Drive switches width by game,
-     * mGBA may add a Super Game Boy border, bsnes and Snes9x 2010 are not measured, Lynx and WonderSwan
-     * games may turn the picture upright. PlayStation, N64, Dreamcast, PSP and DS have no placement in ScreenFit.
+     * mGBA may add a Super Game Boy border, Snes9x 2010 is not measured, Lynx and WonderSwan games may turn the
+     * picture upright. PlayStation: only cores measured at 4:3 full height ([placement]). N64, Dreamcast, PSP and
+     * DS have no placement: no frame.
      */
     val cores: Map<String, Set<String>> = mapOf(
         "nes" to setOf("mesen", "fceumm", "nestopia"),
-        "snes" to setOf("snes9x"),
+        "snes" to setOf("snes9x", "bsnes"),
+        "psx" to setOf("pcsx_rearmed"),
         "gb" to setOf("sameboy", "gambatte"),
         "gbc" to setOf("sameboy", "gambatte"),
         "gba" to setOf("mgba", "gpsp", "vba_next"),
@@ -140,10 +142,21 @@ object Frames {
         return Hole(x, y, w - 2 * x, h - 2 * y, fx > 0 && fx < 0.03, fy > 0 && fy < 0.03)
     }
 
+    /**
+     * Where [system]'s picture sits for a frame: [ScreenFit.placement], and for PlayStation 4:3 at full height on
+     * every aspect but Stretched. Fit leaves PlayStation out (its games switch resolution); frames only.
+     */
+    fun placement(system: String, aspect: Aspect, w: Int, h: Int, crop: Boolean, lib: String): ScreenFit.Placement? {
+        if (system != "psx") return ScreenFit.placement(system, aspect, w, h, crop, lib)
+        if (aspect == Aspect.STRETCHED) return ScreenFit.Placement(1.0, 1.0)
+        val drawn = min(h.toDouble(), w * 0.75)
+        return ScreenFit.Placement(drawn * 4 / 3 / w, drawn / h)
+    }
+
     /** [system]'s hole in core [lib] on a [w]×[h] panel, or null where it gets no frame. */
     fun hole(system: String, lib: String, aspect: Aspect, crop: Boolean, w: Int, h: Int): Hole? {
         if (system !in looks || lib !in cores[system].orEmpty()) return null
-        val p = ScreenFit.placement(system, aspect, w, h, crop, lib) ?: return null
+        val p = placement(system, aspect, w, h, crop, lib) ?: return null
         return if (fits(p)) hole(p, w, h) else null
     }
 

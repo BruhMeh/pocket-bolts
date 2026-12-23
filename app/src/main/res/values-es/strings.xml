@@ -72,6 +72,7 @@
     <string name="step_backup">Copia</string>
     <string name="backup_detail">Guarda o carga tu configuración</string>
     <string name="step_looks">Aspecto</string>
+    <string name="frames_failed">No se pudieron dibujar los marcos (falta memoria o espacio), así que quedan desactivados. El resto del Aspecto se aplicó.</string>
     <string name="looks_detail">Forma de pantalla, colores y menú</string>
 
     <string name="section_settings">Ajustes de RetroArch</string>

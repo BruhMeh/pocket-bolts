@@ -57,6 +57,8 @@ data class ExtrasUi(
     val menu: MenuDriver = MenuDriver.OZONE,
     val menuTheme: Int = 1,
     val looksApplied: Boolean = false,
+    /** The last apply could not draw the frames, so they were turned off. */
+    val framesFailed: Boolean = false,
     val busy: String? = null,
     val progress: Float? = null,
     val error: com.brumeh.pocketbolts.Failure? = null,
@@ -216,16 +218,28 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             com.brumeh.pocketbolts.retroarch.writeOwnFile(f, com.brumeh.pocketbolts.looks.ScreenFit.withScreen(if (ours) f.readText() else null, on))
         }
         // Frames live in those system files, just rewritten: drawn again for this shape, crop, cores and panel.
+        var framesFailed = false
         prefs.getString(KEY_FRAME, null)?.let { runCatching { com.brumeh.pocketbolts.looks.Frames.Style.valueOf(it) }.getOrNull() }?.let { style ->
             val dir = File(retroArch.configDir())
             val panel = com.brumeh.pocketbolts.device.DeviceCatalog.thisDevice(getApplication())?.panel
-            withContext(Dispatchers.IO) {
-                com.brumeh.pocketbolts.looks.Frames.apply(
-                    dir, style, com.brumeh.pocketbolts.looks.Frames.strength(panel), u.aspect, u.crop, w, h, ::writePng,
-                    mapOf("snes" to (prefs.getString(KEY_SNES_LOOK, null) ?: "us")),
-                )
+            // A frame that cannot be drawn (memory, storage full) turns frames off; the rest of Looks still applies.
+            try {
+                withContext(Dispatchers.IO) {
+                    com.brumeh.pocketbolts.looks.Frames.apply(
+                        dir, style, com.brumeh.pocketbolts.looks.Frames.strength(panel), u.aspect, u.crop, w, h, ::writePng,
+                        mapOf("snes" to (prefs.getString(KEY_SNES_LOOK, null) ?: "us")),
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                android.util.Log.w("Looks", "frames not drawn", e)
+                withContext(Dispatchers.IO) { runCatching { com.brumeh.pocketbolts.looks.Frames.off(dir) } }
+                prefs.edit().remove(KEY_FRAME).apply()
+                framesFailed = true
             }
         }
+        _ui.update { it.copy(framesFailed = framesFailed) }
         retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true).apply()

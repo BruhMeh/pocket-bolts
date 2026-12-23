@@ -320,6 +320,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS }, gated = blocked)
             AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null && !blocked, primary = true)
             if (ui.looksApplied) ResultLine(stringResource(R.string.done_short), ui.busy, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS })
+            if (ui.framesFailed && ui.busy == null) WarnLine(stringResource(R.string.frames_failed), Modifier.textStop())
         } },
     ) {
         item {
