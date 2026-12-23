@@ -314,8 +314,10 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
             // The user's own picks go into "Set up everything" too.
             if (changed > 0) StateTag(androidx.compose.ui.res.pluralStringResource(R.plurals.recommended_yours, changed, changed), StateKind.CHANGED, MaterialTheme.typography.bodyMedium)
             if (!access) WarnLine(stringResource(R.string.recommended_needs_access))
+            val moving = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.MOVE)
+            moving?.let { WarnLine(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                AppButton(stringResource(R.string.recommended_go), onRecommended, enabled = idle && access, primary = true)
+                AppButton(stringResource(R.string.recommended_go), onRecommended, enabled = idle && access && moving == null, primary = true)
                 AppButton(stringResource(R.string.recommended_choose), onChoose, Modifier.focusRequester(chooseFocus), enabled = idle)
             }
         }

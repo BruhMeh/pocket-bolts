@@ -87,7 +87,7 @@ fun LazyListScope.renamerItems(vm: RenamerViewModel, ui: RenamerUi, folders: Fol
             Text(stringResource(R.string.ren_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.ren_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.dup_only_roms), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val blocked = missing(Need.FILES)
+            val blocked = missing(Need.FILES, Need.MOVE)
             blocked?.let { WarnLine(it, Modifier.textStop()) }
             val scan = com.brumeh.pocketbolts.ui.rememberHeldFocus()
             // Back from the page, and while Put the old names back runs (its row may go): focus here.

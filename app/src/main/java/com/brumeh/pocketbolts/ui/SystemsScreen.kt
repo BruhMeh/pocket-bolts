@@ -103,7 +103,7 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
                 // The page's one action, its progress and result under it.
                 val firstDone = ui.profileApplied
                 if (!firstDone || vm.picksPending() || !idle || ui.error != null) {
-                    val gate = missing(Need.SHELL)?.let { stringResource(R.string.systems_needs_access) }
+                    val gate = missing(Need.SHELL)?.let { stringResource(R.string.systems_needs_access) } ?: missing(Need.MOVE)
                     gate?.let { WarnLine(it, Modifier.textStop()) }
                     AppButton(
                         stringResource(if (firstDone) R.string.systems_apply else R.string.recommended_go),

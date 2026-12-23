@@ -49,11 +49,14 @@ import com.brumeh.pocketbolts.ui.theme.OkColor
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates: DuplicatesViewModel, renamer: RenamerViewModel) {
+fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates: DuplicatesViewModel, renamer: RenamerViewModel, emulators: com.brumeh.pocketbolts.emulators.EmulatorsViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val org by organizer.ui.collectAsStateWithLifecycle()
     val dup by duplicates.ui.collectAsStateWithLifecycle()
     val ren by renamer.ui.collectAsStateWithLifecycle()
+    val mover = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.pocketbolts.PocketBoltsApp).mover
+    val move by mover.state.collectAsStateWithLifecycle()
+    var moveOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val folders = ui.folders
     var editing by remember { mutableStateOf<((String) -> Folders)?>(null) }
     var pickError by remember { mutableStateOf(false) }
@@ -119,6 +122,11 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
         RenamerPage(renamer, ren, folders)
         return
     }
+    val saved = mover.current()
+    if (moveOpen && saved != null) {
+        MovePage(mover, move, saved, ui.volumes, emulators) { moveOpen = false }
+        return
+    }
 
     // A key pressed while Organize ROMs moves or undoes: the user went on, so its result takes no focus.
     val organizerKeys = Modifier.onPreviewKeyEvent { e ->
@@ -154,7 +162,10 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
             item {
                 Column(Modifier.bringIntoViewRequester(applyArea), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
-                    val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH)
+                    // Another volume picked while the saved folders hold games: applying makes new, empty folders there.
+                    val leftBehind = remember(saved?.roms, folders.roms) { saved != null && saved.roms != folders.roms && java.io.File(saved.roms).list()?.isNotEmpty() == true }
+                    if (leftBehind) WarnLine(stringResource(R.string.move_tiles_stay, placeLabel(saved!!.roms.substringBeforeLast('/'), ui.volumes)), Modifier.textStop())
+                    val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH, com.brumeh.pocketbolts.ui.Need.MOVE)
                     blocked?.let { WarnLine(it, Modifier.textStop()) }
                     // The page's primary action takes focus on arrival while it can run.
                     androidx.compose.runtime.DisposableEffect(Unit) { applyComposed[0] = true; onDispose { applyComposed[0] = false } }
@@ -167,6 +178,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                     ui.error?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
                 }
             }
+            saved?.let { moveItems(mover, move, it, ui.volumes) { moveOpen = true } }
             organizerItems(organizer, org, folders, orgComposed)
             duplicatesItems(duplicates, dup, folders, ui.volumes, dupComposed)
             renamerItems(renamer, ren, folders, renComposed)

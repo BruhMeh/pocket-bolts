@@ -15,6 +15,8 @@ class PocketBoltsApp : Application() {
         private set
     lateinit var updater: com.brumeh.pocketbolts.update.AppUpdater
         private set
+    /** Move my library: shared by its page and its foreground service. */
+    val mover by lazy { com.brumeh.pocketbolts.folders.MoveRunner(this) }
 
     override fun onCreate() {
         super.onCreate()

@@ -1,0 +1,446 @@
+package com.brumeh.pocketbolts.folders
+
+import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.brumeh.pocketbolts.R
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.brumeh.pocketbolts.emulators.Standalone
+import com.brumeh.pocketbolts.folders.MoveRunner.Kind
+import com.brumeh.pocketbolts.folders.MoveRunner.Phase
+import com.brumeh.pocketbolts.ui.AppButton
+import com.brumeh.pocketbolts.ui.ChoiceTile
+import com.brumeh.pocketbolts.ui.ConfirmBlock
+import com.brumeh.pocketbolts.ui.ConfirmTrigger
+import com.brumeh.pocketbolts.ui.ErrorNote
+import com.brumeh.pocketbolts.ui.Need
+import com.brumeh.pocketbolts.ui.PageEntry
+import com.brumeh.pocketbolts.ui.Panel
+import com.brumeh.pocketbolts.ui.ScreenFrame
+import com.brumeh.pocketbolts.ui.WarnLine
+import com.brumeh.pocketbolts.ui.missing
+import com.brumeh.pocketbolts.ui.rememberConfirm
+import com.brumeh.pocketbolts.ui.textStop
+import com.brumeh.pocketbolts.ui.theme.Dimens
+import com.brumeh.pocketbolts.ui.theme.OkColor
+
+@Composable
+private fun size(bytes: Long) = Formatter.formatShortFileSize(LocalContext.current, bytes)
+
+/** "SD card · EVO 256" or "Internal storage" for the volume [path] is on; the path itself when it is on none. */
+@Composable
+fun placeLabel(path: String?, volumes: List<Volume>): String {
+    val v = path?.let { p -> volumes.filter { p == it.path || p.startsWith("${it.path}/") }.maxByOrNull { it.path.length } } ?: return path.orEmpty()
+    val label = if (v.removable) stringResource(R.string.folders_sd, v.label) else stringResource(R.string.folders_internal)
+    return if (path == v.path || path == "${v.path}/") label else "$label · ${path.removePrefix(v.path + "/")}"
+}
+
+/**
+ * Move my library on Folders, under the folder rows: where the library is now and Choose where; a move
+ * in progress, done or gone back shows its state and buttons here too, after a kill as well.
+ */
+fun LazyListScope.moveItems(runner: MoveRunner, state: MoveRunner.State, folders: Folders, volumes: List<Volume>, onOpen: () -> Unit) {
+    item {
+        Panel {
+            Text(stringResource(R.string.move_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.move_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.move_now, placeLabel(folders.roms.substringBeforeLast('/'), volumes)), style = MaterialTheme.typography.bodySmall)
+            // A measure that failed changed nothing on disk: Choose where again.
+            if (state.phase in setOf(Phase.IDLE, Phase.MEASURING, Phase.READY) || (state.phase == Phase.FAILED && state.roots.isEmpty())) {
+                // The old copy deleted: what it freed; going back means moving again.
+                state.deleted?.takeIf { state.phase == Phase.IDLE }?.let { (n, bytes) ->
+                    Text(stringResource(R.string.move_deleted, n, size(bytes)), color = OkColor)
+                    if (state.bothKept.isNotEmpty()) WarnLine(stringResource(R.string.move_both_kept, state.bothKept.take(3).joinToString(", ") { it.substringAfterLast('/') }), Modifier.textStop())
+                    Text(stringResource(R.string.move_again), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                // What a cancel or a delete left behind.
+                if (state.phase == Phase.IDLE && state.notCopied.isNotEmpty()) WarnLine(stringResource(R.string.move_left_there, state.notCopied.take(3).joinToString(", ") { it.substringAfterLast('/') }), Modifier.textStop())
+                val blocked = missing(Need.SHELL, Need.RETROARCH)
+                blocked?.let { WarnLine(it, Modifier.textStop()) }
+                AppButton(stringResource(R.string.move_choose), onOpen, enabled = blocked == null)
+            } else MoveState(runner, state, volumes)
+        }
+    }
+}
+
+/** The move's state past Summary: the step running, Continue or Cancel, the result, Go back and the new copy's delete. */
+@Composable
+private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Volume>) {
+    val context = LocalContext.current
+    val newPlace = placeLabel(s.target, volumes)
+    val oldPlace = placeLabel(s.roots.keys.firstOrNull()?.substringBeforeLast('/'), volumes)
+    val names: (List<String>) -> String = { l -> l.take(3).joinToString(", ") { it.substringAfterLast('/') } + if (l.size > 3) "…" else "" }
+    val go: (MoveRunner.Action) -> Unit = { runner.request(context, it) }
+    if (s.working) {
+        val title = when (s.phase) {
+            Phase.COPYING -> R.string.move_copying
+            Phase.CHECKING -> R.string.move_checking
+            Phase.SWITCHING -> R.string.move_switching
+            Phase.GOING_BACK -> R.string.move_going_back
+            Phase.DELETING -> R.string.move_deleting_new
+            Phase.PREPARING -> R.string.move_preparing
+            Phase.DELETING_OLD -> R.string.move_full_check
+            else -> R.string.move_cancelling
+        }
+        Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+        if (s.phase == Phase.COPYING && s.total > 0) {
+            LinearProgressIndicator({ s.done.toFloat() / s.total }, Modifier.fillMaxWidth())
+            Text(stringResource(R.string.move_progress, size(s.done), size(s.total), s.file.substringAfterLast('/')), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else if (s.phase == Phase.DELETING_OLD && s.total > 0) {
+            LinearProgressIndicator({ s.done.toFloat() / s.total }, Modifier.fillMaxWidth())
+            Text(stringResource(R.string.move_check_progress, s.done.toInt(), s.total.toInt()), style = MaterialTheme.typography.bodySmall)
+        } else LinearProgressIndicator(Modifier.fillMaxWidth())
+        // Every step that can copy or compare large files can be stopped; Stop leaves the disk as it is.
+        if (s.phase in setOf(Phase.COPYING, Phase.DELETING_OLD, Phase.PREPARING, Phase.SWITCHING)) {
+            if (s.phase == Phase.COPYING || s.phase == Phase.DELETING_OLD) Text(stringResource(if (s.phase == Phase.COPYING) R.string.move_safe else R.string.move_full_check_why), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val stop = remember { FocusRequester() }
+            LaunchedEffect(Unit) { runCatching { stop.requestFocus() } }
+            AppButton(stringResource(R.string.stop), runner::stop, Modifier.focusRequester(stop))
+        }
+        return
+    }
+    if (s.cardOut) WarnLine(stringResource(R.string.move_card_out), Modifier.textStop())
+    s.failure?.let { ErrorNote(it) }
+    when (s.phase) {
+        Phase.STOPPED -> {
+            if (!s.cardOut && s.failure == null) Text(if (s.total > 0) stringResource(R.string.move_stopped, size(s.done), size(s.total)) else stringResource(R.string.move_stopped_unknown))
+            AppButton(stringResource(R.string.move_continue), { go(MoveRunner.Action.RUN) }, primary = true)
+            AppButton(stringResource(R.string.move_cancel), { go(MoveRunner.Action.CANCEL) })
+        }
+        Phase.NOT_COPIED -> {
+            WarnLine(pluralStringResource(R.plurals.move_not_copied, s.notCopied.size, s.notCopied.size) + " " + names(s.notCopied), Modifier.textStop())
+            AppButton(stringResource(R.string.move_use_new), { go(MoveRunner.Action.USE_NEW) }, primary = true)
+            AppButton(stringResource(R.string.move_cancel), { go(MoveRunner.Action.CANCEL) })
+        }
+        Phase.FAILED -> {
+            if (s.bad.isNotEmpty()) Text(stringResource(R.string.move_bad, names(s.bad)), color = MaterialTheme.colorScheme.error, modifier = Modifier.textStop())
+            if (s.roots.isNotEmpty()) {
+                AppButton(stringResource(R.string.move_continue), { go(MoveRunner.Action.RUN) }, primary = true)
+                AppButton(stringResource(R.string.move_cancel), { go(MoveRunner.Action.CANCEL) })
+            }
+        }
+        Phase.MOVED -> {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = OkColor, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.move_done, newPlace), color = OkColor)
+            }
+            Results(s, names)
+            Text(stringResource(R.string.move_old_copy, oldPlace), style = MaterialTheme.typography.bodySmall)
+            AppButton(stringResource(R.string.move_delete_old), { go(MoveRunner.Action.PREPARE_DELETE) })
+            AppButton(stringResource(R.string.move_go_back), { go(MoveRunner.Action.BACK) })
+        }
+        Phase.CONFIRM_DELETE -> {
+            Text(stringResource(R.string.move_old_copy, oldPlace), style = MaterialTheme.typography.titleSmall)
+            if ("RetroArch" in s.blockers) WarnLine(stringResource(R.string.move_ra_still_old), Modifier.textStop())
+            (s.blockers - "RetroArch").takeIf { it.isNotEmpty() }?.let { WarnLine(stringResource(R.string.move_still_used, it.joinToString(", ")), Modifier.textStop()) }
+            if (s.cantSee.isNotEmpty()) {
+                val list = s.cantSee.joinToString(", ")
+                WarnLine(stringResource(if (s.noShell) R.string.move_no_access_check else R.string.move_cant_check, list), Modifier.textStop())
+            }
+            if (s.bothKept.isNotEmpty()) WarnLine(stringResource(R.string.move_both_kept, names(s.bothKept)), Modifier.textStop())
+            if (s.kept > 0) Text(pluralStringResource(R.plurals.move_confirm_kept, s.kept, s.kept), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val confirm = rememberConfirm()
+            if (confirm.open) ConfirmBlock(
+                confirm,
+                stringResource(R.string.move_confirm_ask, oldPlace),
+                stringResource(
+                    R.string.move_confirm_detail, size(s.oldBytes), s.oldCounts[Kind.ROMS] ?: 0, s.oldCounts[Kind.BIOS] ?: 0,
+                    s.oldCounts[Kind.SAVES] ?: 0, s.oldCounts[Kind.STATES] ?: 0,
+                ),
+                stringResource(R.string.delete), { go(MoveRunner.Action.DELETE_OLD) },
+            )
+            else {
+                ConfirmTrigger(confirm, stringResource(R.string.move_delete_old), enabled = s.blockers.isEmpty(), danger = true)
+                if (s.blockers.isNotEmpty() || s.cantSee.isNotEmpty()) AppButton(stringResource(R.string.move_check_again), runner::recheck)
+                AppButton(stringResource(R.string.move_go_back), { go(MoveRunner.Action.BACK) })
+            }
+        }
+        Phase.BACK -> {
+            Text(stringResource(R.string.move_back_done, oldPlace))
+            Results(s, names)
+            val confirm = rememberConfirm()
+            if (confirm.open) ConfirmBlock(confirm, stringResource(R.string.move_confirm_new_ask, newPlace), stringResource(R.string.move_confirm_new_detail), stringResource(R.string.move_delete_new), { go(MoveRunner.Action.DELETE_NEW) })
+            else ConfirmTrigger(confirm, stringResource(R.string.move_delete_new), enabled = true)
+        }
+        else -> Unit
+    }
+}
+
+/** What a switch or a way back left: files that stay, files kept in both versions, playlists not changed. */
+@Composable
+private fun Results(s: MoveRunner.State, names: (List<String>) -> String) {
+    if (s.notCopied.isNotEmpty()) WarnLine(stringResource(R.string.move_left_there, names(s.notCopied)), Modifier.textStop())
+    if (s.bothKept.isNotEmpty()) WarnLine(stringResource(R.string.move_both_kept, names(s.bothKept)), Modifier.textStop())
+    if (s.skipped.isNotEmpty()) WarnLine(stringResource(R.string.move_playlists_skipped, s.skipped.joinToString(", ")), Modifier.textStop())
+}
+
+/**
+ * The Move my library page over Folders: Summary, Where to and What moves on the left, the chosen one's
+ * detail on the right; from the copy on, the move's state. B goes back to Folders (the copy goes on).
+ */
+@Composable
+fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes: List<Volume>, emulators: com.brumeh.pocketbolts.emulators.EmulatorsViewModel, onClose: () -> Unit) {
+    androidx.activity.compose.BackHandler { runner.close(); onClose() }
+    val context = LocalContext.current
+    val title = stringResource(R.string.move_title)
+    val hint = stringResource(R.string.hint_bar)
+    if (s.phase !in setOf(Phase.IDLE, Phase.MEASURING, Phase.READY)) {
+        // The confirm reads the apps again after a guided setup ends and when Bolts comes back from an app.
+        val emu by emulators.ui.collectAsStateWithLifecycle()
+        val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
+        val resumed = lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        LaunchedEffect(resumed, emu.busy == null) { if (resumed && emu.busy == null) runner.recheck() }
+        ScreenFrame(title, null, hint) {
+            item { Panel { MoveState(runner, s, volumes) } }
+            // After the switch: the apps still to give the new folder, guided ones first.
+            if (s.phase == Phase.MOVED || s.phase == Phase.CONFIRM_DELETE) {
+                item { Text(stringResource(R.string.move_your_turn), style = MaterialTheme.typography.titleSmall) }
+                appRows(runner, emulators, folders.roms, act = true)
+            }
+        }
+        return
+    }
+    val current = volumes.filter { folders.roms.startsWith("${it.path}/") }.maxByOrNull { it.path.length }
+    val others = volumes.filter { it != current }
+    // With exactly one other volume it is chosen for the user, so Summary is ready.
+    LaunchedEffect(Unit) { if (s.target == null && others.size == 1) runner.measure(others[0].path, s.kinds) }
+    var tile by remember { mutableStateOf(if (s.target == null && others.size != 1) 1 else 0) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let(Folders::pathOf)?.let { runner.measure(it, s.kinds); tile = 0 }
+    }
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { runner.request(context, MoveRunner.Action.RUN) }
+    val summary = remember { FocusRequester() }
+    ScreenFrame(
+        title, null, hint,
+        side = {
+            Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(Dimens.focusGap)) {
+                val tiles = listOf(
+                    stringResource(R.string.dup_summary) to (s.scan?.let { size(it.bytes) } ?: ""),
+                    stringResource(R.string.move_where) to placeLabel(s.target, volumes),
+                    stringResource(R.string.move_what) to s.kinds.size.toString() + " / 4",
+                    stringResource(R.string.move_apps) to "",
+                )
+                tiles.forEachIndexed { i, (name, line) ->
+                    ChoiceTile(tile == i, { tile = i }, (if (i == 0) Modifier.focusRequester(summary) else Modifier).onFocusChanged { if (it.isFocused) tile = i }) {
+                        Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                PageEntry(summary)
+            }
+        },
+        sideFrom = 420.dp,
+    ) {
+        when (tile) {
+            0 -> item {
+                Panel {
+                    val scan = s.scan
+                    if (s.phase == Phase.MEASURING || scan == null) {
+                        Text(stringResource(R.string.move_measuring), style = MaterialTheme.typography.titleSmall)
+                        if (s.phase == Phase.MEASURING) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        return@Panel
+                    }
+                    val place = placeLabel(s.target, volumes)
+                    Text(stringResource(R.string.move_summary_title, size(scan.bytes), place), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        s.kinds.sortedBy { it.ordinal }.map { k -> stringResource(R.string.move_kind_size, kindName(k), size(s.sizes[k] ?: 0)) }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    val roomy = s.free >= scan.needed
+                    if (roomy) Text(stringResource(R.string.move_space_ok, size(scan.needed), size(s.free)), color = OkColor, style = MaterialTheme.typography.bodySmall)
+                    else WarnLine(stringResource(R.string.move_space_short, place, size(scan.needed), size(s.free)), Modifier.textStop())
+                    if (scan.big.isNotEmpty()) WarnLine(pluralStringResource(R.plurals.move_fat32, scan.big.size, scan.big.size), Modifier.textStop())
+                    battery()?.let { WarnLine(stringResource(R.string.move_battery_low, it), Modifier.textStop()) }
+                    Text(stringResource(R.string.move_copy_first), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.move_apps_line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Apps Bolts cannot repoint alone are named before the copy starts.
+                    val guided = GUIDED.filter { runner.installed(it.pkg) }
+                    val yours = listOfNotNull("ES-DE".takeIf { runner.installed(RenamerViewModel.ESDE_PKG) }) + IN_APP.filter { runner.installed(it.pkg) }.map { it.label }
+                    val own = (GUIDED + IN_APP).filter { ownFolder(it) != null && runner.installed(it.pkg) }
+                    if (guided.isNotEmpty()) Text(stringResource(R.string.move_apps_guided, guided.joinToString(", ") { it.label }), style = MaterialTheme.typography.bodySmall)
+                    if (yours.isNotEmpty()) WarnLine(stringResource(R.string.move_apps_you, yours.joinToString(", ")), Modifier.textStop())
+                    if (own.isNotEmpty()) Text(stringResource(R.string.move_own_saves, own.joinToString(", ") { it.label }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.move_closed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val blocked = missing(Need.SHELL, Need.RETROARCH)
+                    blocked?.let { WarnLine(it, Modifier.textStop()) }
+                    AppButton(
+                        stringResource(R.string.move_copy, size(scan.bytes)),
+                        {
+                            if (android.os.Build.VERSION.SDK_INT >= 33) notify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            else runner.request(context, MoveRunner.Action.RUN)
+                        },
+                        primary = true,
+                        enabled = roomy && blocked == null && scan.files > 0,
+                    )
+                }
+            }
+            1 -> {
+                others.forEach { v ->
+                    item(key = v.path) {
+                        ChoiceTile(s.target == v.path, { runner.measure(v.path, s.kinds); tile = 0 }, Modifier.fillMaxWidth()) {
+                            Text(placeLabel(v.path, volumes), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.move_free, size(freeAt(v.path))), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                item(key = "other") {
+                    ChoiceTile(s.target != null && others.none { it.path == s.target }, { picker.launch(null) }, Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.move_other_folder), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+            3 -> appRows(runner, emulators, null, act = false)
+            else -> Kind.entries.forEach { k ->
+                item(key = k.name) {
+                    val on = k in s.kinds
+                    ChoiceTile(on, { s.target?.let { t -> runner.measure(t, if (on) s.kinds - k else s.kinds + k) } }, Modifier.fillMaxWidth(), enabled = s.target != null && s.phase != Phase.MEASURING) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Column {
+                                Text(stringResource(R.string.move_kind_size, kindName(k), size(s.sizes[k] ?: 0)), style = MaterialTheme.typography.titleSmall)
+                                Text(kindPath(k, folders), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun kindName(k: Kind) = when (k) {
+    Kind.ROMS -> "ROMs"
+    Kind.BIOS -> "BIOS"
+    Kind.SAVES -> stringResource(R.string.label_saves)
+    Kind.STATES -> stringResource(R.string.label_states)
+}
+
+private fun kindPath(k: Kind, f: Folders) = when (k) {
+    Kind.ROMS -> f.roms
+    Kind.BIOS -> f.bios
+    Kind.SAVES -> f.saves
+    Kind.STATES -> f.states
+}
+
+private fun freeAt(path: String): Long = runCatching { android.os.StatFs(path).availableBytes }.getOrDefault(0)
+
+/** The battery level when it is under 30 % and not charging, else null. */
+@Composable
+private fun battery(): Int? {
+    val bm = LocalContext.current.getSystemService(android.os.BatteryManager::class.java) ?: return null
+    val level = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    return level.takeIf { it in 0..29 && !bm.isCharging }
+}
+
+private val GUIDED = listOf(Standalone.DOLPHIN, Standalone.SEEDLESSDS, Standalone.ARMSX1, Standalone.ARMSX2, Standalone.CEMU)
+private val IN_APP = listOf(Standalone.AZAHAR, Standalone.AZAHAR_RF, Standalone.PPSSPP, Standalone.WATERMELONDS, Standalone.JOEY64, Standalone.EDEN, Standalone.HAKUX, Standalone.XENDROID, Standalone.ARMSX3, Standalone.DUCKSTATION)
+/** Apps with their own way to move their data folder. */
+private val OWN_MOVE = setOf(Standalone.AZAHAR, Standalone.PPSSPP, Standalone.JOEY64, Standalone.ARMSX2)
+
+/** The shared folder an emulator keeps its own saves in (as Bolts sets it up), null for a private one. */
+private fun ownFolder(e: Standalone) = when (e) {
+    Standalone.ARMSX1 -> "/ARMSX1"
+    Standalone.ARMSX2 -> "/ARMSX2"
+    Standalone.AZAHAR -> "/Azahar"
+    Standalone.AZAHAR_RF -> "/AzaharRF"
+    Standalone.PPSSPP -> "/PPSSPP"
+    Standalone.JOEY64 -> "/Joey64"
+    else -> null
+}
+
+/** Where [e]'s own saves are after the move, and its own move feature when it has one. */
+@Composable
+private fun savesLine(e: com.brumeh.pocketbolts.emulators.Standalone): String {
+    val beside = e == com.brumeh.pocketbolts.emulators.Standalone.WATERMELONDS || e == com.brumeh.pocketbolts.emulators.Standalone.SEEDLESSDS
+    val where = when {
+        beside -> stringResource(R.string.move_saves_beside)
+        ownFolder(e) != null -> stringResource(R.string.move_saves_stay, ownFolder(e)!!)
+        else -> stringResource(R.string.move_saves_private)
+    }
+    return if (e in OWN_MOVE) where + " " + stringResource(R.string.move_own_move, e.label) else where
+}
+
+/**
+ * The installed apps in their groups: RetroArch (Bolts changes it), Set it up for me, You pick it in the app.
+ * With [act] (after the switch), Set it up for me gives the guided ones the new games folder ([newRoms]) and
+ * Open starts the others.
+ */
+private fun LazyListScope.appRows(runner: MoveRunner, emulators: com.brumeh.pocketbolts.emulators.EmulatorsViewModel, newRoms: String?, act: Boolean) {
+    item(key = "g-bolts") { Text(stringResource(R.string.move_group_bolts), style = MaterialTheme.typography.titleSmall) }
+    item(key = "retroarch") {
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = OkColor, modifier = Modifier.size(20.dp))
+                Text("RetroArch", style = MaterialTheme.typography.titleSmall)
+            }
+            Text(stringResource(R.string.move_bolts_row), style = MaterialTheme.typography.bodySmall, modifier = Modifier.textStop(!act))
+        }
+    }
+    val guided = GUIDED.filter { runner.installed(it.pkg) }
+    if (guided.isNotEmpty()) item(key = "g-guided") { Text(stringResource(R.string.move_group_guided), style = MaterialTheme.typography.titleSmall) }
+    guided.forEach { e ->
+        item(key = e.name) {
+            val emu by emulators.ui.collectAsStateWithLifecycle()
+            Panel {
+                Text(e.label, style = MaterialTheme.typography.titleSmall)
+                Text(savesLine(e), style = MaterialTheme.typography.bodySmall, modifier = Modifier.textStop(!act))
+                if (e == com.brumeh.pocketbolts.emulators.Standalone.SEEDLESSDS) WarnLine(stringResource(R.string.move_seedless_lost), style = MaterialTheme.typography.bodySmall)
+                if (act) {
+                    if (emu.doneFor == e) emu.done?.let { Text(it, color = OkColor) }
+                    if (emu.errorFor == e) emu.error?.let { ErrorNote(it) }
+                    AppButton(stringResource(R.string.emu_guided), { emulators.guidedSetup(e, newRoms) }, enabled = emu.busy == null && newRoms != null)
+                }
+            }
+        }
+    }
+    val esde = runner.installed(RenamerViewModel.ESDE_PKG)
+    val yours = IN_APP.filter { runner.installed(it.pkg) }
+    if (esde || yours.isNotEmpty()) item(key = "g-you") { Text(stringResource(R.string.move_group_you), style = MaterialTheme.typography.titleSmall) }
+    if (esde) item(key = "esde") { AppRow("ES-DE", RenamerViewModel.ESDE_PKG, stringResource(R.string.move_esde), act) }
+    yours.forEach { e -> item(key = e.name) { AppRow(e.label, e.pkg, stringResource(R.string.move_add_in_app, e.label) + " " + savesLine(e), act) } }
+}
+
+/** An app the user gives the new folder in the app itself: what to do, and Open after the switch. */
+@Composable
+private fun AppRow(label: String, pkg: String, text: String, act: Boolean) {
+    val context = LocalContext.current
+    Panel {
+        Text(label, style = MaterialTheme.typography.titleSmall)
+        WarnLine(text, Modifier.textStop(!act), style = MaterialTheme.typography.bodySmall)
+        if (act) AppButton(stringResource(R.string.move_open, label), {
+            context.packageManager.getLaunchIntentForPackage(pkg)?.let { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        })
+    }
+}
+

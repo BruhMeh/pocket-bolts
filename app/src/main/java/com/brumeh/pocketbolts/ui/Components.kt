@@ -643,9 +643,10 @@ fun WarnLine(
 
 /**
  * What an action needs at the moment it runs. FILES: all-files access, or a shell to grant it.
- * RA_CFG: RetroArch's retroarch.cfg, through the shell or the folder grant.
+ * RA_CFG: RetroArch's retroarch.cfg, through the shell or the folder grant. MOVE: no Move my library
+ * under way (it moves files and paths under Bolts' folders).
  */
-enum class Need { SHELL, FILES, RA_CFG, RETROARCH }
+enum class Need { SHELL, FILES, RA_CFG, RETROARCH, MOVE }
 
 /**
  * Why an action that needs [needs] cannot run now, or null: the first missing one in the order
@@ -675,11 +676,13 @@ fun missing(vararg needs: Need): String? {
         }
     }
     val files = remember(status, resumed) { android.os.Environment.isExternalStorageManager() }
+    val move by app.mover.state.collectAsStateWithLifecycle()
     return when {
         Need.SHELL in needs && !status.hasShell -> stringResource(com.brumeh.pocketbolts.R.string.emu_needs_access)
         Need.RA_CFG in needs && !status.hasShell && !granted -> stringResource(com.brumeh.pocketbolts.R.string.emu_needs_access)
         Need.FILES in needs && !files && !status.hasShell -> stringResource(com.brumeh.pocketbolts.R.string.emu_needs_access)
         wantsRa && raOpened == false -> stringResource(com.brumeh.pocketbolts.R.string.folders_needs_ra)
+        Need.MOVE in needs && move.underWay -> stringResource(com.brumeh.pocketbolts.R.string.move_busy_reason)
         else -> null
     }
 }
