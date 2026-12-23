@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Folders: when RetroArch already uses folders you chose (saves, states, BIOS or games), Create folders names each one
+  with the folder it would use instead and asks first. Your files stay where they are either way.
 - Controller navigation: a quick second A after opening a section, a step or a page no longer presses the new page's
   first button (Create folders, a BIOS copy, an install); A works again a moment after focus lands there.
 - Filters and Looks: on small screens a row with a long value keeps its name; the value goes under it.

@@ -266,6 +266,10 @@
     <string name="folders_internal">Almacenamiento interno</string>
     <string name="folders_pick_error">Elige una carpeta en el almacenamiento interno o en una tarjeta SD.</string>
     <string name="folders_apply">Crear las carpetas y usarlas en RetroArch</string>
+    <string name="folders_replace_ask">RetroArch usa otras carpetas ahora. ¿Reemplazarlas?</string>
+    <string name="folders_replace_line">%1$s: %2$s → %3$s</string>
+    <string name="folders_replace_keep">Tus archivos se quedan donde están.</string>
+    <string name="folders_replace_action">Usar las carpetas nuevas</string>
     <string name="folders_needs_ra">Instala RetroArch y ábrelo una vez primero.</string>
     <string name="folders_done">Hecho. RetroArch usa estas carpetas.</string>
     <string name="aspect_fit">Ajustado</string>

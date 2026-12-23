@@ -266,6 +266,10 @@
     <string name="folders_internal">Memória interna</string>
     <string name="folders_pick_error">Escolha uma pasta na memória interna ou num cartão SD.</string>
     <string name="folders_apply">Criar as pastas e usar no RetroArch</string>
+    <string name="folders_replace_ask">O RetroArch usa outras pastas agora. Substituir?</string>
+    <string name="folders_replace_line">%1$s: %2$s → %3$s</string>
+    <string name="folders_replace_keep">Seus arquivos ficam onde estão.</string>
+    <string name="folders_replace_action">Usar as pastas novas</string>
     <string name="folders_needs_ra">Instale o RetroArch e abra-o uma vez primeiro.</string>
     <string name="folders_done">Feito. O RetroArch usa estas pastas.</string>
     <string name="aspect_fit">Ajustado</string>

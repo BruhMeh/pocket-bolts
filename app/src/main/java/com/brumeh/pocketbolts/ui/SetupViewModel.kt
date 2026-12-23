@@ -35,6 +35,8 @@ data class SetupUi(
     val volumes: List<Volume> = emptyList(),
     val folders: Folders? = null,
     val foldersApplied: Boolean = false,
+    /** The folders RetroArch uses now that Create folders would replace (key, now, new), for its question. */
+    val foldersAsk: List<Triple<String, String, String>> = emptyList(),
     val controlsSaved: Boolean = false,
     val profileApplied: Boolean = false,
     val shadersApplied: Boolean = false,
@@ -238,7 +240,19 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun changeFolder(f: Folders) = _ui.update { it.copy(folders = f, foldersApplied = false) }
 
-    fun applyFolders() = run(str(R.string.busy_creating_folders)) { applyFoldersNow() }
+    /**
+     * Creates the folders and points RetroArch at them; when that would replace folders someone chose in RetroArch
+     * ([Folders.replaced]), it only names them ([SetupUi.foldersAsk]) and calls [onAsk]. A cfg that cannot be read: as before.
+     */
+    fun applyFolders(onAsk: () -> Unit = {}) = run(str(R.string.busy_creating_folders)) {
+        val f = _ui.value.folders ?: return@run
+        val replaced = runCatching { f.replaced(com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()), savedFolders()) }.getOrDefault(emptyList())
+        if (replaced.isEmpty()) applyFoldersNow()
+        else { _ui.update { it.copy(foldersAsk = replaced) }; onAsk() }
+    }
+
+    /** After the question: the new folders replace the ones RetroArch had. */
+    fun replaceFolders() = run(str(R.string.busy_creating_folders)) { applyFoldersNow() }
 
     private suspend fun applyFoldersNow() {
         val f = _ui.value.folders ?: return
