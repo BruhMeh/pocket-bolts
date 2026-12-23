@@ -8,6 +8,7 @@ import com.brumeh.pocketbolts.retroarch.moveOrCopy
 import com.brumeh.pocketbolts.retroarch.removeOwnFile
 import com.brumeh.pocketbolts.retroarch.setAside
 import com.brumeh.pocketbolts.retroarch.writeOwnFile
+import com.brumeh.pocketbolts.retroarch.writeSafely
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -127,14 +128,46 @@ class KeepFilesTest {
         assertEquals(emptyMap<String, String>(), others(save))
     }
 
-    @Test fun aFailedRenameOnUndoLosesNothing() {
+    @Test fun anUndoThatCantPutBackLeavesBothAndCanBeTriedAgain() {
         val save = File(dir, "gba/game.srm").apply { parentFile!!.mkdirs(); writeText("mine\n") }
         val log = listOfNotNull(ImportFiles.write(dir, "gba/game.srm", "from the file\n".toByteArray()))
         save.writeText("played on\n")
-        ImportFiles.undo(log) { _, _ -> false }
-        // Put back by a checked copy instead: the person's file in place, the one played on kept.
+        val left = ImportFiles.undo(log) { _, _ -> false }
+        // Nothing moved: the file as it is, the person's copy under its name, no extra copy or temp.
+        assertEquals(log, left)
+        assertEquals("played on\n", save.readText())
+        assertEquals(mapOf("gba/game.srm.before-pocketbolts" to "mine\n"), others(save))
+        // Tried again with moves that work.
+        assertEquals(emptyList<Any>(), ImportFiles.undo(left))
         assertEquals("mine\n", save.readText())
-        assertEquals(setOf("mine\n", "played on\n"), others(save).values.toSet())
+        assertEquals(mapOf("gba/game.srm.before-pocketbolts-2" to "played on\n"), others(save))
+    }
+
+    @Test fun aWriteThatFailsLeavesTheFileAsItWas() {
+        val f = override().apply { writeText("mine\n") }
+        File(f.path + Marks.TEMP).writeText("cut\n") // left by an earlier cut write
+        for (theirs in listOf(true, false)) {
+            try { writeSafely(f, "new\n".toByteArray(), theirs) { _, _ -> false }.let { fail() } } catch (_: java.io.IOException) {}
+            assertEquals("mine\n", f.readText())
+            assertEquals(emptyMap<String, String>(), others(f))
+        }
+        // The same with the person's file set aside by a checked copy instead of a rename.
+        try { writeSafely(f, "new\n".toByteArray(), true, keep = { a, b -> moveOrCopy(a, b) { _, _ -> false } }) { _, _ -> false }; fail() } catch (_: java.io.IOException) {}
+        assertEquals("mine\n", f.readText())
+        assertEquals(emptyMap<String, String>(), others(f))
+        // A leftover temp is cleaned by the next write.
+        File(f.path + Marks.TEMP).writeText("cut\n")
+        writeOwnFile(f, ours)
+        assertEquals(mapOf("Mesen/Mesen.cfg.before-pocketbolts" to "mine\n"), others(f))
+        assertTrue(Marks.isTemp("game.srm" + Marks.TEMP) && !Marks.isTemp("game.srm"))
+    }
+
+    @Test fun aFailedRenameOnRemoveFallsBackToACopy() {
+        val f = override().apply { writeText("mine\n") }
+        writeOwnFile(f, ours)
+        removeOwnFile(f) { _, _ -> false }
+        assertEquals("mine\n", f.readText())
+        assertEquals(mapOf("Mesen/Mesen.cfg.before-pocketbolts" to "mine\n"), others(f))
     }
 
     @Test fun undoLeavesAFileWhoseCopyIsGone() {

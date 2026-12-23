@@ -14,6 +14,9 @@ object Marks {
     const val KEEP = ".before-pocketbolts"
     const val OLD_KEEP = ".before-retrosetup"
 
+    /** A write in progress beside its file: no emulator loads it, export leaves it out, the next write removes a leftover one. */
+    const val TEMP = ".pocketbolts-tmp"
+
     /** [text] is a file this app wrote, under either name. */
     fun ours(text: String) = MARK in text || OLD_MARK in text
 
@@ -44,6 +47,8 @@ object Marks {
     private fun number(name: String, of: String): Int? =
         name.removePrefix("$of$KEEP-").takeIf { it != name && it.isNotEmpty() && it.all(Char::isDigit) }?.toIntOrNull()
 
+    fun isTemp(name: String) = name.endsWith(TEMP)
+
     fun isKept(name: String) = name.endsWith(KEEP) || name.endsWith(OLD_KEEP) || Regex(Regex.escape(KEEP) + "-\\d+$").containsMatchIn(name)
 }
 
@@ -71,9 +76,42 @@ fun setAside(file: File, keep: (File, File) -> Boolean = ::moveOrCopy): Aside? {
 fun moveOrCopy(from: File, to: File, rename: (File, File) -> Boolean = File::renameTo): Boolean =
     rename(from, to) || runCatching { from.copyTo(to); to.readBytes().contentEquals(from.readBytes()) }.getOrDefault(false).also { if (!it) to.delete() }
 
+/** Moves [from] over [to], replacing it in one step. */
+fun moveOver(from: File, to: File): Boolean =
+    runCatching { java.nio.file.Files.move(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); true }.getOrDefault(false)
+
+/**
+ * Writes [bytes] to [file] so the file there is never cut or lost: the bytes go whole into a temp file beside it, then the
+ * file there is set aside when it is the person's ([theirs]), then the temp takes its place. On any failure (a full disk)
+ * the file there is back where it was and neither the temp nor a new copy is left. Returns where the person's file was kept.
+ */
+fun writeSafely(
+    file: File,
+    bytes: ByteArray,
+    theirs: Boolean,
+    keep: (File, File) -> Boolean = ::moveOrCopy,
+    move: (File, File) -> Boolean = ::moveOver,
+): Aside? {
+    file.parentFile!!.mkdirs()
+    val tmp = File(file.path + Marks.TEMP)
+    tmp.delete()
+    var aside: Aside? = null
+    try {
+        tmp.writeBytes(bytes)
+        if (theirs) aside = setAside(file, keep)
+        if (!move(tmp, file)) throw java.io.IOException("could not put ${file.path} in place")
+        return aside
+    } catch (e: Exception) {
+        tmp.delete()
+        // Set aside by a rename: it comes back; by a checked copy: the copy goes.
+        aside?.takeIf { it.made }?.copy?.let { if (file.exists()) it.delete() else it.renameTo(file) }
+        throw e
+    }
+}
+
 /**
  * Writes [text] to [file] when not null, or removes it. Only files this app marked are ever
- * deleted; a user's own file in the way is set aside first ([setAside]), and left alone on removal.
+ * deleted; a user's own file in the way is set aside first ([writeSafely]), and left alone on removal.
  */
 fun writeOwnFile(file: File, text: String?) {
     val ours = file.isFile && Marks.ours(file.readText())
@@ -81,15 +119,16 @@ fun writeOwnFile(file: File, text: String?) {
         if (ours) file.delete()
         return
     }
-    if (!ours) setAside(file)
-    file.parentFile!!.mkdirs()
-    file.writeText(text)
+    writeSafely(file, text.toByteArray(), theirs = !ours)
 }
 
-/** Removes our [file] and puts back the person's newest kept copy in its place; a person's own file there stays. */
-fun removeOwnFile(file: File) {
+/**
+ * Removes our [file] and puts back the person's newest kept copy in its place (a rename, else a copy checked by content,
+ * which leaves the copy too); a person's own file there stays.
+ */
+fun removeOwnFile(file: File, rename: (File, File) -> Boolean = File::renameTo) {
     writeOwnFile(file, null)
-    if (!file.exists()) Marks.newest(file)?.renameTo(file)
+    if (!file.exists()) Marks.newest(file)?.let { moveOrCopy(it, file, rename) }
 }
 
 /**

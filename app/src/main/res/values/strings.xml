@@ -123,6 +123,7 @@
     <string name="backup_imported">Imported. Your own files were kept as .before-pocketbolts copies.</string>
     <string name="busy_undoing">Undoing the import</string>
     <string name="backup_undone">The import was undone.</string>
+    <string name="backup_undone_left">The import was undone, except for these files, left as they were because a copy could not be made or put back: %1$s. Undo again to try once more.</string>
     <string name="bios_psx">PlayStation BIOS</string>
     <string name="bios_segacd">Sega CD BIOS</string>
     <string name="bios_dreamcast">Dreamcast boot ROM</string>
@@ -1003,11 +1004,10 @@
     <string name="confirm_restore_ask">Restore your old config?</string>
     <string name="confirm_restore_detail">All RetroArch changes since are lost.</string>
     <string name="confirm_undo_import_ask">Undo the import?</string>
-    <string name="confirm_undo_import_detail">Its files are deleted and yours come back. Import the file again to redo it.</string>
-    <string name="confirm_undo_import_played">Anything played since the import, saves and states included, is kept as a .before-pocketbolts copy, not deleted.</string>
+    <string name="confirm_undo_import_detail">Your own files come back; anything changed since the import is kept as a copy. Import the file again to redo it.</string>
     <plurals name="confirm_undo_import_changed">
-        <item quantity="one">%1$d of its files changed since the import (a save or state played on, for example). It is kept as a .before-pocketbolts copy, not deleted.</item>
-        <item quantity="other">%1$d of its files changed since the import (saves or states played on, for example). They are kept as .before-pocketbolts copies, not deleted.</item>
+        <item quantity="one">%1$d file changed since the import.</item>
+        <item quantity="other">%1$d files changed since the import.</item>
     </plurals>
     <string name="confirm_undo_run_ask">Undo the last run?</string>
     <string name="confirm_undo_run_detail">Games go back where they were; copies and playlists it made are deleted.</string>

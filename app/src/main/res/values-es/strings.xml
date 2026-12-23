@@ -123,6 +123,7 @@
     <string name="backup_imported">Importado. Tus propios archivos se guardaron como copias .before-pocketbolts.</string>
     <string name="busy_undoing">Deshaciendo la importación</string>
     <string name="backup_undone">Se deshizo la importación.</string>
+    <string name="backup_undone_left">Se deshizo la importación, salvo estos archivos, que quedaron como estaban porque no se pudo hacer o reponer una copia: %1$s. Deshaz otra vez para volver a intentarlo.</string>
     <string name="bios_psx">BIOS de PlayStation</string>
     <string name="bios_segacd">BIOS de Sega CD</string>
     <string name="bios_dreamcast">ROM de arranque de Dreamcast</string>
@@ -1040,12 +1041,11 @@
     <string name="confirm_restore_ask">¿Restaurar la config anterior?</string>
     <string name="confirm_restore_detail">Se pierden los cambios en RetroArch.</string>
     <string name="confirm_undo_import_ask">¿Deshacer la importación?</string>
-    <string name="confirm_undo_import_detail">Se borran sus archivos y vuelven los tuyos. Para rehacerlo, impórtalo otra vez.</string>
-    <string name="confirm_undo_import_played">Lo jugado desde la importación, partidas y estados incluidos, se guarda como copia .before-pocketbolts, no se borra.</string>
+    <string name="confirm_undo_import_detail">Vuelven tus archivos; lo que cambió desde la importación se guarda como copia. Para rehacerlo, impórtalo otra vez.</string>
     <plurals name="confirm_undo_import_changed">
-        <item quantity="one">%1$d de sus archivos cambió desde la importación (una partida o un estado jugado después, por ejemplo). Se guarda como copia .before-pocketbolts, no se borra.</item>
-        <item quantity="many">%1$d de sus archivos cambiaron desde la importación (partidas o estados jugados después, por ejemplo). Se guardan como copias .before-pocketbolts, no se borran.</item>
-        <item quantity="other">%1$d de sus archivos cambiaron desde la importación (partidas o estados jugados después, por ejemplo). Se guardan como copias .before-pocketbolts, no se borran.</item>
+        <item quantity="one">%1$d archivo cambió desde la importación.</item>
+        <item quantity="many">%1$d archivos cambiaron desde la importación.</item>
+        <item quantity="other">%1$d archivos cambiaron desde la importación.</item>
     </plurals>
     <string name="confirm_undo_run_ask">¿Deshacer la última organización?</string>
     <string name="confirm_undo_run_detail">Los juegos vuelven a donde estaban; se borran las copias y listas que creó.</string>

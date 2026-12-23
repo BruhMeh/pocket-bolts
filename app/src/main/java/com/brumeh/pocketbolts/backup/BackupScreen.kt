@@ -87,11 +87,8 @@ fun BackupScreen(vm: BackupViewModel) {
                             val loadBlocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH)
                             val undoImport = com.brumeh.pocketbolts.ui.rememberConfirm()
                             androidx.compose.runtime.LaunchedEffect(undoImport.open) { if (undoImport.open) vm.countChanged() }
-                            val undoDetail = stringResource(R.string.confirm_undo_import_detail) + when (val n = ui.undoChanged) {
-                                0 -> ""
-                                null -> " " + stringResource(R.string.confirm_undo_import_played)
-                                else -> " " + androidx.compose.ui.res.pluralStringResource(R.plurals.confirm_undo_import_changed, n, n)
-                            }
+                            val undoDetail = stringResource(R.string.confirm_undo_import_detail) +
+                                ui.undoChanged?.takeIf { it > 0 }?.let { " " + androidx.compose.ui.res.pluralStringResource(R.plurals.confirm_undo_import_changed, it, it) }.orEmpty()
                             Panel(m, actions = {
                                 if (undoImport.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoImport, stringResource(R.string.confirm_undo_import_ask), undoDetail, stringResource(R.string.confirm_undo), vm::undo)
                                 else {
