@@ -852,6 +852,7 @@
     <string name="err_github_limit">Esta rede atingiu o limite de downloads do GitHub até as %1$s.</string>
     <string name="err_github_limit_hint">Tente de novo depois desse horário, ou em outra rede Wi-Fi.</string>
     <string name="err_no_space">Sem espaço livre suficiente.</string>
+    <string name="err_space_missing">Falta espaço livre: são necessários mais %1$s.</string>
     <string name="err_no_space_hint">Libere espaço neste armazenamento e tente de novo.</string>
     <string name="err_first_run">O RetroArch não terminou a primeira abertura.</string>
     <string name="err_first_run_hint">Abra o RetroArch, espere o menu aparecer, feche e tente de novo.</string>

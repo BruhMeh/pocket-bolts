@@ -92,7 +92,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     suspend fun installApk(url: String, name: String, onProgress: (Float?) -> Unit = {}, sha256: String? = null, installed: () -> Boolean) = withContext(Dispatchers.IO) {
         val apk = File(staging, name)
         val fetch = {
-            Apk.download(url, apk, onProgress)
+            Apk.download(url, apk, APK_TIMES, onProgress)
             // A file that is not the one the release published is never installed.
             if (sha256 != null && !Apk.sha256(apk).equals(sha256, ignoreCase = true)) throw com.brumeh.pocketbolts.InstallFailed("the download does not match the release's SHA-256")
         }
@@ -368,8 +368,9 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
             val file = File(staging, zip)
             val part = File(systemDir, ".$folder.part")
             try {
-                Apk.download(Catalog.systemFilesUrl(zip), file, onProgress)
+                Apk.download(Catalog.systemFilesUrl(zip), file, onProgress = onProgress)
                 part.deleteRecursively()
+                com.brumeh.pocketbolts.Space.ensure(systemDir, com.brumeh.pocketbolts.Space.unzipped(file))
                 val base = part.apply { mkdirs() }.canonicalPath + File.separator
                 ZipInputStream(file.inputStream().buffered()).use { z ->
                     generateSequence { z.nextEntry }.forEach { e ->
@@ -391,6 +392,8 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         val zip = File(staging, "$lib.zip")
         Apk.download(Catalog.coreUrl(lib), zip) {}
         val so = File(staging, "${lib}_libretro_android.so")
+        // Unpacked here, then copied into RetroArch's cores folder on the same storage.
+        com.brumeh.pocketbolts.Space.ensure(staging, 2 * com.brumeh.pocketbolts.Space.unzipped(zip) { it == so.name })
         ZipInputStream(zip.inputStream()).use { z ->
             generateSequence { z.nextEntry }.firstOrNull { it.name == so.name } ?: error("${so.name} not in the zip")
             so.outputStream().use { z.copyTo(it) }
@@ -436,6 +439,8 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     }
 
     companion object {
+        /** An APK needs its size three times: the download, pm's copy in /data/local/tmp, the installed app. */
+        const val APK_TIMES = 3
         const val PKG = "com.retroarch.aarch64"
         const val PLAY_PKG = "com.retroarch"
         const val SIDELOAD_ACTIVITY = "com.retroarch.browser.debug.CoreSideloadActivity"

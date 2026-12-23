@@ -48,7 +48,7 @@ class ShizukuInstaller(
         try {
             _state.value = ShizukuSetupState.Downloading(null)
             val url = withContext(Dispatchers.IO) { latestApkUrl() }
-            withContext(Dispatchers.IO) { Apk.download(url, apkFile) { _state.value = ShizukuSetupState.Downloading(it) } }
+            withContext(Dispatchers.IO) { Apk.download(url, apkFile, com.brumeh.pocketbolts.retroarch.RetroArch.APK_TIMES) { _state.value = ShizukuSetupState.Downloading(it) } }
             check(verify(apkFile)) { "signature check failed" }
             _state.value = ShizukuSetupState.Installing
             val status = shell.status.value

@@ -34,6 +34,8 @@ sealed interface UpdateState {
         val reason: String,
         val offline: Boolean = false,
         val rejected: Boolean = false,
+        /** Bytes of free space missing: nothing was downloaded. */
+        val missing: Long? = null,
     ) : UpdateState
 }
 
@@ -98,7 +100,7 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
             _state.value = UpdateState.Downloading(release, null)
             withContext(Dispatchers.IO) {
                 apkFile.delete()
-                Apk.download(release.apk, apkFile) { _state.value = UpdateState.Downloading(release, it) }
+                Apk.download(release.apk, apkFile, com.brumeh.pocketbolts.retroarch.RetroArch.APK_TIMES) { _state.value = UpdateState.Downloading(release, it) }
             }
             if (!verify(apkFile)) {
                 apkFile.delete()
@@ -111,6 +113,8 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
             prefs.edit(commit = true) { putBoolean(KEY_REOPEN, true) }
             if (shell.status.value.hasShell) installWithShell()
             else withContext(Dispatchers.IO) { Apk.installWithSession(context, apkFile, TARGET, quiet = true) }
+        } catch (e: com.brumeh.pocketbolts.NotEnoughSpace) {
+            _state.value = UpdateState.Failed(release, "", missing = e.missing)
         } catch (e: java.io.IOException) {
             _state.value = UpdateState.Failed(release, e.message ?: e.toString(), offline = true)
         } catch (e: Exception) {
