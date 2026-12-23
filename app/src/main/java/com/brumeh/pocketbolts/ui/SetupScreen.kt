@@ -47,8 +47,11 @@ import com.brumeh.pocketbolts.ui.theme.WarnColor
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 /** [onSystems] opens the Systems page, on a system or null; [backFromSystems]: B just closed it, its button takes focus. */
-fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: (String?) -> Unit, onApplyNew: () -> Unit, backFromSystems: Boolean = false, onBackHandled: () -> Unit = {}) {
+fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: (String?) -> Unit, onApplyNew: () -> Unit, backFromSystems: Boolean = false, onBackHandled: () -> Unit = {}, backToTile: Screen? = null) {
     val systemsButton = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    // The tile each section was opened from; B there makes it the page's entry ([backToTile]), so focus lands back on it.
+    val tiles = androidx.compose.runtime.remember { Screen.entries.associateWith { androidx.compose.ui.focus.FocusRequester() } }
+    backToTile?.let { com.brumeh.pocketbolts.ui.PageEntry(tiles.getValue(it)) }
     androidx.compose.runtime.LaunchedEffect(backFromSystems) {
         if (!backFromSystems) return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
@@ -148,7 +151,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     first = if (ra.version == null) first(access to accessName) else null,
                     warn = ra.version == null,
                     actions = if (ra.version != null) null else ({
-                        Action(R.string.retroarch_install, idle && access) { vm.installRetroArch() }
+                        Action(R.string.retroarch_install, idle && access, { vm.installRetroArch() })
                         // The nightly takes cores only through root.
                         if (ui.access.hasRoot) {
                             OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
@@ -191,7 +194,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     done = ui.foldersApplied,
                     first = first(access to accessName),
                     // A done step loses its Open: the rail reaches the section.
-                    actions = if (ui.foldersApplied) null else ({ Action(R.string.open, idle && access, { onOpen(Screen.FOLDERS) }) }),
+                    actions = if (ui.foldersApplied) null else ({ Action(R.string.open, idle && access, { onOpen(Screen.FOLDERS) }, tiles.getValue(Screen.FOLDERS)) }),
                 )
             },
             padSet to { m ->
@@ -201,7 +204,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     stringResource(when { ui.controlsSaved -> R.string.controls_done; ui.padAuto -> R.string.controls_done_auto; else -> R.string.controls_todo }),
                     done = padSet,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                    actions = if (padSet) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.CONTROLS) }) }),
+                    actions = if (padSet) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.CONTROLS) }, tiles.getValue(Screen.CONTROLS)) }),
                 )
             },
             ui.shadersApplied to { m ->
@@ -211,7 +214,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     stringResource(R.string.shaders_detail),
                     done = ui.shadersApplied,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                    actions = if (ui.shadersApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.SHADERS) }) }),
+                    actions = if (ui.shadersApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.SHADERS) }, tiles.getValue(Screen.SHADERS)) }),
                 )
             },
             ui.looksApplied to { m ->
@@ -221,7 +224,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     stringResource(R.string.looks_detail),
                     done = ui.looksApplied,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                    actions = if (ui.looksApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.LOOKS) }) }),
+                    actions = if (ui.looksApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.LOOKS) }, tiles.getValue(Screen.LOOKS)) }),
                 )
             },
             null to { m ->
@@ -232,7 +235,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     done = null,
                     first = first(access to accessName),
                 ) {
-                    Action(R.string.open, idle && access, { onOpen(Screen.BIOS) })
+                    Action(R.string.open, idle && access, { onOpen(Screen.BIOS) }, tiles.getValue(Screen.BIOS))
                 }
             },
             ui.profileApplied to { m ->
@@ -248,7 +251,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
             },
             null to { m ->
                 Step(m, stringResource(R.string.step_backup), stringResource(R.string.backup_detail), done = null, first = first(access to accessName, ra.firstRunDone to firstRunName)) {
-                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.BACKUP) })
+                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.BACKUP) }, tiles.getValue(Screen.BACKUP))
                 }
             },
         )
@@ -288,7 +291,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                         ui.padCheck != null -> Unit
                         // Set up everything's folders question, in its card whichever card showed before.
                         ui.keepAsk?.setup == true -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
-                        ui.autoDone -> Picked(ui, idle, onOpen, onEmulator, { onSystems(null) }, systemsButton)
+                        ui.autoDone -> Picked(ui, idle, onOpen, onEmulator, { onSystems(null) }, systemsButton, tiles)
                         !ui.manual -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
                         done == total -> AllSet()
                     }
@@ -382,7 +385,7 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
 /** After the setup: what was picked, a way to change each part, and what still needs the user. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester) {
+private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester, tiles: Map<Screen, androidx.compose.ui.focus.FocusRequester>) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
             Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
@@ -411,7 +414,7 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onEmula
                             Screen.EMULATORS -> ui.standaloneTodo?.let(onEmulator)
                             else -> onOpen(to)
                         }
-                    }, Modifier.weight(1f).then(if (to == null) Modifier.focusRequester(systemsFocus) else Modifier), enabled = idle, primary = to in next)
+                    }, Modifier.weight(1f).focusRequester(if (to == null) systemsFocus else tiles.getValue(to)), enabled = idle, primary = to in next)
                 }
             }
         }
@@ -468,6 +471,6 @@ private fun DoneHeading(count: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Action(label: Int, enabled: Boolean, onClick: () -> Unit) {
-    AppButton(stringResource(label), onClick, enabled = enabled, primary = true)
+private fun Action(label: Int, enabled: Boolean, onClick: () -> Unit, tile: androidx.compose.ui.focus.FocusRequester? = null) {
+    AppButton(stringResource(label), onClick, if (tile != null) Modifier.focusRequester(tile) else Modifier, enabled = enabled, primary = true)
 }

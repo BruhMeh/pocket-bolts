@@ -58,6 +58,10 @@ class MainActivity : ComponentActivity() {
     private var systemsStart by mutableStateOf<String?>(null)
     /** B just closed the Systems page opened from Setup: its button there takes focus. */
     private var backFromSystems by mutableStateOf(false)
+    /** The section opened from a Setup tile (its Open or a "We picked" button); B there returns to that tile. */
+    private var fromTile by mutableStateOf<Screen?>(null)
+    /** B just closed [fromTile]'s section: Setup's focus goes back to that tile. */
+    private var backToTile by mutableStateOf<Screen?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,7 +89,12 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (onboarding) return@Surface
-                    BackHandler(screen != Screen.SETUP) { go(Screen.SETUP) }
+                    BackHandler(screen != Screen.SETUP) {
+                        // Opened from a Setup tile: back to that tile. From the rail or L1/R1: Setup's primary control, as before.
+                        val tile = backTile(fromTile, screen)
+                        go(Screen.SETUP)
+                        backToTile = tile
+                    }
                     BackHandler(systemsFrom != null) {
                         backFromSystems = systemsFrom == Screen.SETUP
                         systemsFrom = null
@@ -223,7 +232,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         when (screen) {
-            Screen.SETUP -> SetupScreen(setup, onOpen = ::go, onEmulator = { emulators.showNext(it); go(Screen.EMULATORS) }, onRecommended = {
+            Screen.SETUP -> SetupScreen(setup, onOpen = { go(it, tile = true) }, onEmulator = { emulators.showNext(it); go(Screen.EMULATORS, tile = true) }, backToTile = backToTile, onRecommended = {
                 setup.recommended(extras::applyShadersNow) { extras.applyLooksNow(saved = true) }
             }, onAccess = {
                 accessOnly = true
@@ -249,8 +258,10 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Leaving a section: a capture stops, an import's choices are read again, the checklist re-reads the device. */
-    private fun go(to: Screen) {
+    private fun go(to: Screen, tile: Boolean = false) {
         systemsFrom = null
+        fromTile = to.takeIf { tile }
+        backToTile = null
         if (to == screen) return
         controls.cancel()
         if (screen == Screen.BACKUP) extras.reload()
@@ -432,3 +443,6 @@ class MainActivity : ComponentActivity() {
         emulators.refresh()
     }
 }
+
+/** B in [screen]: the Setup tile to return to, when the section was opened from one ([fromTile]); null after the rail or L1/R1. */
+internal fun backTile(fromTile: Screen?, screen: Screen): Screen? = fromTile?.takeIf { it == screen }
