@@ -1,0 +1,313 @@
+package com.brumeh.pocketbolts.looks
+
+import com.brumeh.pocketbolts.retroarch.Catalog
+import com.brumeh.pocketbolts.retroarch.Marks
+import com.brumeh.pocketbolts.retroarch.RetroArchCfg
+import com.brumeh.pocketbolts.retroarch.Tier
+import com.brumeh.pocketbolts.retroarch.writeOwnFile
+import java.io.File
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * Frames around RetroArch games, drawn on the device at the panel's own size around the hole
+ * [ScreenFit.placement] gives for the core that runs the system. One RetroArch overlay (PNG and cfg)
+ * per system and hole, switched on in the system's content-folder file `<core>/<system>.cfg`.
+ * Flat shapes, gradients and seeded grain only, so nothing ships in the APK.
+ */
+object Frames {
+    /** The frame styles. */
+    enum class Style { PATTERN }
+
+    /** Pattern's strength: discreet on OLED and unknown panels, more visible on LCD. */
+    enum class Strength { DISCREET, VISIBLE }
+
+    fun strength(panel: String?) = if (panel == "lcd") Strength.VISIBLE else Strength.DISCREET
+
+    enum class Kind { PINSTRIPE, DOTS, CHEVRON, BRICKS, HEX, TRIGRID, WAVES }
+
+    /** A system's pattern and accent colour; [id] names its files (Game Boy and Color share one). */
+    data class Look(val id: String, val kind: Kind, val r: Int, val g: Int, val b: Int)
+
+    private val gbLook = Look("gb", Kind.HEX, 104, 90, 150)
+
+    /** Only these systems get a frame: no other has an accent yet. */
+    val looks: Map<String, Look> = mapOf(
+        "psx" to Look("psx", Kind.PINSTRIPE, 70, 118, 118),
+        "snes" to Look("snes", Kind.DOTS, 138, 112, 66),
+        "megadrive" to Look("megadrive", Kind.CHEVRON, 78, 98, 140),
+        "nes" to Look("nes", Kind.BRICKS, 128, 86, 78),
+        "gb" to gbLook,
+        "gbc" to gbLook,
+        "gba" to Look("gba", Kind.TRIGRID, 136, 92, 70),
+        "pcengine" to Look("pcengine", Kind.WAVES, 96, 124, 84),
+    )
+
+    /**
+     * Cores whose picture size is known for the system ([ScreenFit.frame] with the core): any other
+     * core could draw past the hole, so it gets no frame. PicoDrive's Mega Drive switches width by game,
+     * mGBA may add a Super Game Boy border, bsnes and Snes9x 2010 are not measured; PlayStation has no
+     * placement in ScreenFit.
+     */
+    val cores: Map<String, Set<String>> = mapOf(
+        "nes" to setOf("mesen", "fceumm", "nestopia"),
+        "snes" to setOf("snes9x"),
+        "gb" to setOf("sameboy", "gambatte"),
+        "gbc" to setOf("sameboy", "gambatte"),
+        "gba" to setOf("mgba", "gpsp", "vba_next"),
+        "megadrive" to setOf("genesis_plus_gx"),
+        "pcengine" to setOf("mednafen_pce_fast", "mednafen_pce"),
+    )
+
+    /** The transparent hole in pixels; [thinX]/[thinY]: that axis's border is under 3 % and drawn plain. */
+    data class Hole(val x: Int, val y: Int, val w: Int, val h: Int, val thinX: Boolean, val thinY: Boolean)
+
+    /** Pixels the hole is grown by each side: the core's picture may round a pixel wider; a dark gap beats covering it. */
+    const val SLACK = 2
+
+    /** One axis has 5 % or more free on each side, or both have at least 3 %. */
+    fun fits(p: ScreenFit.Placement): Boolean {
+        val fx = (1 - p.width) / 2
+        val fy = (1 - p.height) / 2
+        return max(fx, fy) >= 0.05 || min(fx, fy) >= 0.03
+    }
+
+    fun hole(p: ScreenFit.Placement, w: Int, h: Int): Hole {
+        val x = max(0, floor((w - p.width * w) / 2).toInt() - SLACK)
+        val y = max(0, floor((h - p.height * h) / 2).toInt() - SLACK)
+        val fx = (1 - p.width) / 2
+        val fy = (1 - p.height) / 2
+        return Hole(x, y, w - 2 * x, h - 2 * y, fx > 0 && fx < 0.03, fy > 0 && fy < 0.03)
+    }
+
+    /** [system]'s hole in core [lib] on a [w]×[h] panel, or null where it gets no frame. */
+    fun hole(system: String, lib: String, aspect: Aspect, crop: Boolean, w: Int, h: Int): Hole? {
+        if (system !in looks || lib !in cores[system].orEmpty()) return null
+        val p = ScreenFit.placement(system, aspect, w, h, crop, lib) ?: return null
+        return if (fits(p)) hole(p, w, h) else null
+    }
+
+    // ---------- drawing (the reference maths: the Designer's gen011.py, style_pattern and style_vivid) ----------
+
+    /** Colour of a thin side: one flat dark tone. */
+    fun plain(strength: Strength): Int = if (strength == Strength.DISCREET) rgb(24, 24, 26) else rgb(30, 30, 32)
+
+    /** Draws one frame row by row, so a caller holds one picture at most. */
+    class Painter(private val look: Look, private val strength: Strength, private val w: Int, private val h: Int, private val hole: Hole) {
+        private val u = h / 1080.0
+        private val lw = max(1.0, 1.6 * u)
+        private val vivid = strength == Strength.VISIBLE
+        private val acc: DoubleArray
+        private val accL: Double
+
+        init {
+            var a = doubleArrayOf(look.r.toDouble(), look.g.toDouble(), look.b.toDouble())
+            if (vivid) {
+                val l = luma(a)
+                a = DoubleArray(3) { (l + (a[it] - l) * 1.7).coerceIn(0.0, 255.0) }
+            }
+            acc = a
+            accL = luma(a)
+        }
+
+        /** Fills [out] with row [y] as ARGB: 0 inside the hole. */
+        fun row(y: Int, out: IntArray) {
+            val inY = y < hole.y || y >= hole.y + hole.h
+            for (x in 0 until w) {
+                val inX = x < hole.x || x >= hole.x + hole.w
+                out[x] = when {
+                    !inX && !inY -> 0
+                    (!inX || hole.thinX) && (!inY || hole.thinY) -> plain(strength)
+                    else -> pixel(x + 0.5, y + 0.5)
+                }
+            }
+        }
+
+        private fun pixel(px: Double, py: Double): Int {
+            val vx = px - px.coerceIn(hole.x.toDouble(), (hole.x + hole.w).toDouble())
+            val vy = py - py.coerceIn(hole.y.toDouble(), (hole.y + hole.h).toDouble())
+            val d = sqrt(vx * vx + vy * vy)
+            val r = sqrt(sq((px - w / 2.0) / (w / 2.0)) + sq((py - h / 2.0) / (h / 2.0)))
+            val fade = smooth(26 * u, 90 * u, d)                 // no pattern near the picture
+            val m = if (fade > 0) mask(px, py) * fade else 0.0
+            val baseL = (if (vivid) 72 - 10 * smooth(0.6, 1.4, r) else 36 - 8 * smooth(0.6, 1.4, r)) +
+                noise(px, py, 1.6 * u, 3) * (if (vivid) 1.6 else 1.2)
+            val tint = if (vivid) 0.35 to 0.65 else 0.72 to 0.28
+            val lineL = if (vivid) 108.0 else 60.0
+            val mix = (if (vivid) 0.85 else 0.8) * m
+            val well = 1 - smooth(0.0, (if (vivid) 22 else 14) * u, d)
+            val dark = 1 - (if (vivid) 0.7 else 0.55) * well     // shaded well at the picture
+            val c = IntArray(3) { i ->
+                val base = baseL * (tint.first + tint.second * acc[i] / accL)
+                ((base * (1 - mix) + acc[i] * lineL / accL * mix) * dark).toInt().coerceIn(0, 255)
+            }
+            return rgb(c[0], c[1], c[2])
+        }
+
+        private fun lines(coord: Double, period: Double): Double =
+            1 - smooth(lw * 0.5, lw * 0.5 + 1, period / 2 - abs(frac(coord / period) - 0.5) * period)
+
+        private fun mask(x: Double, y: Double): Double = when (look.kind) {
+            Kind.PINSTRIPE -> lines((x + y) / sqrt(2.0), 26 * u)
+            Kind.DOTS -> {
+                val c = 30 * u
+                val row = floor(y / c)
+                val xx = frac((x + (row % 2) * c / 2) / c) * c - c / 2
+                val yy = frac(y / c) * c - c / 2
+                1 - smooth(4.0 * u, 5.4 * u, sqrt(xx * xx + yy * yy))
+            }
+            Kind.CHEVRON -> {
+                val c = 40 * u
+                lines(y + abs(frac(x / c) - 0.5) * c * 0.8, 28 * u)
+            }
+            Kind.BRICKS -> {
+                val c = 22 * u
+                val row = floor(y / c)
+                max(lines(y, c), lines(x + (row % 2) * c, 2 * c))
+            }
+            Kind.TRIGRID -> {
+                val p = 44 * u * 0.866
+                max(lines(y, p), max(lines(y * 0.5 + x * 0.866, p), lines(y * 0.5 - x * 0.866, p)))
+            }
+            Kind.WAVES -> lines(y + 7 * u * sin(x / (24 * u)), 24 * u)
+            Kind.HEX -> {
+                // Pointy-top hexagon outlines: where the nearest and second-nearest cell centres are equally far.
+                val s = 26 * u
+                val r3 = sqrt(3.0)
+                val r0 = floor(y / (1.5 * s))
+                var best = 1e9
+                var second = 1e9
+                for (dr in -1..2) {
+                    val rr = r0 + dr
+                    val off = frac(rr / 2) * 2 * 0.5
+                    val c0 = floor(x / (r3 * s) - off)
+                    for (dc in -1..2) {
+                        val dd = sqrt(sq(x - (c0 + dc + off) * r3 * s) + sq(y - rr * 1.5 * s))
+                        second = if (dd < best) best else min(second, dd)
+                        best = min(best, dd)
+                    }
+                }
+                1 - smooth(lw * 0.6, lw * 0.6 + 1.2, second - best)
+            }
+        }
+    }
+
+    private fun luma(c: DoubleArray) = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+
+    private fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+
+    private fun sq(v: Double) = v * v
+
+    private fun frac(v: Double) = v - floor(v)
+
+    private fun smooth(e0: Double, e1: Double, v: Double): Double {
+        val t = ((v - e0) / (e1 - e0)).coerceIn(0.0, 1.0)
+        return t * t * (3 - 2 * t)
+    }
+
+    /** Seeded value noise, about unit spread, one sample every [cell] px, bilinear: fine grain. */
+    private fun noise(x: Double, y: Double, cell: Double, seed: Int): Double {
+        val gx = x / cell
+        val gy = y / cell
+        val i = floor(gx).toInt()
+        val j = floor(gy).toInt()
+        val tx = gx - i
+        val ty = gy - j
+        val top = gauss(i, j, seed) * (1 - tx) + gauss(i + 1, j, seed) * tx
+        val bottom = gauss(i, j + 1, seed) * (1 - tx) + gauss(i + 1, j + 1, seed) * tx
+        return top * (1 - ty) + bottom * ty
+    }
+
+    /** Four hashed bytes summed: close to a normal value with spread 1. */
+    private fun gauss(i: Int, j: Int, seed: Int): Double {
+        var k = i * 374761393 + j * 668265263 + seed * 1274126177
+        k = (k xor (k ushr 13)) * 1274126177
+        k = k xor (k ushr 16)
+        val sum = (k and 255) + (k ushr 8 and 255) + (k ushr 16 and 255) + (k ushr 24 and 255)
+        return (sum / 255.0 - 2) / 0.577
+    }
+
+    // ---------- files ----------
+
+    /** The keys a frame adds to a system file; Off takes exactly these out again. */
+    val KEYS = listOf(
+        "input_overlay_enable", "input_overlay", "input_overlay_opacity", "input_overlay_auto_scale",
+        "input_overlay_hide_when_gamepad_connected", "input_overlay_hide_in_menu",
+    )
+
+    fun keys(overlay: String): Map<String, String> = KEYS.zip(listOf("true", overlay, "1.000000", "false", "false", "true")).toMap()
+
+    /** RetroArch's overlay cfg: the whole screen, no touch areas (touch controls stay off). */
+    fun overlayCfg(png: String) = "overlays = 1\noverlay0_overlay = \"$png\"\noverlay0_full_screen = true\noverlay0_descs = 0\n"
+
+    /** Our overlay folder next to RetroArch's config folder; the folder is ours, so its name is the mark. */
+    fun overlayDir(configDir: File) = File(configDir.absoluteFile.parentFile, "overlays/pocketbolts")
+
+    /** [framed]: systems that got a frame; [kept]: the person's own files left alone (overlays, or their own system file). */
+    data class Result(val framed: Set<String>, val kept: List<String>)
+
+    /**
+     * Takes out the frames written before, then draws one for each system and core that has a hole on
+     * a [w]×[h] panel. Each is skipped where the person has their own system file or an overlay in
+     * the core file; an overlay in a game file is counted and left alone (it wins for that game).
+     * [png] writes one picture from its rows.
+     */
+    fun apply(
+        configDir: File, style: Style, strength: Strength, aspect: Aspect, crop: Boolean, w: Int, h: Int,
+        png: (File, Int, Int, (Int, IntArray) -> Unit) -> Unit,
+    ): Result {
+        check(style == Style.PATTERN)
+        val dir = overlayDir(configDir)
+        off(configDir)
+        val framed = mutableSetOf<String>()
+        val kept = sortedSetOf<String>()
+        for (s in Catalog.systems) {
+            val look = looks[s.id] ?: continue
+            for (core in Tier.entries.flatMap(s::cores).distinctBy { it.lib }) {
+                val hole = hole(s.id, core.lib, aspect, crop, w, h) ?: continue
+                val coreDir = File(configDir, core.configDir)
+                val own = ownOverlays(coreDir)
+                own.forEach { kept += "${core.configDir}/${it.name}" }
+                val file = File(coreDir, "${s.id}.cfg")
+                if (file.isFile && !Marks.ours(file.readText())) { kept += "${core.configDir}/${file.name}"; continue }
+                if (own.any { it.name == "${core.configDir}.cfg" }) continue
+                val name = "${look.id}-${hole.w}x${hole.h}"
+                val cfg = File(dir, "$name.cfg")
+                if (!cfg.isFile) {
+                    dir.mkdirs()
+                    png(File(dir, "$name.png"), w, h, Painter(look, strength, w, h, hole)::row)
+                    cfg.writeText(overlayCfg("$name.png"))
+                }
+                writeOwnFile(file, RetroArchCfg.merge(if (file.isFile) file.readText() else "${Marks.MARK}\n", keys(cfg.path)))
+                framed += s.id
+            }
+        }
+        return Result(framed, kept.toList())
+    }
+
+    /** Takes out exactly what [apply] wrote: the frame keys from our system files (the file goes when nothing else is left) and our overlay folder. */
+    fun off(configDir: File) {
+        for (path in ScreenFit.allPaths()) {
+            val f = File(configDir, path)
+            if (!f.isFile) continue
+            val text = f.readText()
+            if (!Marks.ours(text) || RetroArchCfg.parse(text).keys.none { it in KEYS }) continue
+            val left = RetroArchCfg.without(text, KEYS.toSet())?.takeIf { RetroArchCfg.parse(it).isNotEmpty() }
+            // A core folder left empty is the one apply made for this file.
+            if (left == null) { f.delete(); f.parentFile?.delete() } else f.writeText(left)
+        }
+        // RetroArch keeps its own overlays in its private folder: an empty overlays folder here is the one apply made.
+        overlayDir(configDir).let { d -> d.listFiles()?.forEach { it.delete() }; d.delete(); d.parentFile?.delete() }
+    }
+
+    /** The person's own cfg files in a core folder that set an overlay. */
+    private fun ownOverlays(coreDir: File): List<File> =
+        coreDir.listFiles { f -> f.isFile && f.name.endsWith(".cfg") }.orEmpty().filter { f ->
+            val text = f.readText()
+            !Marks.ours(text) && RetroArchCfg.parse(text).keys.any { it.startsWith("input_overlay") }
+        }.sortedBy { it.name }
+}

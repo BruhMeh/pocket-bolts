@@ -458,6 +458,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     fun restoreConfig() = run(str(R.string.busy_restoring)) {
         // Before the old retroarch.cfg comes back: the override folder is read from the one Bolts wrote,
         // where its files are (the user's old cfg may name another folder, or none).
+        val dir = java.io.File(retroArch.configDir())
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.brumeh.pocketbolts.looks.Frames.off(dir) }
         retroArch.removeOverrides(ownOverrides())
         removeCropOptions()
         retroArch.restoreConfig()

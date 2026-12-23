@@ -31,6 +31,8 @@ data class DeviceProfile(
      * Enforcing firmwares (MT6785: Air Mini, Konkr Pocket Advance), where its starter is denied.
      */
     val rootScript: Boolean = false,
+    /** "oled" or "lcd"; frames draw their discreet strength where it is not "lcd". */
+    val panel: String? = null,
 ) {
     /** Held sideways: every body but the upright ones. Its panel may still be portrait-native (MICRO 2). */
     val landscape: Boolean get() = form != null && form != "vertical"

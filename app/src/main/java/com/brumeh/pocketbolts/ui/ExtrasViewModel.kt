@@ -215,6 +215,14 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             if (!ours && on == null) continue
             com.brumeh.pocketbolts.retroarch.writeOwnFile(f, com.brumeh.pocketbolts.looks.ScreenFit.withScreen(if (ours) f.readText() else null, on))
         }
+        // Frames live in those system files, just rewritten: drawn again for this shape, crop, cores and panel.
+        prefs.getString(KEY_FRAME, null)?.let { runCatching { com.brumeh.pocketbolts.looks.Frames.Style.valueOf(it) }.getOrNull() }?.let { style ->
+            val dir = File(retroArch.configDir())
+            val panel = com.brumeh.pocketbolts.device.DeviceCatalog.thisDevice(getApplication())?.panel
+            withContext(Dispatchers.IO) {
+                com.brumeh.pocketbolts.looks.Frames.apply(dir, style, com.brumeh.pocketbolts.looks.Frames.strength(panel), u.aspect, u.crop, w, h, ::writePng)
+            }
+        }
         retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true).apply()
@@ -323,5 +331,20 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_SHADERS = "shaders_applied"
         private const val KEY_LOOKS = "looks_applied"
         const val KEY_CROP = "crop_overscan"
+
+        /** The frame style (Frames.Style), absent while frames are off. */
+        const val KEY_FRAME = "frame_style"
+
+        /** One frame picture from its rows, through a single bitmap. */
+        private fun writePng(file: File, w: Int, h: Int, row: (Int, IntArray) -> Unit) {
+            val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            try {
+                val line = IntArray(w)
+                for (y in 0 until h) { row(y, line); bmp.setPixels(line, 0, w, 0, y, w, 1) }
+                file.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            } finally {
+                bmp.recycle()
+            }
+        }
     }
 }

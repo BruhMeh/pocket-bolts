@@ -1,0 +1,254 @@
+package com.brumeh.pocketbolts
+
+import com.brumeh.pocketbolts.device.DeviceCatalog
+import com.brumeh.pocketbolts.looks.Aspect
+import com.brumeh.pocketbolts.looks.Frames
+import com.brumeh.pocketbolts.looks.Frames.Strength
+import com.brumeh.pocketbolts.looks.ScreenFit
+import com.brumeh.pocketbolts.retroarch.BaseProfile
+import com.brumeh.pocketbolts.retroarch.Marks
+import com.brumeh.pocketbolts.retroarch.RetroArchCfg
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.io.ByteArrayOutputStream
+import java.util.zip.CRC32
+import java.util.zip.DeflaterOutputStream
+
+class FramesTest {
+    /** The panels of the geometry table, landscape. */
+    private val panels = listOf(2560 to 1440, 1920 to 1080, 1600 to 1440, 1280 to 960, 1240 to 1080, 960 to 720, 960 to 640, 1620 to 1080)
+
+    @Test fun holeIsThePlacementGrownByTheSlackOnly() {
+        var framed = 0
+        for ((w, h) in panels) for ((s, libs) in Frames.cores) for (lib in libs) for (a in Aspect.entries) for (crop in listOf(true, false)) {
+            val p = ScreenFit.placement(s, a, w, h, crop, lib)
+            val hole = Frames.hole(s, lib, a, crop, w, h)
+            assertEquals("$s $lib $a $crop ${w}x$h", p != null && Frames.fits(p), hole != null)
+            if (hole == null) continue
+            framed++
+            val left = (w - p!!.width * w) / 2
+            val top = (h - p.height * h) / 2
+            // The picture is inside the hole, which is at most the slack (and a rounding pixel) wider per side.
+            assertTrue(hole.x <= left && hole.x + hole.w >= w - left && hole.y <= top && hole.y + hole.h >= h - top)
+            assertTrue(left - hole.x <= Frames.SLACK + 1 && top - hole.y <= Frames.SLACK + 1)
+            assertEquals(w, 2 * hole.x + hole.w)
+            assertEquals(h, 2 * hole.y + hole.h)
+        }
+        assertTrue(framed > 100)
+        assertNull(Frames.hole("snes", "snes9x", Aspect.STRETCHED, true, 2560, 1440))
+    }
+
+    @Test fun holeHoldsThePicturesMeasuredOnDevices() {
+        // Real sizes from RetroArch's statistics: the picture may be a pixel or two wider than the maths.
+        fun fits(s: String, lib: String, w: Int, h: Int, pw: Int, ph: Int) =
+            Frames.hole(s, lib, Aspect.FIT, true, w, h)!!.let { assertTrue("$s $lib $it", it.w >= pw && it.h >= ph) }
+        fits("snes", "snes9x", 2560, 1440, 1792, 1344)
+        fits("snes", "snes9x", 1240, 1080, 1196, 896)
+        fits("megadrive", "genesis_plus_gx", 1240, 1080, 1172, 896)
+        fits("gb", "gambatte", 1240, 1080, 1120, 1008)
+        // PC Engine: the hole takes the core's whole 240-line window, not 224.
+        fits("pcengine", "mednafen_pce_fast", 1240, 1080, 1168, 960)
+    }
+
+    @Test fun onlyKnownCoresAndSystemsWithALookGetAFrame() {
+        assertNull(Frames.hole("megadrive", "picodrive", Aspect.FIT, true, 2560, 1440))
+        assertNull(Frames.hole("gb", "mgba", Aspect.FIT, true, 2560, 1440))
+        assertNull(Frames.hole("mastersystem", "genesis_plus_gx", Aspect.FIT, true, 2560, 1440))
+        assertNull(Frames.hole("psx", "swanstation", Aspect.FIT, true, 2560, 1440))
+        // No fit: Game Boy fills the VERT; GBA fills the MICRO 2.
+        assertNull(Frames.hole("gb", "gambatte", Aspect.FIT, true, 1600, 1440))
+        assertNull(Frames.hole("gba", "mgba", Aspect.FIT, true, 960, 640))
+    }
+
+    /** Draws a frame, checks nothing is drawn in the hole, returns (mean, max) luma of the frame and the picture. */
+    private fun draw(look: String, st: Strength, w: Int, h: Int, hole: Frames.Hole): Triple<Double, Int, IntArray> {
+        val img = IntArray(w * h)
+        val p = Frames.Painter(Frames.looks.getValue(look), st, w, h, hole)
+        val row = IntArray(w)
+        var sum = 0.0
+        var n = 0
+        var max = 0
+        for (y in 0 until h) {
+            p.row(y, row)
+            for (x in 0 until w) {
+                val inside = x >= hole.x && x < hole.x + hole.w && y >= hole.y && y < hole.y + hole.h
+                val c = row[x]
+                assertEquals(if (inside) 0 else 255, c ushr 24)
+                if (inside) { assertEquals(0, c); continue }
+                val l = (0.299 * (c shr 16 and 255) + 0.587 * (c shr 8 and 255) + 0.114 * (c and 255)).toInt()
+                sum += l; n++; max = maxOf(max, l)
+            }
+            row.copyInto(img, y * w)
+        }
+        return Triple(sum / n, max, img)
+    }
+
+    @Test fun everyLookDrawsNothingInsideTheHole() {
+        for ((s, libs) in Frames.cores) for (st in Strength.entries) {
+            val hole = Frames.hole(s, libs.first(), Aspect.FIT, true, 1620, 1080) ?: continue
+            draw(s, st, 1620, 1080, hole)
+        }
+    }
+
+    @Test fun brightnessStaysInTheProposalsLimits() {
+        val out = File("build/frames-samples").apply { mkdirs() }
+        val wide = Frames.hole("snes", "snes9x", Aspect.FIT, true, 2560, 1440)!!
+        val dmg = Frames.hole("gb", "gambatte", Aspect.FIT, true, 1240, 1080)!!
+        // 16:9: discreet means 31-33 and nothing above 56; more visible 65-67, brightest line 103.
+        val (wideMean, wideMax, a) = draw("snes", Strength.DISCREET, 2560, 1440, wide)
+        assertTrue("$wideMean", wideMean in 28.0..36.0); assertTrue("$wideMax", wideMax <= 60)
+        val (vMean, vMax, b) = draw("snes", Strength.VISIBLE, 2560, 1440, wide)
+        assertTrue("$vMean", vMean in 60.0..72.0); assertTrue("$vMax", vMax <= 110)
+        // Thin borders: the dark well takes a larger share.
+        val (dMean, dMax, c) = draw("gb", Strength.DISCREET, 1240, 1080, dmg)
+        assertTrue("$dMean", dMean in 20.0..34.0); assertTrue("$dMax", dMax <= 60)
+        val (dvMean, dvMax, d) = draw("gb", Strength.VISIBLE, 1240, 1080, dmg)
+        assertTrue("$dvMean", dvMean in 40.0..72.0); assertTrue("$dvMax", dvMax <= 110)
+        png(File(out, "2560x1440-snes-discreet.png"), 2560, 1440, a)
+        png(File(out, "2560x1440-snes-visible.png"), 2560, 1440, b)
+        png(File(out, "1240x1080-gb-discreet.png"), 1240, 1080, c)
+        png(File(out, "1240x1080-gb-visible.png"), 1240, 1080, d)
+        File(out, "luma.txt").writeText(
+            "2560x1440 snes discreet mean %.1f max %d\n2560x1440 snes visible mean %.1f max %d\n1240x1080 gb discreet mean %.1f max %d\n1240x1080 gb visible mean %.1f max %d\n"
+                .format(wideMean, wideMax, vMean, vMax, dMean, dMax, dvMean, dvMax),
+        )
+    }
+
+    /** A plain RGBA PNG, for the sample pictures. */
+    private fun png(file: File, w: Int, h: Int, argb: IntArray) {
+        val raw = ByteArrayOutputStream()
+        DeflaterOutputStream(raw).use { z ->
+            for (y in 0 until h) {
+                z.write(0)
+                for (x in 0 until w) argb[y * w + x].let { c -> z.write(c shr 16 and 255); z.write(c shr 8 and 255); z.write(c and 255); z.write(c ushr 24) }
+            }
+        }
+        val out = ByteArrayOutputStream()
+        fun chunk(type: String, data: ByteArray) {
+            val body = type.toByteArray() + data
+            out.write(java.nio.ByteBuffer.allocate(4).putInt(data.size).array())
+            out.write(body)
+            out.write(java.nio.ByteBuffer.allocate(4).putInt(CRC32().apply { update(body) }.value.toInt()).array())
+        }
+        out.write(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10))
+        chunk("IHDR", java.nio.ByteBuffer.allocate(13).putInt(w).putInt(h).put(8).put(6).put(0).put(0).put(0).array())
+        chunk("IDAT", raw.toByteArray())
+        chunk("IEND", ByteArray(0))
+        file.writeBytes(out.toByteArray())
+    }
+
+    @Test fun aThinSideIsOnePlainTone() {
+        // SNES on the DMG: 22 px a side (under 3 %), 92 px top and bottom.
+        val hole = Frames.hole("snes", "snes9x", Aspect.FIT, true, 1240, 1080)!!
+        assertTrue(hole.thinX && !hole.thinY)
+        val row = IntArray(1240)
+        val p = Frames.Painter(Frames.looks.getValue("snes"), Strength.DISCREET, 1240, 1080, hole)
+        p.row(540, row)
+        assertTrue((0 until hole.x).all { row[it] == Frames.plain(Strength.DISCREET) })
+        p.row(20, row)
+        assertTrue((0 until 1240).any { row[it] != Frames.plain(Strength.DISCREET) })
+    }
+
+    @Test fun panelMarkPicksTheStrength() {
+        val catalog = DeviceCatalog.parse(File("src/main/assets/devices.json").readText())
+        val oled = setOf("pocket_dmg", "pocket_air", "pocket_evo", "pocket_ds")
+        catalog.profiles.forEach { assertEquals(it.id, if (it.id in oled) "oled" else "lcd", it.panel) }
+        assertEquals(Strength.DISCREET, Frames.strength(null))
+        assertEquals(Strength.DISCREET, Frames.strength("oled"))
+        assertEquals(Strength.VISIBLE, Frames.strength("lcd"))
+    }
+
+    // ---------- files ----------
+
+    private val fakePng: (File, Int, Int, (Int, IntArray) -> Unit) -> Unit = { f, _, _, _ -> f.writeText("png") }
+
+    private fun tree(root: File): Map<String, String> =
+        root.walkTopDown().filter { it.isFile }.associate { it.relativeTo(root).invariantSeparatorsPath to it.readText() }
+
+    private fun dirs(root: File): Set<String> = root.walkTopDown().filter { it.isDirectory }.map { it.relativeTo(root).invariantSeparatorsPath }.toSet()
+
+    private fun apply(config: File, crop: Boolean = true, w: Int = 2560, h: Int = 1440) =
+        Frames.apply(config, Frames.Style.PATTERN, Strength.DISCREET, Aspect.FIT, crop, w, h, fakePng)
+
+    private fun retroArch(): Pair<File, File> {
+        val root = Files.createTempDirectory("frames").toFile()
+        return root to File(root, "config").apply { mkdirs() }
+    }
+
+    @Test fun offTakesOutExactlyWhatApplyWrote() {
+        val (root, config) = retroArch()
+        File(config, "Gambatte").mkdirs()
+        File(config, "Gambatte/gb.cfg").writeText("${Marks.MARK}\nvideo_scale_integer = \"true\"\n")
+        File(config, "Mesen").mkdirs()
+        File(config, "Mesen/Mesen.cfg").writeText("${Marks.MARK}\nrun_ahead_enabled = \"true\"\n")
+        val before = tree(root)
+        val beforeDirs = dirs(root)
+        val r = apply(config)
+        assertTrue(r.framed.containsAll(setOf("snes", "nes", "gb", "gbc", "gba", "megadrive", "pcengine")))
+        assertTrue(File(root, "overlays/pocketbolts").listFiles()!!.isNotEmpty())
+        Frames.off(config)
+        assertEquals(before, tree(root))
+        assertEquals(beforeDirs, dirs(root))
+        root.deleteRecursively()
+    }
+
+    @Test fun thePersonsOwnFilesAreLeftAloneAndCounted() {
+        val (root, config) = retroArch()
+        val own = mapOf(
+            "Snes9x/Snes9x.cfg" to "input_overlay_enable = \"true\"\ninput_overlay = \"/sdcard/mine.cfg\"\n",
+            "Gambatte/Some Game.cfg" to "input_overlay = \"/sdcard/mine.cfg\"\n",
+            "Mesen/nes.cfg" to "video_smooth = \"true\"\n",
+        )
+        own.forEach { (p, t) -> File(config, p).apply { parentFile!!.mkdirs(); writeText(t) } }
+        val r = apply(config)
+        assertEquals(own.keys.sorted(), r.kept)
+        own.forEach { (p, t) -> assertEquals(t, File(config, p).readText()) }
+        assertFalse(File(config, "Snes9x/snes.cfg").exists())
+        assertFalse("snes" in r.framed)
+        // A game's own overlay wins for that game only: the system still gets its frame.
+        assertTrue(RetroArchCfg.parse(File(config, "Gambatte/gb.cfg").readText())["input_overlay_enable"] == "true")
+        // Another NES core still gets one.
+        assertTrue(File(config, "FCEUmm/nes.cfg").exists())
+        assertFalse(File(config, "Mesen/nes.cfg.before-pocketbolts").exists())
+        root.deleteRecursively()
+    }
+
+    @Test fun redrawAfterACropChangeLeavesOnlyTheNewFrames() {
+        val (root, config) = retroArch()
+        apply(config, crop = true)
+        val nesCropped = RetroArchCfg.parse(File(config, "Mesen/nes.cfg").readText())["input_overlay"]!!
+        // Looks rewrites the system files from scratch, then draws the frames again.
+        File(config, "Mesen/nes.cfg").writeText("${Marks.MARK}\nvideo_scale_integer = \"true\"\n")
+        apply(config, crop = false)
+        val nes = RetroArchCfg.parse(File(config, "Mesen/nes.cfg").readText())
+        assertTrue(nes["input_overlay"] != nesCropped && File(nes["input_overlay"]!!).isFile)
+        assertFalse(File(nesCropped).exists())
+        assertEquals("true", nes["video_scale_integer"])
+        // Every overlay file is named by a system file, nothing left over.
+        val named = ScreenFit.allPaths().mapNotNull { File(config, it).takeIf(File::isFile)?.let { f -> RetroArchCfg.parse(f.readText())["input_overlay"] } }.toSet()
+        val cfgs = File(root, "overlays/pocketbolts").listFiles()!!.filter { it.name.endsWith(".cfg") }.map { it.path }.toSet()
+        assertEquals(cfgs, named)
+        root.deleteRecursively()
+    }
+
+    @Test fun theGlobalOverlayOffStaysUnderneathOurSystemFiles() {
+        val (root, config) = retroArch()
+        apply(config)
+        // BaseProfile and the controls step write the touch overlay off in retroarch.cfg; system files stack on top.
+        assertEquals("false", BaseProfile.settings["input_overlay_enable"])
+        val global = RetroArchCfg.parse(RetroArchCfg.merge("", BaseProfile.settings + ("input_overlay_enable" to "false")))
+        val gb = global + RetroArchCfg.parse(File(config, "Gambatte/gb.cfg").readText())
+        assertEquals("true", gb["input_overlay_enable"])
+        assertEquals("1.000000", gb["input_overlay_opacity"])
+        // The overlay has no touch areas.
+        assertTrue("overlay0_descs = 0" in File(gb["input_overlay"]!!).readText())
+        // A system without a frame keeps the global off.
+        assertFalse(File(config, "Mupen64Plus-Next/n64.cfg").exists())
+        root.deleteRecursively()
+    }
+}
