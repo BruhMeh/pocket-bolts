@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.6
 
 - About: when Check for updates finds a new version, focus goes to Update instead of Report on
   GitHub. Organize ROMs: back from the folder picker, focus returns to One folder.

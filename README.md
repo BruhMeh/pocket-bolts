@@ -93,7 +93,7 @@ download any of these games.
 
 ## Supported devices
 
-| Device | Tested with this version | System access |
+| Device | Tested | System access |
 |---|---|---|
 | AYANEO Pocket S | ✅ | Root (built in) |
 | AYANEO Pocket S2 Pro | ✅ | Root (built in) |
