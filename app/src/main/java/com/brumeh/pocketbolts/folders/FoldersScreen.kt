@@ -103,12 +103,13 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
     // scroll to it once the list is laid out; composed, it takes focus. Steps stopped short on 427 dp pages.
     val dupComposed = remember { booleanArrayOf(false) }
     val renComposed = remember { booleanArrayOf(false) }
-    suspend fun backTo(composed: BooleanArray, fromEnd: Int) = repeat(30) {
+    suspend fun backTo(composed: BooleanArray, index: (Int) -> Int) = repeat(30) {
         androidx.compose.runtime.withFrameNanos { }
         if (composed[0]) return
         val items = listState.layoutInfo.totalItemsCount
-        if (items > 0) { listState.scrollToItem((items - fromEnd).coerceAtLeast(0)); return }
+        if (items > 0) { listState.scrollToItem(index(items).coerceIn(0, items - 1)); return }
     }
+    suspend fun backTo(composed: BooleanArray, fromEnd: Int) = backTo(composed) { it - fromEnd }
     // A run or an undo of Organize ROMs ended with its panel scrolled away: the panel is third from the end once
     // its list is gone (Duplicates and Rename games follow), and composed it takes focus.
     val orgComposed = remember { booleanArrayOf(false) }
@@ -127,11 +128,9 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
     }
     // Back from the move's page: its panel can be out of view (after a finished delete the list came back at its top), where
     // the lazy list has not composed it and its button cannot take focus. Bring it in first; the panel then takes focus.
-    androidx.compose.runtime.LaunchedEffect(backToMove) {
-        if (!backToMove) return@LaunchedEffect
-        androidx.compose.runtime.withFrameNanos { }
-        if (listState.layoutInfo.visibleItemsInfo.none { it.index == MOVE_ITEM }) listState.scrollToItem(MOVE_ITEM)
-    }
+    // Counted from the top (intro, drives, folder rows, apply, Move): the organizer's results list after it varies in length.
+    val moveComposed = remember { booleanArrayOf(false) }
+    androidx.compose.runtime.LaunchedEffect(backToMove) { if (backToMove) backTo(moveComposed) { 4 } }
     val saved = mover.current()
     if (moveOpen && saved != null) {
         MovePage(mover, move, saved, ui.volumes, emulators) { moveOpen = false; backToMove = true }
@@ -208,7 +207,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                     ui.error?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
                 }
             }
-            saved?.let { moveItems(mover, move, it, ui.volumes, backToMove, { backToMove = false }) { moveOpen = true } }
+            saved?.let { moveItems(mover, move, it, ui.volumes, backToMove, { backToMove = false }, moveComposed) { moveOpen = true } }
             organizerItems(organizer, org, folders, orgComposed)
             duplicatesItems(duplicates, dup, folders, ui.volumes, dupComposed)
             renamerItems(renamer, ren, folders, renComposed)
@@ -263,6 +262,3 @@ fun KeepFoldersBlock(c: com.brumeh.pocketbolts.ui.Confirm, ask: com.brumeh.pocke
         first = stringResource(R.string.folders_keep) to { vm.answerKeep(true) }, onCancel = vm::clearKeepAsk,
     )
 }
-
-/** The Move panel's place in the Folders list: after the intro, the drives, the folder rows and the apply button. */
-private const val MOVE_ITEM = 4
