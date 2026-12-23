@@ -70,7 +70,7 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         if (BuildConfig.DEBUG && !force) return CheckResult.SKIPPED
         if (_state.value !is UpdateState.None && _state.value !is UpdateState.Available) return CheckResult.SKIPPED
         val now = System.currentTimeMillis()
-        // Automatic checks: once a day after an answer; after a failure (offline, GitHub's limit) not at every opening.
+        // Automatic checks: every CHECK_EVERY_MS (6 hours) after an answer; after a failure not at every opening (Checks.retryAt).
         if (!force && !com.brumeh.pocketbolts.Checks.mayAsk(now, prefs.getLong(KEY_CHECKED_AT, 0), CHECK_EVERY_MS, prefs.getLong(KEY_RETRY_AT, 0))) return CheckResult.SKIPPED
         val release = try {
             withContext(Dispatchers.IO) { parseLatest(latest()) }

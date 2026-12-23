@@ -193,12 +193,18 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val hadShell = bolts.shell.status.value.hasShell
         viewModelScope.launch {
             var error: Throwable? = null
+            var stopped: Throwable? = null
             val rows = updateRows(Standalone.entries.associateWith(setup::version)).filter { !it.store }
-            for (r in rows) error = error ?: checkLatest(r.app)
+            // A source gone is its own: the rest are still asked. No connection or GitHub's limit stop the check (the rest would fail too).
+            for (r in rows) {
+                val e = checkLatest(r.app) ?: continue
+                error = error ?: e
+                if (com.brumeh.pocketbolts.Checks.stops(e)) { stopped = e; break }
+            }
             // Only a check that got its answers counts; a failed one (offline, GitHub's limit) asks again later, not every opening.
             val now = System.currentTimeMillis()
             cache.edit().apply {
-                if (error == null) putLong("checked", now).remove(KEY_RETRY_AT) else putLong(KEY_RETRY_AT, com.brumeh.pocketbolts.Checks.retryAt(now, error))
+                if (error == null) putLong("checked", now).remove(KEY_RETRY_AT) else putLong(KEY_RETRY_AT, com.brumeh.pocketbolts.Checks.retryAt(now, stopped ?: error))
             }.apply()
             checking = false
             _ui.update { it.copy(checkError = error?.let { e -> com.brumeh.pocketbolts.Failure.report(getApplication(), "Updates", e, hadShell) }) }
