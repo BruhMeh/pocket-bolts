@@ -134,8 +134,11 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val installed = { e: Standalone -> versions[e] != null }
         val picks = picks(installed)
         // ES-DE hands each emulator a game inside its own games folder: the emulator needs a grant for that one.
-        val roms = com.brumeh.pocketbolts.retroarch.FrontendCores.esdeRoms(com.brumeh.pocketbolts.folders.Folders.volumes(getApplication()).map { v -> v.path })
-            ?: prefs.getString("roms", null)
+        // After Move my library, until ES-DE is picked again, its folder is the old one: the saved folder instead.
+        val roms = com.brumeh.pocketbolts.folders.MoveRunner.gamesFolder(
+            com.brumeh.pocketbolts.retroarch.FrontendCores.esdeRoms(com.brumeh.pocketbolts.folders.Folders.volumes(getApplication()).map { v -> v.path }),
+            prefs.getString("roms", null), bolts.mover.oldRoots(),
+        )
         it.copy(
             versions = versions,
             // The user's choice, else what is installed, else the main pick (RetroArch stays set up either way).
@@ -330,13 +333,14 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("standalones_todo", todo.split(',').filter { it != e.name }.joinToString(",")).apply()
     }
 
-    fun guidedSetup(e: Standalone) = run(str(R.string.emu_guided_running, e.label), e) {
+    /** [romsDir]: the games folder to give it, when it must not be ES-DE's (after a move, before ES-DE is re-picked). */
+    fun guidedSetup(e: Standalone, romsDir: String? = null) = run(str(R.string.emu_guided_running, e.label), e) {
         val app = getApplication<Application>()
         val shell = bolts.shell
         val u = _ui.value
         // Only ARMSX1/2 are handed a BIOS folder; the rest need only the games folder.
         val biosDir = u.biosDir ?: if (e in NEEDS_BIOS) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders)) else ""
-        val roms = u.romsDir ?: throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders))
+        val roms = romsDir ?: u.romsDir ?: throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders))
         val games = roms + "/" + e.systems.first()
         // The system picker can only pick a folder that exists.
         if (e !in OPTIONAL_GAMES) withContext(Dispatchers.IO) { java.io.File(games).mkdirs() }

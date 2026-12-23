@@ -63,18 +63,15 @@ On **Setup**, the **Recommended for this device** card has **Set up everything**
 - turns on the settings, screen filters and looks we recommend;
 - installs the standalone emulators picked for this device.
 
-On a recognized model it first asks for two presses, **First, your buttons**: press the bottom face
-button, then the top one, and your buttons are set for every system. **Start** skips it.
-
 Keep the device on Wi-Fi while it runs. If Google Play Protect says **Unsafe app blocked**, tap
 **More details**, then **Install anyway**: it only means RetroArch or an emulator targets an older
-Android.
+Android. If it says **App scan recommended**, tap **Scan app**; when it finds nothing wrong, tap
+**Install**.
 
 At the end, **We picked these for you. Change any?** lists what was picked, with a button for each
 part. The highlighted ones still need you:
 
-- **Next: map your controls**, when your buttons were not set by the two presses (see
-  [Map your controls](#4-map-your-controls)).
+- **Next: map your controls** (see [Map your controls](#4-map-your-controls)).
 - **Next: set up** an emulator: it opens **Emulators**, where **Set it up for me** fills in that
   emulator's first screens (its folders, BIOS and GPU driver) while you watch. If a step stops, the
   card shows the steps to finish by hand. Once Pocket Bolts has changed a standalone emulator's
@@ -132,10 +129,6 @@ Then:
 The same buttons go to every core, and Dolphin, Cemu, Eden and the ARMSX apps take them when they
 are set up. Press any button afterwards to test it: it lights up on the drawing. **Map again**
 starts over.
-
-If the two presses in **Set up everything** set your buttons, Controls says so (**Set for this
-Pocket S**, with your model). **Map again** to change a button; once you save, it says **Saved by
-you**, and setup never writes over it.
 
 **Hotkeys** (hold the hotkey button, then press): **Start** quits, **Top button** opens RetroArch's
 menu, **D-pad up** shows FPS, **R1**/**L1** save and load a state, **R2** fast-forwards and **L2**
@@ -290,7 +283,7 @@ Each error says what failed and what to do. The most common:
 |---|---|
 | **Shizuku stopped.** | Start it again in Setup (first row), then try again. |
 | **No internet connection.** | Connect to Wi-Fi and try again. |
-| **The install didn't go through.** | If Play Protect asks, choose **Install anyway**. Then try again. |
+| **The install didn't go through.** | If Play Protect asks, choose **Scan app** or **Install anyway**. Then try again. |
 | **RetroArch didn't finish its first start.** | Open RetroArch yourself, wait for its menu, close it, then try again. |
 | **Pocket Bolts can't reach your files.** | Allow **All files access** for Pocket Bolts in Android settings. |
 | **… has never been opened.** | Open that emulator once and finish its first screens. |

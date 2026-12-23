@@ -232,7 +232,7 @@ class MainActivity : ComponentActivity() {
                 systemsStart = null
                 systemsFrom = Screen.EMULATORS
             }
-            Screen.FOLDERS -> FoldersScreen(setup, organizer, duplicates, renamer)
+            Screen.FOLDERS -> FoldersScreen(setup, organizer, duplicates, renamer, emulators)
             Screen.CONTROLS -> ControlsScreen(controls)
             Screen.SHADERS -> com.brumeh.pocketbolts.ui.ShadersScreen(extras)
             Screen.BIOS -> com.brumeh.pocketbolts.ui.BiosScreen(extras)

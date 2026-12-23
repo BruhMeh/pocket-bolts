@@ -170,7 +170,7 @@ Optional "Unlock more" step on models that offer it (Pocket Micro Classic, Konkr
 
 ## FAQ
 
-**Play Protect says "Unsafe app blocked" or asks about an unknown app.** Tap *More details*, then *Install anyway*. RetroArch's stable build and some emulators target an older Android version than Play Protect likes, and Pocket Bolts is not on Google Play. Pocket Bolts tells you when this may happen.
+**Play Protect says "Unsafe app blocked" or asks about an unknown app.** Tap *More details*, then *Install anyway*. RetroArch's stable build and some emulators target an older Android version than Play Protect likes, and Pocket Bolts is not on Google Play. Pocket Bolts tells you when this may happen. If it says "App scan recommended", as it can when Pocket Bolts updates itself, tap *Scan app*, then *Install*.
 
 **Why does it ask for "All files access"?** To create the `ROMs`, `BIOS`, `Saves` and `States` folders anywhere you choose (the SD card or internal storage), to read and write the config files of RetroArch and the emulators, and to scan for games and BIOS files. It does nothing else with it. If a step says it needs it, open Android's settings, search for *Pocket Bolts* and allow *All files access*.
 

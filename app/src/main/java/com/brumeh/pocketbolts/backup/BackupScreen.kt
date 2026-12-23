@@ -84,7 +84,7 @@ fun BackupScreen(vm: BackupViewModel) {
                                 if (ui.inSave) Status(ui, gated = saveBlocked)
                             }
                         } else {
-                            val loadBlocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH)
+                            val loadBlocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH, com.brumeh.pocketbolts.ui.Need.MOVE)
                             val undoImport = com.brumeh.pocketbolts.ui.rememberConfirm()
                             Panel(m, actions = {
                                 if (undoImport.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoImport, stringResource(R.string.confirm_undo_import_ask), stringResource(R.string.confirm_undo_import_detail), stringResource(R.string.confirm_undo), vm::undo)

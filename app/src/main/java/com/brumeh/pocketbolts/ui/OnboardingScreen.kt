@@ -271,7 +271,8 @@ private fun Access(vm: SetupViewModel, b: com.brumeh.pocketbolts.shell.BackendsS
             }
         }
     }
-    Text(stringResource(R.string.ob_root_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // A D-pad stop: under the hints on small screens, Down scrolls it into view.
+    Text(stringResource(R.string.ob_root_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.textStop())
     RootCard(vm, b)
 }
 

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Folders: Move my library copies your ROMs, BIOS, saves and states to another SD card or folder,
+  checks the copy, and points RetroArch (folders, playlists, history and favourites) at it. It says
+  beforehand which apps you set up again with Set it up for me and which you change in the app. The
+  old copy stays until you delete it; the delete first compares every file with its copy and waits
+  while an app Bolts can check still uses the old folder. Until then, Go back puts everything as it
+  was. The copy runs in the background with a notification and resumes after a stop or a restart.
+- Filters and Looks: on small screens a row with a long value keeps its name; the value goes under it.
+- BIOS: without system access the reason shows once, not twice.
+- First start: the line about root under the access steps can be reached with the D-pad when the
+  button hints cover it.
 - Looks: turning the overscan crop off now also shows the overscan in bsnes, which kept it hidden before.
 
 ## 0.9.8

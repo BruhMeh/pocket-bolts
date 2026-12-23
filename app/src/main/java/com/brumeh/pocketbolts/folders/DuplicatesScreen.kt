@@ -90,7 +90,7 @@ fun LazyListScope.duplicatesItems(vm: DuplicatesViewModel, ui: DuplicatesUi, fol
                 }
                 androidx.compose.material3.Switch(ui.oneVersion, null, enabled = !ui.busy)
             }
-            val blocked = missing(Need.FILES)
+            val blocked = missing(Need.FILES, Need.MOVE)
             blocked?.let { WarnLine(it, Modifier.textStop()) }
             val idle = !ui.busy && !ui.heldBusy && blocked == null
             // Back from the Duplicates page, focus returns here.
