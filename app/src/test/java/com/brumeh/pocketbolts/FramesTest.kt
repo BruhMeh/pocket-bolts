@@ -24,7 +24,7 @@ class FramesTest {
     /** The panels of the geometry table, landscape. */
     private val panels = listOf(2560 to 1440, 1920 to 1080, 1600 to 1440, 1280 to 960, 1240 to 1080, 960 to 720, 960 to 640, 1620 to 1080)
 
-    @Test fun holeIsThePlacementGrownByTheSlackOnly() {
+    @Test fun holeIsThePlacementRoundedInward() {
         var framed = 0
         for ((w, h) in panels) for ((s, libs) in Frames.cores) for (lib in libs) for (a in Aspect.entries) for (crop in listOf(true, false)) {
             val p = ScreenFit.placement(s, a, w, h, crop, lib)
@@ -34,9 +34,9 @@ class FramesTest {
             framed++
             val left = (w - p!!.width * w) / 2
             val top = (h - p.height * h) / 2
-            // The picture is inside the hole, which is at most the slack (and a rounding pixel) wider per side.
-            assertTrue(hole.x <= left && hole.x + hole.w >= w - left && hole.y <= top && hole.y + hole.h >= h - top)
-            assertTrue(left - hole.x <= Frames.SLACK + 1 && top - hole.y <= Frames.SLACK + 1)
+            // The hole is inside the picture, less than a pixel short per side: never a line of black.
+            assertTrue(hole.x >= left - 1e-6 && hole.y >= top - 1e-6)
+            assertTrue(hole.x - left < 1 && hole.y - top < 1)
             assertEquals(w, 2 * hole.x + hole.w)
             assertEquals(h, 2 * hole.y + hole.h)
         }
@@ -44,16 +44,23 @@ class FramesTest {
         assertNull(Frames.hole("snes", "snes9x", Aspect.STRETCHED, true, 2560, 1440))
     }
 
-    @Test fun holeHoldsThePicturesMeasuredOnDevices() {
-        // Real sizes from RetroArch's statistics: the picture may be a pixel or two wider than the maths.
+    @Test fun holeMeetsThePicturesMeasuredOnDevices() {
+        // Real sizes from RetroArch's statistics: the picture covers the hole, a pixel at most under the frame per side.
         fun fits(s: String, lib: String, w: Int, h: Int, pw: Int, ph: Int) =
-            Frames.hole(s, lib, Aspect.FIT, true, w, h)!!.let { assertTrue("$s $lib $it", it.w >= pw && it.h >= ph) }
+            Frames.hole(s, lib, Aspect.FIT, true, w, h)!!.let { assertTrue("$s $lib $it", it.w in pw - 2..pw && it.h in ph - 2..ph) }
         fits("snes", "snes9x", 2560, 1440, 1792, 1344)
         fits("snes", "snes9x", 1240, 1080, 1196, 896)
         fits("megadrive", "genesis_plus_gx", 1240, 1080, 1172, 896)
         fits("gb", "gambatte", 1240, 1080, 1120, 1008)
         // PC Engine: the hole takes the core's whole 240-line window, not 224.
         fits("pcengine", "mednafen_pce_fast", 1240, 1080, 1168, 960)
+        // PAM 1280x960: FCEUmm draws NES at its 8:7 pixel shape (1170, not 1195); Snes9x 1196.
+        fits("nes", "fceumm", 1280, 960, 1170, 896)
+        assertEquals(Frames.Hole(55, 32, 1170, 896, false, false), Frames.hole("nes", "fceumm", Aspect.FIT, true, 1280, 960))
+        fits("snes", "snes9x", 1280, 960, 1196, 896)
+        assertEquals(Frames.Hole(43, 32, 1194, 896, false, false), Frames.hole("snes", "snes9x", Aspect.FIT, true, 1280, 960))
+        // With whole pixels on RetroArch adds a viewport's x/y to its own centring: frames write none.
+        assertTrue(Frames.KEYS.none { it.startsWith("custom_viewport") || it == "aspect_ratio_index" })
     }
 
     @Test fun onlyKnownCoresAndSystemsWithALookGetAFrame() {

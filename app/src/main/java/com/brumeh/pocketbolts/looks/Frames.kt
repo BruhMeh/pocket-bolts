@@ -7,6 +7,7 @@ import com.brumeh.pocketbolts.retroarch.Tier
 import com.brumeh.pocketbolts.retroarch.writeOwnFile
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -102,9 +103,6 @@ object Frames {
     /** The transparent hole in pixels; [thinX]/[thinY]: that axis's border is under 3 % and drawn plain. */
     data class Hole(val x: Int, val y: Int, val w: Int, val h: Int, val thinX: Boolean, val thinY: Boolean)
 
-    /** Pixels the hole is grown by each side: the core's picture may round a pixel wider; a dark gap beats covering it. */
-    const val SLACK = 2
-
     /** One axis has 5 % or more free on each side, or both have at least 3 %. */
     fun fits(p: ScreenFit.Placement): Boolean {
         val fx = (1 - p.width) / 2
@@ -112,9 +110,13 @@ object Frames {
         return max(fx, fy) >= 0.05 || min(fx, fy) >= 0.03
     }
 
+    /**
+     * The hole rounded inward to whole pixels, centred: RetroArch rounds the picture a pixel wider at times
+     * (Snes9x 1196 for 1194.7), and a pixel under the frame does not show where a line of black would.
+     */
     fun hole(p: ScreenFit.Placement, w: Int, h: Int): Hole {
-        val x = max(0, floor((w - p.width * w) / 2).toInt() - SLACK)
-        val y = max(0, floor((h - p.height * h) / 2).toInt() - SLACK)
+        val x = max(0, ceil((w - p.width * w) / 2 - 1e-6).toInt())
+        val y = max(0, ceil((h - p.height * h) / 2 - 1e-6).toInt())
         val fx = (1 - p.width) / 2
         val fy = (1 - p.height) / 2
         return Hole(x, y, w - 2 * x, h - 2 * y, fx > 0 && fx < 0.03, fy > 0 && fy < 0.03)
