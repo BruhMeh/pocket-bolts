@@ -9,6 +9,41 @@ import kotlinx.coroutines.delay
 /** A step of a guided setup failed: the user finishes it by hand with the written steps. */
 open class GuidedSetupStopped(step: String) : Exception(step)
 
+/**
+ * A stop reason ([GuidedSetupStopped]'s English text, also for the log) as a sentence in the person's language: its string
+ * and the names it carries (app names, and button labels as that app writes them); null when no shape fits.
+ */
+object StopReasons {
+    private val shapes: List<Pair<Regex, Int>> = listOf(
+        Regex("^(.+) closed or left the screen$") to com.brumeh.pocketbolts.R.string.emu_why_closed,
+        Regex("^(.+) is not installed$") to com.brumeh.pocketbolts.R.string.emu_why_not_installed,
+        Regex("^(?:file|folder|save) picker did not open$") to com.brumeh.pocketbolts.R.string.emu_why_picker,
+        Regex("^the firmware did not install$") to com.brumeh.pocketbolts.R.string.emu_why_firmware,
+        Regex("^(\\S+)'s setup did not finish$") to com.brumeh.pocketbolts.R.string.emu_why_setup_app,
+        Regex("^(?:the )?setup did not finish$") to com.brumeh.pocketbolts.R.string.emu_why_setup,
+        // Did not show: the useful part is that it may be set up already.
+        Regex("^(\\S+)'s (?:setup|welcome) did not show.*$") to com.brumeh.pocketbolts.R.string.emu_why_not_shown_app,
+        Regex("^(?:the )?setup did not show.*$") to com.brumeh.pocketbolts.R.string.emu_why_not_shown,
+        // What the person can act on keeps its folder, file or path.
+        Regex("^no folder '(.+)'(?: in XenDroid)?$") to com.brumeh.pocketbolts.R.string.emu_why_folder_missing,
+        Regex("^no '(.+)' in (?:the folder picker|ARMSX3's file browser)$") to com.brumeh.pocketbolts.R.string.emu_why_folder_missing,
+        Regex("^could not reach (.+?)(?: in XenDroid)?$") to com.brumeh.pocketbolts.R.string.emu_why_folder_missing,
+        Regex("^no volume for (.+)$") to com.brumeh.pocketbolts.R.string.emu_why_folder_missing,
+        Regex("^no file '(.+)'$") to com.brumeh.pocketbolts.R.string.emu_why_file_missing,
+        Regex("^no usable BIOS in (.+)$") to com.brumeh.pocketbolts.R.string.emu_why_bios_unusable,
+        Regex("^(\\S+) could not use (.+)$") to com.brumeh.pocketbolts.R.string.emu_why_could_not_use,
+        Regex("^no '(.+)' in (\\S+)$") to com.brumeh.pocketbolts.R.string.emu_why_missing_in,
+        // The app's own label without quotes: "no Settings in SeedlessDS", "no + in Cemu".
+        Regex("^no ([A-Z+]\\S*) in (\\S+)$") to com.brumeh.pocketbolts.R.string.emu_why_missing_in,
+        Regex("^no '(.+)'$") to com.brumeh.pocketbolts.R.string.emu_why_missing,
+        Regex("^(\\S+) did not open$") to com.brumeh.pocketbolts.R.string.emu_why_not_open,
+        Regex("^(\\S+) did not take '(.+)'$") to com.brumeh.pocketbolts.R.string.emu_why_not_taken,
+    )
+
+    fun of(reason: String): Pair<Int, List<String>>? =
+        shapes.firstNotNullOfOrNull { (re, id) -> re.matchEntire(reason)?.let { id to it.groupValues.drop(1) } }
+}
+
 /** The emulator was set up before, so its first-run pages (and their games folder step) did not show. */
 class AlreadySetUp(step: String) : GuidedSetupStopped(step)
 
