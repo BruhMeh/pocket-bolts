@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.9
 
 - Folders: when RetroArch already uses folders you chose (saves, states, BIOS or games), Create folders names each one
   with the folder it would use instead and asks first. Your files stay where they are either way.
