@@ -11,6 +11,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -158,6 +159,19 @@ object Frames {
         if (system !in looks || lib !in cores[system].orEmpty()) return null
         val p = placement(system, aspect, w, h, crop, lib) ?: return null
         return if (fits(p)) hole(p, w, h) else null
+    }
+
+    /** Whether any system gets a frame on a [w]×[h] panel in one of the cores [installed] (none yet: every core counts). */
+    fun fitsAny(aspect: Aspect, crop: Boolean, w: Int, h: Int, installed: Set<String>): Boolean =
+        Catalog.systems.any { s ->
+            Tier.entries.flatMap(s::cores).any { (installed.isEmpty() || it.lib in installed) && hole(s.id, it.lib, aspect, crop, w, h) != null }
+        }
+
+    /** Looks' tile sample: a 4:3 game at 62 % of the height, centred, on a [w]×[h] drawing. */
+    fun sampleHole(w: Int, h: Int): Hole {
+        val gh = (0.62 * h).roundToInt()
+        val gw = (gh * 4 / 3.0).roundToInt()
+        return Hole((w - gw) / 2, (h - gh) / 2, gw, gh, thinX = false, thinY = false)
     }
 
     // ---------- drawing (the reference maths: the Designer's gen011.py, style_pattern and style_vivid) ----------
@@ -319,8 +333,11 @@ object Frames {
     /** Our overlay folder next to RetroArch's config folder; the folder is ours, so its name is the mark. */
     fun overlayDir(configDir: File) = File(configDir.absoluteFile.parentFile, "overlays/pocketbolts")
 
-    /** [framed]: systems that got a frame; [kept]: the person's own files left alone (overlays, or their own system file). */
-    data class Result(val framed: Set<String>, val kept: List<String>)
+    /**
+     * [framed]: systems that got a frame; [kept]: the person's own files left alone (overlays, or their own system file);
+     * [ownOverlay]: systems where one of the person's overlays stays.
+     */
+    data class Result(val framed: Set<String>, val kept: List<String>, val ownOverlay: Set<String>)
 
     /**
      * Takes out the frames written before, then draws one for each system and core that has a hole on
@@ -337,6 +354,7 @@ object Frames {
         off(configDir)
         val framed = mutableSetOf<String>()
         val kept = sortedSetOf<String>()
+        val ownOverlay = mutableSetOf<String>()
         for (s in Catalog.systems) {
             val look = looks[s.id] ?: continue
             for (core in Tier.entries.flatMap(s::cores).distinctBy { it.lib }) {
@@ -344,6 +362,7 @@ object Frames {
                 val coreDir = File(configDir, core.configDir)
                 val own = ownOverlays(coreDir)
                 own.forEach { kept += "${core.configDir}/${it.name}" }
+                if (own.isNotEmpty()) ownOverlay += s.id
                 val file = File(coreDir, "${s.id}.cfg")
                 if (file.isFile && !Marks.ours(file.readText())) { kept += "${core.configDir}/${file.name}"; continue }
                 if (own.any { it.name == "${core.configDir}.cfg" }) continue
@@ -358,7 +377,7 @@ object Frames {
                 framed += s.id
             }
         }
-        return Result(framed, kept.toList())
+        return Result(framed, kept.toList(), ownOverlay)
     }
 
     /** Takes out exactly what [apply] wrote: the frame keys from our system files (the file goes when nothing else is left) and our overlay folder. */

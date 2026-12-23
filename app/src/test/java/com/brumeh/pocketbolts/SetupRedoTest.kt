@@ -47,6 +47,10 @@ class SetupRedoTest {
         // The redo's order: profile, then Looks. retroarch.cfg ends with the saved values.
         val cfg = RetroArchCfg.parse(RetroArchCfg.merge(RetroArchCfg.merge("", BaseProfile.forTier(Tier.MID)), u.aspect.cfg() + u.menu.cfg(u.menuTheme)))
         assertEquals(listOf("22", "false", "xmb", "5"), listOf(cfg["aspect_ratio_index"], cfg["video_scale_integer"], cfg["menu_driver"], cfg["xmb_menu_color_theme"]))
+        // The frame is saved with the rest; none saved is Off, with the US SNES look.
+        val framed = savedLooks(onScreen, saved + mapOf("frame_style" to "CONSOLE", "frame_snes_look" to "sfc", "frame_kept" to 2))
+        assertEquals(listOf(com.brumeh.pocketbolts.looks.Frames.Style.CONSOLE, "sfc", 2), listOf(framed.frame, framed.snesLook, framed.framesKept))
+        assertEquals(listOf(null, "us", 0), listOf(u.frame, u.snesLook, u.framesKept))
         // Nothing saved yet: Looks' defaults.
         assertEquals(ExtrasUi().let { listOf(it.aspect, it.crop, it.palette, it.menu, it.menuTheme) },
             savedLooks(onScreen, emptyMap<String, Any>()).let { listOf(it.aspect, it.crop, it.palette, it.menu, it.menuTheme) })

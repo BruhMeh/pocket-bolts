@@ -356,6 +356,36 @@ class FramesTest {
         return root to File(root, "config").apply { mkdirs() }
     }
 
+    @Test fun looksSamplesAndPreviewsDrawSmall() {
+        // Looks draws its tiles at 240 px wide and its preview at 480 px: every style, nothing inside the hole.
+        for ((w, h) in panels) {
+            val sw = 240
+            val sh = (sw.toLong() * h / w).toInt()
+            val hole = Frames.sampleHole(sw, sh)
+            assertEquals(sw, 2 * hole.x + hole.w + (sw - hole.w) % 2)
+            assertEquals((0.62 * sh).toInt().toDouble(), hole.h.toDouble(), 1.0)
+            for (style in Frames.Style.entries) for ((system, variant) in listOf("psx" to null, "gb" to null, "snes" to "sfc")) {
+                val paint = style.painter(system, variant, hole, sw, sh, Strength.VISIBLE)
+                val line = IntArray(sw)
+                for (y in 0 until sh) {
+                    paint(y, line)
+                    for (x in 0 until sw) {
+                        val inside = x in hole.x until hole.x + hole.w && y in hole.y until hole.y + hole.h
+                        assertEquals("$style $system ${w}x$h $x,$y", inside, line[x] ushr 24 == 0)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun aFrameFitsOnlyWhereAnInstalledCoreLeavesRoom() {
+        assertTrue(Frames.fitsAny(Aspect.FIT, true, 1920, 1080, emptySet()))
+        assertTrue(Frames.fitsAny(Aspect.FIT, true, 1920, 1080, setOf("snes9x")))
+        // Stretched fills the screen; a core with no frame (SwanStation, not measured) leaves none.
+        assertFalse(Frames.fitsAny(Aspect.STRETCHED, true, 1920, 1080, emptySet()))
+        assertFalse(Frames.fitsAny(Aspect.FIT, true, 1920, 1080, setOf("swanstation")))
+    }
+
     @Test fun offTakesOutExactlyWhatApplyWrote() {
         val (root, config) = retroArch()
         File(config, "Gambatte").mkdirs()
@@ -394,6 +424,8 @@ class FramesTest {
         own.forEach { (p, t) -> File(config, p).apply { parentFile!!.mkdirs(); writeText(t) } }
         val r = apply(config)
         assertEquals(own.keys.sorted(), r.kept)
+        // Mesen's own nes.cfg sets no overlay: only the systems whose overlay stays are named.
+        assertEquals(setOf("snes", "gb", "gbc"), r.ownOverlay)
         own.forEach { (p, t) -> assertEquals(t, File(config, p).readText()) }
         assertFalse(File(config, "Snes9x/snes.cfg").exists())
         // Snes9x's folder is the person's own; bsnes still gets the SNES frame.

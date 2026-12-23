@@ -73,6 +73,26 @@
     <string name="backup_detail">Salve ou carregue sua configuração</string>
     <string name="step_looks">Visual</string>
     <string name="frames_failed">Não deu para desenhar as molduras (falta memória ou espaço), então elas ficaram desligadas. O resto do Visual foi aplicado.</string>
+    <string name="looks_frame">Moldura</string>
+    <string name="frame_off">Desligada</string>
+    <string name="frame_pattern">Padrão</string>
+    <string name="frame_pattern_detail">Cada sistema ganha um padrão e uma cor.</string>
+    <string name="frame_console">Console</string>
+    <string name="frame_console_detail">A máquina de cada sistema: cor, plástico e linhas.</string>
+    <string name="frame_tv_wood">TV de madeira</string>
+    <string name="frame_tv_black">TV preta</string>
+    <string name="frame_detail">Em volta dos jogos que deixam espaço vazio. Nunca cobre nem estica a imagem.</string>
+    <string name="frame_none_fits">Nenhuma moldura cabe aqui: os jogos ocupam a tela com este formato.</string>
+    <string name="snes_look">Visual do SNES</string>
+    <string name="snes_look_us">EUA</string>
+    <string name="snes_look_sfc">Super Famicom, PAL</string>
+    <string name="snes_preview_us">Jogos de SNES nesta moldura, visual americano.</string>
+    <string name="snes_preview_sfc">Jogos de SNES nesta moldura, visual Super Famicom e PAL.</string>
+    <plurals name="frame_own_kept">
+        <item quantity="one">Seu overlay próprio fica em %d sistema.</item>
+        <item quantity="many">Seu overlay próprio fica em %d sistemas.</item>
+        <item quantity="other">Seu overlay próprio fica em %d sistemas.</item>
+    </plurals>
     <string name="looks_detail">Formato da tela, cores e menu</string>
 
     <string name="section_settings">Configurações do RetroArch</string>

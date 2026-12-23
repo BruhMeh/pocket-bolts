@@ -73,6 +73,26 @@
     <string name="backup_detail">Guarda o carga tu configuración</string>
     <string name="step_looks">Aspecto</string>
     <string name="frames_failed">No se pudieron dibujar los marcos (falta memoria o espacio), así que quedan desactivados. El resto del Aspecto se aplicó.</string>
+    <string name="looks_frame">Marco</string>
+    <string name="frame_off">Sin marco</string>
+    <string name="frame_pattern">Patrón</string>
+    <string name="frame_pattern_detail">Cada sistema tiene su propio patrón y color.</string>
+    <string name="frame_console">Consola</string>
+    <string name="frame_console_detail">La máquina de cada sistema: su color, plástico y líneas.</string>
+    <string name="frame_tv_wood">TV de madera</string>
+    <string name="frame_tv_black">TV negra</string>
+    <string name="frame_detail">Alrededor de los juegos que dejan espacio vacío. Nunca tapa ni estira la imagen.</string>
+    <string name="frame_none_fits">Aquí no cabe ningún marco: los juegos llenan la pantalla con esta forma.</string>
+    <string name="snes_look">Aspecto del SNES</string>
+    <string name="snes_look_us">EE. UU.</string>
+    <string name="snes_look_sfc">Super Famicom, PAL</string>
+    <string name="snes_preview_us">Juegos de SNES en este marco, aspecto de EE. UU.</string>
+    <string name="snes_preview_sfc">Juegos de SNES en este marco, aspecto Super Famicom y PAL.</string>
+    <plurals name="frame_own_kept">
+        <item quantity="one">Tu overlay propio se queda en %d sistema.</item>
+        <item quantity="many">Tu overlay propio se queda en %d sistemas.</item>
+        <item quantity="other">Tu overlay propio se queda en %d sistemas.</item>
+    </plurals>
     <string name="looks_detail">Forma de pantalla, colores y menú</string>
 
     <string name="section_settings">Ajustes de RetroArch</string>

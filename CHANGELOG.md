@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Looks: a new Frame setting puts a frame around games that leave empty space on the screen: a pattern and colour
+  for each system, the console itself, or a wood or black TV, drawn for this screen. It is off by default, never
+  covers or stretches the picture, and leaves your own overlays alone. With Console, SNES games can have the US
+  or the Super Famicom and PAL look.
 - Folders: Move my library copies your ROMs, BIOS, saves and states to another SD card or folder,
   checks the copy, and points RetroArch (folders, playlists, history and favourites) at it. It says
   beforehand which apps you set up again with Set it up for me and which you change in the app. The
