@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Your own files are no longer written over. A file of yours was kept as .before-pocketbolts only
+  the first time (since 0.9.0): a core override, remap or shader preset you saved after a setup was lost the next time the setup or Looks
+  ran, and importing a settings file a second time wrote over the saves and states played since the first import. Every
+  file of yours is now kept (.before-pocketbolts, then .before-pocketbolts-2, -3...), the same file is never kept twice,
+  and a file that can't be kept is left as it is and named. Undoing an import keeps a save played since then instead of
+  deleting it, and removing the app's overrides brings back your newest one.
+
 ## 0.9.9
 
 - Folders: when RetroArch already uses folders you chose (saves, states, BIOS or games), Create folders names each one

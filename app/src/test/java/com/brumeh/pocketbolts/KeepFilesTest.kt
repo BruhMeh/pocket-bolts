@@ -1,0 +1,146 @@
+package com.brumeh.pocketbolts
+
+import com.brumeh.pocketbolts.backup.ImportFiles
+import com.brumeh.pocketbolts.backup.ImportLog
+import com.brumeh.pocketbolts.retroarch.CantKeep
+import com.brumeh.pocketbolts.retroarch.Marks
+import com.brumeh.pocketbolts.retroarch.moveOrCopy
+import com.brumeh.pocketbolts.retroarch.removeOwnFile
+import com.brumeh.pocketbolts.retroarch.setAside
+import com.brumeh.pocketbolts.retroarch.writeOwnFile
+import kotlinx.serialization.json.Json
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.File
+
+class KeepFilesTest {
+    private val ours = "# Made by Pocket Bolts\nrewind_enable = \"true\"\n"
+    private val dir = kotlin.io.path.createTempDirectory().toFile()
+
+    @After fun clean() { dir.deleteRecursively() }
+
+    /** Every file in [dir] other than [f], name to text. */
+    private fun others(f: File) = dir.walkTopDown().filter { it.isFile && it != f }.associate { it.relativeTo(dir).invariantSeparatorsPath to it.readText() }
+
+    private fun override() = File(dir, "Mesen/Mesen.cfg").apply { parentFile!!.mkdirs() }
+
+    @Test fun aSecondAndThirdOwnFileAreKeptToo() {
+        val f = override().apply { writeText("first\n") }
+        writeOwnFile(f, ours)
+        // The person saves an override in RetroArch over ours, then the setup runs again; twice.
+        f.writeText("second\n")
+        writeOwnFile(f, ours)
+        f.writeText("third\n")
+        writeOwnFile(f, ours)
+        assertEquals(
+            mapOf("Mesen/Mesen.cfg.before-pocketbolts" to "first\n", "Mesen/Mesen.cfg.before-pocketbolts-2" to "second\n", "Mesen/Mesen.cfg.before-pocketbolts-3" to "third\n"),
+            others(f),
+        )
+        assertEquals(ours, f.readText())
+    }
+
+    @Test fun theSameBytesMakeNoNewCopy() {
+        val f = override().apply { writeText("first\n") }
+        writeOwnFile(f, ours)
+        f.writeText("first\n")
+        writeOwnFile(f, ours)
+        assertEquals(mapOf("Mesen/Mesen.cfg.before-pocketbolts" to "first\n"), others(f))
+    }
+
+    @Test fun aCopyUnderTheOldNameIsTheFirst() {
+        val f = override().apply { writeText("newer\n") }
+        File(dir, "Mesen/Mesen.cfg.before-retrosetup").writeText("oldest\n")
+        writeOwnFile(f, ours)
+        assertEquals(mapOf("Mesen/Mesen.cfg.before-retrosetup" to "oldest\n", "Mesen/Mesen.cfg.before-pocketbolts-2" to "newer\n"), others(f))
+        assertEquals(File(dir, "Mesen/Mesen.cfg.before-pocketbolts-2").absoluteFile, Marks.newest(f))
+    }
+
+    @Test fun whatCantBeKeptIsNotWrittenOver() {
+        val f = override().apply { writeText("mine\n") }
+        try { setAside(f) { _, _ -> false }; fail() } catch (_: CantKeep) {}
+        try { ImportFiles.write(dir, "Mesen/Mesen.cfg", "theirs\n".toByteArray()) { _, _ -> false }; fail() } catch (_: CantKeep) {}
+        assertEquals("mine\n", f.readText())
+        assertEquals(emptyMap<String, String>(), others(f))
+        // A rename that fails falls back to a copy checked by content; the original stays where it was.
+        val to = File(dir, "copy")
+        assertTrue(moveOrCopy(f, to) { _, _ -> false })
+        assertEquals("mine\n", to.readText())
+        assertEquals("mine\n", f.readText())
+    }
+
+    @Test fun removingOursBringsBackTheNewestAndRepeatedAppliesPileNothingUp() {
+        val f = override().apply { writeText("first\n") }
+        writeOwnFile(f, ours)
+        f.writeText("second\n")
+        writeOwnFile(f, ours)
+        removeOwnFile(f)
+        assertEquals("second\n", f.readText())
+        // Looks: remove then write, back to back, again and again.
+        repeat(3) { removeOwnFile(f); writeOwnFile(f, ours) }
+        assertEquals(mapOf("Mesen/Mesen.cfg.before-pocketbolts" to "first\n", "Mesen/Mesen.cfg.before-pocketbolts-2" to "second\n"), others(f))
+        removeOwnFile(f)
+        assertEquals("second\n", f.readText())
+        // A person's own file is never removed or moved.
+        removeOwnFile(f)
+        assertEquals("second\n", f.readText())
+        assertEquals(mapOf("Mesen/Mesen.cfg.before-pocketbolts" to "first\n"), others(f))
+    }
+
+    @Test fun twoImportsWithASavePlayedBetweenKeepBothSaves() {
+        val save = File(dir, "gba/game.srm").apply { parentFile!!.mkdirs(); writeText("played before\n") }
+        val first = ImportFiles.write(dir, "gba/game.srm", "from the file\n".toByteArray())!!
+        save.writeText("played after\n")
+        val second = ImportFiles.write(dir, "gba/game.srm", "from the file\n".toByteArray())!!
+        assertEquals(setOf("played before\n", "played after\n"), others(save).values.toSet())
+        assertEquals(File(dir, "gba/game.srm.before-pocketbolts").path, File(first.keptAs!!).path)
+        assertEquals(File(dir, "gba/game.srm.before-pocketbolts-2").path, File(second.keptAs!!).path)
+        assertTrue(first.madeCopy && second.madeCopy)
+    }
+
+    @Test fun undoSetsAsideASavePlayedSinceTheImport() {
+        val save = File(dir, "gba/game.srm").apply { parentFile!!.mkdirs(); writeText("mine\n") }
+        val made = File(dir, "gba/new.srm")
+        val log = listOfNotNull(
+            ImportFiles.write(dir, "gba/game.srm", "from the file\n".toByteArray()),
+            ImportFiles.write(dir, "gba/new.srm", "from the file\n".toByteArray()),
+        )
+        save.writeText("played on\n")
+        made.writeText("played on too\n")
+        ImportFiles.undo(log)
+        assertEquals("mine\n", save.readText())
+        assertFalse(made.exists())
+        assertEquals(setOf("played on\n", "played on too\n"), others(save).filterKeys { it != "gba/new.srm" }.values.toSet())
+    }
+
+    @Test fun undoUnchangedPutsTheFilesBackAsTheyWere() {
+        val save = File(dir, "gba/game.srm").apply { parentFile!!.mkdirs(); writeText("mine\n") }
+        val log = listOfNotNull(ImportFiles.write(dir, "gba/game.srm", "from the file\n".toByteArray()), ImportFiles.write(dir, "gba/new.srm", "x\n".toByteArray()))
+        ImportFiles.undo(log)
+        assertEquals("mine\n", save.readText())
+        assertEquals(emptyMap<String, String>(), others(save))
+    }
+
+    @Test fun aLogFromAnOlderVersionStillUndoes() {
+        val save = File(dir, "gba/game.srm").apply { parentFile!!.mkdirs(); writeText("imported\n") }
+        File(dir, "gba/game.srm.before-pocketbolts").writeText("mine\n")
+        val made = File(dir, "gba/new.srm").apply { writeText("imported\n") }
+        val p = { f: File -> f.path.replace("\\", "\\\\") }
+        val old = """{"files":[{"path":"${p(save)}","kept":true,"wasThere":true},{"path":"${p(made)}","kept":false,"wasThere":false}],"prefs":{}}"""
+        ImportFiles.undo(Json { ignoreUnknownKeys = true }.decodeFromString(ImportLog.serializer(), old).files)
+        assertEquals("mine\n", save.readText())
+        assertFalse(made.exists())
+        assertNull(Marks.newest(save))
+    }
+
+    @Test fun numberedCopiesAreCopies() {
+        assertTrue(Marks.isKept("game.srm.before-pocketbolts-3"))
+        assertTrue(Marks.isKept("game.srm.before-pocketbolts") && Marks.isKept("game.srm.before-retrosetup"))
+        assertFalse(Marks.isKept("game.srm"))
+        assertFalse(Marks.isKept("game.before-pocketbolts-2.srm"))
+    }
+}
