@@ -24,8 +24,6 @@ data class EmulatorsUi(
     val preferred: Map<String, String> = emptyMap(),
     /** Our curated emulator (or RetroArch) per system. */
     val ours: Map<String, String> = emptyMap(),
-    /** Installed emulators that are the default instead of the main pick (no choice saved). */
-    val kept: Set<Standalone> = emptySet(),
     val configurable: Set<Standalone> = emptySet(),
     val biosDir: String? = null,
     val romsDir: String? = null,
@@ -134,7 +132,6 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() = _ui.update {
         val versions = Standalone.entries.associateWith(setup::version)
         val installed = { e: Standalone -> versions[e] != null }
-        val saved = { s: String -> prefs.getString("preferred_$s", null) }
         val picks = picks(installed)
         // ES-DE hands each emulator a game inside its own games folder: the emulator needs a grant for that one.
         val roms = com.brumeh.pocketbolts.retroarch.FrontendCores.esdeRoms(com.brumeh.pocketbolts.folders.Folders.volumes(getApplication()).map { v -> v.path })
@@ -144,7 +141,6 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             // The user's choice, else what is installed, else the main pick (RetroArch stays set up either way).
             preferred = Standalone.systems.associateWith(picks::emulator),
             ours = Standalone.systems.associateWith(picks::ourEmulator),
-            kept = Standalone.kept(tier, saved, installed).map { k -> k.second }.toSet(),
             configurable = Standalone.entries.filter(setup::canConfigure).toSet(),
             hasShell = bolts.shell.status.value.hasShell,
             hasRoot = bolts.shell.status.value.hasRoot,
