@@ -72,6 +72,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
     // Back from My achievements: focus lands on its button again.
     var fromList by androidx.compose.runtime.remember { mutableStateOf(false) }
     val myButton = com.brumeh.pocketbolts.ui.rememberHeldFocus()
+    com.brumeh.pocketbolts.ui.NewPage(ui.page != AchPage.MAIN && ui.login != null && !ui.expired)
     if (ui.page != AchPage.MAIN && ui.login != null && !ui.expired) {
         fromList = true
         MyAchievementsPage(vm, ui)

@@ -6,12 +6,17 @@
   for each system, the console itself, or a wood or black TV, drawn for this screen. It is off by default, never
   covers or stretches the picture, and leaves your own overlays alone. With Console, SNES games can have the US
   or the Super Famicom and PAL look.
+- Emulators: a line above Set it up for me says it turns on the app's accessibility service and turns it off at the end.
+  That now holds when a setup is cancelled while it starts, when the app is closed mid-setup or system access stops:
+  the service switches itself off, or the next opening turns it off and says so. A service you turned on yourself stays on.
 - Folders: Move my library copies your ROMs, BIOS, saves and states to another SD card or folder,
   checks the copy, and points RetroArch (folders, playlists, history and favourites) at it. It says
   beforehand which apps you set up again with Set it up for me and which you change in the app. The
   old copy stays until you delete it; the delete first compares every file with its copy and waits
   while an app Bolts can check still uses the old folder. Until then, Go back puts everything as it
   was. The copy runs in the background with a notification and resumes after a stop or a restart.
+- Controller navigation: a quick second A after opening a section, a step or a page no longer presses the new page's
+  first button (Create folders, a BIOS copy, an install); A works again a moment after focus lands there.
 - Filters and Looks: on small screens a row with a long value keeps its name; the value goes under it.
 - BIOS: without system access the reason shows once, not twice.
 - First start: the line about root under the access steps can be reached with the D-pad when the

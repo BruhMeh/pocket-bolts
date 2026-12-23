@@ -32,6 +32,7 @@ import com.brumeh.pocketbolts.controls.ControlsScreen
 import com.brumeh.pocketbolts.controls.ControlsViewModel
 import com.brumeh.pocketbolts.folders.FoldersScreen
 import com.brumeh.pocketbolts.ui.SetupScreen
+import com.brumeh.pocketbolts.ui.placesPageFocus
 import com.brumeh.pocketbolts.ui.SetupViewModel
 import com.brumeh.pocketbolts.ui.theme.PocketBoltsTheme
 
@@ -68,8 +69,10 @@ class MainActivity : ComponentActivity() {
         onboarding = !com.brumeh.pocketbolts.ui.onboardingDone(this)
         setContent {
             PocketBoltsTheme {
+                // Sections, Systems in and back, onboarding and back: a new page.
+                com.brumeh.pocketbolts.ui.NewPage(Triple(onboarding, screen, systemsFrom))
                 Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    if (onboarding) {
+                    if (onboarding) androidx.compose.foundation.layout.Box(Modifier.placesPageFocus()) {
                         com.brumeh.pocketbolts.ui.OnboardingScreen(
                             setup, accessOnly,
                             onRecommended = { setup.recommended(extras::applyShadersNow) { extras.applyLooksNow(saved = true) } },
@@ -80,8 +83,8 @@ class MainActivity : ComponentActivity() {
                                 setup.refresh()
                             },
                         )
-                        return@Surface
                     }
+                    if (onboarding) return@Surface
                     BackHandler(screen != Screen.SETUP) { go(Screen.SETUP) }
                     BackHandler(systemsFrom != null) {
                         backFromSystems = systemsFrom == Screen.SETUP
@@ -184,6 +187,7 @@ class MainActivity : ComponentActivity() {
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         androidx.compose.runtime.DisposableEffect(Unit) {
             focusLost = { !elsewhere() && (!hasFocus() || focused[0]?.isAttached == false) }
+            focusElsewhere = elsewhere
             focusPage = {
                 android.util.Log.i("BoltsFocus", "no focused control on $screen: the page takes focus")
                 runCatching { page().requestFocus() }
@@ -202,9 +206,10 @@ class MainActivity : ComponentActivity() {
             onDispose {
                 focusLost = { false }
                 focusPage = {}
+                focusElsewhere = { false }
             }
         }
-        return Modifier.onFocusedBoundsChanged { focused[0] = it }
+        return Modifier.onFocusedBoundsChanged { focused[0] = it; if (it != null) com.brumeh.pocketbolts.ui.PageGuard.placed() }
     }
 
     @Composable
@@ -274,6 +279,29 @@ class MainActivity : ComponentActivity() {
     private fun refocusIfLost(): Boolean = focusLost().also { if (it) focusPage() }
     private var swallowUp = -1
 
+    /** Whether the rail or the tabs hold focus: A there keeps working right after a page change. */
+    private var focusElsewhere: () -> Boolean = { false }
+    private var tooSoonKey = -1
+
+    /**
+     * A click key pressed too soon after a page change ([com.brumeh.pocketbolts.ui.PageGuard]) is used up, with its
+     * repeats and release: the second A of a double press would press the new page's first control.
+     */
+    private fun tooSoon(event: KeyEvent): Boolean {
+        val fresh = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        // A new press of that key: its old up never came (another window took focus), so it is judged afresh.
+        if (event.keyCode == tooSoonKey && !fresh) {
+            if (event.action == KeyEvent.ACTION_UP) tooSoonKey = -1
+            return true
+        }
+        if (event.keyCode == tooSoonKey) tooSoonKey = -1
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in DPAD_MOVES) com.brumeh.pocketbolts.ui.PageGuard.moved()
+        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0 || event.keyCode !in CLICK_KEYS || focusElsewhere()) return false
+        if (!com.brumeh.pocketbolts.ui.PageGuard.tooEarly(event.eventTime)) return false
+        tooSoonKey = event.keyCode
+        return true
+    }
+
     /**
      * Leaves touch mode, where Android drops every focus request, so focus and its ring show. The
      * app starts in touch mode and a tap puts it back; only D-pad directions leave it on their own,
@@ -316,6 +344,7 @@ class MainActivity : ComponentActivity() {
         val lostBefore = padKey && !onboarding && focusLost()
         if (padKey) padMode()
         if (event.action == KeyEvent.ACTION_DOWN) leftTouch = false
+        if (tooSoon(event)) return true
         if (onboarding) return event.keyCode == KeyEvent.KEYCODE_BUTTON_START || super.dispatchKeyEvent(event)
         // Set up everything's two-press check: every key of the pad is its while it asks.
         if (setup.onPadKey(event)) return true
@@ -389,6 +418,8 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_ENTER,
         )
+        val DPAD_MOVES = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
+        val CLICK_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
     }
 
     // Back from Shizuku, Settings or the installer: every step re-reads its state.

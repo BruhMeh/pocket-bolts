@@ -112,6 +112,8 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
     val primary = com.brumeh.pocketbolts.ui.rememberHeldFocus()
     LaunchedEffect(s.phase, focus) {
         if (!focus) return@LaunchedEffect
+        // A new phase is a new page: its primary control (a delete, a go back) waits for a fresh press.
+        com.brumeh.pocketbolts.ui.PageGuard.changed()
         if (!s.working) primary.take()
         onFocused()
     }
@@ -461,6 +463,7 @@ private fun LazyListScope.appRows(runner: MoveRunner, emulators: com.brumeh.pock
                 if (act) {
                     if (emu.doneFor == e) emu.done?.let { Text(it, color = OkColor) }
                     if (emu.errorFor == e) emu.error?.let { ErrorNote(it) }
+                    com.brumeh.pocketbolts.emulators.GuidedA11yLines(emu.a11yLeft)
                     AppButton(stringResource(R.string.emu_guided), { emulators.guidedSetup(e, newRoms) }, enabled = emu.busy == null && newRoms != null)
                 }
             }
