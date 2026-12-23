@@ -309,9 +309,11 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
             val ini = if (dir.ok) Ppsspp.memstickIni(dir.output) else Ppsspp.APP_INI
             return ini?.takeIf { exists(it) }
         }
-        val found = Ppsspp.found(shell.exec(Privilege.SHELL, Ppsspp.FIND_CONFIG).output)
         val grants = shell.exec(Privilege.SHELL, "dumpsys activity permissions").takeIf { it.ok }?.output
-        return Ppsspp.pick(found, grants?.let { UriGrants.persistedTrees(it, Standalone.PPSSPP.pkg) }.orEmpty())
+        val granted = grants?.let { UriGrants.persistedTrees(it, Standalone.PPSSPP.pkg) }.orEmpty()
+        // The granted folders too: a memory stick two levels down (<card>/Saves/PPSSPP) is outside the usual places.
+        val found = Ppsspp.found(shell.exec(Privilege.SHELL, Ppsspp.findConfig(granted)).output)
+        return Ppsspp.pick(found, granted)
     }
 
     private fun ppssppToken(config: String) = config.substringBeforeLast('/') + "/" + RaConfig.PPSSPP_TOKEN_FILE

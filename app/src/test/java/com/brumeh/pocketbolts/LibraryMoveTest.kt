@@ -451,20 +451,22 @@ class LibraryMoveTest {
     }
 
     // Measured with 5,000 files on the build PC (NTFS): copy 25.5 s, check and delete 7.0 s, about 5 ms a file, nearly all
-    // of it the three flushes per file. 1,000 here keeps the suite quick and still catches a cost that grows with the journal.
+    // of it the three flushes per file. A wall-clock limit fails on a busy PC, so the test checks growth instead: what the
+    // journal adds per file stays flat from the first hundred files to the last, so no step rewrites or re-reads it whole.
     @Test fun manySmallFilesTakeLinearTime() {
         File(old, "ROMs").mkdirs()
         repeat(1_000) { put(old, "Saves/s${it / 100}/game $it.srm", "save $it") }
         val m = move()
-        val t0 = System.nanoTime()
+        // The journal's length each time a file is renamed into place.
+        val lengths = mutableListOf<Long>()
+        m.hook = { if (it == "renamed") lengths += journal.length() }
         m.start(folders)
         assertEquals(emptyList<String>(), m.copy(fat32 = false).failed)
-        val copied = (System.nanoTime() - t0) / 1_000_000
-        val t1 = System.nanoTime()
+        assertEquals(1_000, lengths.size)
+        val first = (lengths[100] - lengths[0]) / 100.0
+        val last = (lengths[999] - lengths[899]) / 100.0
+        assertTrue("journal per file: first hundred $first bytes, last hundred $last", last < first * 1.2)
         assertEquals(1_000, m.deleteOld()!!.files)
-        val deleted = (System.nanoTime() - t1) / 1_000_000
-        println("1000 files: copy ${copied} ms, check and delete ${deleted} ms")
-        assertTrue("copy took ${copied} ms", copied < 30_000)
     }
 
     @Test fun aFolderThatCannotBeListedIsFailedNotEmpty() {

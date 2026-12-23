@@ -35,6 +35,16 @@ object Ppsspp {
             "/storage/*-*/PSP/SYSTEM/ppsspp.ini /storage/*-*/*/PSP/SYSTEM/ppsspp.ini " +
             "/storage/emulated/0/Android/data/org.ppsspp.ppsspp/files/PSP/SYSTEM/ppsspp.ini 2>/dev/null"
 
+    /** [FIND_CONFIG] plus the ini inside each folder PPSSPP holds a grant on ([granted] tree ids), at any depth (Saves/PPSSPP). */
+    fun findConfig(granted: Set<String>): String =
+        FIND_CONFIG.removeSuffix(" 2>/dev/null") + granted.mapNotNull(::iniIn).joinToString("") { " " + com.brumeh.pocketbolts.shell.sq(it) } + " 2>/dev/null"
+
+    /** The ppsspp.ini a memory stick in the granted folder [treeId] would hold ("1A2B-3C4D:Saves/PPSSPP" → /storage/1A2B-3C4D/Saves/PPSSPP/PSP/SYSTEM/ppsspp.ini). */
+    fun iniIn(treeId: String): String? {
+        val (vol, rest) = treeId.split(':', limit = 2).takeIf { it.size == 2 && it[0].isNotEmpty() } ?: return null
+        return (if (vol == "primary") "/storage/emulated/0" else "/storage/$vol") + rest.trim('/').let { if (it.isEmpty()) "" else "/$it" } + INI
+    }
+
     /** Where PPSSPP keeps its memory stick choice (a path or a folder grant's URI), in its private files: root only. */
     const val MEMSTICK_FILE = "/data/data/org.ppsspp.ppsspp/files/memstick_dir.txt"
 
