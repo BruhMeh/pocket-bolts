@@ -58,7 +58,7 @@
     <string name="picked_title">Escolhemos isto para você. Quer mudar algo?</string>
     <string name="picked_controls">Próximo: mapear os controles</string>
     <string name="step_report">Falta algo no seu aparelho?</string>
-    <string name="report_detail_known">Compartilhe um relatório com o que este aparelho tem, para podermos corrigir.</string>
+    <string name="report_detail_known">Compartilhe um relatório do que ele tem, para corrigirmos.</string>
     <string name="report_detail_unknown">Este aparelho ainda não está na nossa lista. Um relatório nos diz o que ele tem, para podermos adicioná-lo.</string>
     <string name="report_github">Relatar no GitHub</string>
     <string name="report_github_public">Abre uma issue pública no GitHub já com este relatório: qualquer pessoa pode ler. Escreva o que quiser contar e envie.</string>
