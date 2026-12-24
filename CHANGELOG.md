@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.9
 
 - Importing a settings file a second time no longer writes over the saves and states you played since the first import.
 - A core setting, remap or shader preset you saved yourself is no longer lost when the setup or Looks runs again.
@@ -8,9 +8,6 @@
   import keeps what you played since as a copy too.
 - Small screens: choosing Full backup no longer hides Save settings file, Undo the last import is no longer cut off below
   Load a settings file, and on a rooted device Setup's RetroArch card no longer hides Install nightly.
-
-## 0.9.9
-
 - Folders: when RetroArch already uses folders you chose (saves, states, BIOS or games), Create folders names each one
   with the folder it would use instead and asks first. Your files stay where they are either way.
 - Controller navigation: a quick second A after opening a section, a step or a page no longer presses the new page's
