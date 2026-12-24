@@ -101,8 +101,9 @@ class RenamerViewModel(app: Application) : AndroidViewModel(app) {
             cheats = abs("cheat_database_path") ?: "$base/cheats",
             playlists = playlists,
             thumbnails = abs("thumbnails_directory") ?: "$base/thumbnails",
-            esde = com.brumeh.pocketbolts.retroarch.FrontendCores.esdeFolders(vols).firstOrNull()?.invariantSeparatorsPath,
-            esdeRoms = com.brumeh.pocketbolts.retroarch.FrontendCores.esdeRoms(vols),
+            // ES-DE's settings on shared storage: off the main thread, a slow card can hold the read for a minute.
+            esde = withContext(Dispatchers.IO) { com.brumeh.pocketbolts.retroarch.FrontendCores.esdeFolders(vols).firstOrNull()?.invariantSeparatorsPath },
+            esdeRoms = withContext(Dispatchers.IO) { com.brumeh.pocketbolts.retroarch.FrontendCores.esdeRoms(vols) },
         )
     }
 
