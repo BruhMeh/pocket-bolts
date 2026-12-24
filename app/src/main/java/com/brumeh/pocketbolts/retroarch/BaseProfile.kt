@@ -1,18 +1,16 @@
 package com.brumeh.pocketbolts.retroarch
 
 /**
- * The common RetroArch setup (from retro_arch_common_auto_config.sh). Hotkeys come with the
- * controller mapping (PadMapping.hotkeys), since their binds depend on the pad. Run-ahead and
- * rewind are off here: each known core turns them on in its own override ([CoreTuning]), so a core
- * this app does not know never pays for them. Screen shape and menu are Looks' keys (Aspect.cfg,
- * MenuDriver.cfg): written here too, every rerun of the profile would undo the user's choice.
- */
-/**
- * RetroArch's automatic state load, off in [BaseProfile]. Setup asks those who had it on from an older setup ([notice]);
- * a person who keeps it on ([KEEP]) has the key left alone by every later write of the profile and by imports ([respect]).
+ * RetroArch's automatic state, load and save, off in [BaseProfile]. Setup asks those an older setup left loading it
+ * ([notice]); a person who keeps it on ([KEEP]) has both keys left alone by every later write of the profile and by
+ * imports ([respect]).
  */
 object AutoLoad {
     const val KEY = "savestate_auto_load"
+    const val SAVE = "savestate_auto_save"
+
+    /** Both keys: Turn it off writes them false, Keep it on leaves them alone. */
+    val KEYS = setOf(KEY, SAVE)
 
     /** Bolts' pref: the person chose to keep the automatic load on. */
     const val KEEP = "keep_auto_load"
@@ -20,10 +18,17 @@ object AutoLoad {
     /** Setup's notice: Bolts did the Settings step, RetroArch's config loads the automatic state, and the person has not chosen to keep it. */
     fun notice(settingsDone: Boolean, cfg: Map<String, String>?, kept: Boolean) = settingsDone && !kept && cfg?.get(KEY)?.trim() == "true"
 
-    /** [values] to write into retroarch.cfg, without the key when the person keeps the load on. */
-    fun respect(values: Map<String, String>, kept: Boolean) = if (kept) values - KEY else values
+    /** [values] to write into retroarch.cfg, without both keys when the person keeps the automatic state on. */
+    fun respect(values: Map<String, String>, kept: Boolean) = if (kept) values - KEYS else values
 }
 
+/**
+ * The common RetroArch setup (from retro_arch_common_auto_config.sh). Hotkeys come with the
+ * controller mapping (PadMapping.hotkeys), since their binds depend on the pad. Run-ahead and
+ * rewind are off here: each known core turns them on in its own override ([CoreTuning]), so a core
+ * this app does not know never pays for them. Screen shape and menu are Looks' keys (Aspect.cfg,
+ * MenuDriver.cfg): written here too, every rerun of the profile would undo the user's choice.
+ */
 object BaseProfile {
     val settings = linkedMapOf(
         "video_driver" to "vulkan",
@@ -41,7 +46,9 @@ object BaseProfile {
         // Off: after a forced close the automatic state from the last clean close would bring back an older save,
         // and saving there writes over the newer one. The game opens at its title with its own save.
         "savestate_auto_load" to "false",
-        "savestate_auto_save" to "true",
+        // Off too: with the load off, a clean close would write the title screen over the last automatic state, the only
+        // progress of a game with no save of its own. The last one stays on disk.
+        "savestate_auto_save" to "false",
         "savestate_max_keep" to "10",
         "quit_on_close_content" to "1",
         "quit_press_twice" to "false",

@@ -9,10 +9,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutoLoadTest {
-    @Test fun theProfileTurnsTheAutomaticLoadOffAndKeepsTheAutomaticSave() {
+    @Test fun theProfileTurnsTheAutomaticStateOffLoadAndSave() {
         for (t in Tier.entries) {
             assertEquals("false", BaseProfile.forTier(t)[AutoLoad.KEY])
-            assertEquals("true", BaseProfile.forTier(t)["savestate_auto_save"])
+            assertEquals("false", BaseProfile.forTier(t)[AutoLoad.SAVE])
         }
     }
 
@@ -32,9 +32,11 @@ class AutoLoadTest {
         // Not kept: Set up everything and the Settings step write it off again; an older settings file writes it on.
         assertEquals("false", AutoLoad.respect(profile, kept = false)[AutoLoad.KEY])
         assertEquals("true", AutoLoad.respect(mapOf(AutoLoad.KEY to "true"), kept = false)[AutoLoad.KEY])
-        // Kept: neither touches it; the rest goes through.
-        assertFalse(AutoLoad.KEY in AutoLoad.respect(profile, kept = true))
-        assertFalse(AutoLoad.KEY in AutoLoad.respect(mapOf(AutoLoad.KEY to "true", "video_driver" to "vulkan"), kept = true))
-        assertEquals(profile - AutoLoad.KEY, AutoLoad.respect(profile, kept = true))
+        // Kept: neither touches either key; the rest goes through.
+        assertFalse(AutoLoad.KEY in AutoLoad.respect(profile, kept = true) || AutoLoad.SAVE in AutoLoad.respect(profile, kept = true))
+        assertEquals(mapOf("video_driver" to "vulkan"), AutoLoad.respect(mapOf(AutoLoad.KEY to "true", AutoLoad.SAVE to "true", "video_driver" to "vulkan"), kept = true))
+        assertEquals(profile - AutoLoad.KEYS, AutoLoad.respect(profile, kept = true))
+        // The notice still looks at the load alone.
+        assertFalse(AutoLoad.notice(settingsDone = true, cfg = mapOf(AutoLoad.SAVE to "true"), kept = false))
     }
 }

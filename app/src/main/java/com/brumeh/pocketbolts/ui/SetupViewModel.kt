@@ -172,13 +172,13 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Turns RetroArch's automatic state load off: that key alone. */
+    /** Turns RetroArch's automatic state off, load and save: those two keys alone. */
     fun autoLoadOff() = run(str(R.string.busy_applying_profile)) {
         if (!closeGameFirst()) return@run
-        retroArch.applyConfig(mapOf(com.brumeh.pocketbolts.retroarch.AutoLoad.KEY to "false"))
+        retroArch.applyConfig(com.brumeh.pocketbolts.retroarch.AutoLoad.KEYS.associateWith { "false" })
     }
 
-    /** Keeps the automatic load on: remembered, and later writes of the profile and imports leave the key alone. */
+    /** Keeps the automatic state on: remembered, and later writes of the profile and imports leave both keys alone. */
     fun keepAutoLoad() {
         prefs.edit().putBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, true).apply()
         _ui.update { it.copy(autoLoadOn = false) }
