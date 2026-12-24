@@ -435,15 +435,17 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
 /**
  * Same look as [CurationNotice]: why an older save can come back, and the choice. [noShell]: Bolts can't see whether a game is open.
  * Turn it off is the page's first focus while it shows, and nobody lands on it without the card's title: focused, the whole card comes
- * into view (from its first line when it is taller than the list), and an A on it while it is below the list's edge only brings it in.
+ * into view (from its first line when it is taller than the list). Down from the card's last text brings the buttons in instead, the
+ * title read already. An A on either button while it is below the list's edge only brings it in.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, onKeep: () -> Unit) {
     val off = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     val whole = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    val button = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    val placed = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val buttons = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    // When one of the card's texts last lost the focus (a text holds it now: MAX): focus reaching the buttons in the same move came from it.
+    val textLeft = androidx.compose.runtime.remember { longArrayOf(Long.MIN_VALUE / 2) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Either button holds the focus: the card is then kept in view from its first line.
     val held = androidx.compose.runtime.remember { booleanArrayOf(false) }
@@ -465,37 +467,49 @@ private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, o
         border = androidx.compose.foundation.BorderStroke(2.dp, OkColor),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
+        // Before textStop: onFocusChanged sees only the focus targets after it. A text also reports "not focused" when it first comes.
+        val stop = Modifier.onFocusChanged {
+            if (it.isFocused) textLeft[0] = Long.MAX_VALUE else if (textLeft[0] == Long.MAX_VALUE) textLeft[0] = android.os.SystemClock.uptimeMillis()
+        }.textStop(tall)
         Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.tight)) {
-            Text(stringResource(R.string.autoload_title), Modifier.textStop(tall), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.autoload_why), Modifier.textStop(tall))
-            Text(stringResource(R.string.autoload_cost), Modifier.textStop(tall), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.autoload_no_access), Modifier.textStop(tall))
+            Text(stringResource(R.string.autoload_title), stop, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.autoload_why), stop)
+            Text(stringResource(R.string.autoload_cost), stop, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.autoload_no_access), stop)
             Row(
-                // Focus coming to either button (arrival, Up from below): after the focus move's own scroll, the card from its top,
-                // whole where it fits.
-                Modifier.padding(top = 8.dp).onFocusChanged { f ->
+                // Focus coming to either button: after the focus move's own scroll, the card from its top, whole where it fits
+                // (arrival, Up from below); from the card's own texts, the buttons.
+                Modifier.padding(top = 8.dp).bringIntoViewRequester(buttons).onFocusChanged { f ->
+                    // The loss and this gain come in one pass of focus events: 200 ms is far more than one move takes, far less than two.
+                    val down = f.hasFocus && !held[0] && tall && android.os.SystemClock.uptimeMillis() - textLeft[0] < 200
                     held[0] = f.hasFocus
-                    if (f.hasFocus) scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; whole.bringIntoView() }
+                    if (f.hasFocus) scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; (if (down) buttons else whole).bringIntoView() }
                 },
                 horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
             ) {
-                AppButton(
-                    stringResource(R.string.autoload_off), onOff,
-                    Modifier.focusRequester(off).bringIntoViewRequester(button)
-                        .onGloballyPositioned { placed[0] = it }
-                        .onPreviewKeyEvent { e ->
-                            val c = placed[0]?.takeIf { it.isAttached }
-                            val hidden = c != null && c.boundsInWindow().height < c.size.height - 1
-                            if (!hidden || (e.key != androidx.compose.ui.input.key.Key.ButtonA && e.key != androidx.compose.ui.input.key.Key.DirectionCenter && e.key != androidx.compose.ui.input.key.Key.Enter)) return@onPreviewKeyEvent false
-                            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) scope.launch { button.bringIntoView() }
-                            true
-                        },
-                    enabled = idle, primary = true,
-                )
-                AppButton(stringResource(R.string.autoload_keep), onKeep, enabled = idle)
+                AppButton(stringResource(R.string.autoload_off), onOff, Modifier.focusRequester(off).cutGuard(), enabled = idle, primary = true)
+                AppButton(stringResource(R.string.autoload_keep), onKeep, Modifier.cutGuard(), enabled = idle)
             }
         }
     }
+}
+
+/** While the list cuts this button, an A only brings it in; the next one presses it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.cutGuard(): Modifier {
+    val me = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val placed = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    return bringIntoViewRequester(me)
+        .onGloballyPositioned { placed[0] = it }
+        .onPreviewKeyEvent { e ->
+            val c = placed[0]?.takeIf { it.isAttached }
+            val hidden = c != null && c.boundsInWindow().height < c.size.height - 1
+            if (!hidden || (e.key != androidx.compose.ui.input.key.Key.ButtonA && e.key != androidx.compose.ui.input.key.Key.DirectionCenter && e.key != androidx.compose.ui.input.key.Key.Enter)) return@onPreviewKeyEvent false
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) scope.launch { me.bringIntoView() }
+            true
+        }
 }
 
 /** After the setup: what was picked, a way to change each part, and what still needs the user. */
