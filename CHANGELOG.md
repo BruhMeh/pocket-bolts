@@ -15,6 +15,8 @@
   the setup steps, Looks, Filters, Controls, Hotkeys, RetroAchievements, Import and Undo, Move my library and its delete):
   save and close the game first, or close and continue. When RetroArch is not open nothing changes. Without system access,
   pages that change RetroArch through its folder say to close your game first.
+- Pocket Bolts no longer freezes for up to a minute when it opens while the SD card is busy: the emulators and folders
+  are read in the background, and the Emulators page shows its progress bar until they are.
 - Importing a settings file a second time no longer writes over the saves and states you played since the first import.
 - Set up everything and Import no longer change whether RetroArch sorts saves and states by game folder where that folder
   already holds files, or where RetroArch keeps them at its default, so saves made before no longer seem gone after setting
