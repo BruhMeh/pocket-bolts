@@ -858,7 +858,7 @@
     <string name="emu_why_missing_in">%2$s no mostró “%1$s”</string>
     <string name="emu_why_missing">“%1$s” no apareció en pantalla</string>
     <string name="emu_why_not_open">%1$s no se abrió</string>
-    <string name="emu_why_kept_folder">%1$s mantuvo la carpeta de datos que usaba: la pregunta sobre copiar tus datos se canceló o mostró un error. Usa Configurarlo por mí otra vez para responderla.</string>
+    <string name="emu_why_kept_folder">%1$s mantuvo la carpeta de datos que usaba: la pregunta sobre copiar tus datos se canceló o mostró un error. Usa Configurarlo por mí otra vez.</string>
     <string name="emu_why_not_taken">%1$s no aceptó “%2$s”</string>
     <string name="emu_why_step">un paso no salió como se esperaba</string>
     <string name="emu_guided_add_games">%1$s ya estaba configurado. Para ES-DE, añade %2$s como carpeta de juegos en %1$s.</string>
