@@ -119,24 +119,44 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
 
         private val STATE = Regex("""\.state(\d+|\.auto)?$""")
 
+        /** The games folders worth walking for saves beside the games: not a storage root or RetroArch's own place, none inside another. */
+        fun gamesRoots(games: List<String>): List<String> {
+            val all = games.map { it.trim().trimEnd('/') }.filter { (it.startsWith("/") || java.io.File(it).isAbsolute) && !retroArchsOwn(ROMS_KEY, it) }.distinct()
+            return all.filterNot { g -> all.any { o -> g != o && g.startsWith("$o/") } }
+        }
+
+        /** A name with a file extension (game.nes, Tilt.zip): not walked into. "Dr. Mario" or "FCEUmm" may be a folder. */
+        private val EXT = Regex("""\.[A-Za-z0-9]{1,5}$""")
+
         /**
-         * RetroArch's saves (.srm) and states under the games folders [games], one bounded walk for both: where its "default"
-         * files them for a game opened from a frontend. Null for both past [maxFiles] or [maxMs], when a folder cannot be
-         * listed, or without all-files access: that counts as holding files.
+         * RetroArch's saves (.srm) and states under the games folders [games] ([gamesRoots]), one walk for both: where its
+         * "default" files them for a game opened from a frontend. By names only (no stat per file, which a big library on a
+         * slow card cannot afford): a name with an extension is a file, only the others are listed as folders. RetroArch's
+         * own folders are never counted. Null for both when a games folder cannot be listed or without all-files access.
+         * Past [maxEntries] or [maxMs]: a kind with files found so far is null (holds files, count unknown), one with none 0.
          */
-        fun besideGames(games: List<String>, maxFiles: Int = 50_000, maxMs: Long = 2_000, access: Boolean = android.os.Environment.isExternalStorageManager()): Map<String, Int?> {
-            val all = games.map { it.trimEnd('/') }.filter { java.io.File(it).isAbsolute }.distinct()
-            val roots = all.filterNot { g -> all.any { o -> g != o && g.startsWith("$o/") } }.map { java.io.File(it) }.filter { it.isDirectory }
-            val unknown = mapOf<String, Int?>("savefile_directory" to null, "savestate_directory" to null)
+        fun besideGames(games: List<String>, maxEntries: Int = 300_000, maxMs: Long = 4_000, access: Boolean = android.os.Environment.isExternalStorageManager()): Map<String, Int?> {
+            val roots = gamesRoots(games).filter { java.io.File(it).isDirectory }
             if (roots.isEmpty()) return mapOf("savefile_directory" to 0, "savestate_directory" to 0)
+            val unknown = mapOf<String, Int?>("savefile_directory" to null, "savestate_directory" to null)
             if (!access) return unknown
             val end = System.currentTimeMillis() + maxMs
-            val stack = ArrayDeque(roots)
+            val stack = ArrayDeque(roots.map { it to true })
             var saves = 0; var states = 0; var seen = 0
             while (stack.isNotEmpty()) {
-                val kids = stack.removeLast().listFiles() ?: return unknown
-                for (k in kids) if (k.isDirectory) stack += k else { seen++; if (k.name.endsWith(".srm")) saves++ else if (STATE.containsMatchIn(k.name)) states++ }
-                if (seen > maxFiles || System.currentTimeMillis() > end) return unknown
+                val (dir, root) = stack.removeLast()
+                // A games folder that cannot be listed is unknown; an inner name that does not list was a file without an extension.
+                val names = java.io.File(dir).list() ?: if (root) return unknown else continue
+                for (n in names) when {
+                    n.endsWith(".srm") -> saves++
+                    STATE.containsMatchIn(n) -> states++
+                    EXT.containsMatchIn(n) -> Unit
+                    !retroArchsOwn("", "$dir/$n") -> stack += "$dir/$n" to false
+                }
+                seen += names.size
+                // shortcut: past the limit with none found counts as none, so a huge library is not asked about; a deeper save is then missed.
+                if (seen > maxEntries || System.currentTimeMillis() > end)
+                    return mapOf("savefile_directory" to saves.takeIf { it == 0 }, "savestate_directory" to states.takeIf { it == 0 })
             }
             return mapOf("savefile_directory" to saves, "savestate_directory" to states)
         }

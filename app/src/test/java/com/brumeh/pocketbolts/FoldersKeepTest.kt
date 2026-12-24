@@ -142,12 +142,24 @@ class FoldersKeepTest {
         java.io.File(root, "nes/FCEUmm/Tilt.state.auto").writeText("x")
         java.io.File(root, "nes/FCEUmm/Tilt.state.png").writeText("x")
         java.io.File(root, "nes/Tilt.nes").writeText("x")
-        val counts = mapOf("savefile_directory" to 1, "savestate_directory" to 2)
+        // A folder with a dot in its name is walked; a file without an extension is skipped.
+        java.io.File(root, "nes/Dr. Mario/FCEUmm/Dr. Mario.srm").apply { parentFile!!.mkdirs(); writeText("x") }
+        java.io.File(root, "nes/README").writeText("x")
+        val path = root.invariantSeparatorsPath
+        val counts = mapOf("savefile_directory" to 2, "savestate_directory" to 2)
         // A folder inside another is walked once; a missing one adds nothing.
-        assertEquals(counts, Folders.besideGames(listOf(root.path, "${root.path}/nes", "${root.path}/gone"), access = true))
-        assertEquals(mapOf("savefile_directory" to null, "savestate_directory" to null), Folders.besideGames(listOf(root.path), maxFiles = 2, access = true))
-        assertEquals(mapOf("savefile_directory" to null, "savestate_directory" to null), Folders.besideGames(listOf(root.path), access = false))
+        assertEquals(counts, Folders.besideGames(listOf(path, "$path/nes", "$path/gone"), access = true))
+        // Past the limit: a kind with files found is unknown (holds files), none found stays none.
+        val empty = Files.createTempDirectory("big").toFile().apply { repeat(5) { java.io.File(this, "g$it.nes").writeText("x") } }
+        assertEquals(mapOf("savefile_directory" to 0, "savestate_directory" to 0), Folders.besideGames(listOf(empty.invariantSeparatorsPath), maxEntries = 2, access = true))
+        assertEquals(mapOf("savefile_directory" to null, "savestate_directory" to null), Folders.besideGames(listOf(path), access = false))
         assertEquals(mapOf("savefile_directory" to 0, "savestate_directory" to 0), Folders.besideGames(emptyList(), access = false))
-        root.deleteRecursively()
+        root.deleteRecursively(); empty.deleteRecursively()
+    }
+
+    @Test fun storageRootsAndRetroArchsOwnFoldersAreNeverWalked() {
+        // A fresh RetroArch's file browser starts at a storage root: walking it would reach Android/data and RetroArch/saves.
+        assertEquals(emptyList<String>(), Folders.gamesRoots(listOf("/storage/emulated/0", "/storage/emulated/0/", "/storage/1A2B-3C4D", "/storage/emulated/0/RetroArch", "default", "")))
+        assertEquals(listOf("/storage/1A2B-3C4D/ROMs"), Folders.gamesRoots(listOf("/storage/1A2B-3C4D", "/storage/1A2B-3C4D/ROMs", "/storage/1A2B-3C4D/ROMs/nes")))
     }
 }
