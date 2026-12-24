@@ -145,13 +145,16 @@ class FoldersKeepTest {
         // A folder with a dot in its name is walked; a file without an extension is skipped.
         java.io.File(root, "nes/Dr. Mario/FCEUmm/Dr. Mario.srm").apply { parentFile!!.mkdirs(); writeText("x") }
         java.io.File(root, "nes/README").writeText("x")
+        // ES-DE's folder-as-game: walked, its saves counted; a plain .m3u file is just a file.
+        java.io.File(root, "psx/Final Fantasy VII.M3U/Beetle PSX HW/Final Fantasy VII.srm").apply { parentFile!!.mkdirs(); writeText("x") }
+        java.io.File(root, "psx/Tilt.m3u").writeText("x")
         val path = root.invariantSeparatorsPath
-        val counts = mapOf("savefile_directory" to 2, "savestate_directory" to 2)
+        val counts = mapOf("savefile_directory" to 3, "savestate_directory" to 2)
         // A folder inside another is walked once; a missing one adds nothing.
         assertEquals(counts, Folders.besideGames(listOf(path, "$path/nes", "$path/gone"), access = true))
-        // Past the limit: a kind with files found is unknown (holds files), none found stays none.
+        // Past the limit, even with none found: not seen to the end, so it holds files.
         val empty = Files.createTempDirectory("big").toFile().apply { repeat(5) { java.io.File(this, "g$it.nes").writeText("x") } }
-        assertEquals(mapOf("savefile_directory" to 0, "savestate_directory" to 0), Folders.besideGames(listOf(empty.invariantSeparatorsPath), maxEntries = 2, access = true))
+        assertEquals(mapOf("savefile_directory" to null, "savestate_directory" to null), Folders.besideGames(listOf(empty.invariantSeparatorsPath), maxEntries = 2, access = true))
         assertEquals(mapOf("savefile_directory" to null, "savestate_directory" to null), Folders.besideGames(listOf(path), access = false))
         assertEquals(mapOf("savefile_directory" to 0, "savestate_directory" to 0), Folders.besideGames(emptyList(), access = false))
         root.deleteRecursively(); empty.deleteRecursively()

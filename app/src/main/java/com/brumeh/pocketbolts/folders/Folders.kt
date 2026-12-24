@@ -128,12 +128,16 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
         /** A name with a file extension (game.nes, Tilt.zip): not walked into. "Dr. Mario" or "FCEUmm" may be a folder. */
         private val EXT = Regex("""\.[A-Za-z0-9]{1,5}$""")
 
+        /** ES-DE plays a folder named like a playlist ("Final Fantasy VII.m3u", the discs inside) as one game: RetroArch saves in it. */
+        private val GAME_FOLDER = Regex("""\.m3u$""", RegexOption.IGNORE_CASE)
+
         /**
          * RetroArch's saves (.srm) and states under the games folders [games] ([gamesRoots]), one walk for both: where its
          * "default" files them for a game opened from a frontend. By names only (no stat per file, which a big library on a
-         * slow card cannot afford): a name with an extension is a file, only the others are listed as folders. RetroArch's
-         * own folders are never counted. Null for both when a games folder cannot be listed or without all-files access.
-         * Past [maxEntries] or [maxMs]: a kind with files found so far is null (holds files, count unknown), one with none 0.
+         * slow card cannot afford): a name with an extension is a file, except a .m3u name (ES-DE's folder-as-game), which is
+         * tried as a folder; the others are listed as folders. A save inside a folder whose name looks like a file ("Game.v2")
+         * is missed. RetroArch's own folders are never counted. Null for both when a games folder cannot be listed, without
+         * all-files access, or past [maxEntries] or [maxMs] (holds files, count unknown).
          */
         fun besideGames(games: List<String>, maxEntries: Int = 300_000, maxMs: Long = 4_000, access: Boolean = android.os.Environment.isExternalStorageManager()): Map<String, Int?> {
             val roots = gamesRoots(games).filter { java.io.File(it).isDirectory }
@@ -150,13 +154,12 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
                 for (n in names) when {
                     n.endsWith(".srm") -> saves++
                     STATE.containsMatchIn(n) -> states++
-                    EXT.containsMatchIn(n) -> Unit
+                    EXT.containsMatchIn(n) && !GAME_FOLDER.containsMatchIn(n) -> Unit
                     !retroArchsOwn("", "$dir/$n") -> stack += "$dir/$n" to false
                 }
                 seen += names.size
-                // shortcut: past the limit with none found counts as none, so a huge library is not asked about; a deeper save is then missed.
-                if (seen > maxEntries || System.currentTimeMillis() > end)
-                    return mapOf("savefile_directory" to saves.takeIf { it == 0 }, "savestate_directory" to states.takeIf { it == 0 })
+                // Not seen to the end: a save may be further down. Asking costs one press; missing it hides saves without a word.
+                if (seen > maxEntries || System.currentTimeMillis() > end) return unknown
             }
             return mapOf("savefile_directory" to saves, "savestate_directory" to states)
         }
