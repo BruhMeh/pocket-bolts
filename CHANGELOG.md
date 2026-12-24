@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.9.9
 
+- Importing a settings file a second time no longer writes over the saves and states you played since the first import.
+- A core setting, remap or shader preset you saved yourself is no longer lost when the setup or Looks runs again.
+- Every file of yours that Pocket Bolts replaces is now kept as a copy (.before-pocketbolts, -2, -3...), and undoing an
+  import keeps what you played since as a copy too.
+- Small screens: choosing Full backup no longer hides Save settings file, Undo the last import is no longer cut off below
+  Load a settings file, and on a rooted device Setup's RetroArch card no longer hides Install nightly.
 - PPSSPP: without root, a memory stick two or more folders down (for example Saves/PPSSPP on the SD card) is now found, so
   Set it up for me no longer starts over on a PPSSPP already set up, and its settings and sign-in go to the right place.
 - Controller navigation: a page opens at its top only when the focus ring is whole too; an open confirm keeps the focus

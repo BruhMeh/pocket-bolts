@@ -5,9 +5,15 @@ import android.content.Context
 import com.brumeh.pocketbolts.BuildConfig
 import com.brumeh.pocketbolts.controls.connectedPads
 import com.brumeh.pocketbolts.folders.Folders
+import com.brumeh.pocketbolts.retroarch.CantKeep
 import com.brumeh.pocketbolts.retroarch.Catalog
+import com.brumeh.pocketbolts.retroarch.Marks
 import com.brumeh.pocketbolts.retroarch.RetroArch
 import com.brumeh.pocketbolts.retroarch.RetroArchCfg
+import com.brumeh.pocketbolts.retroarch.moveOrCopy
+import com.brumeh.pocketbolts.retroarch.moveOver
+import com.brumeh.pocketbolts.retroarch.setAside
+import com.brumeh.pocketbolts.retroarch.writeSafely
 import com.brumeh.pocketbolts.shaders.ShaderInstaller
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,11 +29,96 @@ import java.util.zip.ZipOutputStream
 
 /** What an import changed, so it can be undone. */
 @Serializable
-private data class ImportLog(val files: List<Written> = emptyList(), val prefs: Map<String, JsonPrimitive> = emptyMap())
+internal data class ImportLog(
+    val files: List<Written> = emptyList(),
+    val prefs: Map<String, JsonPrimitive> = emptyMap(),
+    /** Only files an undo left as they were: retroarch.cfg and the choices were already put back. */
+    val filesOnly: Boolean = false,
+)
 
-/** A file an import wrote; [kept] = the file that was there is now `<path>.before-retrosetup`. */
+/**
+ * A file an import wrote. [keptAs]: the exact name the file that was there was set aside under, by this import ([madeCopy])
+ * or a copy that already held its bytes; [sha]: SHA-256 of the bytes written. A log from an older version has only
+ * [kept] (the file that was there is the first copy).
+ */
 @Serializable
-private data class Written(val path: String, val kept: Boolean, val wasThere: Boolean)
+internal data class Written(
+    val path: String,
+    val kept: Boolean,
+    val wasThere: Boolean,
+    val keptAs: String? = null,
+    val madeCopy: Boolean = false,
+    val sha: String? = null,
+)
+
+/** The files side of an import and its undo. */
+internal object ImportFiles {
+    /**
+     * Writes [bytes] to [dir]/[path], setting a different file already there aside first. Null when nothing was written.
+     * Throws [CantKeep] (nothing written) when the file there could not be kept.
+     */
+    fun write(dir: File, path: String, bytes: ByteArray, keep: (File, File) -> Boolean = ::moveOrCopy): Written? {
+        val out = File(dir, path)
+        // Zip slip: never write outside dir.
+        if (!out.canonicalPath.startsWith(dir.canonicalPath + File.separator)) return null
+        val wasThere = out.exists()
+        if (wasThere && out.readBytes().contentEquals(bytes)) return null
+        val aside = writeSafely(out, bytes, theirs = true, keep = keep)
+        return Written(out.path, aside != null, wasThere, aside?.copy?.path, aside?.made == true, sha(bytes))
+    }
+
+    /**
+     * Puts back the files [files] wrote: the person's own come back from the name they were kept under, new ones go. A file
+     * changed since the import (a save played on), or any file under a log with no hashes (an older version), is kept as a
+     * copy first, never deleted. The person's copy replaces the file in one move; nothing is deleted before. Returns the
+     * files left as they were because a copy could not be made or put back.
+     */
+    fun undo(files: List<Written>, move: (File, File) -> Boolean = ::moveOver): List<Written> {
+        val left = mutableListOf<Written>()
+        for (w in files) {
+            val f = File(w.path)
+            val changed = f.isFile && (w.sha == null || sha(f.readBytes()) != w.sha)
+            val older = when {
+                w.keptAs != null -> File(w.keptAs)
+                w.kept -> Marks.kept(f)
+                else -> null
+            }?.takeIf { it.isFile }
+            if (older == null) {
+                // Its copy is gone, or an older version wrote over it while a copy held the first name: left as is.
+                if (w.wasThere) continue
+                if (changed && runCatching { setAside(f) }.isFailure) { left += w; continue }
+                f.delete()
+                continue
+            }
+            // What changed is kept as a checked copy; f itself stays until the person's copy replaces it.
+            val kept = if (changed) runCatching { setAside(f) { a, b -> moveOrCopy(a, b) { _, _ -> false } } } else Result.success(null)
+            if (kept.isFailure) { left += w; continue }
+            val aside = kept.getOrNull()
+            // A copy that held these bytes before the import stays; one the import made (or an older version's) is used up.
+            if (!putBack(older, f, consume = w.keptAs == null || w.madeCopy, move)) {
+                aside?.takeIf { it.made }?.copy?.delete()
+                left += w
+            }
+        }
+        return left
+    }
+
+    /** [from]'s bytes in place of [to]: [from] moved over it ([consume]), else a checked copy beside it moved over it. */
+    private fun putBack(from: File, to: File, consume: Boolean, move: (File, File) -> Boolean): Boolean {
+        if (consume && move(from, to)) return true
+        val tmp = File(to.path + Marks.TEMP)
+        val want = from.readBytes()
+        val ok = runCatching { tmp.writeBytes(want); tmp.readBytes().contentEquals(want) && move(tmp, to) }.getOrDefault(false)
+        if (!ok) tmp.delete() else if (consume) from.delete()
+        return ok
+    }
+
+    /** How many of [files] changed since the import; null when the log has no hashes (an older version). */
+    fun changed(files: List<Written>): Int? =
+        if (files.any { it.sha == null }) null else files.count { w -> File(w.path).let { it.isFile && sha(it.readBytes()) != w.sha } }
+
+    fun sha(bytes: ByteArray): String = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+}
 
 /** A settings file opened for import: what it holds, per section, in words. */
 data class BackupPreview(
@@ -45,6 +136,9 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
 
     fun canUndo() = logFile.exists()
 
+    /** Files the last import wrote that changed since; null when its log has no hashes. */
+    fun changedSinceImport(): Int? = json.decodeFromString(ImportLog.serializer(), logFile.readText()).files.let(ImportFiles::changed)
+
     suspend fun export(out: OutputStream, full: Boolean, signIns: Boolean) {
         retroArch.grantOwnStorage()
         val cfg = retroArch.readConfig()
@@ -57,7 +151,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                     z.putNextEntry(ZipEntry(name)); z.write(bytes); z.closeEntry()
                 }
                 fun putTree(prefix: String, dir: File, keep: (File) -> Boolean) =
-                    dir.walkTopDown().filter { it.isFile && keep(it) && !com.brumeh.pocketbolts.retroarch.Marks.isKept(it.name) }.forEach {
+                    dir.walkTopDown().filter { it.isFile && keep(it) && !Marks.isKept(it.name) && !Marks.isTemp(it.name) }.forEach {
                         put(prefix + it.relativeTo(dir).invariantSeparatorsPath, it.readBytes())
                     }
                 val manifest = Manifest(
@@ -108,9 +202,9 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
     }
 
     /**
-     * Imports [sections] of [preview]. Files already here are kept as `<name>.before-retrosetup`
-     * and retroarch.cfg keeps its first backup, so the checklist's Restore still works.
-     * Returns notes for the user (what was skipped).
+     * Imports [sections] of [preview]. Files already here are set aside first ([setAside]); one that
+     * can't be is skipped and named in the notes. retroarch.cfg keeps its first backup, so the
+     * checklist's Restore still works. Returns notes for the user (what was skipped).
      */
     suspend fun import(preview: BackupPreview, sections: Set<Section>, onProgress: (String, Float?) -> Unit): List<String> {
         val notes = mutableListOf<String>()
@@ -119,6 +213,8 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
         val written = mutableListOf<Written?>()
         val prefsBefore = Backup.exportPrefs(prefs.all)
         val sd = sdCard()
+        fun writeKeeping(dir: File, path: String, bytes: ByteArray): Written? =
+            try { ImportFiles.write(dir, path, bytes) } catch (e: CantKeep) { notes += context.getString(R.string.backup_not_kept, path); null }
         // Logged even when the import stops half way, so what it did can still be undone.
         try { ZipFile(preview.file).use { zip ->
             val entries = zip.entries().toList().filter { !it.isDirectory }
@@ -177,27 +273,24 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
     }
 
     /**
-     * Puts back what the last import changed: retroarch.cfg, the files it wrote (the user's own
-     * come back from `.before-retrosetup`, new ones go) and this app's choices. Controller
+     * Puts back what the last import changed: retroarch.cfg, the files it wrote ([ImportFiles.undo])
+     * and this app's choices. Returns the names of files left as they were. Controller
      * profiles stay in their folder: the restored cfg no longer points at it unless it did before.
      */
-    suspend fun undoLastImport() {
+    suspend fun undoLastImport(): List<String> {
         retroArch.grantOwnStorage()
         val log = json.decodeFromString(ImportLog.serializer(), logFile.readText())
-        withContext(Dispatchers.IO) {
-            for (w in log.files) {
-                val f = File(w.path)
-                when {
-                    w.kept -> { f.delete(); com.brumeh.pocketbolts.retroarch.Marks.kept(f).renameTo(f) }
-                    !w.wasThere -> f.delete()
-                    // Overwritten while an older copy already held the .before-retrosetup name: left as is.
-                }
-            }
+        val left = withContext(Dispatchers.IO) { ImportFiles.undo(log.files) }
+        if (!log.filesOnly) {
+            retroArch.restoreSnapshot()
+            prefs.edit().apply { prefs.all.keys.filter { Backup.prefSection(it) != null }.forEach { remove(it) } }.apply()
+            putPrefs(log.prefs)
         }
-        retroArch.restoreSnapshot()
-        prefs.edit().apply { prefs.all.keys.filter { Backup.prefSection(it) != null }.forEach { remove(it) } }.apply()
-        putPrefs(log.prefs)
-        logFile.delete()
+        // While a file is left, the log keeps only those, so undo can be tried again.
+        withContext(Dispatchers.IO) {
+            if (left.isEmpty()) logFile.delete() else logFile.writeText(json.encodeToString(ImportLog.serializer(), ImportLog(left, filesOnly = true)))
+        }
+        return left.map { File(it.path).name }
     }
 
     private fun putPrefs(values: Map<String, JsonPrimitive>) = prefs.edit().apply {
@@ -209,26 +302,6 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             }
         }
     }.apply()
-
-    /**
-     * Writes [bytes] to [dir]/[path], keeping a different file already there as
-     * `<name>.before-retrosetup`. Null when nothing was written.
-     */
-    private fun writeKeeping(dir: File, path: String, bytes: ByteArray): Written? {
-        val out = File(dir, path)
-        // Zip slip: never write outside dir.
-        if (!out.canonicalPath.startsWith(dir.canonicalPath + File.separator)) return null
-        val wasThere = out.exists()
-        var kept = false
-        if (wasThere) {
-            if (out.readBytes().contentEquals(bytes)) return null
-            val keep = com.brumeh.pocketbolts.retroarch.Marks.kept(out)
-            if (!keep.exists()) kept = out.renameTo(keep)
-        }
-        out.parentFile!!.mkdirs()
-        out.writeBytes(bytes)
-        return Written(out.path, kept, wasThere)
-    }
 
     private fun sdCard() = Folders.volumes(context).firstOrNull { it.removable }?.path
 
@@ -245,7 +318,6 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
     private fun ZipFile.text(e: ZipEntry) = bytes(e).decodeToString()
 
     private companion object {
-        const val KEEP = com.brumeh.pocketbolts.retroarch.Marks.KEEP
         val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
     }
 }

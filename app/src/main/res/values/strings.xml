@@ -115,13 +115,15 @@
     <string name="backup_other_pad">Made for another controller: this device has %1$s, so the hotkeys would point at the wrong buttons. On AYANEO and Konkr devices the controller mode in AyaSettings (Xbox or AYANEO) changes this: switch it and load the file again, or map the controls here.</string>
     <string name="backup_import">Import these</string>
     <string name="cancel">Cancel</string>
-    <string name="backup_kept_note">Files already here are kept as .before-retrosetup. RetroArch settings can be restored from the checklist.</string>
+    <string name="backup_kept_note">Files already here are kept as .before-pocketbolts copies. RetroArch settings can be restored from the checklist.</string>
     <string name="busy_saving_settings">Saving your settings</string>
     <string name="backup_saved_done">Saved. Share the file or keep it to set up another device.</string>
     <string name="busy_reading_file">Reading the file</string>
-    <string name="backup_imported">Imported. Your own files were kept as .before-retrosetup.</string>
+    <string name="backup_not_kept">Not imported: %1$s. A copy of the file already here could not be kept, so it was left as it was.</string>
+    <string name="backup_imported">Imported. Your own files were kept as .before-pocketbolts copies.</string>
     <string name="busy_undoing">Undoing the import</string>
     <string name="backup_undone">The import was undone.</string>
+    <string name="backup_undone_left">The import was undone, except for these files, left as they were because a copy could not be made or put back: %1$s. Undo again to try once more.</string>
     <string name="bios_psx">PlayStation BIOS</string>
     <string name="bios_segacd">Sega CD BIOS</string>
     <string name="bios_dreamcast">Dreamcast boot ROM</string>
@@ -847,6 +849,8 @@
     <string name="err_never_opened_hint">Open it once and finish its first screens, then try again.</string>
     <string name="err_not_settings">That isn\'t a Pocket Bolts settings file.</string>
     <string name="err_not_settings_hint">Pick a file made with Save settings file.</string>
+    <string name="err_cant_keep">Couldn\'t keep a copy of your %1$s, so nothing was written over it.</string>
+    <string name="err_cant_keep_hint">Free some space or check that the folder can be written to, then try again.</string>
     <string name="err_file">Couldn\'t open that file.</string>
     <string name="err_file_hint">Pick it again, or pick another one.</string>
     <string name="err_copy">A file didn\'t copy completely.</string>
@@ -1034,7 +1038,11 @@
     <string name="confirm_restore_ask">Restore your old config?</string>
     <string name="confirm_restore_detail">All RetroArch changes since are lost.</string>
     <string name="confirm_undo_import_ask">Undo the import?</string>
-    <string name="confirm_undo_import_detail">Its files are deleted and yours come back. Import the file again to redo it.</string>
+    <string name="confirm_undo_import_detail">Your own files come back; anything changed since the import is kept as a copy. Import the file again to redo it.</string>
+    <plurals name="confirm_undo_import_changed">
+        <item quantity="one">%1$d file changed since the import.</item>
+        <item quantity="other">%1$d files changed since the import.</item>
+    </plurals>
     <string name="confirm_undo_run_ask">Undo the last run?</string>
     <string name="confirm_undo_run_detail">Games go back where they were; copies and playlists it made are deleted.</string>
     <string name="confirm_restore">Restore</string>

@@ -271,9 +271,11 @@ friend. Games and BIOS files never go in it.
 1. Press **Load a settings file** and pick it.
 2. Choose what comes in. A file made for another controller says so: switch the controller mode in
    AyaSettings, or map the controls here.
-3. Press **Import these**. Files already there are kept as `.before-retrosetup`.
+3. Press **Import these**. Files of yours it replaces are kept beside them as
+   `.before-pocketbolts` (then `-2`, `-3`...).
 
-**Undo the last import** brings your own files back.
+**Undo the last import** brings your own files back. A save you played since the import is kept as a
+copy too.
 
 ## 9. When something fails
 
