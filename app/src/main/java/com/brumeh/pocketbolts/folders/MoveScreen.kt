@@ -253,7 +253,7 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
             // After the switch: the apps still to give the new folder, guided ones first.
             if (s.phase == Phase.MOVED || s.phase == Phase.CONFIRM_DELETE) {
                 item { Text(stringResource(R.string.move_your_turn), style = MaterialTheme.typography.titleSmall) }
-                appRows(runner, emulators, folders.roms, act = true)
+                appRows(runner, s, emulators, folders.roms, act = true)
             }
         }
         return
@@ -331,7 +331,8 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                     // Apps Bolts cannot repoint alone are named before the copy starts.
                     val guided = GUIDED.filter { runner.installed(it.pkg) }
                     val yours = listOfNotNull("ES-DE".takeIf { runner.installed(RenamerViewModel.ESDE_PKG) }) + IN_APP.filter { runner.installed(it.pkg) }.map { it.label }
-                    val own = (GUIDED + IN_APP).filter { ownFolder(it) != null && runner.installed(it.pkg) }
+                    // PPSSPP by where its memory stick really is: one that moves, or is not found, is said in its own row.
+                    val own = (GUIDED + IN_APP).filter { ownFolder(it) != null && runner.installed(it.pkg) && (it != Standalone.PPSSPP || MoveSteps.ppssppMoves(s.ppsspp, s.pairs) == "") }
                     if (guided.isNotEmpty()) Text(stringResource(R.string.move_apps_guided, guided.joinToString(", ") { it.label }), style = MaterialTheme.typography.bodySmall)
                     if (yours.isNotEmpty()) WarnLine(stringResource(R.string.move_apps_you, yours.joinToString(", ")), Modifier.textStop())
                     if (own.isNotEmpty()) Text(stringResource(R.string.move_own_saves, own.joinToString(", ") { it.label }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -364,7 +365,7 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                     }
                 }
             }
-            3 -> appRows(runner, emulators, null, act = false)
+            3 -> appRows(runner, s, emulators, null, act = false)
             else -> Kind.entries.forEach { k ->
                 item(key = k.name) {
                     val on = k in s.kinds
@@ -433,12 +434,16 @@ private fun ownFolder(e: Standalone) = when (e) {
     else -> null
 }
 
-/** Where [e]'s own saves are after the move, and its own move feature when it has one. */
+/** Where [e]'s own saves are after the move, and its own move feature when it has one. [s]: PPSSPP's memory stick as measured. */
 @Composable
-private fun savesLine(e: com.brumeh.pocketbolts.emulators.Standalone): String {
+private fun savesLine(e: com.brumeh.pocketbolts.emulators.Standalone, s: MoveRunner.State): String {
     val beside = e == com.brumeh.pocketbolts.emulators.Standalone.WATERMELONDS || e == com.brumeh.pocketbolts.emulators.Standalone.SEEDLESSDS
+    val stickMoves = if (e == Standalone.PPSSPP) MoveSteps.ppssppMoves(s.ppsspp, s.pairs.ifEmpty { s.roots }) else ""
     val where = when {
         beside -> stringResource(R.string.move_saves_beside)
+        stickMoves == null -> stringResource(R.string.move_saves_stick_unknown, e.label)
+        stickMoves.isNotEmpty() -> stringResource(R.string.move_saves_stick_moves, s.ppsspp!!, stickMoves, e.label)
+        e == Standalone.PPSSPP -> stringResource(R.string.move_saves_stay, s.ppsspp!!)
         ownFolder(e) != null -> stringResource(R.string.move_saves_stay, ownFolder(e)!!)
         else -> stringResource(R.string.move_saves_private)
     }
@@ -450,7 +455,7 @@ private fun savesLine(e: com.brumeh.pocketbolts.emulators.Standalone): String {
  * With [act] (after the switch), Set it up for me gives the guided ones the new games folder ([newRoms]) and
  * Open starts the others.
  */
-private fun LazyListScope.appRows(runner: MoveRunner, emulators: com.brumeh.pocketbolts.emulators.EmulatorsViewModel, newRoms: String?, act: Boolean) {
+private fun LazyListScope.appRows(runner: MoveRunner, s: MoveRunner.State, emulators: com.brumeh.pocketbolts.emulators.EmulatorsViewModel, newRoms: String?, act: Boolean) {
     item(key = "g-bolts") { Text(stringResource(R.string.move_group_bolts), style = MaterialTheme.typography.titleSmall) }
     item(key = "retroarch") {
         Panel {
@@ -468,7 +473,7 @@ private fun LazyListScope.appRows(runner: MoveRunner, emulators: com.brumeh.pock
             val emu by emulators.ui.collectAsStateWithLifecycle()
             Panel {
                 Text(e.label, style = MaterialTheme.typography.titleSmall)
-                Text(savesLine(e), style = MaterialTheme.typography.bodySmall, modifier = Modifier.textStop(!act))
+                Text(savesLine(e, s), style = MaterialTheme.typography.bodySmall, modifier = Modifier.textStop(!act))
                 if (e == com.brumeh.pocketbolts.emulators.Standalone.SEEDLESSDS) WarnLine(stringResource(R.string.move_seedless_lost), style = MaterialTheme.typography.bodySmall)
                 if (act) {
                     if (emu.doneFor == e) emu.done?.let { Text(it, color = OkColor) }
@@ -483,7 +488,7 @@ private fun LazyListScope.appRows(runner: MoveRunner, emulators: com.brumeh.pock
     val yours = IN_APP.filter { runner.installed(it.pkg) }
     if (esde || yours.isNotEmpty()) item(key = "g-you") { Text(stringResource(R.string.move_group_you), style = MaterialTheme.typography.titleSmall) }
     if (esde) item(key = "esde") { AppRow("ES-DE", RenamerViewModel.ESDE_PKG, stringResource(R.string.move_esde), act) }
-    yours.forEach { e -> item(key = e.name) { AppRow(e.label, e.pkg, stringResource(R.string.move_add_in_app, e.label) + " " + savesLine(e), act) } }
+    yours.forEach { e -> item(key = e.name) { AppRow(e.label, e.pkg, stringResource(R.string.move_add_in_app, e.label) + " " + savesLine(e, s), act) } }
 }
 
 /** An app the user gives the new folder in the app itself: what to do, and Open after the switch. */

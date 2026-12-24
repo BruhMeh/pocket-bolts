@@ -147,6 +147,12 @@ class MoveSteps(
          * folder and none on the new one (from `dumpsys activity permissions`, [dumpsys]; null without a
          * shell, then the standalones are not checked here and the page says so).
          */
+        /**
+         * PPSSPP's memory stick [stick] against [roots] (old to new): its new place when it is under a folder that moves, ""
+         * when it is elsewhere (it stays), null when its place is unknown.
+         */
+        fun ppssppMoves(stick: String?, roots: Map<String, String>): String? = stick?.let { LibraryPaths.moved(it, roots) ?: "" }
+
         fun stillOnOld(
             cfg: Map<String, String>, roots: Map<String, String>, oldRoms: String, newRoms: String, dumpsys: String?, apps: List<App>,
             // An empty old folder was not copied, so the guide cannot add its new one: it does not count.

@@ -109,6 +109,9 @@ class MoveRunner(private val app: PocketBoltsApp) {
         val kept: Int = 0,
         /** The old copy deleted: files and bytes freed. */
         val deleted: Pair<Int, Long>? = null,
+        /** PPSSPP's memory stick (its saves and states) when it is installed and found, and the pairs measured with it. */
+        val ppsspp: String? = null,
+        val pairs: Map<String, String> = emptyMap(),
     ) {
         val working get() = phase in WORKING
         /** From the copy until the paths point at one place again: other actions must not move files under it. */
@@ -163,7 +166,8 @@ class MoveRunner(private val app: PocketBoltsApp) {
                 val own = mapOf(Kind.ROMS to folders.roms, Kind.BIOS to folders.bios, Kind.SAVES to folders.saves, Kind.STATES to folders.states)
                 val sizes = own.filterValues { it.isNotEmpty() }.mapValues { (_, f) -> scanner.scan(listOf(MovePair(f, f)), fat32 = false).bytes }
                 val free = free(target)
-                _state.update { s -> if (!asked()) s else s.copy(phase = Phase.READY, scan = scan, sizes = sizes, fat32 = fat32, free = free, targetHasFiles = targetHasFiles) }
+                val stick = ppssppStick()
+                _state.update { s -> if (!asked()) s else s.copy(phase = Phase.READY, scan = scan, sizes = sizes, fat32 = fat32, free = free, targetHasFiles = targetHasFiles, ppsspp = stick, pairs = chosen.associate { it.from to it.to }) }
             }
             if (failure != null) _state.update { s -> if (!asked()) s else s.copy(phase = Phase.FAILED, failure = failure) }
         }
@@ -364,9 +368,12 @@ class MoveRunner(private val app: PocketBoltsApp) {
             val c = sink.cfg()
             if (LibraryPaths.KEYS.none { k -> c[k]?.let { LibraryPaths.moved(it, roots) } != null }) c else { closeFrontends(); paths.fixKeys(sink); sink.cfg() }
         }.getOrNull()
-        val blockers = MoveSteps.stillOnOld(cfg.orEmpty(), roots, oldRoms, newRoms, dumpsys, checked)
+        // PPSSPP by its memory stick: on the old place it waits for the person; not found, it is one Bolts cannot check.
+        val stickMoves = if (Standalone.PPSSPP in apps) MoveSteps.ppssppMoves(ppssppStick(), roots) else null
+        val blockers = MoveSteps.stillOnOld(cfg.orEmpty(), roots, oldRoms, newRoms, dumpsys, checked) +
+            listOfNotNull(Standalone.PPSSPP.label.takeIf { !stickMoves.isNullOrEmpty() })
         val unseen = listOfNotNull("RetroArch".takeIf { cfg == null }, "ES-DE".takeIf { installed(RenamerViewModel.ESDE_PKG) }) +
-            apps.filter { it !in GRANT_APPS }.map { it.label } + (if (dumpsys == null) checked.map { it.label } else emptyList())
+            apps.filter { it !in GRANT_APPS && (it != Standalone.PPSSPP || stickMoves == null) }.map { it.label } + (if (dumpsys == null) checked.map { it.label } else emptyList())
         return AppCheck(blockers, unseen, dumpsys == null)
     }
 
@@ -387,6 +394,9 @@ class MoveRunner(private val app: PocketBoltsApp) {
             else -> Kind.ROMS
         }
     }
+
+    private suspend fun ppssppStick(): String? = if (!installed(Standalone.PPSSPP.pkg)) null
+        else runCatching { com.brumeh.pocketbolts.emulators.EmulatorSetup(app, app.shell, app.retroArch).ppssppStick() }.getOrNull()
 
     fun installed(pkg: String) = runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isSuccess
 

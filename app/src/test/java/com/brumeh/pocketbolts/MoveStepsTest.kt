@@ -361,5 +361,14 @@ class MoveStepsTest {
         assertFalse(com.brumeh.pocketbolts.folders.MoveRunner.resultFirst(ran = false, s = deleted))
         assertFalse(com.brumeh.pocketbolts.folders.MoveRunner.resultFirst(ran = true, s = idle))
     }
+
+    @Test fun ppssppsMemoryStickByWhereItReallyIs() {
+        val roots = mapOf("/storage/emulated/0/Saves" to "/storage/1A2B-3C4D/Saves", "/storage/emulated/0/ROMs" to "/storage/1A2B-3C4D/ROMs")
+        // Inside the Saves folder that moves: its new place, and the delete waits for it.
+        assertEquals("/storage/1A2B-3C4D/Saves/PPSSPP", MoveSteps.ppssppMoves("/storage/emulated/0/Saves/PPSSPP", roots))
+        // Elsewhere: it stays (said with its real place); not found: unknown, so it is one Bolts cannot check.
+        assertEquals("", MoveSteps.ppssppMoves("/storage/emulated/0/PSP", roots))
+        assertEquals(null, MoveSteps.ppssppMoves(null, roots))
+    }
 }
 
