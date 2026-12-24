@@ -12,7 +12,7 @@ import org.junit.Test
 class AppUpdaterTest {
     @Test fun theShellInstallGoesThroughTmpAndCleansUp() {
         assertEquals(
-            "cp '/x/update/pocketbolts.apk' /data/local/tmp/pocketbolts-update.apk && pm install -r /data/local/tmp/pocketbolts-update.apk; r=${'$'}?; rm -f /data/local/tmp/pocketbolts-update.apk; exit ${'$'}r",
+            "cp '/x/update/pocketbolts.apk' /data/local/tmp/pocketbolts-update.apk && pm install -r /data/local/tmp/pocketbolts-update.apk; r=${'$'}?; rm -f /data/local/tmp/pocketbolts-update.apk; (exit ${'$'}r)",
             AppUpdater.pmInstall("/x/update/pocketbolts.apk"),
         )
     }

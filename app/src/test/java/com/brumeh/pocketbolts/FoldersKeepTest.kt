@@ -75,12 +75,14 @@ class FoldersKeepTest {
 
     @Test fun countingIsAListingThatStopsShort() {
         val root = Files.createTempDirectory("count").toFile()
-        assertEquals(0, Folders.countFiles(java.io.File(root, "missing").path))
+        assertEquals(0, Folders.countFiles(java.io.File(root, "missing").path, access = true))
         java.io.File(root, "core/a.srm").apply { parentFile!!.mkdirs(); writeText("x") }
         java.io.File(root, "b.state").writeText("x")
-        assertEquals(2, Folders.countFiles(root.path))
+        assertEquals(2, Folders.countFiles(root.path, access = true))
         // Past its limit it is not a number: listed without a count, never as empty.
-        assertNull(Folders.countFiles(root.path, maxFiles = 1))
+        assertNull(Folders.countFiles(root.path, maxFiles = 1, access = true))
+        // Without all-files access a listing hides the files: no count rather than an empty folder.
+        assertNull(Folders.countFiles(root.path, access = false))
         root.deleteRecursively()
     }
 

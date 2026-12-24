@@ -351,7 +351,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
             // Written beside it and checked, then moved over it in one step. Deleted even when that fails: the config may hold the sign-in token.
             val next = "$path.new"
             val r = try {
-                shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(next)} && cmp -s ${sq(tmp.path)} ${sq(next)} && mv -f ${sq(next)} ${sq(path)}; r=\$?; rm -f ${sq(next)}; exit \$r")
+                shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(next)} && cmp -s ${sq(tmp.path)} ${sq(next)} && mv -f ${sq(next)} ${sq(path)}; r=\$?; rm -f ${sq(next)}; (exit \$r)")
             } finally { tmp.delete() }
             check(r.ok) { "$name not written: " + r.output.takeLast(200) }
         }
@@ -439,7 +439,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         // from RetroArch's own data dir, never hardcoded.
         val r = shell.exec(
             Privilege.ROOT,
-            "d=/data/data/$PKG; [ -d \$d ] || exit 1; mkdir -p \$d/cores && cp ${sq(so.path)} \$d/cores/ && " +
+            "d=/data/data/$PKG; [ -d \$d ] && mkdir -p \$d/cores && cp ${sq(so.path)} \$d/cores/ && " +
                 "chown -R $(stat -c %u:%g \$d) \$d/cores && chmod 755 \$d/cores/${so.name} && chcon -R $(stat -c %C \$d) \$d/cores",
         )
         check(r.ok) { r.output.takeLast(200) }
