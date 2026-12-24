@@ -21,6 +21,8 @@
 - Set up everything and Import no longer change whether RetroArch sorts saves and states by game folder where that folder
   already holds files, or where RetroArch keeps them at its default, so saves made before no longer seem gone after setting
   up. An import that brings saves or states uses the sorting they were made with.
+- Folders and Set up everything also ask before leaving saves and states that sit beside your games (RetroArch's default
+  when a frontend starts the game), and Move my library keeps RetroArch looking there.
 - A core setting, remap or shader preset you saved yourself is no longer lost when the setup or Looks runs again.
 - Controller profiles: Set up everything, Controls' Save and Import no longer delete RetroArch's shared controller
   profile folder. A profile you saved yourself stays; one for the same controller as Pocket Bolts' is kept as a copy
