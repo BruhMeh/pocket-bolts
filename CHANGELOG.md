@@ -6,6 +6,8 @@
 - A core setting, remap or shader preset you saved yourself is no longer lost when the setup or Looks runs again.
 - Every file of yours that Pocket Bolts replaces is now kept as a copy (.before-pocketbolts, -2, -3...), and undoing an
   import keeps what you played since as a copy too.
+- Small screens: choosing Full backup no longer hides Save settings file, Undo the last import is no longer cut off below
+  Load a settings file, and on a rooted device Setup's RetroArch card no longer hides Install nightly.
 
 ## 0.9.9
 
