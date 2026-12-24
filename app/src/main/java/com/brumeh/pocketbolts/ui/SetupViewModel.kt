@@ -324,6 +324,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             return emptyList()
         }
+        // Counting files needs it: on a first setup nothing has asked for it yet, and an empty folder would be asked about.
+        runCatching { retroArch.grantOwnStorage() }
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             f.keepRows(cfg, savedFolders(), prefs.getString(KEY_ROMS_KEPT, null)) { Folders.countFiles(it) }
         }
