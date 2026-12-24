@@ -7,6 +7,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import kotlinx.coroutines.launch
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -443,9 +444,19 @@ private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, o
     val button = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val placed = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Either button holds the focus: the card is then kept in view from its first line.
+    val held = androidx.compose.runtime.remember { booleanArrayOf(false) }
+    val list = com.brumeh.pocketbolts.ui.LocalPageList.current
     com.brumeh.pocketbolts.ui.PageEntry(off, on = idle)
     Card(
-        modifier = Modifier.bringIntoViewRequester(whole),
+        modifier = Modifier.bringIntoViewRequester(whole)
+            // A later layout change (a read landing, the list resized) has the list show the focused button again with its
+            // margin, which can push the title out: while a button holds the focus, a card that fits the list and is cut at its top
+            // comes back whole. Taller than the list it is left where the person's A put it.
+            .onGloballyPositioned { c ->
+                val fits = c.size.height <= (list.value?.layoutInfo?.viewportSize?.height ?: 0)
+                if (held[0] && fits && c.boundsInWindow().top > c.positionInWindow().y + 1) scope.launch { androidx.compose.runtime.withFrameNanos { }; whole.bringIntoView() }
+            },
         shape = MaterialTheme.shapes.large,
         border = androidx.compose.foundation.BorderStroke(2.dp, OkColor),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -455,13 +466,19 @@ private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, o
             Text(stringResource(R.string.autoload_why))
             Text(stringResource(R.string.autoload_cost), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.close_game_no_access))
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+            Row(
+                // Focus coming to either button (arrival, Up from below): after the focus move's own scroll, the card from its top,
+                // whole where it fits.
+                Modifier.padding(top = 8.dp).onFocusChanged { f ->
+                    held[0] = f.hasFocus
+                    if (f.hasFocus) scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; whole.bringIntoView() }
+                },
+                horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
+            ) {
                 AppButton(
                     stringResource(R.string.autoload_off), onOff,
                     Modifier.focusRequester(off).bringIntoViewRequester(button)
                         .onGloballyPositioned { placed[0] = it }
-                        // After the focus move's own scroll: the card from its top, whole where it fits.
-                        .onFocusChanged { if (it.isFocused) scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; whole.bringIntoView() } }
                         .onPreviewKeyEvent { e ->
                             val c = placed[0]?.takeIf { it.isAttached }
                             val hidden = c != null && c.boundsInWindow().height < c.size.height - 1
