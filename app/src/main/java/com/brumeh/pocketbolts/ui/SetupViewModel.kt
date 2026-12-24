@@ -253,6 +253,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun closeGameFirst() = com.brumeh.pocketbolts.ui.CloseGame.pass(shell)
 
     private suspend fun applyProfileNow() {
+        retroArch.grantOwnStorage() // counting the saves below needs it
         val cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())
         val profile = com.brumeh.pocketbolts.retroarch.AutoLoad.respect(
             BaseProfile.forTier(tier) + com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication()),
@@ -263,7 +264,6 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             com.brumeh.pocketbolts.retroarch.SortKeys.respect(profile, cfg) { Folders.countFiles(it) }
         })
         // The core files also carry Looks' screen line: it stays when the tuning is rewritten.
-        retroArch.grantOwnStorage()
         val dir = retroArch.configDir()
         retroArch.writeOverrides(com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, tier).mapValues { (path, text) ->
             val old = java.io.File(dir, path).takeIf { it.isFile }?.readText()?.takeIf(com.brumeh.pocketbolts.retroarch.Marks::ours)
