@@ -170,9 +170,11 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             val autoLoadOn = com.brumeh.pocketbolts.retroarch.AutoLoad.notice(
                 prefs.getBoolean(KEY_PROFILE, false), cfg, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false),
             )
+            // Shown before the next read, which can take a minute.
+            _ui.update { it.copy(autoLoadOn = autoLoadOn) }
             // ES-DE's game lists, off the main thread: on a big library they take a minute and more.
             val coresDone = missingCores().isEmpty()
-            _ui.update { it.copy(autoLoadOn = autoLoadOn, coresDone = coresDone, coresChecked = true) }
+            _ui.update { it.copy(coresDone = coresDone, coresChecked = true) }
         }
     }
 
