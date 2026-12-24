@@ -262,6 +262,46 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
 
     @Test fun noticeFirstANoAccess() = notice(root = false) { noticeFirstA(true) }
 
+    /** A card taller than the list: Down from its last text to a button brings that button in whole. */
+    private fun Handheld.noticeDownToButtons(noAccess: Boolean) {
+        noticeIn(noAccess)
+        val texts = listOfNotNull("autoload_title", "autoload_why", "autoload_cost", "autoload_no_access".takeIf { noAccess }).map(::text)
+        val buttons = setOf(text("autoload_off"), text("autoload_keep"))
+        repeat(6) { if (focused()?.label != texts[0]) press(KeyEvent.KEYCODE_DPAD_UP) }
+        println("DOWN $size $lang x$scale noAccess=$noAccess: card taller than the list ${focused()?.label == texts[0]}")
+        if (focused()?.label != texts[0]) return
+        repeat(texts.size + 1) { if (focused()?.label !in buttons) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        assertTrue("Down does not reach the buttons: ${focused()}", focused()?.label in buttons)
+        assertTrue("Down from the last text leaves the button cut: ${focused()}", focused()!!.whole)
+    }
+
+    @Test fun noticeDownToButtons() = notice { noticeDownToButtons(false) }
+
+    @Test fun noticeDownToButtonsNoAccess() = notice(root = false) { noticeDownToButtons(true) }
+
+    /** An A on Keep it on while the list cuts it only brings it in; the next one presses it. Whole, the first A presses. */
+    private fun Handheld.noticeKeepFirstA(noAccess: Boolean) {
+        noticeIn(noAccess)
+        frames(1000)
+        val keep = text("autoload_keep")
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals(keep, focused()?.label)
+        val cut = !focused()!!.whole
+        println("KEEP A $size $lang x$scale noAccess=$noAccess: Keep it on cut $cut, ${focused()}")
+        clicked.clear()
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        if (cut) {
+            assertEquals("the first A pressed a button that was cut", emptyList<String>(), clicked)
+            assertTrue("the first A did not bring the button in: ${focused()}", focused()?.label == keep && focused()!!.whole)
+            press(KeyEvent.KEYCODE_BUTTON_A)
+        }
+        assertEquals(listOf(keep), clicked)
+    }
+
+    @Test fun noticeKeepFirstA() = notice { noticeKeepFirstA(false) }
+
+    @Test fun noticeKeepFirstANoAccess() = notice(root = false) { noticeKeepFirstA(true) }
+
     /** Every line of the notice is on screen at some press: Up from the arrival, down past the notice, up again, and an A where the button is cut. */
     private fun Handheld.noticeLines(noAccess: Boolean) {
         noticeIn(noAccess)
