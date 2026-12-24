@@ -139,14 +139,18 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
     /** Files the last import wrote that changed since; null when its log has no hashes. */
     fun changedSinceImport(): Int? = json.decodeFromString(ImportLog.serializer(), logFile.readText()).files.let(ImportFiles::changed)
 
-    suspend fun export(out: OutputStream, full: Boolean, signIns: Boolean) {
+    /**
+     * Writes the settings file to the stream [open] gives. Everything that can fail without writing runs first; the
+     * stream (which empties a file the person chose to replace) is opened only just before the first entry.
+     */
+    suspend fun export(open: () -> OutputStream, full: Boolean, signIns: Boolean) {
         retroArch.grantOwnStorage()
         val cfg = retroArch.readConfig()
         val values = RetroArchCfg.parse(cfg)
         val configDir = File(retroArch.configDir())
         val autoconfig = retroArch.ownAutoconfig()
         withContext(Dispatchers.IO) {
-            ZipOutputStream(out.buffered()).use { z ->
+            ZipOutputStream(open().buffered()).use { z ->
                 fun put(name: String, bytes: ByteArray) {
                     z.putNextEntry(ZipEntry(name)); z.write(bytes); z.closeEntry()
                 }

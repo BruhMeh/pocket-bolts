@@ -35,6 +35,12 @@ data class BackupUi(
     val done: String? = null,
 )
 
+/**
+ * After a failed export: delete the file only when it is ours to have broken: it came empty from the picker
+ * ([wasEmpty]), or it was opened for writing ([opened]), which empties it. A file with content never opened stays.
+ */
+fun deleteAfterFailure(wasEmpty: Boolean, opened: Boolean) = wasEmpty || opened
+
 class BackupViewModel(app: Application) : AndroidViewModel(app) {
     private val retroArch = (app as PocketBoltsApp).retroArch
     private val files = BackupFiles(app, retroArch, ShaderInstaller(app, retroArch))
@@ -49,13 +55,22 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSignIns(on: Boolean) = _ui.update { it.copy(signIns = on && it.full, done = null) }
 
-    /** Writes the settings file to [uri] (the picker has made it, empty). One that fails part way is deleted, never left as a backup. */
+    /**
+     * Writes the settings file to [uri]: a new empty file from the picker, or one the person chose to replace. A failure
+     * deletes only a file left broken ([deleteAfterFailure]); an old backup never opened stays whole.
+     */
     fun export(uri: Uri, full: Boolean, signIns: Boolean) = run(getApplication<Application>().getString(R.string.busy_saving_settings), inSave = true) {
+        val wasEmpty = withContext(Dispatchers.IO) {
+            runCatching { resolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { c -> c.moveToFirst() && !c.isNull(0) && c.getLong(0) == 0L } }
+                .getOrNull() == true
+        }
+        var opened = false
         try {
-            val out = withContext(Dispatchers.IO) { readable { resolver.openOutputStream(uri, "wt") } }
-            files.export(out, full, signIns)
+            files.export({ readable { resolver.openOutputStream(uri, "wt") }.also { opened = true } }, full, signIns)
         } catch (e: Exception) {
-            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(resolver, uri) } }
+            if (deleteAfterFailure(wasEmpty, opened)) {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(resolver, uri) } }
+            }
             throw e
         }
         _ui.update { it.copy(done = getApplication<Application>().getString(R.string.backup_saved_done)) }
