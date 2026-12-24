@@ -383,6 +383,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
     private val sink = object : LibraryPaths.Sink {
         override suspend fun cfg() = RetroArchCfg.parse(app.retroArch.readConfig())
         override suspend fun writeKeys(keys: Map<String, String>) { if (keys.isNotEmpty()) app.retroArch.applyConfig(keys) }
+        override suspend fun moveCopies(roots: Map<String, String>) = app.retroArch.moveCopies(roots)
         override fun moveFolders(roots: Map<String, String>, back: Boolean) {
             val e = prefs.edit()
             for (k in listOf("roms", "bios", "saves", "states")) prefs.getString(k, null)?.let { v -> LibraryPaths.moved(v, roots)?.let { e.putString(k, it) } }

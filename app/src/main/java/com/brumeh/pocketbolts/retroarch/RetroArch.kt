@@ -323,6 +323,29 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         }
     }
 
+    /**
+     * Moves the folder keys of the copies kept of retroarch.cfg (before the first change, before an import) by [roots]
+     * (old to new), so putting one back after a library move keeps RetroArch on folders that exist.
+     */
+    suspend fun moveCopies(roots: Map<String, String>) {
+        for (name in listOf(BACKUP_NAME, OLD_BACKUP_NAME, SNAPSHOT_NAME)) {
+            if (cfgRoute() == CfgRoute.GRANT) {
+                val text = folder.read(name) ?: continue
+                com.brumeh.pocketbolts.folders.LibraryPaths.movedCfg(text, roots)?.let { if (!folder.write(name, it)) throw NoBackendException(Privilege.SHELL) }
+                continue
+            }
+            val path = CFG.removeSuffix(CFG_NAME) + name
+            val read = shell.exec(Privilege.SHELL, "cat ${sq(path)}")
+            if (!read.ok) continue
+            val moved = com.brumeh.pocketbolts.folders.LibraryPaths.movedCfg(read.output, roots) ?: continue
+            val tmp = File(staging, name)
+            withContext(Dispatchers.IO) { tmp.writeText(moved) }
+            // Deleted even when the copy fails: the config may hold the sign-in token.
+            val r = try { shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(path)}") } finally { tmp.delete() }
+            check(r.ok) { r.output.takeLast(200) }
+        }
+    }
+
     /** Puts back the retroarch.cfg the user had before our first change. */
     suspend fun restoreConfig() {
         stop()
@@ -461,6 +484,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         /** The backup an install under the app's old name made: still restored. */
         const val OLD_BACKUP = CFG + Marks.OLD_KEEP
         private const val SNAPSHOT = "$CFG.before-import"
+        private const val SNAPSHOT_NAME = "$CFG_NAME.before-import"
 
         /**
          * Copies [from] (quoted for sh) onto retroarch.cfg. A file there keeps its owner and mode; a
