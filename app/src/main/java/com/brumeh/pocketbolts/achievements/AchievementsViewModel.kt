@@ -100,9 +100,21 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setHardcore(on: Boolean) {
+        val was = store.hardcore
         store.hardcore = on
         _ui.update { it.copy(hardcore = on) }
-        _ui.value.login?.let { l -> work(R.string.ach_applying) { applyAll(l) } }
+        _ui.value.login?.let { l ->
+            work(R.string.ach_applying) {
+                try {
+                    applyAll(l)
+                } catch (e: CloseGameCancelled) {
+                    // Not written to RetroArch: the switch must not say otherwise.
+                    store.hardcore = was
+                    _ui.update { it.copy(hardcore = was) }
+                    throw e
+                }
+            }
+        }
     }
 
     fun applyAgain() = _ui.value.login?.let { l -> work(R.string.ach_applying) { applyAll(l) } }

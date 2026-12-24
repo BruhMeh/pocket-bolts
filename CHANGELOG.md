@@ -8,8 +8,9 @@
   Where the resume is on (an older setup, or your own RetroArch), an update changes nothing until you answer Setup's
   card: turn it off, or keep it on (then Pocket Bolts leaves it alone).
 - With system access, Pocket Bolts asks before it closes RetroArch to change it while RetroArch is open (Set up everything,
-  the setup steps, Looks, Filters, Controls, Hotkeys, RetroAchievements, Import and Undo, Move my library): save and close
-  the game first, or close and continue. When RetroArch is not open nothing changes.
+  the setup steps, Looks, Filters, Controls, Hotkeys, RetroAchievements, Import and Undo, Move my library and its delete):
+  save and close the game first, or close and continue. When RetroArch is not open nothing changes. Without system access,
+  pages that change RetroArch through its folder say to close your game first.
 - Importing a settings file a second time no longer writes over the saves and states you played since the first import.
 - A core setting, remap or shader preset you saved yourself is no longer lost when the setup or Looks runs again.
 - Every file of yours that Pocket Bolts replaces is now kept as a copy (.before-pocketbolts, -2, -3...), and undoing an

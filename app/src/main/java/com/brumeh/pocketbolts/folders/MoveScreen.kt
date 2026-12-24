@@ -153,7 +153,8 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
     val noShell = missing(Need.SHELL)
     val noFiles = missing(Need.FILES)
     if (s.phase in setOf(Phase.STOPPED, Phase.NOT_COPIED, Phase.FAILED, Phase.MOVED, Phase.CONFIRM_DELETE, Phase.BACK)) (noShell ?: noFiles)?.let { WarnLine(it, Modifier.textStop()) }
-    val shellOk = noShell == null
+    // Off while the close-the-game check or question runs: the pressed button gets focus back after Cancel.
+    val shellOk = noShell == null && !com.brumeh.pocketbolts.ui.CloseGame.waiting
     val filesOk = noFiles == null
     when (s.phase) {
         Phase.STOPPED -> {

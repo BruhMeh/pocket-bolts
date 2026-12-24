@@ -111,7 +111,7 @@ fun BackupScreen(vm: BackupViewModel) {
                                 )
                                 if (ui.signIns) WarnLine(stringResource(R.string.backup_signins_warning))
                                 // The reason, and the folder grant where it can stand in for the shell.
-                                com.brumeh.pocketbolts.ui.gated(*saveNeeds)
+                                com.brumeh.pocketbolts.ui.gated(*saveNeeds, writes = false)
                                 if (ui.inSave) Status(ui, gated = saveBlocked)
                             }
                         } else {

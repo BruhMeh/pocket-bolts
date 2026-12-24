@@ -39,12 +39,17 @@ object CloseGame {
 
     private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    /** True while a start is checked or asked: a button that started it outside a busy job (Move's) is disabled meanwhile, so focus comes back to it after Cancel ([keepsFocus]). */
+    var waiting by mutableStateOf(false)
+        private set
+
     /**
      * True when the job may go on: no shell (Bolts can't see RetroArch), RetroArch not open, a check that failed or took
      * longer than [CHECK_MS], or Close and continue. False for Cancel or B, and for a second start while one is checked or asked.
      */
     suspend fun pass(shell: ShellManager): Boolean {
         if (!busy.compareAndSet(false, true)) return false
+        waiting = true
         try {
             if (!shell.status.value.hasShell) return true
             val open = try {
@@ -62,6 +67,7 @@ object CloseGame {
             asking = answer
             return try { answer.await() } finally { asking = null }
         } finally {
+            waiting = false
             busy.set(false)
         }
     }

@@ -192,8 +192,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun firstRun() = run(str(R.string.busy_first_run)) { retroArch.firstRun() }
 
-    // With root the cores are copied in place; the sideload brings RetroArch up and closes it.
-    fun installCores() = run(str(R.string.busy_installing_cores)) { if (shell.status.value.hasRoot || closeGameFirst()) installCoresNow() }
+    // A copy with root leaves RetroArch alone, but one that fails falls back to the sideload, which closes it: asked either way.
+    fun installCores() = run(str(R.string.busy_installing_cores)) { if (closeGameFirst()) installCoresNow() }
 
     private suspend fun installCoresNow() {
         val app = getApplication<PocketBoltsApp>()

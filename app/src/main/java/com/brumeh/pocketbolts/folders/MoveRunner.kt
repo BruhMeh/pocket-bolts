@@ -187,9 +187,11 @@ class MoveRunner(private val app: PocketBoltsApp) {
      */
     fun request(context: Context, action: Action) {
         if (!queued.compareAndSet(false, true)) return
-        // Copy, Continue, Use the new place and Go back close RetroArch and ES-DE, and Cancel once the paths moved:
-        // asked first ([com.brumeh.pocketbolts.ui.CloseGame]); a second press while it asks is dropped by [queued].
-        val closes = action in setOf(Action.RUN, Action.USE_NEW, Action.BACK) || (action == Action.CANCEL && paths.stage != LibraryPaths.Stage.NONE)
+        // Copy, Continue, Use the new place, Go back and the delete's steps close RetroArch and ES-DE (by then people may play
+        // from the new place), and Cancel once the paths moved: asked first ([com.brumeh.pocketbolts.ui.CloseGame]); a second
+        // press while it asks is dropped by [queued].
+        val closes = action in setOf(Action.RUN, Action.USE_NEW, Action.BACK, Action.PREPARE_DELETE, Action.DELETE_OLD) ||
+            (action == Action.CANCEL && paths.stage != LibraryPaths.Stage.NONE)
         scope.launch(kotlinx.coroutines.Dispatchers.Main) {
             if (closes && !com.brumeh.pocketbolts.ui.CloseGame.pass(app.shell)) {
                 queued.set(false)

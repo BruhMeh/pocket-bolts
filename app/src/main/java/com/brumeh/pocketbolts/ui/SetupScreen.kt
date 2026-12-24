@@ -417,7 +417,7 @@ private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, o
             Text(stringResource(R.string.autoload_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.autoload_why))
             Text(stringResource(R.string.autoload_cost), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.autoload_close_first))
+            if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.close_game_no_access))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 AppButton(stringResource(R.string.autoload_off), onOff, enabled = idle, primary = true)
                 AppButton(stringResource(R.string.autoload_keep), onKeep, enabled = idle)
