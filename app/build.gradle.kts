@@ -72,6 +72,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // The screen tests read the app's own texts, fonts and assets.
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 dependencies {
@@ -91,6 +93,10 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // The screen tests: the real app on the PC, in Android 13 without a device.
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
 }
 
 base.archivesName = "PocketBolts-${android.defaultConfig.versionName}"
