@@ -105,5 +105,8 @@ class Joey64Test {
         assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.NO_QUESTION, g.afterSkips(question = false, skip = false, library = true, quiet = g.QUIET))
         // Nothing known on screen yet: wait.
         assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.WAIT, g.afterSkips(question = false, skip = false, library = false, quiet = 10))
+        // The New controller card over the library (a built-in pad that reports external): Player 1 first, whatever else shows.
+        assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.PLAYER_1, g.afterSkips(question = false, skip = false, library = false, quiet = 0, pad = true))
+        assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.PLAYER_1, g.afterSkips(question = true, skip = true, library = true, quiet = g.QUIET, pad = true))
     }
 }

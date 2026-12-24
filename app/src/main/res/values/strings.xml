@@ -824,7 +824,7 @@
     <string name="emu_why_missing_in">%2$s showed no “%1$s”</string>
     <string name="emu_why_missing">no “%1$s” on screen</string>
     <string name="emu_why_not_open">%1$s did not open</string>
-    <string name="emu_why_kept_folder">%1$s kept the data folder it was using: its question about copying your data was cancelled or showed an error. Run Set it up for me again to answer it.</string>
+    <string name="emu_why_kept_folder">%1$s kept the data folder it was using: its question about copying your data was cancelled or showed an error. Run Set it up for me again.</string>
     <string name="emu_why_not_taken">%1$s did not take “%2$s”</string>
     <string name="emu_why_step">a step did not go as planned</string>
     <string name="emu_guided_add_games">%1$s was set up before. For ES-DE, add %2$s as a games folder in %1$s.</string>
