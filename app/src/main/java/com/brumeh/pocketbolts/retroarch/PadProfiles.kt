@@ -11,7 +11,7 @@ import java.io.File
 object PadProfiles {
     /**
      * Writes [ours] (file name to text) into [dir] and adds each [official] profile whose name is missing there and that is
-     * not for one of our pads. An official profile already there stays as it is, even when the download has a newer one:
+     * not for a pad one of ours or a person's own profile already fits. An official profile already there stays as it is, even when the download has a newer one:
      * it may be the person's own edit. Our older profile for the same pad (under another name too) gives way; a person's
      * profile for that pad goes aside ([setAside], `.before-pocketbolts`, which RetroArch does not load). Every write goes
      * through a temp file ([writeSafely]). Throws [CantKeep] when a person's file could not be kept; nothing is written over it.
@@ -34,9 +34,12 @@ object PadProfiles {
             val f = File(dir, name)
             writeSafely(f, text.toByteArray(), theirs = f.isFile && !Marks.ours(f.readText()))
         }
+        // Ours for another pad (the other controller mode) and a person's own profiles: an official one beside them would compete.
+        val kept = here.filter { it.name !in ours && it.exists() }.map { it.name to it.readText() }
+            .filter { (name, text) -> name !in official || Marks.ours(text) }.map { it.second }
         for ((name, text) in official) {
             val f = File(dir, name)
-            if (f.exists() || ours.values.any { sameDevice(text, it) }) continue
+            if (f.exists() || (ours.values + kept).any { sameDevice(text, it) }) continue
             writeSafely(f, text.toByteArray(), theirs = false)
         }
     }

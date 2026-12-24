@@ -61,4 +61,14 @@ class PadProfilesTest {
         PadProfiles.install(dir, emptyMap(), ours)
         assertEquals(listOf("AYANEO Pad.cfg", "AYANEO Pad.cfg" + Marks.KEEP), dir.listFiles()!!.map { it.name }.sorted())
     }
+
+    @Test fun officialProfilesNeverCompeteWithOneAlreadyThere() {
+        val dir = tmp.newFolder("android3")
+        // Ours for the other controller mode, saved earlier, and a person's profile under its own name.
+        val mode = File(dir, "AYANEO Xbox mode.cfg").apply { writeText(pad("Xbox mode", "500", mark = true)) }
+        val mine = File(dir, "My 8BitDo.cfg").apply { writeText(pad("My pad", "200")) }
+        PadProfiles.install(dir, mapOf("Xbox 360.cfg" to pad("Xbox 360", "500"), "8BitDo.cfg" to pad("8BitDo", "200"), "DualShock.cfg" to pad("DualShock", "400")), ours)
+        assertTrue(mode.isFile && mine.isFile)
+        assertEquals(listOf("AYANEO Pad.cfg", "AYANEO Xbox mode.cfg", "DualShock.cfg", "My 8BitDo.cfg"), dir.listFiles()!!.map { it.name }.sorted())
+    }
 }
