@@ -16,6 +16,9 @@
   save and close the game first, or close and continue. When RetroArch is not open nothing changes. Without system access,
   pages that change RetroArch through its folder say to close your game first.
 - Importing a settings file a second time no longer writes over the saves and states you played since the first import.
+- Set up everything and Import no longer change whether RetroArch sorts saves and states by game folder where that folder
+  already holds files, or where RetroArch keeps them at its default, so saves made before no longer seem gone after setting
+  up. An import that brings saves or states uses the sorting they were made with.
 - A core setting, remap or shader preset you saved yourself is no longer lost when the setup or Looks runs again.
 - Every file of yours that Pocket Bolts replaces is now kept as a copy (.before-pocketbolts, -2, -3...), and undoing an
   import keeps what you played since as a copy too.
