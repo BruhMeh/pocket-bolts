@@ -469,7 +469,7 @@ private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, o
             Text(stringResource(R.string.autoload_title), Modifier.textStop(tall), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.autoload_why), Modifier.textStop(tall))
             Text(stringResource(R.string.autoload_cost), Modifier.textStop(tall), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.close_game_no_access), Modifier.textStop(tall))
+            if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.autoload_no_access), Modifier.textStop(tall))
             Row(
                 // Focus coming to either button (arrival, Up from below): after the focus move's own scroll, the card from its top,
                 // whole where it fits.

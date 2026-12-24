@@ -1042,8 +1042,9 @@
     <string name="close_game_go">Fechar e continuar</string>
     <string name="autoload_title">Um save antigo pode voltar</string>
     <string name="autoload_why">Se o RetroArch foi fechado à força, um jogo pode continuar de um ponto antigo. Aí o seu save mais novo pode ser apagado, mesmo sem salvar de novo.</string>
-    <string name="autoload_cost">Se você desligar a continuação automática, os jogos abrem na tela de título, com o seu último save, e não continuam mais sozinhos de onde você parou. Fechar o jogo também deixa de guardar onde você parou.</string>
+    <string name="autoload_cost">Com a continuação automática desligada, os jogos abrem na tela de título com o seu último save, e fechar o jogo não guarda mais onde você parou.</string>
     <string name="close_game_no_access">Feche o jogo no RetroArch antes: sem acesso ao sistema, o Bolts não vê se ele está aberto.</string>
+    <string name="autoload_no_access">Sem acesso ao sistema: feche o jogo antes.</string>
     <string name="autoload_off">Desligar</string>
     <string name="autoload_keep">Deixar ligado</string>
     <string name="curation_title">As indicações mudaram</string>
