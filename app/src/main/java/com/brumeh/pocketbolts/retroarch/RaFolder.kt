@@ -55,6 +55,16 @@ class RaFolder(private val context: Context) {
 
     suspend fun exists(name: String): Boolean = read(name) != null
 
+    /** [name]'s text, or null when it is not there; a file there that can't be read, or a grant gone, throws. */
+    suspend fun readIfThere(name: String): String? = withContext(Dispatchers.IO) {
+        val tree = tree() ?: throw java.io.IOException("no folder grant")
+        try {
+            resolver.openInputStream(doc(tree, name))?.use { it.readBytes().decodeToString() } ?: throw java.io.IOException("$name could not be read")
+        } catch (e: java.io.FileNotFoundException) {
+            null
+        }
+    }
+
     /**
      * Writes [text] to [name], in place when it exists ("wt" keeps the file and its owner, so
      * RetroArch reads it as before), else as a new file. False when the grant is gone.

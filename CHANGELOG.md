@@ -21,8 +21,6 @@
   settings file is still written when you pick where to save it, instead of being left empty; a file that fails part way
   is deleted, not left behind looking like a backup, and an older backup you chose to replace stays whole when the save
   fails before writing anything.
-- Move my library: undoing an import or using Restore my config after a move no longer points RetroArch at the old folders
-  (deleted with the old copy): the copies of RetroArch's settings kept for those move with the library too.
 - PPSSPP: without root, a memory stick two or more folders down (for example Saves/PPSSPP on the SD card) is now found, so
   Set it up for me no longer starts over on a PPSSPP already set up, and its settings and sign-in go to the right place.
 - Controller navigation: a page opens at its top only when the focus ring is whole too; an open confirm keeps the focus
