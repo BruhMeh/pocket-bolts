@@ -245,43 +245,25 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         installAutoconfig(mapOf(mapping.fileName() to mapping.autoconfig())) + mapping.hotkeys()
 
     /**
-     * Same, for any set of our own profiles (file name to text). The default folder is inside
-     * RetroArch's private data, which uid shell cannot write. Our profiles already there are kept
-     * unless [ours] replaces them, and official profiles of the same pads are left out so ours win.
+     * Same, for any set of our own profiles (file name to text), in the shared autoconfig folder ([PadProfiles.install]):
+     * the official profiles are added where missing, a person's profile is never deleted (one for the same pad as ours goes
+     * aside), and our older profile for the same pad gives way. RetroArch's default folder is inside its private data,
+     * which uid shell cannot write. Needs all-files access ([grantOwnStorage] throws without it).
      */
     suspend fun installAutoconfig(ours: Map<String, String>): Map<String, String> {
-        val dir = File(staging, "autoconfig/android")
         grantOwnStorage()
         withContext(Dispatchers.IO) {
-            // An older profile of ours for the same pad (under the old file name too) gives way to the new one.
-            val all = ownAutoconfig().filterValues { own -> ours.values.none { com.brumeh.pocketbolts.controls.sameDevice(own, it) } } + ours
-            dir.parentFile!!.deleteRecursively()
-            dir.mkdirs()
             val zip = File(staging, "autoconfig.zip")
             Apk.download(AUTOCONFIG_ZIP, zip) {}
-            ZipInputStream(zip.inputStream()).use { z ->
-                generateSequence { z.nextEntry }
-                    .filter { it.name.startsWith("android/") && it.name.endsWith(".cfg") }
-                    .forEach { e ->
-                        val text = z.readBytes().decodeToString()
-                        if (all.values.none { sameDevice(text, it) }) File(dir, e.name.substringAfter('/')).writeText(text)
-                    }
-            }
-            zip.delete()
-            all.forEach { (name, text) -> File(dir, name).writeText(text) }
+            val official = try {
+                ZipInputStream(zip.inputStream()).use { z ->
+                    generateSequence { z.nextEntry }
+                        .filter { it.name.startsWith("android/") && it.name.endsWith(".cfg") && '/' !in it.name.substringAfter('/') }
+                        .associate { e -> e.name.substringAfter('/') to z.readBytes().decodeToString() }
+                }
+            } finally { zip.delete() }
+            PadProfiles.install(File(AUTOCONFIG_DIR, "android"), official, ours)
         }
-        // Shared storage: with all-files access this app writes it itself, so no shell is needed.
-        val copied = android.os.Environment.isExternalStorageManager() && withContext(Dispatchers.IO) {
-            val target = File(AUTOCONFIG_DIR, "android")
-            target.deleteRecursively()
-            dir.copyRecursively(target, overwrite = true)
-        }
-        val r = if (copied) null else shell.exec(
-            Privilege.SHELL,
-            "rm -rf $AUTOCONFIG_DIR/android && mkdir -p $AUTOCONFIG_DIR && cp -r ${sq(dir.path)} $AUTOCONFIG_DIR/",
-        )
-        dir.parentFile!!.deleteRecursively()
-        check(r == null || r.ok) { r!!.output.takeLast(200) }
         return mapOf("joypad_autoconfig_dir" to AUTOCONFIG_DIR)
     }
 
