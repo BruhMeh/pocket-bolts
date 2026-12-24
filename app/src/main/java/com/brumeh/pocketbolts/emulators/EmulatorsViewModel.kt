@@ -62,6 +62,8 @@ data class EmulatorsUi(
     val gpuRenderer: String? = null,
     /** Eden's custom driver ("" the system driver), null when it could not be read. */
     val edenDriver: String? = null,
+    /** The installed apps and folders have been read once: until then the page claims nothing about them. */
+    val loaded: Boolean = false,
 ) {
     /** Without the last action's result: a new action or choice starts clean. */
     fun cleared() = copy(error = null, errorFor = null, done = null, doneFor = null)
@@ -132,13 +134,23 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() {
-        viewModelScope.launch {
-            com.brumeh.pocketbolts.automation.SetupAutomation.cleanUp(getApplication(), bolts.shell)?.let { c -> _ui.update { it.copy(a11yLeft = c) } }
-        }
-        refreshVersions()
+        cleanUpA11y()
+        viewModelScope.launch { reload() }
     }
 
-    private fun refreshVersions() = _ui.update {
+    private fun cleanUpA11y() = viewModelScope.launch {
+        com.brumeh.pocketbolts.automation.SetupAutomation.cleanUp(getApplication(), bolts.shell)?.let { c -> _ui.update { it.copy(a11yLeft = c) } }
+    }
+
+    private val reads = com.brumeh.pocketbolts.LatestOnly()
+
+    /**
+     * Reads the versions, picks and folders off the main thread (ES-DE's settings on a slow card held it for up to a minute),
+     * then shows them. A later call wins over an earlier slow one, which is dropped.
+     */
+    private suspend fun reload() = reads.run({ kotlinx.coroutines.withContext(Dispatchers.IO) { readVersions() } }) { apply -> _ui.update(apply) }
+
+    private fun readVersions(): (EmulatorsUi) -> EmulatorsUi {
         val versions = Standalone.entries.associateWith(setup::version)
         val installed = { e: Standalone -> versions[e] != null }
         val picks = picks(installed)
@@ -148,21 +160,27 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             com.brumeh.pocketbolts.retroarch.FrontendCores.esdeRoms(com.brumeh.pocketbolts.folders.Folders.volumes(getApplication()).map { v -> v.path }),
             prefs.getString("roms", null), bolts.mover.oldRoots(),
         )
-        it.copy(
+        val configurable = Standalone.entries.filter(setup::canConfigure).toSet()
+        val restorable = Standalone.entries.mapNotNull { e -> setup.keptFiles(e).takeIf { k -> k.isNotEmpty() }?.let { k -> e to k.any { f -> f.root } } }.toMap()
+        val biosDir = prefs.getString("bios", null) ?: roms?.let(com.brumeh.pocketbolts.retroarch.FrontendCores::biosBeside)
+        val updates = updateRows(versions)
+        val checkedAt = cache.getLong("checked", 0)
+        return { it.copy(
             versions = versions,
             // The user's choice, else what is installed, else the main pick (RetroArch stays set up either way).
             preferred = Standalone.systems.associateWith(picks::emulator),
             ours = Standalone.systems.associateWith(picks::ourEmulator),
-            configurable = Standalone.entries.filter(setup::canConfigure).toSet(),
+            configurable = configurable,
             hasShell = bolts.shell.status.value.hasShell,
             hasRoot = bolts.shell.status.value.hasRoot,
-            restorable = Standalone.entries.mapNotNull { e -> setup.keptFiles(e).takeIf { k -> k.isNotEmpty() }?.let { k -> e to k.any { f -> f.root } } }.toMap(),
+            restorable = restorable,
             // Without Bolts' Folders, a BIOS folder beside the games folder (ES-DE's layout) stands in.
-            biosDir = prefs.getString("bios", null) ?: roms?.let(com.brumeh.pocketbolts.retroarch.FrontendCores::biosBeside),
+            biosDir = biosDir,
             romsDir = roms,
-            updates = updateRows(versions),
-            checkedAt = cache.getLong("checked", 0),
-        )
+            updates = updates,
+            checkedAt = checkedAt,
+            loaded = true,
+        ) }
     }
 
     private fun updateRows(versions: Map<Standalone, String?>): List<UpdateRow> {
@@ -240,7 +258,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 if (r.app == null) bolts.retroArch.installStable(onProgress = onProgress) else setup.install(r.app, onProgress)
             }
             if (f == null) done += r.id else failed[r.id] = f
-            refresh()
+            reload()
             _ui.update { it.copy(updated = done.toSet(), rowErrors = failed.toMap()) }
         }
         if (rows.size > 1) _ui.update { it.copy(updateSummary = str(R.string.upd_summary, done.size, failed.size)) }
@@ -554,8 +572,10 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.cleared().copy(busy = label, progress = null) }
         viewModelScope.launch {
             val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Emulators", block)
+            // Busy until the versions are read again: the card never shows the ones from before the action as its result.
+            reload()
             _ui.update { it.copy(busy = null, progress = null, error = failure, errorFor = on.takeIf { failure != null }) }
-            refresh()
+            cleanUpA11y()
         }
     }
 

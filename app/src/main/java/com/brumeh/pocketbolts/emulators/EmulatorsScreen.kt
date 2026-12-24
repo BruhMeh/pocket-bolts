@@ -122,8 +122,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     // Opened for one emulator: focus its card as a pick does. Under the fold the list has not composed
     // it yet; the cards are the list's last items.
     val openTile = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    LaunchedEffect(Unit) {
-        if (next == null) return@LaunchedEffect
+    LaunchedEffect(ui.loaded) {
+        if (next == null || !ui.loaded) return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
         // The system's tile too, which can be below the fold of the systems column; then its card takes focus.
         runCatching { openTile.bringIntoView() }
@@ -172,7 +172,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 // The driver for this GPU, as each emulator's own download offers it.
                 ChoiceTile(open == DRIVERS, { open = DRIVERS; jump = true }, Modifier.focusRequester(driversTile)) {
                     Text(stringResource(R.string.drv_tile), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
+                    if (ui.loaded) Text(
                         ui.gpu?.let { g ->
                             if (g.hasPick(ui.versions.filterValues { it != null }.keys.map { it.name })) stringResource(R.string.drv_tile_line, g.family, g.name)
                             else stringResource(R.string.drv_tile_system, g.name)
@@ -187,7 +187,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                         Text(title(g), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // The version is on the card; here the state is an icon, as on the Setup steps and BIOS tiles.
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (pick != null) {
+                            // Until the first read nothing is claimed: no state, no pick.
+                            if (pick != null && ui.loaded) {
                                 val installed = ui.versions[pick] != null
                                 androidx.compose.material3.Icon(
                                     if (installed) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
@@ -197,14 +198,14 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                                 )
                                 androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
                             }
-                            Text(pick?.label ?: "RetroArch", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (ui.loaded) Text(pick?.label ?: "RetroArch", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
                 if (shortPage) Text(stringResource(R.string.emu_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // Arrival lands on the open system (or Updates), not on "Systems and cores" above them;
                 // opened for one emulator, on its card.
-                (if (next != null) firstAction else sideTile())?.let { com.brumeh.pocketbolts.ui.PageEntry(it) }
+                (if (next != null && ui.loaded) firstAction else sideTile())?.let { com.brumeh.pocketbolts.ui.PageEntry(it) }
             }
         },
         // The systems beside the cards on near-square pages too (DMG, VERT): stacked, the cards
@@ -222,7 +223,9 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 topDone?.let { Text(it, color = OkColor) }
             }
         }
-        if (open == DRIVERS) driversPane(ui, vm.drivers, idle, vm, firstAction, driversTop)
+        // The installed apps and folders not read yet (a slow card): the page's busy bar, no card that could say "not installed".
+        if (!ui.loaded) item { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        else if (open == DRIVERS) driversPane(ui, vm.drivers, idle, vm, firstAction, driversTop)
         else if (open == UPDATES) updatesPane(ui, idle, updateGate, vm, firstAction) else {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {

@@ -123,12 +123,16 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             savedLooks(it, prefs.all).copy(
                 style = style,
                 choice = saved,
-                packsInstalled = installer.packsInstalled(),
                 shadersApplied = prefs.getBoolean(KEY_SHADERS, false),
                 biosDir = biosDir(),
                 panel = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication()),
                 looksApplied = prefs.getBoolean(KEY_LOOKS, false),
             )
+        }
+        // On shared storage, which can stall the main thread at a cold start: read in the background.
+        viewModelScope.launch {
+            val packs = withContext(kotlinx.coroutines.Dispatchers.IO) { installer.packsInstalled() }
+            _ui.update { it.copy(packsInstalled = packs) }
         }
     }
 
