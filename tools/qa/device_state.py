@@ -19,6 +19,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -81,12 +82,15 @@ def step(name):
 
 
 def held(table, who):
-    """Refuses unless the row of this device in [table] (a shared markdown list) shows it held by [who]."""
+    """Refuses unless the row of this device in [table], a shared markdown list, is held by [who] and nobody else.
+
+    A hold is **NAME since YYYY-MM-DD ...** in the row."""
     rows = [l for l in Path(table).read_text(encoding="utf8").splitlines() if l.startswith("|") and SERIAL in l]
     if len(rows) != 1:
         raise Refused(f"this serial is in {len(rows)} rows of the device list")
-    if not re.search(re.escape(who) + r"[^|;,]{0,40} since \d{4}-", rows[0]):
-        raise Refused(f"the device list does not show this device held by {who}")
+    holders = re.findall(r"\*\*(?:HELD: )?([^*|]*?) since \d{4}-[^*|]*\*\*", rows[0])
+    if not holders or any(not re.match(re.escape(who) + r"(?![\w/-])", h) for h in holders):
+        raise Refused(f"the device list does not show this device held by {who} alone")
 
 
 def hold_args(p):
@@ -221,6 +225,18 @@ def self_test():
     assert accessibility(dump) == {"bound": "AYAWindow", "crashed": "", "enabled": "com.a/com.a.B"}
     assert cfg_get(b'savefile_directory = "/x"\n', "file_directory") is None
     assert NOISE.search("boot_count") and not NOISE.search("screen_brightness") and not NOISE.search("screen_off_timeout")
+    global SERIAL
+    SERIAL = "S1"
+    with tempfile.TemporaryDirectory() as t:
+        for cell, ok in (("**A/qa since 2026-01-01 10:00**", True), ("**HELD: A/qa (temporary) since 2026-01-01 10:00, 5 min**", True),
+                         ("**A/qa since 2026-01-01 10:00** **B since 2026-01-01 10:01**", False), ("**A/qa2 since 2026-01-01**", False), ("free since 2026-01-01", False)):
+            Path(t, "l.md").write_text(f"| x | S1 | {cell} |\n| y | S2 | **B since 2026-01-01** |\n", encoding="utf8")
+            try:
+                held(Path(t, "l.md"), "A/qa")
+                got = True
+            except Refused:
+                got = False
+            assert got == ok, cell
     print("self-test ok")
 
 
