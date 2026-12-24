@@ -244,10 +244,12 @@ fun KeepFoldersBlock(c: com.brumeh.pocketbolts.ui.Confirm, ask: com.brumeh.pocke
         val rel = p.removePrefix(v.path).trim('/')
         return if (v.removable) context.getString(R.string.folders_sd, rel) else rel.ifEmpty { p }
     }
+    val besideGames = stringResource(R.string.folders_beside_games)
     val lines = ask.rows.map { r ->
         val name = names[r.key] ?: r.key
-        if (r.files == null) stringResource(R.string.folders_keep_line, name, place(r.now), place(r.new))
-        else stringResource(R.string.folders_keep_line_files, name, place(r.now), androidx.compose.ui.res.pluralStringResource(R.plurals.folders_files, r.files, r.files), place(r.new))
+        val now = when { !r.beside -> place(r.now); r.there -> stringResource(R.string.folders_and, place(r.now), besideGames); else -> besideGames }
+        if (r.files == null) stringResource(R.string.folders_keep_line, name, now, place(r.new))
+        else stringResource(R.string.folders_keep_line_files, name, now, androidx.compose.ui.res.pluralStringResource(R.plurals.folders_files, r.files, r.files), place(r.new))
     }
     val holds = { key: String -> ask.rows.any { it.key == key && (it.files ?: 1) > 0 } }
     val cost = when {

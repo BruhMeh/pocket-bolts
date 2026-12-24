@@ -119,4 +119,35 @@ class FoldersKeepTest {
         assertNull(b.saveFolder("savefile_directory", "default", "/storage/1A2B-3C4D/Saves"))
         assertNull(b.saveFolder("savefile_directory", "default", null))
     }
+
+    @Test fun savesBesideTheGamesAreListedForADefaultKey() {
+        val dflt = first + ("savefile_directory" to "default") + ("savestate_directory" to "")
+        fun beside(saves: Int?, states: Int?) = mapOf("savefile_directory" to saves, "savestate_directory" to states)
+        // Only beside the games: the row's place stays RetroArch's own (what Keep these keeps), its count the files beside.
+        assertEquals(listOf(KeepRow("savefile_directory", raSaves, new.saves, 2, beside = true, there = false)),
+            new.keepRows(dflt, null, null, beside(2, 0)) { 0 })
+        // In RetroArch/saves as well: both counted.
+        assertEquals(listOf(KeepRow("savefile_directory", raSaves, new.saves, 3, beside = true, there = true)),
+            new.keepRows(dflt, null, null, beside(2, 0)) { if (it == raSaves) 1 else 0 })
+        // Past the walk's limit: holding files, no count.
+        assertEquals(listOf(null, null), new.keepRows(dflt, null, null, beside(null, null)) { 0 }.map { it.files })
+        // A path RetroArch names: files beside the games are not its saves.
+        assertEquals(emptyList<KeepRow>(), new.keepRows(first, null, null, beside(5, 5)) { 0 })
+    }
+
+    @Test fun theWalkBesideTheGamesCountsSavesAndStatesOnce() {
+        val root = Files.createTempDirectory("games").toFile()
+        java.io.File(root, "nes/FCEUmm/Tilt.srm").apply { parentFile!!.mkdirs(); writeText("x") }
+        java.io.File(root, "nes/FCEUmm/Tilt.state").writeText("x")
+        java.io.File(root, "nes/FCEUmm/Tilt.state.auto").writeText("x")
+        java.io.File(root, "nes/FCEUmm/Tilt.state.png").writeText("x")
+        java.io.File(root, "nes/Tilt.nes").writeText("x")
+        val counts = mapOf("savefile_directory" to 1, "savestate_directory" to 2)
+        // A folder inside another is walked once; a missing one adds nothing.
+        assertEquals(counts, Folders.besideGames(listOf(root.path, "${root.path}/nes", "${root.path}/gone"), access = true))
+        assertEquals(mapOf("savefile_directory" to null, "savestate_directory" to null), Folders.besideGames(listOf(root.path), maxFiles = 2, access = true))
+        assertEquals(mapOf("savefile_directory" to null, "savestate_directory" to null), Folders.besideGames(listOf(root.path), access = false))
+        assertEquals(mapOf("savefile_directory" to 0, "savestate_directory" to 0), Folders.besideGames(emptyList(), access = false))
+        root.deleteRecursively()
+    }
 }

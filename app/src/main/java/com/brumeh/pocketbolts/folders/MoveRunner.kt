@@ -160,7 +160,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
                 app.retroArch.grantOwnStorage()
                 val fat32 = fat32(target)
                 val scanner = LibraryMove(File(files, "library-move-scan.json"))
-                val chosen = pairs(folders, target, kinds)
+                val chosen = pairs(folders, target, kinds - beside(folders))
                 val scan = scanner.scan(chosen, fat32)
                 val targetHasFiles = chosen.any { p -> File(p.to).walkTopDown().any { it.isFile } }
                 val own = mapOf(Kind.ROMS to folders.roms, Kind.BIOS to folders.bios, Kind.SAVES to folders.saves, Kind.STATES to folders.states)
@@ -269,7 +269,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
             val target = s.target ?: return restore()
             // First: killed right after the start, Continue still knows the card and its file system.
             prefs.edit().putString(KEY_TARGET, target).putBoolean(KEY_BACK, false).putBoolean(KEY_FAT32, s.fat32).commit()
-            m.start(pairs(folders, target, s.kinds))
+            m.start(pairs(folders, target, s.kinds - beside(folders)))
         }
         _state.update { it.copy(roots = m.pairs.associate { p -> p.from to p.to }) }
         val outcome = steps(m).copy(fat32(), { stopping }, ::onStep) { done, total, file ->
@@ -399,6 +399,19 @@ class MoveRunner(private val app: PocketBoltsApp) {
         else runCatching { com.brumeh.pocketbolts.emulators.EmulatorSetup(app, app.shell, app.retroArch).ppssppStick() }.getOrNull()
 
     fun installed(pkg: String) = runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isSuccess
+
+    /**
+     * Saves (or states) at "default" that sit beside the games go with the games: RetroArch's own folder, kept as Bolts' folder,
+     * is left out of the copy, so its key stays as it is and the folder is never deleted.
+     */
+    private suspend fun beside(folders: Folders): Set<Kind> {
+        val cfg = sink.cfg()
+        val kinds = mapOf(Kind.SAVES to ("savefile_directory" to folders.saves), Kind.STATES to ("savestate_directory" to folders.states))
+            .filterValues { (k, own) -> own == Folders.DEFAULT_PLACES[k] && cfg[k]?.trim().let { it.isNullOrEmpty() || it == "default" } }
+        if (kinds.isEmpty()) return emptySet()
+        val counts = kotlinx.coroutines.withContext(Dispatchers.IO) { Folders.besideGames(listOf(folders.roms)) }
+        return kinds.filterValues { (k, _) -> (counts[k] ?: 1) > 0 }.keys
+    }
 
     /** RetroArch's keys and Bolts' saved folders, for [LibraryPaths]. */
     private val sink = object : LibraryPaths.Sink {

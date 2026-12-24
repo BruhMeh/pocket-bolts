@@ -285,6 +285,7 @@
     <string name="folders_use_new">Usar as pastas novas</string>
     <string name="folders_kept_note">%1$s ficam na pasta do RetroArch. Para mudar, copie os arquivos para o novo lugar e depois mude a pasta aqui.</string>
     <string name="folders_and">%1$s e %2$s</string>
+    <string name="folders_beside_games">ao lado dos jogos</string>
     <string name="folders_left_note">Os saves e states de antes continuam na pasta do RetroArch. Copie para as pastas novas para continuar de onde parou.</string>
     <string name="folders_needs_ra">Instale o RetroArch e abra-o uma vez primeiro.</string>
     <string name="folders_done">Feito. O RetroArch usa estas pastas.</string>

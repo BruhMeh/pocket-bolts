@@ -282,6 +282,7 @@
     <string name="folders_use_new">Use the new folders</string>
     <string name="folders_kept_note">%1$s stay in RetroArch\'s folder. To move them, copy the files to the new place, then change the folder here.</string>
     <string name="folders_and">%1$s and %2$s</string>
+    <string name="folders_beside_games">beside your games</string>
     <string name="folders_left_note">Your earlier saves and states are still in RetroArch\'s folder. Copy them to the new folders to play on from them.</string>
     <string name="folders_needs_ra">Install RetroArch and open it once first.</string>
     <string name="folders_done">Done. RetroArch uses these folders.</string>

@@ -331,7 +331,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         // Counting files needs it: on a first setup nothing has asked for it yet, and an empty folder would be asked about.
         runCatching { retroArch.grantOwnStorage() }
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            f.keepRows(cfg, savedFolders(), prefs.getString(KEY_ROMS_KEPT, null)) { Folders.countFiles(it) }
+            // Saves at "default" from a frontend sit beside the games: the games folders RetroArch, Bolts and this page name.
+            val games = listOfNotNull(cfg[Folders.ROMS_KEY], savedFolders()?.roms, f.roms, prefs.getString(KEY_ROMS_KEPT, null))
+            val defaults = Folders.DEFAULT_PLACES.keys.any { cfg[it]?.trim().let { v -> v.isNullOrEmpty() || v == "default" } }
+            f.keepRows(cfg, savedFolders(), prefs.getString(KEY_ROMS_KEPT, null), if (defaults) Folders.besideGames(games) else emptyMap()) { Folders.countFiles(it) }
         }
     }
 
