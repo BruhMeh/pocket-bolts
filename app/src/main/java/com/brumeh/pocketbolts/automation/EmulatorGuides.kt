@@ -427,11 +427,19 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
         screen.wait(8_000) {
             screen.find(t("settings_tab_about")) ?: run { screen.scrollAround(t("settings_tab_appearance")) || screen.scrollAround(t("settings_tab_saves")); null }
         }?.let(screen::click) ?: return false
-        val row = screen.findScrolling(t("about_row_send_reports")) ?: return false
-        screen.click(row)
+        // Until About is up, the only scrollable is the tab row, already at its end, and a search there gives up at once. Its
+        // tagline at its top says it is; then the row is searched for, scrolling, until 8 s have passed (below the fold at 640 px).
+        screen.wait(8_000) { screen.find(t("about_tagline")) }
+        val reports = t("about_row_send_reports")
+        val until = android.os.SystemClock.uptimeMillis() + 8_000
+        var row = screen.findScrolling(reports)
+        while (row == null && android.os.SystemClock.uptimeMillis() < until) { delay(500); row = screen.findScrolling(reports) }
+        screen.click(row ?: return false)
         val off = screen.wait(8_000) { screen.find(t("reports_off_detail")) } ?: return false
         screen.click(off)
-        return screen.wait(5_000) { screen.find(t("common_off") + " ›") } != null
+        // The dialog stays open over the row, which keeps its place; read on the Send reports row itself.
+        val shown = t("common_off") + " ›"
+        return screen.wait(5_000) { screen.find(reports)?.let { screen.findInRow(it, shown) } } != null
     }
 
     internal enum class After { PLAYER_1, ANSWER, SKIP, NO_QUESTION, WAIT }
@@ -470,6 +478,7 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
             "settings_tab_appearance" to "Appearance",
             "settings_tab_saves" to "Saves",
             "settings_tab_about" to "About",
+            "about_tagline" to "N64 for Android",
             "about_row_send_reports" to "Send reports",
             "reports_off_detail" to "Joey64 sends nothing.",
             "common_off" to "Off",
