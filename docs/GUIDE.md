@@ -83,13 +83,14 @@ To set up only some parts, press **Choose what to set up** instead: each part ha
 before.
 
 **Automatic resume is off.** RetroArch could resume a game where you stopped, but after it was closed
-by force that brought back an older point, and saving there replaced your newer save. So games open
-at their title screen with your latest save, and closing a game no longer saves where you stopped:
+by force that brought back an older point, and your newer save could be replaced, with some cores even
+if you didn't save again. So games open at their title screen with your latest save, and closing a game no longer saves where you stopped:
 use a save state to keep a point. If RetroArch still has the resume on (set up by an older version,
 or by you), Setup shows **An old save can come back**: **Turn it off**, or **Keep it on** to leave
 RetroArch as it is (Pocket Bolts won't change it later). Updating changes nothing until you answer.
 The last automatic state of each game stays on the device: load it in RetroArch's Quick Menu › Save
-States with **State Slot** set to **Auto**.
+States with **State Slot** set to **Auto**. Do that only in a game with no newer save: loading it can
+replace the game's save within seconds.
 
 **Pocket Bolts asks before it closes RetroArch.** To change RetroArch's settings, Pocket Bolts closes
 it first, and a game that is open loses what it hasn't saved. When RetroArch is open, you see
@@ -314,13 +315,17 @@ copy too.
 
 ## 9. When something fails
 
-**A game shows an older save.** Don't save in it: your newer save is still in its file.
+**A game shows an older save.** Whether your newer save is still there depends on the core. In our
+tests, Snes9x (SNES) wrote the older save over the newer one by itself, about 10 seconds after the game
+opened. mGBA and Genesis Plus GX left the newer save in its file.
 
-1. Close the game from RetroArch's menu (Quick Menu › Close Content).
-2. In Pocket Bolts, choose **Turn it off** on Setup.
-3. Open the game again. Don't load the **Auto** state slot: it brings the older save back.
+1. Don't save in the game, and don't open other games yet.
+2. Close it from RetroArch's menu (Quick Menu › Close Content).
+3. In Pocket Bolts, choose **Turn it off** on Setup. This protects your other games too.
+4. Open the game again. Don't load the **Auto** state slot: it brings the older save back.
 
-If you already saved over it, the newer save can't come back.
+If the older save still shows, the newer one was replaced. Only a copy you made, such as a full backup,
+can bring it back.
 
 Each error says what failed and what to do. The most common:
 
