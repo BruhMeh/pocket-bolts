@@ -27,7 +27,8 @@ object AutoLoad {
  * RetroArch's sorting of saves and states by game folder, on in [BaseProfile]. Turned on or off, RetroArch looks in another
  * subfolder (saves/<game folder>/<core>/ against saves/<core>/), so saves already there would seem gone. A key is written
  * only where the folder RetroArch uses now for that kind is empty; one that holds files, or cannot be listed, keeps the value
- * it has, on or off ([respect]).
+ * it has, on or off ([respect]). A folder key at "default" or empty is never paired with a written sort key: from a frontend
+ * those saves sit beside the games in <core>/, and turning by game folder on would hide them there too.
  */
 object SortKeys {
     /** Each sort key and the folder key it sorts. */
@@ -35,17 +36,17 @@ object SortKeys {
 
     /**
      * [values] without each sort key that would change the value in [cfg] (RetroArch's config now) while that kind's folder
-     * holds files or cannot be listed ([count] null). The folder as in Folders' question: the path, or RetroArch's own for
-     * "default" or none. A config that cannot be read: both left alone.
+     * holds files, cannot be listed ([count] null), or is "default" or unset. A config that cannot be read: both left alone.
+     * The sort keys in [brings] (an import that copies files of that kind, laid out by the file's own value) always go through.
      */
-    fun respect(values: Map<String, String>, cfg: Map<String, String>?, count: (String) -> Int?): Map<String, String> =
+    fun respect(values: Map<String, String>, cfg: Map<String, String>?, brings: Set<String> = emptySet(), count: (String) -> Int?): Map<String, String> =
         values.filterKeys { k ->
             val dirKey = FOLDER[k] ?: return@filterKeys true
+            if (k in brings) return@filterKeys true
             if (cfg == null) return@filterKeys false
             if (cfg[k]?.trim() == values[k]) return@filterKeys true
             val v = cfg[dirKey]?.trim()?.trimEnd('/').orEmpty()
-            val place = if (v.isEmpty() || v == "default") com.brumeh.pocketbolts.folders.Folders.DEFAULT_PLACES.getValue(dirKey) else v
-            count(place) == 0
+            v.isNotEmpty() && v != "default" && count(v) == 0
         }
 }
 
