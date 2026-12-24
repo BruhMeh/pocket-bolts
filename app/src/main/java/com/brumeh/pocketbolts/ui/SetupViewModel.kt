@@ -28,6 +28,8 @@ data class SetupUi(
     val access: BackendsStatus = BackendsStatus(),
     /** RetroArch loads the automatic state, left on by an older setup: Setup's notice asks to turn it off. */
     val autoLoadOn: Boolean = false,
+    /** [coresDone] has been worked out (ES-DE's game lists read, which takes long on big libraries). */
+    val coresChecked: Boolean = false,
     val retroArch: RetroArchState = RetroArchState(),
     /** What is running now ("Installing SameBoy (3/19)"), null when idle. */
     val busy: String? = null,
@@ -143,7 +145,6 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                     retroArch = retroArch.probe(),
                     // shortcut: without root we cannot list RetroArch's private cores folder, so we
                     // remember our own installs; switch to QUERY_INSTALLED_CORES when stable has it.
-                    coresDone = missingCores().isEmpty(),
                     volumes = Folders.volumes(getApplication()),
                     folders = it.folders ?: savedFolders() ?: Folders.volumes(getApplication()).lastOrNull()?.let { v -> Folders.under(v.path) },
                     foldersApplied = prefs.getBoolean(KEY_FOLDERS, false),
@@ -169,7 +170,9 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             val autoLoadOn = com.brumeh.pocketbolts.retroarch.AutoLoad.notice(
                 prefs.getBoolean(KEY_PROFILE, false), cfg, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false),
             )
-            _ui.update { it.copy(autoLoadOn = autoLoadOn) }
+            // ES-DE's game lists, off the main thread: on a big library they take a minute and more.
+            val coresDone = missingCores().isEmpty()
+            _ui.update { it.copy(autoLoadOn = autoLoadOn, coresDone = coresDone, coresChecked = true) }
         }
     }
 
@@ -237,7 +240,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun missingCores(): List<Core> = installedCores().let { done -> coresToInstall().filter { it.lib !in done } }
+    /** Reads ES-DE's game lists ([coresToInstall]): off the main thread. */
+    private suspend fun missingCores(): List<Core> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        installedCores().let { done -> coresToInstall().filter { it.lib !in done } }
+    }
 
     fun applyProfile() = run(str(R.string.busy_applying_profile)) { if (closeGameFirst()) applyProfileNow() }
 
