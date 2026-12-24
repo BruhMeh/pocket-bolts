@@ -560,10 +560,9 @@ fun Panel(
             // free space above them. With the gaps around it this spacer leaves 16 dp at least, as
             // a focused button's ring and growth reach 12 dp out.
             Spacer(Modifier.weight(1f))
-            androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Dimens.focusGap),
-                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
-            ) { actions() }
+            // Stacked, never wrapping: a card row sizes its cards by intrinsic height, which counts a wrapping
+            // row as one line, so a second button was clipped out of the card (not drawn, not reachable).
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.focusGap)) { actions() }
         }
     }
 }

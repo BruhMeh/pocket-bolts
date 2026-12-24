@@ -107,10 +107,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
         val profileActions: @Composable () -> Unit = {
             // Setup cards hold two lines of detail.
             if (restore.open) ConfirmBlock(restore, stringResource(R.string.confirm_restore_ask), stringResource(R.string.confirm_restore_detail), stringResource(R.string.confirm_restore), vm::restoreConfig)
-            // Stacked, not side by side: the card row sizes itself by intrinsic heights, which count two
-            // buttons that wrap in the card's FlowRow as one line, so the second one was clipped out of the
-            // card (not drawn, not reachable by the D-pad) on narrower cards (PAM).
-            else Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+            else {
                 if (!ui.profileApplied) Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
                 if (ra.hasBackup) ConfirmTrigger(restore, stringResource(R.string.profile_restore), enabled = idle)
             }
@@ -151,14 +148,11 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     first = if (ra.version == null) first(access to accessName) else null,
                     warn = ra.version == null,
                     actions = if (ra.version != null) null else ({
-                        // Stacked, as the Settings card's: two buttons wrapping in the card's FlowRow count as one line there.
-                        Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                            Action(R.string.retroarch_install, idle && access, { vm.installRetroArch() })
-                            // The nightly takes cores only through root.
-                            if (ui.access.hasRoot) {
-                                OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
-                                    Text(stringResource(R.string.retroarch_nightly))
-                                }
+                        Action(R.string.retroarch_install, idle && access, { vm.installRetroArch() })
+                        // The nightly takes cores only through root.
+                        if (ui.access.hasRoot) {
+                            OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
+                                Text(stringResource(R.string.retroarch_nightly))
                             }
                         }
                     }),
