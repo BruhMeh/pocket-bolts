@@ -129,8 +129,8 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
     fun scan(pairs: List<MovePair>, fat32: Boolean): Scan {
         val unlisted = mutableListOf<MoveItem>()
         val files = pairs.flatMapIndexed { r, pair -> sources(r, pair, unlisted) }
-        val (big, fits) = files.partition { fat32 && it.third.length() > fat32Max }
-        return Scan(fits.size, fits.sumOf { it.third.length() }, big.map { MoveItem(it.first, it.second) }, unlisted)
+        val (big, fits) = files.partition { fat32 && len(it.third) > fat32Max }
+        return Scan(fits.size, fits.sumOf { len(it.third) }, big.map { MoveItem(it.first, it.second) }, unlisted)
     }
 
     /**
@@ -168,13 +168,13 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
         unlisted.forEach { failed += it; journal.add(MoveLine("failed", it.folder, it.path)) }
         journal.lines.filter { it.e == "failed" && folder(it.p) }.map { MoveItem(it.r, it.p) }.distinct()
             .filter { it !in unlisted }.forEach { journal.add(MoveLine("listed", it.folder, it.path)) }
-        val total = files.sumOf { it.third.length() }
+        val total = files.sumOf { len(it.third) }
         var done = 0L
         for ((r, p, src) in files) {
             if (stop()) return copied(true, failed)
             progress(done, total, p)
             if (known[r to p] == null) perFile(r, p, src, failed) { copyOne(r, p, src, fat32) }
-            done += src.length()
+            done += len(src)
         }
         progress(total, total, "")
         return copied(false, failed)
@@ -187,12 +187,12 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
 
     private fun copyOne(r: Int, p: String, src: File, fat32: Boolean) {
         val dst = target(r, p)
-        val size = src.length()
-        val mtime = src.lastModified()
-        fun there(e: String, hash: String = "") = journal.add(MoveLine(e, r, p, size = size, mtime = mtime, tsize = dst.length(), tmtime = dst.lastModified(), hash = hash))
+        val size = len(src)
+        val mtime = time(src)
+        fun there(e: String, hash: String = "") = journal.add(MoveLine(e, r, p, size = size, mtime = mtime, tsize = len(dst), tmtime = time(dst), hash = hash))
         when {
             fat32 && size > fat32Max -> journal.add(MoveLine("big", r, p, size = size, mtime = mtime))
-            dst.isFile && dst.length() == size -> {
+            dst.isFile && len(dst) == size -> {
                 // Saves have fixed sizes: an older one with the same name must not pass for the same file.
                 if (!pairs[r].check && size > compareMax) there("same")
                 else hash(dst).let { hd -> there(if (hash(src) == hd) "same" else "conflict", hd) }
@@ -217,7 +217,7 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
             if (l.e != "done") continue
             val (r, p) = k
             val dst = target(r, p)
-            fun ok(d: MoveLine) = dst.length() == d.tsize && (!pairs[r].check || hash(dst) == d.hash)
+            fun ok(d: MoveLine) = len(dst) == d.tsize && (!pairs[r].check || hash(dst) == d.hash)
             perFile(r, p, dst, bad) {
                 if (!ok(l)) {
                     val again = if (asWritten(dst, l)) rewrite(r, p) else null
@@ -309,7 +309,7 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
             if (!present()) throw CardOut(src.path)
             if (!src.isFile) continue
             if (!dst.isFile) { stays[MoveItem(r, p)] = Stays.GONE_AT_TARGET; continue }
-            val reading = src.length() to src.lastModified()
+            val reading = len(src) to time(src)
             val hs = read(src) ?: run { stays[MoveItem(r, p)] = Stays.UNREADABLE; null } ?: continue
             val hd = read(dst) ?: run { stays[MoveItem(r, p)] = Stays.UNREADABLE; null } ?: continue
             if (hs != hd) {
@@ -333,7 +333,7 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
                     continue
                 }
             }
-            equal += Equal(MoveItem(r, p), src, src.length() to src.lastModified(), dst, dst.length() to dst.lastModified())
+            equal += Equal(MoveItem(r, p), src, len(src) to time(src), dst, len(dst) to time(dst))
         }
         var files = 0
         var bytes = 0L
@@ -341,11 +341,11 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
         for (e in equal) {
             if (!present()) throw CardOut(e.src.path)
             // Compared moments ago: changed since (an app saving), it stays.
-            if (e.src.length() to e.src.lastModified() != e.reading || e.dst.length() to e.dst.lastModified() != e.copyReading) {
+            if (len(e.src) to time(e.src) != e.reading || len(e.dst) to time(e.dst) != e.copyReading) {
                 stays[e.item] = Stays.CHANGED_DURING
                 continue
             }
-            val size = e.src.length()
+            val size = len(e.src)
             if (e.src.delete()) { files++; bytes += size; emptied += e.src.parentFile!! } else stays[e.item] = Stays.FAILED
         }
         pairs.forEach { pair -> emptied.forEach { removeEmpty(it, File(pair.from)) } }
@@ -368,7 +368,7 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
             val dst = target(r, p)
             if (!present()) throw CardOut(dst.path)
             if (!dst.isFile) continue
-            val sourceThere = src.isFile && ((src.length() == l.size && src.lastModified() == l.mtime) || read(src).let { it != null && it == read(dst) })
+            val sourceThere = src.isFile && ((len(src) == l.size && time(src) == l.mtime) || read(src).let { it != null && it == read(dst) })
             if (sourceThere && unchanged(dst, l)) dst.delete() else stay += MoveItem(r, p)
         }
         removeMadeDirs()
@@ -413,7 +413,7 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
                     k in kept -> notBack += MoveItem(r, p)
                     // Deleted at the old place (a delete stopped half way): the copy is the one left, it goes back.
                     (l.e == "done" || l.e == "same") && !src.exists() && dst.isFile -> if (bringBack(r, p, src, dst, replace = false)) copied++ else notBack += MoveItem(r, p)
-                    l.e == "same" -> if (dst.isFile && (dst.length() != l.tsize || dst.lastModified() != l.tmtime)) {
+                    l.e == "same" -> if (dst.isFile && (len(dst) != l.tsize || time(dst) != l.tmtime)) {
                         if (!src.exists()) { if (bringBack(r, p, src, dst, replace = false)) copied++ else notBack += MoveItem(r, p) }
                         else if (read(dst) != read(src)) putBeside(r, p, src, dst)
                     }
@@ -448,7 +448,7 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
     private fun bringBack(r: Int, p: String, src: File, dst: File, replace: Boolean): Boolean {
         journal.add(MoveLine("begin", r, p, side = if (replace) "sr" else "s"))
         val w = write(dst, src, replace) ?: return false.also { journal.add(MoveLine("abort", r, p)) }
-        journal.add(MoveLine("back", r, p, size = src.length(), mtime = src.lastModified(), tsize = dst.length(), tmtime = dst.lastModified(), hash = w.hash))
+        journal.add(MoveLine("back", r, p, size = len(src), mtime = time(src), tsize = len(dst), tmtime = time(dst), hash = w.hash))
         return true
     }
 
@@ -484,7 +484,7 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
     fun toDelete(): Map<Int, Pair<Int, Long>> {
         val kept = kept()
         return latest().filter { (k, l) -> (l.e == "done" || l.e == "same") && k !in kept }.keys
-            .mapNotNull { (r, p) -> source(r, p).takeIf { it.isFile }?.let { r to it.length() } }
+            .mapNotNull { (r, p) -> source(r, p).takeIf { it.isFile }?.let { r to len(it) } }
             .groupBy({ it.first }, { it.second }).mapValues { (_, sizes) -> sizes.size to sizes.sum() }
     }
 
@@ -519,7 +519,7 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
             val hs = if (src.isFile) read(src) else null
             val hd = if (dst.isFile) read(dst) else null
             val same = hs != null && hs == hd
-            fun line(e: String, hash: String = "") = journal.add(MoveLine(e, r, p, size = src.length(), mtime = src.lastModified(), tsize = dst.length(), tmtime = dst.lastModified(), hash = hash))
+            fun line(e: String, hash: String = "") = journal.add(MoveLine(e, r, p, size = len(src), mtime = time(src), tsize = len(dst), tmtime = time(dst), hash = hash))
             when {
                 // A new file: under its real name, ours only if it equals the source.
                 l.side == "t" && dst.isFile -> if (same) line("done", hd!!) else line("conflict")
@@ -538,13 +538,13 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
     private fun done(r: Int, p: String, size: Long, mtime: Long, w: Written) =
         MoveLine("done", r, p, size = size, mtime = mtime, tsize = w.size, tmtime = w.mtime, hash = w.hash)
 
-    private fun done(r: Int, p: String, src: File, w: Written) = done(r, p, src.length(), src.lastModified(), w)
+    private fun done(r: Int, p: String, src: File, w: Written) = done(r, p, len(src), time(src), w)
 
     /** Copies Bolts' target of [r]/[p] again from its source, under a begin; null when it could not. */
     private fun rewrite(r: Int, p: String): MoveLine? {
         val src = source(r, p)
-        val size = src.length()
-        val mtime = src.lastModified()
+        val size = len(src)
+        val mtime = time(src)
         journal.add(MoveLine("begin", r, p, side = "tr"))
         val w = write(src, target(r, p), replace = true) ?: return null
         return done(r, p, size, mtime, w).also { journal.add(it) }
@@ -591,7 +591,7 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
         }
         syncDir(to.parentFile!!)
         hook("renamed")
-        return Written(to.length(), to.lastModified(), hex(md.digest()))
+        return Written(len(to), time(to), if (marker(to)) MARKER else hex(md.digest()))
     }
 
     /** Folders made at the target, journaled so Cancel removes them when empty. */
@@ -628,15 +628,19 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
     /** Reads a file's content hash; replaceable in tests (a file the system refuses to read). */
     internal var hashOf: (File) -> String = { hash(it) }
 
+    /** Length and time as the move counts them: a .nomedia is a marker, only that it exists counts ([marker]). */
+    private fun len(f: File) = if (marker(f)) 0L else f.length()
+    private fun time(f: File) = if (marker(f)) 0L else f.lastModified()
+
     /** Size or time differ from the reading, and the content from the hash: mtime alone never decides. */
     private fun changed(f: File, size: Long, mtime: Long, hash: String) =
-        (f.length() != size || f.lastModified() != mtime) && hash(f) != hash
+        (len(f) != size || time(f) != mtime) && hash(f) != hash
 
     /** Still as Bolts wrote it, by size and time (the guard before copying over it). */
-    private fun asWritten(dst: File, l: MoveLine) = dst.length() == l.tsize && dst.lastModified() == l.tmtime
+    private fun asWritten(dst: File, l: MoveLine) = len(dst) == l.tsize && time(dst) == l.tmtime
 
     /** Still as Bolts wrote it, by size and time, or (time moved) by content. */
-    private fun unchanged(dst: File, l: MoveLine) = asWritten(dst, l) || (dst.length() == l.tsize && read(dst) == l.hash)
+    private fun unchanged(dst: File, l: MoveLine) = asWritten(dst, l) || (len(dst) == l.tsize && read(dst) == l.hash)
 
     private fun source(r: Int, p: String) = File(pairs[r].from, p)
     private fun target(r: Int, p: String) = File(pairs[r].to, p)
@@ -695,6 +699,12 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
         const val FAT32_MAX = 4L * 1024 * 1024 * 1024 - 1
         /** Same name and size, up to this size (any folder: .sav beside ROMs), is compared by content. */
         const val COMPARE_MAX = 64L * 1024 * 1024
+        /**
+         * A .nomedia is a marker: Android's media scanner writes the folder's path into an empty one, so its size,
+         * time and content never count, only that it is there. Exactly that name: any other file that differs still counts.
+         */
+        internal fun marker(f: File) = f.name == ".nomedia"
+        private const val MARKER = "nomedia"
         private val SETTLED = setOf("done", "same", "conflict", "big", "back")
         private val UNOPENED = setOf("dir", "pairs", "pre", "unlisted", "finished", "failed", "listed")
 
@@ -716,6 +726,7 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
         // shortcut: a compare right after a write may read the page cache, not the card, which can hide a bad card;
         // dropping the cache needs posix_fadvise(DONTNEED) through our native library, and FUSE may keep its own copy.
         internal fun hash(f: File): String {
+            if (marker(f)) return MARKER
             val md = MessageDigest.getInstance("SHA-1")
             f.inputStream().use { input ->
                 val buf = ByteArray(1 shl 20)
