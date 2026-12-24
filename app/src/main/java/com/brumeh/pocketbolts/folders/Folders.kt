@@ -83,11 +83,13 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
 
         /**
          * Files under [path], subfolders included, by listing only: 0 when it is missing or empty; null when a folder
-         * cannot be listed or the listing runs past [maxFiles] or [maxMs] (a huge folder must not hold up the press).
+         * cannot be listed or the listing runs past [maxFiles] or [maxMs] (a huge folder must not hold up the press), and
+         * for any folder without all-files access, where a listing shows the folders but hides the files.
          */
-        fun countFiles(path: String, maxFiles: Int = 100_000, maxMs: Long = 1_500): Int? {
+        fun countFiles(path: String, maxFiles: Int = 100_000, maxMs: Long = 1_500, access: Boolean = android.os.Environment.isExternalStorageManager()): Int? {
             val root = java.io.File(path)
             if (!root.isDirectory) return 0
+            if (!access) return null
             val end = System.currentTimeMillis() + maxMs
             val stack = ArrayDeque(listOf(root))
             var n = 0
