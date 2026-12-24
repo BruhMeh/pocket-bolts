@@ -45,7 +45,8 @@ object BaseProfile {
         "sort_savestates_by_content_enable" to "true",
         "savestate_auto_index" to "true",
         // Off: after a forced close the automatic state from the last clean close would bring back an older save,
-        // and saving there writes over the newer one. The game opens at its title with its own save.
+        // and the newer save can then be replaced even without a new save (save memory in the state is written back to the
+        // .srm every 10 s and on close). The game opens at its title with its own save.
         "savestate_auto_load" to "false",
         // Off too: with the load off, a clean close would write the title screen over the last automatic state, the only
         // progress of a game with no save of its own. The last one stays on disk.
