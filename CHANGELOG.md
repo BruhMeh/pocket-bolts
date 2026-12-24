@@ -22,6 +22,9 @@
   already holds files, or where RetroArch keeps them at its default, so saves made before no longer seem gone after setting
   up. An import that brings saves or states uses the sorting they were made with.
 - A core setting, remap or shader preset you saved yourself is no longer lost when the setup or Looks runs again.
+- Controller profiles: Set up everything, Controls' Save and Import no longer delete RetroArch's shared controller
+  profile folder. A profile you saved yourself stays; one for the same controller as Pocket Bolts' is kept as a copy
+  (.before-pocketbolts), and missing official profiles are added without replacing the ones there.
 - Every file of yours that Pocket Bolts replaces is now kept as a copy (.before-pocketbolts, -2, -3...), and undoing an
   import keeps what you played since as a copy too.
 - Small screens: choosing Full backup no longer hides Save settings file, Undo the last import is no longer cut off below
