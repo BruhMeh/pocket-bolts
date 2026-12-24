@@ -10,6 +10,9 @@
   Load a settings file, and on a rooted device Setup's RetroArch card no longer hides Install nightly. A card's buttons are now
   always stacked, so none can be cut off, and Include sign-ins no longer sits so close to the two choices that its focus
   ring touches them.
+- Backup: when Pocket Bolts restarts while the save picker is open (the display size changed, or Android closed it), the
+  settings file is still written when you pick where to save it, instead of being left empty; a file that fails part way
+  is deleted, not left behind looking like a backup.
 - PPSSPP: without root, a memory stick two or more folders down (for example Saves/PPSSPP on the SD card) is now found, so
   Set it up for me no longer starts over on a PPSSPP already set up, and its settings and sign-in go to the right place.
 - Controller navigation: a page opens at its top only when the focus ring is whole too; an open confirm keeps the focus

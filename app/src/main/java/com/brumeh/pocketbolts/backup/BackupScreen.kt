@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -42,7 +43,11 @@ import java.time.LocalDate
 fun BackupScreen(vm: BackupViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> uri?.let(vm::export) }
+    // The kind chosen when the picker opened (bit 1 full, bit 2 sign-ins): kept if Bolts restarts behind the picker.
+    var asked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let { vm.export(it, full = asked and 1 != 0, signIns = asked and 2 != 0) }
+    }
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::open) }
     val idle = ui.busy == null
     val preview = ui.preview
@@ -79,7 +84,10 @@ fun BackupScreen(vm: BackupViewModel) {
                         if (isSave) {
                             Panel(m, actions = {
                                 Button(
-                                    onClick = { save.launch("PocketBolts-${Backup.thisDeviceName(context).replace(' ', '-')}-${LocalDate.now()}.zip") },
+                                    onClick = {
+                                        asked = (if (ui.full) 1 else 0) or (if (ui.signIns) 2 else 0)
+                                        save.launch("PocketBolts-${Backup.thisDeviceName(context).replace(' ', '-')}-${LocalDate.now()}.zip")
+                                    },
                                     enabled = idle && !saveBlocked,
                                     modifier = Modifier.focusRing().keepsFocus(idle && !saveBlocked).focusRequester(saveFocus)
                                         .focusProperties { right = beside(idle && loadBlocked == null, loadFocus) },

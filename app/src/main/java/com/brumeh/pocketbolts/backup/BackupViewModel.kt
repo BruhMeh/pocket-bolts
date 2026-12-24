@@ -49,10 +49,15 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSignIns(on: Boolean) = _ui.update { it.copy(signIns = on && it.full, done = null) }
 
-    fun export(uri: Uri) = run(getApplication<Application>().getString(R.string.busy_saving_settings), inSave = true) {
-        val u = _ui.value
-        val out = withContext(Dispatchers.IO) { readable { resolver.openOutputStream(uri, "wt") } }
-        files.export(out, u.full, u.signIns)
+    /** Writes the settings file to [uri] (the picker has made it, empty). One that fails part way is deleted, never left as a backup. */
+    fun export(uri: Uri, full: Boolean, signIns: Boolean) = run(getApplication<Application>().getString(R.string.busy_saving_settings), inSave = true) {
+        try {
+            val out = withContext(Dispatchers.IO) { readable { resolver.openOutputStream(uri, "wt") } }
+            files.export(out, full, signIns)
+        } catch (e: Exception) {
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(resolver, uri) } }
+            throw e
+        }
         _ui.update { it.copy(done = getApplication<Application>().getString(R.string.backup_saved_done)) }
     }
 
