@@ -34,4 +34,14 @@ class AppTextsTest {
         val pt = AppTexts(mapOf("app.backup.exported" to "%1\$s salvo.")).pattern("app.backup.exported", "Backup saved: %s.")
         assertTrue(pt.matches("ARMSX1-backup.zip salvo."))
     }
+
+    @Test fun armsx2sCopyQuestionInItsLanguages() {
+        // As ARMSX2 3.0.5 writes them (I18n.kt for English, i18n/pt-BR.json and es.json).
+        val (key, en) = com.brumeh.pocketbolts.automation.ArmsxGuide.COPY_ASK
+        assertEquals("Copy your data to the new folder?", AppTexts.ENGLISH.t(key, en))
+        assertEquals("Copiar seus dados para a nova pasta?", AppTexts(mapOf(key to "Copiar seus dados para a nova pasta?")).t(key, en))
+        assertEquals("¿Copiar tus datos a la nueva carpeta?", AppTexts(mapOf(key to "¿Copiar tus datos a la nueva carpeta?")).t(key, en))
+        val (wKey, wEn) = com.brumeh.pocketbolts.automation.ArmsxGuide.COPY_WORKING
+        assertEquals("setup.copy.working" to "Preparing the new data folder…", wKey to AppTexts.ENGLISH.t(wKey, wEn))
+    }
 }

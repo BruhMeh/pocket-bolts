@@ -38,6 +38,7 @@ object StopReasons {
         Regex("^no '(.+)'$") to com.brumeh.pocketbolts.R.string.emu_why_missing,
         Regex("^(\\S+) did not open$") to com.brumeh.pocketbolts.R.string.emu_why_not_open,
         Regex("^(\\S+) did not take '(.+)'$") to com.brumeh.pocketbolts.R.string.emu_why_not_taken,
+        Regex("^(\\S+) kept its data folder$") to com.brumeh.pocketbolts.R.string.emu_why_kept_folder,
     )
 
     fun of(reason: String): Pair<Int, List<String>>? =
@@ -316,7 +317,19 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
                 screen.has(letsGo) -> {
                     onStep("finish")
                     screen.click(letsGo)
-                    screen.wait(20_000) { if (screen.has(letsGo) || screen.has(next)) null else Unit }
+                    // ARMSX2 (3.0.5 and later) asks first when the folder picked is not the one in use and that one holds
+                    // data. Its copy keeps the old folder but moves files that differ in the new one aside; skipping leaves
+                    // the old data out of sight. Neither is the guide's to choose: the person answers, then it goes on.
+                    val copyAsk = tx.t(COPY_ASK.first, COPY_ASK.second)
+                    val working = tx.t(COPY_WORKING.first, COPY_WORKING.second)
+                    screen.wait(20_000) { if (screen.has(copyAsk)) Unit else if (screen.has(letsGo) || screen.has(next)) null else Unit }
+                    if (screen.has(copyAsk)) {
+                        onStep("copy")
+                        screen.wait(30 * 60_000L) { if (screen.has(copyAsk) || screen.has(working)) null else Unit }
+                        // Cancelled, unanswered, or an error it shows (no space, a conflict): the folder stays as it was.
+                        if (screen.has(letsGo) || screen.has(copyAsk)) throw GuidedSetupStopped("ARMSX2 kept its data folder")
+                        onStep("finish")
+                    }
                     return true
                 }
                 screen.has(appData) && !dataDone -> {
@@ -428,8 +441,12 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
         throw GuidedSetupStopped("could not reach $path")
     }
 
-    private companion object {
-        const val INTERNAL = "/storage/emulated/0"
-        val BIOS_ERRORS = listOf("No PlayStation 2 BIOS files", "No valid PS2 BIOS", "No recognized PS1 BIOS", "The selected file is not a valid PlayStation")
+    companion object {
+        private const val INTERNAL = "/storage/emulated/0"
+        private val BIOS_ERRORS = listOf("No PlayStation 2 BIOS files", "No valid PS2 BIOS", "No recognized PS1 BIOS", "The selected file is not a valid PlayStation")
+
+        /** ARMSX2's question before it changes its data folder (key and English text from its I18n.kt). */
+        internal val COPY_ASK = "setup.copy.title" to "Copy your data to the new folder?"
+        internal val COPY_WORKING = "setup.copy.working" to "Preparing the new data folder…"
     }
 }
