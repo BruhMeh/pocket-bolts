@@ -82,6 +82,21 @@ To set up only some parts, press **Choose what to set up** instead: each part ha
 **Settings**). **Restore my config** on the **Settings** tile puts back the RetroArch config you had
 before.
 
+**Automatic resume is off.** RetroArch could resume a game where you stopped, but after it was closed
+by force that brought back an older point, and saving there replaced your newer save. So games open
+at their title screen with your latest save, and closing a game no longer saves where you stopped:
+use a save state to keep a point. If RetroArch still has the resume on (set up by an older version,
+or by you), Setup shows **An old save can come back**: **Turn it off**, or **Keep it on** to leave
+RetroArch as it is (Pocket Bolts won't change it later). Updating changes nothing until you answer.
+The last automatic state of each game stays on the device: load it in RetroArch's Quick Menu › Save
+States with **State Slot** set to **Auto**.
+
+**Pocket Bolts asks before it closes RetroArch.** To change RetroArch's settings, Pocket Bolts closes
+it first, and a game that is open loses what it hasn't saved. When RetroArch is open, you see
+**RetroArch is open**: save and close your game (Quick Menu › Close Content), or choose **Close and
+continue** if no game is open. Without system access Pocket Bolts can't see whether RetroArch is
+open, so close your game yourself before you apply a change.
+
 ## 3. Systems and cores
 
 <p align="center"><img src="media/systems-and-cores.gif" width="800" alt="Systems and cores: PlayStation moves from ARMSX1 to RetroArch with the SwanStation core, and shows Changed by you"></p>
@@ -145,6 +160,26 @@ button. Dolphin has no hotkeys on Android.
 
 Pocket Bolts never includes games or BIOS files. It finds the ones you already have and puts them
 where the emulators look.
+
+**Folders:** on **Folders**, choose the storage and press **Create folders and use them in
+RetroArch**. When RetroArch already uses folders you chose, or keeps saves and states in its own
+folder, it asks **Keep the folders RetroArch uses now?** first: **Keep these** leaves RetroArch on them,
+**Use the new folders** switches it to the new ones. Your files stay where they are
+either way. **Set up everything** asks the same.
+
+**Move my library** (on **Folders**) copies your games, BIOS, saves and states to another SD card or
+folder:
+
+1. Under **Where to**, pick the card or **Another folder…**; under **What moves**, untick what stays.
+2. Press **Copy**. RetroArch and ES-DE are closed first. Bolts copies, checks the copy, then points
+   RetroArch at the new place, playlists too. **Stop** finishes the file in hand; **Continue** picks
+   up there.
+3. Under **Apps**, give the other apps the new folder: Bolts changes some, **Set it up for me** adds it
+   to others, and the rest you pick in the app (ES-DE: run its configurator again and pick the new
+   `ROMs` folder). Saves an emulator keeps in its own folder stay there.
+4. The old copy stays until you press **Delete the old copy**, which compares every file with its copy
+   first. Until then, **Go back to the old place** puts everything back as it was. After the delete,
+   going back means moving your library again.
 
 **Games:** open **Folders**, then **Organize ROMs**.
 
@@ -278,6 +313,14 @@ friend. Games and BIOS files never go in it.
 copy too.
 
 ## 9. When something fails
+
+**A game shows an older save.** Don't save in it: your newer save is still in its file.
+
+1. Close the game from RetroArch's menu (Quick Menu › Close Content).
+2. In Pocket Bolts, choose **Turn it off** on Setup.
+3. Open the game again. Don't load the **Auto** state slot: it brings the older save back.
+
+If you already saved over it, the newer save can't come back.
 
 Each error says what failed and what to do. The most common:
 
