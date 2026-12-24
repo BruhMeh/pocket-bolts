@@ -411,7 +411,8 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
     /** Send reports off in Settings › About, by Joey64's own texts: its dialog's Off row, then the row reads "Off ›". */
     private suspend fun reportsOff(t: (String) -> String): Boolean {
         if (!screen.click(t("rail_settings"))) return false
-        screen.wait(8_000) { screen.find(t("settings_tab_about")) }?.let(screen::click) ?: return false
+        // The tab row scrolls sideways and About can be past the screen's edge (1280 px wide): scrolled until it shows.
+        screen.wait(8_000) { screen.find(t("settings_tab_about")) ?: run { screen.scrollRow(); null } }?.let(screen::click) ?: return false
         val row = screen.findScrolling(t("about_row_send_reports")) ?: return false
         screen.click(row)
         val off = screen.wait(8_000) { screen.find(t("reports_off_detail")) } ?: return false
