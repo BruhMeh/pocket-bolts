@@ -115,13 +115,15 @@
     <string name="backup_other_pad">Feito para outro controle: este aparelho tem %1$s, então as hotkeys apontariam para os botões errados. Nos aparelhos AYANEO e Konkr, o modo do controle no AyaSettings (Xbox ou AYANEO) muda isso: troque o modo e carregue o arquivo de novo, ou mapeie os controles aqui.</string>
     <string name="backup_import">Importar</string>
     <string name="cancel">Cancelar</string>
-    <string name="backup_kept_note">Os arquivos que já estão aqui ficam guardados como .before-retrosetup. As configurações do RetroArch podem ser restauradas pelo checklist.</string>
+    <string name="backup_kept_note">Os arquivos que já estão aqui ficam guardados como cópias .before-pocketbolts. As configurações do RetroArch podem ser restauradas pelo checklist.</string>
     <string name="busy_saving_settings">Salvando suas configurações</string>
     <string name="backup_saved_done">Salvo. Compartilhe o arquivo ou guarde-o para configurar outro aparelho.</string>
     <string name="busy_reading_file">Lendo o arquivo</string>
-    <string name="backup_imported">Importado. Seus próprios arquivos ficaram guardados como .before-retrosetup.</string>
+    <string name="backup_not_kept">Não importado: %1$s. Não deu para guardar uma cópia do arquivo que já estava aqui, então ele ficou como estava.</string>
+    <string name="backup_imported">Importado. Seus próprios arquivos ficaram guardados como cópias .before-pocketbolts.</string>
     <string name="busy_undoing">Desfazendo a importação</string>
     <string name="backup_undone">A importação foi desfeita.</string>
+    <string name="backup_undone_left">A importação foi desfeita, menos estes arquivos, que ficaram como estavam porque não deu para fazer ou repor uma cópia: %1$s. Desfaça de novo para tentar outra vez.</string>
     <string name="bios_psx">BIOS do PlayStation</string>
     <string name="bios_segacd">BIOS do Sega CD</string>
     <string name="bios_dreamcast">ROM de boot do Dreamcast</string>
@@ -846,6 +848,8 @@
     <string name="err_never_opened_hint">Abra uma vez, passe pelas primeiras telas e tente de novo.</string>
     <string name="err_not_settings">Esse não é um arquivo de configurações do Pocket Bolts.</string>
     <string name="err_not_settings_hint">Escolha um arquivo feito com Salvar arquivo de configurações.</string>
+    <string name="err_cant_keep">Não deu para guardar uma cópia do seu %1$s, então nada foi escrito por cima dele.</string>
+    <string name="err_cant_keep_hint">Libere espaço ou confira se a pasta aceita gravação, depois tente de novo.</string>
     <string name="err_file">Não foi possível abrir esse arquivo.</string>
     <string name="err_file_hint">Escolha de novo, ou escolha outro.</string>
     <string name="err_copy">Um arquivo não foi copiado por inteiro.</string>
@@ -1037,7 +1041,12 @@
     <string name="confirm_restore_ask">Restaurar a config antiga?</string>
     <string name="confirm_restore_detail">Tudo o que mudou no RetroArch se perde.</string>
     <string name="confirm_undo_import_ask">Desfazer a importação?</string>
-    <string name="confirm_undo_import_detail">Os arquivos dela são apagados e os seus voltam. Para refazer, importe de novo.</string>
+    <string name="confirm_undo_import_detail">Seus arquivos voltam; o que mudou desde a importação fica guardado como cópia. Para refazer, importe de novo.</string>
+    <plurals name="confirm_undo_import_changed">
+        <item quantity="one">%1$d arquivo mudou desde a importação.</item>
+        <item quantity="many">%1$d arquivos mudaram desde a importação.</item>
+        <item quantity="other">%1$d arquivos mudaram desde a importação.</item>
+    </plurals>
     <string name="confirm_undo_run_ask">Desfazer a última organização?</string>
     <string name="confirm_undo_run_detail">Os jogos voltam para onde estavam; cópias e playlists criadas são apagadas.</string>
     <string name="confirm_restore">Restaurar</string>

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Importing a settings file a second time no longer writes over the saves and states you played since the first import.
+- A core setting, remap or shader preset you saved yourself is no longer lost when the setup or Looks runs again.
+- Every file of yours that Pocket Bolts replaces is now kept as a copy (.before-pocketbolts, -2, -3...), and undoing an
+  import keeps what you played since as a copy too.
+
 ## 0.9.9
 
 - Folders: when RetroArch already uses folders you chose (saves, states, BIOS or games), Create folders names each one
