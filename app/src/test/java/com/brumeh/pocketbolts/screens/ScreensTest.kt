@@ -202,7 +202,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
     private fun Handheld.noticeIn(noAccess: Boolean) {
         until("the notice is there") { shows(text("autoload_title")) }
         settle()
-        assertEquals(noAccess, shows(text("close_game_no_access")))
+        assertEquals(noAccess, shows(text("autoload_no_access")))
     }
 
     private fun Handheld.noticeTop(noAccess: Boolean) {
@@ -265,7 +265,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
     /** Every line of the notice is on screen at some press: Up from the arrival, down past the notice, up again, and an A where the button is cut. */
     private fun Handheld.noticeLines(noAccess: Boolean) {
         noticeIn(noAccess)
-        val texts = listOfNotNull("autoload_title", "autoload_why", "autoload_cost", "close_game_no_access".takeIf { noAccess }, "autoload_off", "autoload_keep")
+        val texts = listOfNotNull("autoload_title", "autoload_why", "autoload_cost", "autoload_no_access".takeIf { noAccess }, "autoload_off", "autoload_keep")
         val unseen = texts.flatMap { t -> lines(text(t)).indices.map { "$t line ${it + 1}" } }.toMutableSet()
         fun look() = texts.filter { shows(text(it)) }.forEach { t -> lines(text(t)).forEachIndexed { i, seen -> if (seen) unseen -= "$t line ${i + 1}" } }
         look()
