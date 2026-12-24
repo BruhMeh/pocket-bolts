@@ -207,7 +207,7 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
 
         /** pm reads the APK as system_server, which cannot open our folder: it goes through /data/local/tmp. */
         internal fun pmInstall(apk: String) =
-            "cp ${com.brumeh.pocketbolts.shell.sq(apk)} $TMP_APK && pm install -r $TMP_APK; r=$?; rm -f $TMP_APK; exit ${'$'}r"
+            "cp ${com.brumeh.pocketbolts.shell.sq(apk)} $TMP_APK && pm install -r $TMP_APK; r=$?; rm -f $TMP_APK; (exit ${'$'}r)"
 
         /** Whether an install result leaves the reopen mark for the package-replaced broadcast: only success. */
         fun keepsReopen(status: Int) = status == PackageInstaller.STATUS_SUCCESS
