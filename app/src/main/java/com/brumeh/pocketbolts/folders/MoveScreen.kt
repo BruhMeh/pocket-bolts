@@ -239,7 +239,10 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
     val context = LocalContext.current
     val title = stringResource(R.string.move_title)
     val hint = stringResource(R.string.hint_bar)
+    // A step ran while this page was open (a delete, a cancel): its result is said on Folders' Move panel.
+    var ran by remember { mutableStateOf(false) }
     if (s.phase !in setOf(Phase.IDLE, Phase.MEASURING, Phase.READY)) {
+        androidx.compose.runtime.SideEffect { ran = true }
         // The confirm reads the apps again after a guided setup ends and when Bolts comes back from an app.
         val emu by emulators.ui.collectAsStateWithLifecycle()
         val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
@@ -260,7 +263,11 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
     // The target chosen before (kept while the app runs) is measured again; with exactly one other volume it is
     // chosen for the user. Either way Summary is ready; without one Where to comes first.
     val choose = s.target == null && others.size != 1
-    LaunchedEffect(Unit) { (s.target ?: others.singleOrNull()?.path)?.let { if (s.phase == Phase.IDLE) runner.measure(it, s.kinds) } }
+    LaunchedEffect(Unit) {
+        // What it freed and what it left are seen first, not replaced by a new Summary: back to Folders, where they show.
+        if (MoveRunner.resultFirst(ran, s)) { onClose(); return@LaunchedEffect }
+        (s.target ?: others.singleOrNull()?.path)?.let { if (s.phase == Phase.IDLE) runner.measure(it, s.kinds) }
+    }
     var tile by remember { mutableStateOf(if (choose) 1 else 0) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let(Folders::pathOf)?.let { runner.measure(it, s.kinds); tile = 0 }

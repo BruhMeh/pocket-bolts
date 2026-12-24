@@ -350,5 +350,16 @@ class MoveStepsTest {
             assertEquals(before, disk())
         }
     }
+
+    @Test fun aDeleteOrCancelResultIsSeenBeforeANewSummary() {
+        val idle = com.brumeh.pocketbolts.folders.MoveRunner.State()
+        val deleted = idle.copy(deleted = 120 to 4_000_000L)
+        val left = idle.copy(notCopied = listOf("/storage/emulated/0/ROMs/x.zip"))
+        assertTrue(com.brumeh.pocketbolts.folders.MoveRunner.resultFirst(ran = true, s = deleted))
+        assertTrue(com.brumeh.pocketbolts.folders.MoveRunner.resultFirst(ran = true, s = left))
+        // Opened later by Choose where, or nothing to say: the Summary as before.
+        assertFalse(com.brumeh.pocketbolts.folders.MoveRunner.resultFirst(ran = false, s = deleted))
+        assertFalse(com.brumeh.pocketbolts.folders.MoveRunner.resultFirst(ran = true, s = idle))
+    }
 }
 

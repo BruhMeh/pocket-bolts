@@ -447,6 +447,9 @@ class MoveRunner(private val app: PocketBoltsApp) {
         private const val KEY_FAT32 = "move_fat32"
         private const val KEY_OLD_ROOTS = "move_old_roots"
 
+        /** After a step that [ran] on the open page: a result to read first (the old copy deleted, files left where they were). */
+        fun resultFirst(ran: Boolean, s: State) = ran && s.phase == Phase.IDLE && (s.deleted != null || s.notCopied.isNotEmpty() || s.bothKept.isNotEmpty())
+
         /** The phase from what is on disk: the paths record's [stage], whether a copy's journal is there, the back flag. */
         fun phaseFor(stage: LibraryPaths.Stage, journal: Boolean, back: Boolean): Phase = when {
             // Going back not finished shows as moved: Go back finishes it.
