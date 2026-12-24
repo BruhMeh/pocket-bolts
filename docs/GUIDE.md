@@ -182,6 +182,9 @@ folder:
    first. Until then, **Go back to the old place** puts everything back as it was. After the delete,
    going back means moving your library again.
 
+A games folder of your own that you kept with **Keep these** is not included: it stays where it is, and
+RetroArch keeps using it.
+
 **Games:** open **Folders**, then **Organize ROMs**.
 
 1. Choose where to look: **Internal storage and SD card**, or **One folder…**.
