@@ -425,7 +425,12 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             cover.update(str(R.string.emu_guided_step_start, e.label))
             val screen = com.brumeh.pocketbolts.automation.Screen(service)
             val onStep: (String) -> Unit = { s ->
-                cover.update(str(when (s) {
+                // ARMSX2 asks the person whether to copy their data to its new folder: the cover goes so they can read and answer.
+                if (s == "copy") {
+                    cover.hide()
+                    android.widget.Toast.makeText(app, str(R.string.emu_guided_your_choice), android.widget.Toast.LENGTH_LONG).show()
+                } else cover.show()
+                if (s != "copy") cover.update(str(when (s) {
                     "data" -> R.string.emu_guided_step_data
                     "bios" -> R.string.emu_guided_step_bios
                     "firmware" -> R.string.emu_guided_step_firmware

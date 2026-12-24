@@ -23,6 +23,7 @@ class StopReasonsTest {
         assertEquals(R.string.emu_why_missing_in to listOf("+", "Cemu"), StopReasons.of("no + in Cemu"))
         assertEquals(R.string.emu_why_not_open to listOf("Cemu"), StopReasons.of("Cemu did not open"))
         assertEquals(R.string.emu_why_not_taken to listOf("SeedlessDS", "Hide all"), StopReasons.of("SeedlessDS did not take 'Hide all'"))
+        assertEquals(R.string.emu_why_kept_folder to listOf("ARMSX2"), StopReasons.of("ARMSX2 kept its data folder"))
     }
 
     @Test fun whatThePersonCanActOnKeepsItsName() {

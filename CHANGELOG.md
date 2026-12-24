@@ -2,6 +2,8 @@
 
 ## 0.9.9
 
+- ARMSX2 3.0.5: when Set it up for me reaches its question about copying your data to the new folder, Pocket Bolts steps
+  aside and leaves the choice to you (its text says what each answer keeps), then finishes the setup.
 - RetroArch no longer resumes a game from its automatic save state at start, and closing a game no longer saves where you
   stopped; the last automatic state stays on disk. After RetroArch was closed by force, that state could bring back an
   older point, and your newer save could then be replaced, even without saving again. Games now open at their title screen with your latest save.
