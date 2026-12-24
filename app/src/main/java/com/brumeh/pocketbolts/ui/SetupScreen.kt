@@ -148,11 +148,14 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     first = if (ra.version == null) first(access to accessName) else null,
                     warn = ra.version == null,
                     actions = if (ra.version != null) null else ({
-                        Action(R.string.retroarch_install, idle && access) { vm.installRetroArch() }
-                        // The nightly takes cores only through root.
-                        if (ui.access.hasRoot) {
-                            OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
-                                Text(stringResource(R.string.retroarch_nightly))
+                        // Stacked, as the Settings card's: two buttons wrapping in the card's FlowRow count as one line there.
+                        Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                            Action(R.string.retroarch_install, idle && access) { vm.installRetroArch() }
+                            // The nightly takes cores only through root.
+                            if (ui.access.hasRoot) {
+                                OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
+                                    Text(stringResource(R.string.retroarch_nightly))
+                                }
                             }
                         }
                     }),
