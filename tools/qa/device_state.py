@@ -8,7 +8,8 @@ Usage:
 
 Covers packages (version, enabled), settings (system, secure, global: brightness, volumes, font, languages), the media
 volume, accessibility services (in the list, bound, crashed) and, when RetroArch is installed, the md5, owner and mode
-of its settings, core options and controller profiles and the md5 of every save and state in its folders.
+of its settings, core options and controller profiles, the md5 of every save and state in its folders, and the size and
+date of every other file it has on internal storage.
 retroarch.cfg can hold a login, so files are only ever hashed. The json names games and settings: keep it private.
 
 Exit code: 0 the same, 1 something differs, 2 the device or a part of it could not be read (never "the same").
@@ -124,6 +125,19 @@ def md5s(*dirs):
     return out
 
 
+def sizes(*dirs):
+    """{path: size and date} of every file under [dirs]: for folders too large to hash. A rewrite shows even at the same size."""
+    out = {}
+    for d in dirs:
+        text = sh(f"[ -d '{d}' ] && find '{d}' -type f -print0 | xargs -0 -r stat -c '%s bytes, %y %n'", timeout=300)
+        got = {m[2]: m[1] for m in re.finditer(r"^(\d+ bytes, \S+ [\d:]+)\S* \S+ (/.*)$", text, re.M)}
+        n = int(sh(f"find '{d}' -type f 2>/dev/null | wc -l") or 0)
+        if n != len(got):
+            raise Refused(f"only {len(got)} of {n} files under a folder could be listed")
+        out.update(got)
+    return out
+
+
 def cfg_get(cfg, k):
     m = re.search(rb'^%s\s*=\s*"?([^"\r\n]*)"?' % k.encode(), cfg, re.M)
     return m.group(1).decode("utf8", "replace").strip() if m else None
@@ -160,8 +174,8 @@ def accessibility(dump):
     return out
 
 
-def snapshot():
-    """The state of the device as {part: {name: value}}."""
+def snapshot(hashed=()):
+    """The state of the device as {part: {name: value}}. Files in [hashed] count by md5, whatever their date."""
     s = {}
     s["packages"] = need("packages", pairs(sh("pm list packages --show-versioncode"), " "))
     for p in sh("pm list packages -d").splitlines():
@@ -178,8 +192,10 @@ def snapshot():
         meta = sh(f"cd '{RA_DIR}' && for f in * .[!.]*; do [ -f \"$f\" ] && echo \"$f=$(stat -c '%u:%g %a' \"$f\") $(md5sum < \"$f\")\"; done")
         s["RetroArch's settings (owner, mode, md5)"] = need("RetroArch's settings", pairs(meta))
         settings, saves = ra_dirs(cat(f"{RA_DIR}/retroarch.cfg"))
-        s["RetroArch's core options and profiles (md5)"] = md5s(*settings)
+        s["RetroArch's core options and profiles (md5)"] = md5s(*settings, *hashed)
         s["saves and states (md5)"] = md5s(*saves)
+        seen = {*s["RetroArch's core options and profiles (md5)"], *s["saves and states (md5)"], *(f"{RA_DIR}/{f}" for f in s["RetroArch's settings (owner, mode, md5)"])}
+        s["RetroArch's other files (size, date)"] = {p: v for p, v in sizes(RA_SHARED, RA_DIR).items() if p not in seen}
     return s
 
 

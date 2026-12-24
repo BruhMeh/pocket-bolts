@@ -155,11 +155,17 @@ class Tour:
                 sh("input keyevent " + " ".join(keys))
                 time.sleep(0.5)
             first = settled()
+            for _ in range(6 if keys and not lost else 0):
+                if not same(self.last, first) or self.crashed():
+                    break
+                time.sleep(0.5)  # a slow page; the key is not pressed again, so one that was ignored still shows
+                first = settled()
             if not lost and self.check_crash(f"{name}, {label}"):
                 lost = not self.back_to(path)
                 continue
             if lost or not self.on_top() or (keys and same(self.last, first)):
                 self.missed.append(f"{name}, {label}")
+                first.save(self.out / f"missed-{len(self.missed)}.png")
                 print(f"  NOT RUN: {name}, {label}: " + ("behind a page that crashes" if lost else "the page did not open"), flush=True)
                 continue
             seen = [first]
