@@ -24,6 +24,32 @@ object AutoLoad {
 }
 
 /**
+ * RetroArch's sorting of saves and states by game folder, on in [BaseProfile]. Turned on or off, RetroArch looks in another
+ * subfolder (saves/<game folder>/<core>/ against saves/<core>/), so saves already there would seem gone. A key is written
+ * only where the folder RetroArch uses now for that kind is empty; one that holds files, or cannot be listed, keeps the value
+ * it has, on or off ([respect]).
+ */
+object SortKeys {
+    /** Each sort key and the folder key it sorts. */
+    val FOLDER = mapOf("sort_savefiles_by_content_enable" to "savefile_directory", "sort_savestates_by_content_enable" to "savestate_directory")
+
+    /**
+     * [values] without each sort key that would change the value in [cfg] (RetroArch's config now) while that kind's folder
+     * holds files or cannot be listed ([count] null). The folder as in Folders' question: the path, or RetroArch's own for
+     * "default" or none. A config that cannot be read: both left alone.
+     */
+    fun respect(values: Map<String, String>, cfg: Map<String, String>?, count: (String) -> Int?): Map<String, String> =
+        values.filterKeys { k ->
+            val dirKey = FOLDER[k] ?: return@filterKeys true
+            if (cfg == null) return@filterKeys false
+            if (cfg[k]?.trim() == values[k]) return@filterKeys true
+            val v = cfg[dirKey]?.trim()?.trimEnd('/').orEmpty()
+            val place = if (v.isEmpty() || v == "default") com.brumeh.pocketbolts.folders.Folders.DEFAULT_PLACES.getValue(dirKey) else v
+            count(place) == 0
+        }
+}
+
+/**
  * The common RetroArch setup (from retro_arch_common_auto_config.sh). Hotkeys come with the
  * controller mapping (PadMapping.hotkeys), since their binds depend on the pad. Run-ahead and
  * rewind are off here: each known core turns them on in its own override ([CoreTuning]), so a core

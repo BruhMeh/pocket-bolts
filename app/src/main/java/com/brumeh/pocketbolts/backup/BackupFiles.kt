@@ -244,7 +244,14 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             }
             // A file from an older Bolts turns the automatic load on again where it is off (Setup asks then); where it is on now
             // or kept on, the file's value never turns it off unasked.
-            val auto = com.brumeh.pocketbolts.retroarch.AutoLoad.respect(values, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), RetroArchCfg.parse(retroArch.readConfig()))
+            val cfgNow = RetroArchCfg.parse(retroArch.readConfig())
+            // The sorting of saves and states too: a file's value never hides the saves already in the folder the import keeps.
+            val auto = withContext(Dispatchers.IO) {
+                com.brumeh.pocketbolts.retroarch.SortKeys.respect(
+                    com.brumeh.pocketbolts.retroarch.AutoLoad.respect(values, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), cfgNow),
+                    cfgNow + values.filterKeys { it in com.brumeh.pocketbolts.retroarch.SortKeys.FOLDER.values },
+                ) { Folders.countFiles(it) }
+            }
             if (auto.isNotEmpty()) retroArch.applyConfig(auto)
 
             if (Section.FILES in sections) {
