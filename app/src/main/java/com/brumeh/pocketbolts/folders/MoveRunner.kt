@@ -187,11 +187,22 @@ class MoveRunner(private val app: PocketBoltsApp) {
      */
     fun request(context: Context, action: Action) {
         if (!queued.compareAndSet(false, true)) return
-        _state.update { it.copy(phase = action.phase, failure = null, cardOut = false, bad = emptyList()) }
-        // A service Android refused to start must not leave every later step ignored.
-        try { LibraryMoveService.start(context, action) } catch (e: RuntimeException) {
-            queued.set(false)
-            scope.launch { lock.withLock { restore() } }
+        // Copy, Continue, Use the new place, Go back and the delete's steps close RetroArch and ES-DE (by then people may play
+        // from the new place), and Cancel once the paths moved: asked first ([com.brumeh.pocketbolts.ui.CloseGame]); a second
+        // press while it asks is dropped by [queued].
+        val closes = action in setOf(Action.RUN, Action.USE_NEW, Action.BACK, Action.PREPARE_DELETE, Action.DELETE_OLD) ||
+            (action == Action.CANCEL && paths.stage != LibraryPaths.Stage.NONE)
+        scope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            if (closes && !com.brumeh.pocketbolts.ui.CloseGame.pass(app.shell)) {
+                queued.set(false)
+                return@launch
+            }
+            _state.update { it.copy(phase = action.phase, failure = null, cardOut = false, bad = emptyList()) }
+            // A service Android refused to start must not leave every later step ignored.
+            try { LibraryMoveService.start(context, action) } catch (e: RuntimeException) {
+                queued.set(false)
+                scope.launch { lock.withLock { restore() } }
+            }
         }
     }
 
@@ -383,6 +394,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
     private val sink = object : LibraryPaths.Sink {
         override suspend fun cfg() = RetroArchCfg.parse(app.retroArch.readConfig())
         override suspend fun writeKeys(keys: Map<String, String>) { if (keys.isNotEmpty()) app.retroArch.applyConfig(keys) }
+        override suspend fun moveCopies(roots: Map<String, String>) = app.retroArch.moveCopies(roots)
         override fun moveFolders(roots: Map<String, String>, back: Boolean) {
             val e = prefs.edit()
             for (k in listOf("roms", "bios", "saves", "states")) prefs.getString(k, null)?.let { v -> LibraryPaths.moved(v, roots)?.let { e.putString(k, it) } }

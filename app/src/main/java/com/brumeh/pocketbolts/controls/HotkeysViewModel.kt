@@ -78,6 +78,10 @@ class HotkeysViewModel(app: Application) : AndroidViewModel(app) {
         if (u.busy || u.changes == 0) return
         _ui.update { it.copy(busy = true, error = null, done = null) }
         viewModelScope.launch {
+            if (!com.brumeh.pocketbolts.ui.CloseGame.pass(getApplication<com.brumeh.pocketbolts.PocketBoltsApp>().shell)) {
+                _ui.update { it.copy(busy = false) }
+                return@launch
+            }
             val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Hotkeys") {
                 retroArch.applyConfig(Hotkeys.cfg(s.binds, s.hotkey ?: s.binds[Role.SELECT], u.combos))
             }

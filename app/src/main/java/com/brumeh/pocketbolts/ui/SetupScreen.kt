@@ -107,10 +107,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
         val profileActions: @Composable () -> Unit = {
             // Setup cards hold two lines of detail.
             if (restore.open) ConfirmBlock(restore, stringResource(R.string.confirm_restore_ask), stringResource(R.string.confirm_restore_detail), stringResource(R.string.confirm_restore), vm::restoreConfig)
-            // Stacked, not side by side: the card row sizes itself by intrinsic heights, which count two
-            // buttons that wrap in the card's FlowRow as one line, so the second one was clipped out of the
-            // card (not drawn, not reachable by the D-pad) on narrower cards (PAM).
-            else Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+            else {
                 if (!ui.profileApplied) Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
                 if (ra.hasBackup) ConfirmTrigger(restore, stringResource(R.string.profile_restore), enabled = idle)
             }
@@ -151,14 +148,11 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     first = if (ra.version == null) first(access to accessName) else null,
                     warn = ra.version == null,
                     actions = if (ra.version != null) null else ({
-                        // Stacked, as the Settings card's: two buttons wrapping in the card's FlowRow count as one line there.
-                        Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                            Action(R.string.retroarch_install, idle && access, { vm.installRetroArch() })
-                            // The nightly takes cores only through root.
-                            if (ui.access.hasRoot) {
-                                OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
-                                    Text(stringResource(R.string.retroarch_nightly))
-                                }
+                        Action(R.string.retroarch_install, idle && access, { vm.installRetroArch() })
+                        // The nightly takes cores only through root.
+                        if (ui.access.hasRoot) {
+                            OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
+                                Text(stringResource(R.string.retroarch_nightly))
                             }
                         }
                     }),
@@ -304,6 +298,11 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                         CurationNotice(news, vm.systemPicks().changedCount(), idle, onApplyNew) { onSystems((news.firstOrNull { it.added } ?: news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
                         Spacer(Modifier.size(8.dp))
                     }
+                    // An older setup left RetroArch loading the automatic state: an older save can come back after a forced close.
+                    if (ui.autoLoadOn) {
+                        AutoLoadNotice(idle, !ui.access.hasShell, vm::autoLoadOff, vm::keepAutoLoad)
+                        Spacer(Modifier.size(8.dp))
+                    }
                     // Earlier saves or states left in RetroArch's own folder after "Use the new folders": said here once.
                     if (ui.leftNoteSetup) {
                         // At the page's top, above the card that takes first focus: seen whole on arrival, so no stop.
@@ -401,6 +400,27 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 AppButton(stringResource(R.string.curation_apply), onApply, Modifier.focusRequester(focus), enabled = idle, primary = true)
                 AppButton(stringResource(R.string.curation_review), onReview, enabled = idle)
+            }
+        }
+    }
+}
+
+/** Same look as [CurationNotice]: why an older save can come back, and the choice. [noShell]: Bolts can't see whether a game is open. */
+@Composable
+private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, onKeep: () -> Unit) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        border = androidx.compose.foundation.BorderStroke(2.dp, OkColor),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.tight)) {
+            Text(stringResource(R.string.autoload_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.autoload_why))
+            Text(stringResource(R.string.autoload_cost), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.close_game_no_access))
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                AppButton(stringResource(R.string.autoload_off), onOff, enabled = idle, primary = true)
+                AppButton(stringResource(R.string.autoload_keep), onKeep, enabled = idle)
             }
         }
     }

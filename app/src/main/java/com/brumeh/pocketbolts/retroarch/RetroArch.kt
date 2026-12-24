@@ -323,6 +323,40 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         }
     }
 
+    /**
+     * Moves the folder keys of the copies kept of retroarch.cfg (before the first change, before an import) by [roots]
+     * (old to new), so putting one back after a library move keeps RetroArch on folders that exist.
+     */
+    suspend fun moveCopies(roots: Map<String, String>) {
+        // .before-pocketbolts is the only copy of the person's first config: never cut in place. A copy that is not
+        // there is skipped; one there but unreadable, or not written, is an error, and running the step again finishes it.
+        for (name in listOf(BACKUP_NAME, OLD_BACKUP_NAME, SNAPSHOT_NAME)) {
+            if (cfgRoute() == CfgRoute.GRANT) {
+                val text = folder.readIfThere(name) ?: continue
+                val moved = com.brumeh.pocketbolts.folders.LibraryPaths.movedCfg(text, roots) ?: continue
+                // No swap through the grant: a failed write puts the old text back.
+                if (!folder.write(name, moved)) {
+                    folder.write(name, text)
+                    throw NoBackendException(Privilege.SHELL)
+                }
+                continue
+            }
+            val path = CFG.removeSuffix(CFG_NAME) + name
+            if (!shell.exec(Privilege.SHELL, "[ -e ${sq(path)} ]").ok) continue
+            val read = shell.exec(Privilege.SHELL, "cat ${sq(path)}")
+            check(read.ok) { "$name could not be read" }
+            val moved = com.brumeh.pocketbolts.folders.LibraryPaths.movedCfg(read.output, roots) ?: continue
+            val tmp = File(staging, name)
+            withContext(Dispatchers.IO) { tmp.writeText(moved) }
+            // Written beside it and checked, then moved over it in one step. Deleted even when that fails: the config may hold the sign-in token.
+            val next = "$path.new"
+            val r = try {
+                shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(next)} && cmp -s ${sq(tmp.path)} ${sq(next)} && mv -f ${sq(next)} ${sq(path)}; r=\$?; rm -f ${sq(next)}; exit \$r")
+            } finally { tmp.delete() }
+            check(r.ok) { "$name not written: " + r.output.takeLast(200) }
+        }
+    }
+
     /** Puts back the retroarch.cfg the user had before our first change. */
     suspend fun restoreConfig() {
         stop()
@@ -461,6 +495,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         /** The backup an install under the app's old name made: still restored. */
         const val OLD_BACKUP = CFG + Marks.OLD_KEEP
         private const val SNAPSHOT = "$CFG.before-import"
+        private const val SNAPSHOT_NAME = "$CFG_NAME.before-import"
 
         /**
          * Copies [from] (quoted for sh) onto retroarch.cfg. A file there keeps its owner and mode; a

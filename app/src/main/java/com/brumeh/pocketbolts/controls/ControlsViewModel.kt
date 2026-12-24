@@ -209,6 +209,10 @@ class ControlsViewModel(app: Application) : AndroidViewModel(app) {
         val mapping = PadMapping(pad.name, pad.vendorId, pad.productId, u.binds, pad.leftStick, pad.rightStick, u.hotkey, u.bottomConfirms, u.analog, model = device?.id, combos = u.combos)
         _ui.update { it.copy(busy = true, message = null, failure = null) }
         viewModelScope.launch {
+            if (!com.brumeh.pocketbolts.ui.CloseGame.pass(getApplication<com.brumeh.pocketbolts.PocketBoltsApp>().shell)) {
+                _ui.update { it.copy(busy = false) }
+                return@launch
+            }
             val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Controls") {
                 val remaps = retroArch.writeRemaps(Remaps.files(pad.leftStick, getApplication<Application>().picks().power))
                 // A physical pad is mapped: no touch overlay over the game.

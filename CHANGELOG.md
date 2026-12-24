@@ -2,12 +2,27 @@
 
 ## 0.9.9
 
+- RetroArch no longer resumes a game from its automatic save state at start, and closing a game no longer saves where you
+  stopped; the last automatic state stays on disk. After RetroArch was closed by force, that state could bring back an
+  older point, and saving there replaced your newer save. Games now open at their title screen with your latest save.
+  Where the resume is on (an older setup, or your own RetroArch), an update changes nothing until you answer Setup's
+  card: turn it off, or keep it on (then Pocket Bolts leaves it alone).
+- With system access, Pocket Bolts asks before it closes RetroArch to change it while RetroArch is open (Set up everything,
+  the setup steps, Looks, Filters, Controls, Hotkeys, RetroAchievements, Import and Undo, Move my library and its delete):
+  save and close the game first, or close and continue. When RetroArch is not open nothing changes. Without system access,
+  pages that change RetroArch through its folder say to close your game first.
 - Importing a settings file a second time no longer writes over the saves and states you played since the first import.
 - A core setting, remap or shader preset you saved yourself is no longer lost when the setup or Looks runs again.
 - Every file of yours that Pocket Bolts replaces is now kept as a copy (.before-pocketbolts, -2, -3...), and undoing an
   import keeps what you played since as a copy too.
 - Small screens: choosing Full backup no longer hides Save settings file, Undo the last import is no longer cut off below
-  Load a settings file, and on a rooted device Setup's RetroArch card no longer hides Install nightly.
+  Load a settings file, and on a rooted device Setup's RetroArch card no longer hides Install nightly. A card's buttons are now
+  always stacked, so none can be cut off, and Include sign-ins no longer sits so close to the two choices that its focus
+  ring touches them.
+- Backup: when Pocket Bolts restarts while the save picker is open (the display size changed, or Android closed it), the
+  settings file is still written when you pick where to save it, instead of being left empty; a file that fails part way
+  is deleted, not left behind looking like a backup, and an older backup you chose to replace stays whole when the save
+  fails before writing anything.
 - PPSSPP: without root, a memory stick two or more folders down (for example Saves/PPSSPP on the SD card) is now found, so
   Set it up for me no longer starts over on a PPSSPP already set up, and its settings and sign-in go to the right place.
 - Controller navigation: a page opens at its top only when the focus ring is whole too; an open confirm keeps the focus

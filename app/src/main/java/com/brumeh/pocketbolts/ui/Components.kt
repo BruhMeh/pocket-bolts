@@ -560,10 +560,9 @@ fun Panel(
             // free space above them. With the gaps around it this spacer leaves 16 dp at least, as
             // a focused button's ring and growth reach 12 dp out.
             Spacer(Modifier.weight(1f))
-            androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Dimens.focusGap),
-                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
-            ) { actions() }
+            // Stacked, never wrapping: a card row sizes its cards by intrinsic height, which counts a wrapping
+            // row as one line, so a second button was clipped out of the card (not drawn, not reachable).
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.focusGap)) { actions() }
         }
     }
 }
@@ -724,15 +723,23 @@ fun missing(vararg needs: Need): String? {
 /**
  * The gate for an action that needs [needs]: the reason in amber, as [missing] gives it, and when
  * the action only lacks retroarch.cfg (no shell, no folder grant) the offer to allow RetroArch's
- * folder instead of starting Shizuku. True while the action must stay disabled.
+ * folder instead of starting Shizuku. True while the action must stay disabled. Allowed through the
+ * folder grant alone, an action that [writes] RetroArch's config gets the close-your-game line.
  */
 @Composable
-fun gated(vararg needs: Need): Boolean {
-    val reason = missing(*needs) ?: return false
-    WarnLine(reason, Modifier.textStop())
+fun gated(vararg needs: Need, writes: Boolean = true): Boolean {
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.pocketbolts.PocketBoltsApp
     val status by app.shell.status.collectAsStateWithLifecycle()
     val granted by app.retroArch.folder.granted.collectAsStateWithLifecycle()
+    val reason = missing(*needs)
+    if (reason == null) {
+        // Through the folder grant alone Bolts writes RetroArch's config without seeing whether a game is open.
+        if (writes && Need.RA_CFG in needs && Need.SHELL !in needs && !status.hasShell) {
+            Text(stringResource(com.brumeh.pocketbolts.R.string.close_game_no_access), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return false
+    }
+    WarnLine(reason, Modifier.textStop())
     if (Need.RA_CFG in needs && Need.SHELL !in needs && !status.hasShell && !granted) {
         var wrong by remember { mutableStateOf(false) }
         val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { tree ->

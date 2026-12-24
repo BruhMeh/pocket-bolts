@@ -35,6 +35,12 @@ data class BackupUi(
     val done: String? = null,
 )
 
+/**
+ * After a failed export: delete the file only when it is ours to have broken: it came empty from the picker
+ * ([wasEmpty]), or it was opened for writing ([opened]), which empties it. A file with content never opened stays.
+ */
+fun deleteAfterFailure(wasEmpty: Boolean, opened: Boolean) = wasEmpty || opened
+
 class BackupViewModel(app: Application) : AndroidViewModel(app) {
     private val retroArch = (app as PocketBoltsApp).retroArch
     private val files = BackupFiles(app, retroArch, ShaderInstaller(app, retroArch))
@@ -49,10 +55,24 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSignIns(on: Boolean) = _ui.update { it.copy(signIns = on && it.full, done = null) }
 
-    fun export(uri: Uri) = run(getApplication<Application>().getString(R.string.busy_saving_settings), inSave = true) {
-        val u = _ui.value
-        val out = withContext(Dispatchers.IO) { readable { resolver.openOutputStream(uri, "wt") } }
-        files.export(out, u.full, u.signIns)
+    /**
+     * Writes the settings file to [uri]: a new empty file from the picker, or one the person chose to replace. A failure
+     * deletes only a file left broken ([deleteAfterFailure]); an old backup never opened stays whole.
+     */
+    fun export(uri: Uri, full: Boolean, signIns: Boolean) = run(getApplication<Application>().getString(R.string.busy_saving_settings), inSave = true) {
+        val wasEmpty = withContext(Dispatchers.IO) {
+            runCatching { resolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { c -> c.moveToFirst() && !c.isNull(0) && c.getLong(0) == 0L } }
+                .getOrNull() == true
+        }
+        var opened = false
+        try {
+            files.export({ readable { resolver.openOutputStream(uri, "wt") }.also { opened = true } }, full, signIns)
+        } catch (e: Exception) {
+            if (deleteAfterFailure(wasEmpty, opened)) {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(resolver, uri) } }
+            }
+            throw e
+        }
         _ui.update { it.copy(done = getApplication<Application>().getString(R.string.backup_saved_done)) }
     }
 
@@ -73,6 +93,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun import() = run("Importing") {
+        if (!closeGameFirst()) return@run
         val u = _ui.value
         val preview = u.preview ?: return@run
         val notes = files.import(preview, u.chosen) { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
@@ -80,6 +101,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun undo() = run(getApplication<Application>().getString(R.string.busy_undoing)) {
+        if (!closeGameFirst()) return@run
         val left = files.undoLastImport()
         val app = getApplication<Application>()
         _ui.update { it.copy(done = if (left.isEmpty()) app.getString(R.string.backup_undone) else app.getString(R.string.backup_undone_left, left.joinToString(", "))) }
@@ -90,6 +112,8 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         val n = withContext(Dispatchers.IO) { runCatching { files.changedSinceImport() }.getOrNull() }
         _ui.update { it.copy(undoChanged = n) }
     }
+
+    private suspend fun closeGameFirst() = com.brumeh.pocketbolts.ui.CloseGame.pass(getApplication<PocketBoltsApp>().shell)
 
     fun closePreview() = _ui.update { it.copy(preview = null) }
 

@@ -71,6 +71,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         hideBars()
         onboarding = !com.brumeh.pocketbolts.ui.onboardingDone(this)
+        // Recreated (a new display density) or restarted after Android closed it: back on the page that was open, so a
+        // picker it had opened (Backup's save, a folder) delivers its answer there instead of to no one.
+        savedInstanceState?.getString(KEY_SCREEN)?.let { s -> Screen.entries.firstOrNull { it.name == s } }?.let { screen = it }
         setContent {
             PocketBoltsTheme {
                 // Sections, Systems in and back, onboarding and back: a new page.
@@ -223,6 +226,13 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Section() {
+        Page()
+        // The close-the-game question, over whichever page asked: nothing is drawn while there is none.
+        com.brumeh.pocketbolts.ui.CloseGameBlock()
+    }
+
+    @Composable
+    private fun Page() {
         if (systemsFrom != null) {
             com.brumeh.pocketbolts.ui.SystemsScreen(setup, onSetUp = {
                 systemsFrom = null
@@ -428,12 +438,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val KEY_SCREEN = "screen"
         val FOCUS_KEYS = setOf(
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_ENTER,
         )
         val DPAD_MOVES = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
         val CLICK_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_SCREEN, screen.name)
     }
 
     // Back from Shizuku, Settings or the installer: every step re-reads its state.

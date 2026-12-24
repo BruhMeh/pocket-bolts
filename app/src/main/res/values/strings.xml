@@ -998,6 +998,15 @@
         <item quantity="one">1 system changed by you</item>
         <item quantity="other">%1$d systems changed by you</item>
     </plurals>
+    <string name="close_game_ask">RetroArch is open</string>
+    <string name="close_game_detail">Bolts closes RetroArch to change its settings. If a game is open, what it hasn\'t saved yet is lost. Save and close the game first; with no game open, you can go on.</string>
+    <string name="close_game_go">Close and continue</string>
+    <string name="autoload_title">An old save can come back</string>
+    <string name="autoload_why">If RetroArch was closed by force, a game can continue from an older point. Saving there replaces your newer save.</string>
+    <string name="autoload_cost">If you turn automatic resume off, games open at the title screen with your latest save, and no longer continue where you stopped on their own. Closing a game no longer saves where you stopped, either.</string>
+    <string name="close_game_no_access">Close your game in RetroArch first: without system access, Bolts can\'t see whether it\'s open.</string>
+    <string name="autoload_off">Turn it off</string>
+    <string name="autoload_keep">Keep it on</string>
     <string name="curation_title">Our picks changed</string>
     <string name="curation_item">%1$s: %2$s (was %3$s)</string>
     <string name="curation_app">the %1$s app</string>
