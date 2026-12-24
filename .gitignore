@@ -13,3 +13,6 @@ keystore.properties
 # Internal plans, backlog and notes: kept local, never published.
 internal/
 .cxx/
+
+# What tools/qa writes: screenshots and logs of a device.
+qa-out/
