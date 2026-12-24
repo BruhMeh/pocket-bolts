@@ -292,7 +292,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
             val refocus = com.brumeh.pocketbolts.ui.LocalRefocusPage.current
             val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
             val opened = androidx.compose.runtime.remember { com.brumeh.pocketbolts.ui.KeyPresses.count }
-            androidx.compose.runtime.LaunchedEffect(ui.loaded, ui.autoLoadOn) {
+            androidx.compose.runtime.LaunchedEffect(ui.loaded, ui.autoLoadOn, ui.coresChecked) {
                 if (!ui.loaded || backToTile != null || com.brumeh.pocketbolts.ui.KeyPresses.count != opened) return@LaunchedEffect
                 androidx.compose.runtime.withFrameNanos { }
                 listState.scrollToItem(0)

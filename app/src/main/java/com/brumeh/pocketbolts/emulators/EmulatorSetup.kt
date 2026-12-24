@@ -316,6 +316,9 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         return Ppsspp.pick(found, granted)
     }
 
+    /** The folder of PPSSPP's memory stick (its saves and states), as [ppssppConfig] finds it; null when not found. */
+    suspend fun ppssppStick(): String? = ppssppConfig()?.substringBefore("/PSP/SYSTEM/")
+
     private fun ppssppToken(config: String) = config.substringBeforeLast('/') + "/" + RaConfig.PPSSPP_TOKEN_FILE
 
     /**

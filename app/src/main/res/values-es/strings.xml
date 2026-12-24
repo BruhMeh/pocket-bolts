@@ -1229,6 +1229,8 @@
     <string name="move_apps_you">La eliges en la propia app en %1$s.</string>
     <string name="move_own_saves">Los saves propios de los emuladores (%1$s) se quedan en sus carpetas.</string>
     <string name="move_own_move">%1$s puede moverlos por sí mismo.</string>
+    <string name="move_saves_stick_moves">Su memory stick (saves y states) está en %1$s, dentro de una carpeta que se mueve: en %3$s elige %2$s antes de borrar la copia antigua.</string>
+    <string name="move_saves_stick_unknown">Bolts no encontró su memory stick (saves y states): mira dónde está en %1$s antes de borrar la copia antigua.</string>
     <string name="move_saves_stay">Sus saves se quedan en %1$s.</string>
     <string name="move_saves_private">Sus saves se quedan en la carpeta de la propia app.</string>
     <string name="move_saves_beside">Sus saves están junto a los juegos y se mueven con ellos.</string>
