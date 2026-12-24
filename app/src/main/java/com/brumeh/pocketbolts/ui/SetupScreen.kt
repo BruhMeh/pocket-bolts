@@ -5,6 +5,11 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
@@ -294,9 +299,6 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                 androidx.compose.runtime.withFrameNanos { }
                 if (com.brumeh.pocketbolts.ui.KeyPresses.count != opened) return@LaunchedEffect
                 entry.value?.let { runCatching { it.requestFocus() } } ?: run { focusManager.clearFocus(); androidx.compose.runtime.withFrameNanos { }; refocus() }
-                // The card above the entry is seen from its first line, even where the entry sits low in it.
-                androidx.compose.runtime.withFrameNanos { }
-                if (ui.autoLoadOn && com.brumeh.pocketbolts.ui.KeyPresses.count == opened) listState.scrollToItem(0)
             }
             // The check asks for presses: its card is first and in view, whatever was scrolled to.
             androidx.compose.runtime.LaunchedEffect(ui.padCheck != null) { if (ui.padCheck != null) listState.animateScrollToItem(0) }
@@ -377,8 +379,8 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
                 com.brumeh.pocketbolts.folders.KeepFoldersBlock(keep, ask, ui.volumes, vm)
             } else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 AppButton(stringResource(R.string.recommended_go), onRecommended, Modifier.focusRequester(go), enabled = idle && access && moving == null, primary = true)
-                // Setup's primary control: where arrival, and the page taking focus back, put it.
-                com.brumeh.pocketbolts.ui.PageEntry(go, on = idle && access && moving == null)
+                // Setup's primary control: where arrival, and the page taking focus back, put it (the older-save card's, while it shows).
+                com.brumeh.pocketbolts.ui.PageEntry(go, on = idle && access && moving == null && !ui.autoLoadOn)
                 AppButton(stringResource(R.string.recommended_choose), onChoose, Modifier.focusRequester(chooseFocus), enabled = idle)
                 // Before the first read (access unknown, Set up everything disabled) arrival stays at the top, here, not on a step below.
                 com.brumeh.pocketbolts.ui.PageEntry(chooseFocus, on = !ui.loaded)
@@ -428,10 +430,22 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
     }
 }
 
-/** Same look as [CurationNotice]: why an older save can come back, and the choice. [noShell]: Bolts can't see whether a game is open. */
+/**
+ * Same look as [CurationNotice]: why an older save can come back, and the choice. [noShell]: Bolts can't see whether a game is open.
+ * Turn it off is the page's first focus while it shows, and nobody lands on it without the card's title: focused, the whole card comes
+ * into view (from its first line when it is taller than the list), and an A on it while it is below the list's edge only brings it in.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, onKeep: () -> Unit) {
+    val off = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val whole = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val button = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val placed = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    com.brumeh.pocketbolts.ui.PageEntry(off, on = idle)
     Card(
+        modifier = Modifier.bringIntoViewRequester(whole),
         shape = MaterialTheme.shapes.large,
         border = androidx.compose.foundation.BorderStroke(2.dp, OkColor),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -442,7 +456,21 @@ private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, o
             Text(stringResource(R.string.autoload_cost), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.close_game_no_access))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                AppButton(stringResource(R.string.autoload_off), onOff, enabled = idle, primary = true)
+                AppButton(
+                    stringResource(R.string.autoload_off), onOff,
+                    Modifier.focusRequester(off).bringIntoViewRequester(button)
+                        .onGloballyPositioned { placed[0] = it }
+                        // After the focus move's own scroll: the card from its top, whole where it fits.
+                        .onFocusChanged { if (it.isFocused) scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; whole.bringIntoView() } }
+                        .onPreviewKeyEvent { e ->
+                            val c = placed[0]?.takeIf { it.isAttached }
+                            val hidden = c != null && c.boundsInWindow().height < c.size.height - 1
+                            if (!hidden || (e.key != androidx.compose.ui.input.key.Key.ButtonA && e.key != androidx.compose.ui.input.key.Key.DirectionCenter && e.key != androidx.compose.ui.input.key.Key.Enter)) return@onPreviewKeyEvent false
+                            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) scope.launch { button.bringIntoView() }
+                            true
+                        },
+                    enabled = idle, primary = true,
+                )
                 AppButton(stringResource(R.string.autoload_keep), onKeep, enabled = idle)
             }
         }
