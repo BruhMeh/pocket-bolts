@@ -7,6 +7,23 @@ package com.brumeh.pocketbolts.retroarch
  * this app does not know never pays for them. Screen shape and menu are Looks' keys (Aspect.cfg,
  * MenuDriver.cfg): written here too, every rerun of the profile would undo the user's choice.
  */
+/**
+ * RetroArch's automatic state load, off in [BaseProfile]. Setup asks those who had it on from an older setup ([notice]);
+ * a person who keeps it on ([KEEP]) has the key left alone by every later write of the profile and by imports ([respect]).
+ */
+object AutoLoad {
+    const val KEY = "savestate_auto_load"
+
+    /** Bolts' pref: the person chose to keep the automatic load on. */
+    const val KEEP = "keep_auto_load"
+
+    /** Setup's notice: Bolts did the Settings step, RetroArch's config loads the automatic state, and the person has not chosen to keep it. */
+    fun notice(settingsDone: Boolean, cfg: Map<String, String>?, kept: Boolean) = settingsDone && !kept && cfg?.get(KEY)?.trim() == "true"
+
+    /** [values] to write into retroarch.cfg, without the key when the person keeps the load on. */
+    fun respect(values: Map<String, String>, kept: Boolean) = if (kept) values - KEY else values
+}
+
 object BaseProfile {
     val settings = linkedMapOf(
         "video_driver" to "vulkan",
@@ -21,7 +38,9 @@ object BaseProfile {
         "sort_savefiles_by_content_enable" to "true",
         "sort_savestates_by_content_enable" to "true",
         "savestate_auto_index" to "true",
-        "savestate_auto_load" to "true",
+        // Off: after a forced close the automatic state from the last clean close would bring back an older save,
+        // and saving there writes over the newer one. The game opens at its title with its own save.
+        "savestate_auto_load" to "false",
         "savestate_auto_save" to "true",
         "savestate_max_keep" to "10",
         "quit_on_close_content" to "1",

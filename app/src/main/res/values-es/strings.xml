@@ -1034,6 +1034,12 @@
         <item quantity="many">%1$d sistemas cambiados por ti</item>
         <item quantity="other">%1$d sistemas cambiados por ti</item>
     </plurals>
+    <string name="autoload_title">Puede volver un save antiguo</string>
+    <string name="autoload_why">Si RetroArch se cerró a la fuerza, un juego puede continuar desde un punto antiguo. Guardar ahí borra tu save más nuevo.</string>
+    <string name="autoload_cost">Si desactivas la continuación automática, los juegos abren en la pantalla de título, con tu último save, y ya no continúan solos donde lo dejaste.</string>
+    <string name="autoload_close_first">Cierra el juego en RetroArch antes: sin acceso al sistema, Bolts no ve si está abierto.</string>
+    <string name="autoload_off">Desactivar</string>
+    <string name="autoload_keep">Dejar activado</string>
     <string name="curation_title">Lo sugerido cambió</string>
     <string name="curation_item">%1$s: %2$s (antes %3$s)</string>
     <string name="curation_app">la app %1$s</string>

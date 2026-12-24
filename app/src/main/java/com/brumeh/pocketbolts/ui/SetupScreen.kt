@@ -298,6 +298,11 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                         CurationNotice(news, vm.systemPicks().changedCount(), idle, onApplyNew) { onSystems((news.firstOrNull { it.added } ?: news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
                         Spacer(Modifier.size(8.dp))
                     }
+                    // An older setup left RetroArch loading the automatic state: an older save can come back after a forced close.
+                    if (ui.autoLoadOn) {
+                        AutoLoadNotice(idle, !ui.access.hasShell, vm::autoLoadOff, vm::keepAutoLoad)
+                        Spacer(Modifier.size(8.dp))
+                    }
                     // Earlier saves or states left in RetroArch's own folder after "Use the new folders": said here once.
                     if (ui.leftNoteSetup) {
                         // At the page's top, above the card that takes first focus: seen whole on arrival, so no stop.
@@ -395,6 +400,27 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 AppButton(stringResource(R.string.curation_apply), onApply, Modifier.focusRequester(focus), enabled = idle, primary = true)
                 AppButton(stringResource(R.string.curation_review), onReview, enabled = idle)
+            }
+        }
+    }
+}
+
+/** Same look as [CurationNotice]: why an older save can come back, and the choice. [noShell]: Bolts can't see whether a game is open. */
+@Composable
+private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, onKeep: () -> Unit) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        border = androidx.compose.foundation.BorderStroke(2.dp, OkColor),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.tight)) {
+            Text(stringResource(R.string.autoload_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.autoload_why))
+            Text(stringResource(R.string.autoload_cost), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.autoload_close_first))
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                AppButton(stringResource(R.string.autoload_off), onOff, enabled = idle, primary = true)
+                AppButton(stringResource(R.string.autoload_keep), onKeep, enabled = idle)
             }
         }
     }

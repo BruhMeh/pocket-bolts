@@ -2,6 +2,10 @@
 
 ## 0.9.9
 
+- RetroArch no longer resumes a game from its automatic save state at start. After RetroArch was closed by force, that
+  state could bring back an older point, and saving there replaced your newer save. Games now open at their title screen
+  with your latest save. If an older setup left the resume on, Setup asks once: turn it off, or keep it on (then Pocket
+  Bolts leaves it alone).
 - Importing a settings file a second time no longer writes over the saves and states you played since the first import.
 - A core setting, remap or shader preset you saved yourself is no longer lost when the setup or Looks runs again.
 - Every file of yours that Pocket Bolts replaces is now kept as a copy (.before-pocketbolts, -2, -3...), and undoing an

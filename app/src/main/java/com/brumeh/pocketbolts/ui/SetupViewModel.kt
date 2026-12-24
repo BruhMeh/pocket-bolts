@@ -26,6 +26,8 @@ import kotlinx.coroutines.launch
 
 data class SetupUi(
     val access: BackendsStatus = BackendsStatus(),
+    /** RetroArch loads the automatic state, left on by an older setup: Setup's notice asks to turn it off. */
+    val autoLoadOn: Boolean = false,
     val retroArch: RetroArchState = RetroArchState(),
     /** What is running now ("Installing SameBoy (3/19)"), null when idle. */
     val busy: String? = null,
@@ -135,9 +137,15 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val access = shell.refresh()
             checkLooksOnce()
+            // Through the shell or the folder grant; a config that cannot be read shows no notice.
+            val cfg = runCatching { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()) }.getOrNull()
+            val autoLoadOn = com.brumeh.pocketbolts.retroarch.AutoLoad.notice(
+                prefs.getBoolean(KEY_PROFILE, false), cfg, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false),
+            )
             _ui.update {
                 it.copy(
                     access = access,
+                    autoLoadOn = autoLoadOn,
                     retroArch = retroArch.probe(),
                     // shortcut: without root we cannot list RetroArch's private cores folder, so we
                     // remember our own installs; switch to QUERY_INSTALLED_CORES when stable has it.
@@ -162,6 +170,17 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             // Needs the access just read: at a cold start the shell status is still empty before this.
             getApplication<PocketBoltsApp>().updater.removeLeftover()
         }
+    }
+
+    /** Turns RetroArch's automatic state load off: that key alone. */
+    fun autoLoadOff() = run(str(R.string.busy_applying_profile)) {
+        retroArch.applyConfig(mapOf(com.brumeh.pocketbolts.retroarch.AutoLoad.KEY to "false"))
+    }
+
+    /** Keeps the automatic load on: remembered, and later writes of the profile and imports leave the key alone. */
+    fun keepAutoLoad() {
+        prefs.edit().putBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, true).apply()
+        _ui.update { it.copy(autoLoadOn = false) }
     }
 
     fun installRetroArch(nightly: Boolean = false) = run(getApplication<Application>().getString(R.string.busy_dl_retroarch)) {
@@ -220,7 +239,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     fun applyProfile() = run(str(R.string.busy_applying_profile)) { applyProfileNow() }
 
     private suspend fun applyProfileNow() {
-        retroArch.applyConfig(BaseProfile.forTier(tier) + com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication()))
+        retroArch.applyConfig(com.brumeh.pocketbolts.retroarch.AutoLoad.respect(
+            BaseProfile.forTier(tier) + com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication()),
+            prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false),
+        ))
         // The core files also carry Looks' screen line: it stays when the tuning is rewritten.
         retroArch.grantOwnStorage()
         val dir = retroArch.configDir()
