@@ -40,6 +40,21 @@ class MovePairsTest {
         assertEquals(emptySet<Kind>(), MoveRunner.besideKinds(Folders.under("/storage/emulated/0"), cfg, mapOf("savefile_directory" to 2, "savestate_directory" to 2)))
     }
 
+    @Test fun savesOnlyBesideAKeptGamesFolderKeepSavesOutOfTheCopy() {
+        // Bolts' own ROMs empty; the games (and their saves) in the folder kept at the question.
+        val roms = tmp.newFolder("roms").invariantSeparatorsPath
+        val kept = tmp.newFolder("kept").invariantSeparatorsPath
+        java.io.File(kept, "snes/Snes9x/Game.srm").apply { parentFile!!.mkdirs(); writeText("x") }
+        val f = Folders(roms, "$roms/../BIOS", Folders.DEFAULT_PLACES.getValue("savefile_directory"), Folders.DEFAULT_PLACES.getValue("savestate_directory"))
+        val cfg = mapOf("savefile_directory" to "default", "savestate_directory" to "default")
+        val counts = Folders.besideGames(Folders.gamesFolders(cfg[Folders.ROMS_KEY], null, roms, kept), access = true)
+        val left = MoveRunner.besideKinds(f, cfg, counts)
+        assertEquals(setOf(Kind.SAVES), left)
+        assertEquals(false, MoveRunner.pairs(f, "/storage/1A2B-3C4D", Kind.entries.toSet() - left).any { it.from == f.saves })
+        // Looking at Bolts' ROMs alone, as before, found nothing: SAVES would have been copied and its key changed.
+        assertEquals(emptySet<Kind>(), MoveRunner.besideKinds(f, cfg, Folders.besideGames(listOf(roms), access = true)))
+    }
+
     @get:Rule val tmp = TemporaryFolder()
 
     private val old by lazy { tmp.newFolder("old").invariantSeparatorsPath }

@@ -79,6 +79,9 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
 
         const val ROMS_KEY = "rgui_browser_directory"
 
+        /** Bolts' pref holding the ROMs folder kept at the question. */
+        const val ROMS_KEPT = "folders_roms_kept"
+
         /**
          * [kept] with the ROMs folder kept at an earlier question ([romsKept]): the question leaves that row out from then
          * on, so without it the next apply would write the new ROMs folder over the kept one. Only while retroarch.cfg still
@@ -118,6 +121,20 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
                 (key == "rgui_browser_directory" && Regex("/storage/(emulated/0|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})").matches(path))
 
         private val STATE = Regex("""\.state(\d+|\.auto)?$""")
+
+        /**
+         * Every games folder a game can be started from, for the saves beside the games: RetroArch's file browser ([cfgRoms]),
+         * ES-DE's ([esde]: "default" saves beside the game when a frontend starts it) and Bolts' own ([bolts]: saved, kept at
+         * the question, on the page), through [gamesRoots]. The question and Move both take this list.
+         */
+        fun gamesFolders(cfgRoms: String?, esde: String?, vararg bolts: String?): List<String> = gamesRoots(listOfNotNull(cfgRoms, esde, *bolts))
+
+        /** [gamesFolders] as this device has them: ES-DE's settings and Bolts' saved and kept folders read here (call it off the main thread). */
+        fun gamesFolders(context: Context, cfg: Map<String, String>, vararg page: String?): List<String> {
+            val prefs = context.getSharedPreferences("setup", Context.MODE_PRIVATE)
+            val esde = com.brumeh.pocketbolts.retroarch.FrontendCores.esdeRoms(volumes(context).map { it.path })
+            return gamesFolders(cfg[ROMS_KEY], esde, prefs.getString("roms", null), prefs.getString(ROMS_KEPT, null), *page)
+        }
 
         /** The games folders worth walking for saves beside the games: not a storage root or RetroArch's own place, none inside another. */
         fun gamesRoots(games: List<String>): List<String> {

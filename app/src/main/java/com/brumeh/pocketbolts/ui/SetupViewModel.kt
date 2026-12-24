@@ -44,6 +44,8 @@ data class SetupUi(
     /** Earlier saves or states are still in RetroArch's own folder after "Use the new folders": said in Folders while there, in Setup once. */
     val leftNote: Boolean = false,
     val leftNoteSetup: Boolean = false,
+    /** RetroArch's own saves and states folders (keys) that hold files or cannot be listed: the kept note speaks only of those. */
+    val ownHolds: Set<String> = emptySet(),
     val controlsSaved: Boolean = false,
     val profileApplied: Boolean = false,
     val shadersApplied: Boolean = false,
@@ -332,7 +334,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { retroArch.grantOwnStorage() }
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             // Saves at "default" from a frontend sit beside the games: the games folders RetroArch, Bolts and this page name.
-            val games = listOfNotNull(cfg[Folders.ROMS_KEY], savedFolders()?.roms, f.roms, prefs.getString(KEY_ROMS_KEPT, null))
+            val games = Folders.gamesFolders(getApplication(), cfg, f.roms)
             val defaults = Folders.DEFAULT_PLACES.keys.any { cfg[it]?.trim().let { v -> v.isNullOrEmpty() || v == "default" } }
             f.keepRows(cfg, savedFolders(), prefs.getString(KEY_ROMS_KEPT, null), if (defaults) Folders.besideGames(games) else emptyMap()) { Folders.countFiles(it) }
         }
@@ -374,10 +376,13 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("roms", f.roms).putString("bios", f.bios).putString("saves", f.saves)
             .putString("states", f.states).putBoolean(KEY_FOLDERS, true)
             .apply { kept[Folders.ROMS_KEY]?.let { putString(KEY_ROMS_KEPT, it) } ?: remove(KEY_ROMS_KEPT) }.apply()
+        // Kept saves may sit only beside the games: the kept note follows what RetroArch's folder holds.
+        checkOwn()
     }
 
     /** Folders: whether RetroArch's own folder still holds the earlier saves or states the left note speaks of (a listing, off the main thread). */
     fun checkLeft() = viewModelScope.launch {
+        checkOwn()
         if (!prefs.getBoolean(KEY_LEFT, false)) return@launch
         val left = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Folders.DEFAULT_PLACES.values.any { (Folders.countFiles(it) ?: 1) > 0 } }
         if (!left) prefs.edit().remove(KEY_LEFT).remove(KEY_LEFT_SETUP).apply()
@@ -386,6 +391,12 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Setup said the left note once. */
     fun leftNoteSeen() = prefs.edit().remove(KEY_LEFT_SETUP).apply()
+
+    /** Which of RetroArch's own saves and states folders hold files ([SetupUi.ownHolds]), a listing off the main thread. */
+    private suspend fun checkOwn() {
+        val holds = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Folders.DEFAULT_PLACES.filterValues { (Folders.countFiles(it) ?: 1) > 0 }.keys }
+        _ui.update { it.copy(ownHolds = holds) }
+    }
 
     private fun savedFolders(): Folders? {
         val roms = prefs.getString("roms", null) ?: return null
@@ -771,7 +782,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_CORE_SET = "cores_installed_set"
         const val KEY_FOLDERS = "folders_applied"
         /** RetroArch's ROMs folder value kept at the folders question: not asked again while RetroArch has it. */
-        const val KEY_ROMS_KEPT = "folders_roms_kept"
+        const val KEY_ROMS_KEPT = Folders.ROMS_KEPT
         const val KEY_LEFT = "folders_left"
         const val KEY_LEFT_SETUP = "folders_left_setup"
         const val KEY_PROFILE = "profile_applied"

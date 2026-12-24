@@ -409,7 +409,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
     private suspend fun beside(folders: Folders): Set<Kind> {
         val cfg = sink.cfg()
         if (besideKinds(folders, cfg, mapOf("savefile_directory" to null, "savestate_directory" to null)).isEmpty()) return emptySet()
-        return besideKinds(folders, cfg, kotlinx.coroutines.withContext(Dispatchers.IO) { Folders.besideGames(listOf(folders.roms)) })
+        return besideKinds(folders, cfg, kotlinx.coroutines.withContext(Dispatchers.IO) { Folders.besideGames(Folders.gamesFolders(app, cfg, folders.roms)) })
     }
 
     /** RetroArch's keys and Bolts' saved folders, for [LibraryPaths]. */

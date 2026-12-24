@@ -165,4 +165,11 @@ class FoldersKeepTest {
         assertEquals(emptyList<String>(), Folders.gamesRoots(listOf("/storage/emulated/0", "/storage/emulated/0/", "/storage/1A2B-3C4D", "/storage/emulated/0/RetroArch", "default", "")))
         assertEquals(listOf("/storage/1A2B-3C4D/ROMs"), Folders.gamesRoots(listOf("/storage/1A2B-3C4D", "/storage/1A2B-3C4D/ROMs", "/storage/1A2B-3C4D/ROMs/nes")))
     }
+
+    @Test fun theQuestionAndMoveShareOneListOfGamesFolders() {
+        // A fresh RetroArch's browser at the storage root (left out), ES-DE's own folder elsewhere, Bolts' saved, kept and page folders.
+        val list = Folders.gamesFolders("/storage/emulated/0", "/storage/5E6F-7A8B/ES-DE/ROMs", "/storage/1A2B-3C4D/ROMs", "/storage/emulated/0/Games/", "/storage/1A2B-3C4D/ROMs")
+        assertEquals(listOf("/storage/5E6F-7A8B/ES-DE/ROMs", "/storage/1A2B-3C4D/ROMs", "/storage/emulated/0/Games"), list)
+        assertEquals(list.distinct(), list)
+    }
 }
