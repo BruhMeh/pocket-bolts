@@ -242,9 +242,10 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                     values += retroArch.installAutoconfig(pads)
                 }
             }
-            // A file from an older Bolts turns the automatic load on again (Setup asks once more), unless the person keeps it on.
-            if (prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false)) values.keys.removeAll(com.brumeh.pocketbolts.retroarch.AutoLoad.KEYS)
-            if (values.isNotEmpty()) retroArch.applyConfig(values)
+            // A file from an older Bolts turns the automatic load on again where it is off (Setup asks then); where it is on now
+            // or kept on, the file's value never turns it off unasked.
+            val auto = com.brumeh.pocketbolts.retroarch.AutoLoad.respect(values, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), RetroArchCfg.parse(retroArch.readConfig()))
+            if (auto.isNotEmpty()) retroArch.applyConfig(auto)
 
             if (Section.FILES in sections) {
                 val configDir = File(retroArch.configDir())

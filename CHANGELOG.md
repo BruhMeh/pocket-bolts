@@ -2,10 +2,11 @@
 
 ## 0.9.9
 
-- RetroArch no longer resumes a game from its automatic save state at start. After RetroArch was closed by force, that
-  state could bring back an older point, and saving there replaced your newer save. Games now open at their title screen
-  with your latest save, and no automatic state is written at close any more: the last one stays on disk. If an older
-  setup left the resume on, Setup asks once: turn it off, or keep it on (then Pocket Bolts leaves it alone).
+- RetroArch no longer resumes a game from its automatic save state at start, and closing a game no longer saves where you
+  stopped; the last automatic state stays on disk. After RetroArch was closed by force, that state could bring back an
+  older point, and saving there replaced your newer save. Games now open at their title screen with your latest save.
+  Where the resume is on (an older setup, or your own RetroArch), an update changes nothing until you answer Setup's
+  card: turn it off, or keep it on (then Pocket Bolts leaves it alone).
 - With system access, Pocket Bolts asks before it closes RetroArch to change it while RetroArch is open (Set up everything,
   the setup steps, Looks, Filters, Controls, Hotkeys, RetroAchievements, Import and Undo, Move my library): save and close
   the game first, or close and continue. When RetroArch is not open nothing changes.

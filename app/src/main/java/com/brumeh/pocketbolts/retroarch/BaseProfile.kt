@@ -1,9 +1,9 @@
 package com.brumeh.pocketbolts.retroarch
 
 /**
- * RetroArch's automatic state, load and save, off in [BaseProfile]. Setup asks those an older setup left loading it
- * ([notice]); a person who keeps it on ([KEEP]) has both keys left alone by every later write of the profile and by
- * imports ([respect]).
+ * RetroArch's automatic state, load and save, off in [BaseProfile], never without asking: while RetroArch loads it now, or
+ * the person keeps it on ([KEEP]), no write of the profile and no import touches the two keys ([respect]); Setup's notice
+ * asks ([notice]), and only its Turn it off writes them.
  */
 object AutoLoad {
     const val KEY = "savestate_auto_load"
@@ -18,8 +18,9 @@ object AutoLoad {
     /** Setup's notice: Bolts did the Settings step, RetroArch's config loads the automatic state, and the person has not chosen to keep it. */
     fun notice(settingsDone: Boolean, cfg: Map<String, String>?, kept: Boolean) = settingsDone && !kept && cfg?.get(KEY)?.trim() == "true"
 
-    /** [values] to write into retroarch.cfg, without both keys when the person keeps the automatic state on. */
-    fun respect(values: Map<String, String>, kept: Boolean) = if (kept) values - KEYS else values
+    /** [values] to write into retroarch.cfg, without both keys while [cfg] (RetroArch's now) loads the automatic state or it is [kept]. */
+    fun respect(values: Map<String, String>, kept: Boolean, cfg: Map<String, String>?) =
+        if (kept || cfg?.get(KEY)?.trim() == "true") values - KEYS else values
 }
 
 /**

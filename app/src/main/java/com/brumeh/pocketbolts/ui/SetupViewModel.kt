@@ -247,6 +247,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         retroArch.applyConfig(com.brumeh.pocketbolts.retroarch.AutoLoad.respect(
             BaseProfile.forTier(tier) + com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication()),
             prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false),
+            com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()),
         ))
         // The core files also carry Looks' screen line: it stays when the tuning is rewritten.
         retroArch.grantOwnStorage()

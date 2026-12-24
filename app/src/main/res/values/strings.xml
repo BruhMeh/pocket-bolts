@@ -1003,7 +1003,7 @@
     <string name="close_game_go">Close and continue</string>
     <string name="autoload_title">An old save can come back</string>
     <string name="autoload_why">If RetroArch was closed by force, a game can continue from an older point. Saving there replaces your newer save.</string>
-    <string name="autoload_cost">If you turn automatic resume off, games open at the title screen with your latest save, and no longer continue where you stopped on their own.</string>
+    <string name="autoload_cost">If you turn automatic resume off, games open at the title screen with your latest save, and no longer continue where you stopped on their own. Closing a game no longer saves where you stopped, either.</string>
     <string name="autoload_close_first">Close your game in RetroArch first: without system access, Bolts can\'t see whether it\'s open.</string>
     <string name="autoload_off">Turn it off</string>
     <string name="autoload_keep">Keep it on</string>
