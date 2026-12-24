@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -447,6 +448,8 @@ private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, o
     // Either button holds the focus: the card is then kept in view from its first line.
     val held = androidx.compose.runtime.remember { booleanArrayOf(false) }
     val list = com.brumeh.pocketbolts.ui.LocalPageList.current
+    // Taller than the list (a large font on a small screen): its texts are D-pad stops, so Up and Down walk it a line at a time.
+    var tall by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     com.brumeh.pocketbolts.ui.PageEntry(off, on = idle)
     Card(
         modifier = Modifier.bringIntoViewRequester(whole)
@@ -455,6 +458,7 @@ private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, o
             // comes back whole. Taller than the list it is left where the person's A put it.
             .onGloballyPositioned { c ->
                 val fits = c.size.height <= (list.value?.layoutInfo?.viewportSize?.height ?: 0)
+                tall = !fits
                 if (held[0] && fits && c.boundsInWindow().top > c.positionInWindow().y + 1) scope.launch { androidx.compose.runtime.withFrameNanos { }; whole.bringIntoView() }
             },
         shape = MaterialTheme.shapes.large,
@@ -462,10 +466,10 @@ private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, o
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.tight)) {
-            Text(stringResource(R.string.autoload_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.autoload_why))
-            Text(stringResource(R.string.autoload_cost), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.close_game_no_access))
+            Text(stringResource(R.string.autoload_title), Modifier.textStop(tall), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.autoload_why), Modifier.textStop(tall))
+            Text(stringResource(R.string.autoload_cost), Modifier.textStop(tall), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.close_game_no_access), Modifier.textStop(tall))
             Row(
                 // Focus coming to either button (arrival, Up from below): after the focus move's own scroll, the card from its top,
                 // whole where it fits.
