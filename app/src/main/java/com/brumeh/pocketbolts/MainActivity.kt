@@ -226,6 +226,13 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Section() {
+        Page()
+        // The close-the-game question, over whichever page asked: nothing is drawn while there is none.
+        com.brumeh.pocketbolts.ui.CloseGameBlock()
+    }
+
+    @Composable
+    private fun Page() {
         if (systemsFrom != null) {
             com.brumeh.pocketbolts.ui.SystemsScreen(setup, onSetUp = {
                 systemsFrom = null

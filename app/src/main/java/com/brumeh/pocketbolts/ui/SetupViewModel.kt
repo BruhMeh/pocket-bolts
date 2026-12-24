@@ -174,6 +174,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Turns RetroArch's automatic state load off: that key alone. */
     fun autoLoadOff() = run(str(R.string.busy_applying_profile)) {
+        if (!closeGameFirst()) return@run
         retroArch.applyConfig(mapOf(com.brumeh.pocketbolts.retroarch.AutoLoad.KEY to "false"))
     }
 
@@ -191,7 +192,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun firstRun() = run(str(R.string.busy_first_run)) { retroArch.firstRun() }
 
-    fun installCores() = run(str(R.string.busy_installing_cores)) { installCoresNow() }
+    // With root the cores are copied in place; the sideload brings RetroArch up and closes it.
+    fun installCores() = run(str(R.string.busy_installing_cores)) { if (shell.status.value.hasRoot || closeGameFirst()) installCoresNow() }
 
     private suspend fun installCoresNow() {
         val app = getApplication<PocketBoltsApp>()
@@ -236,7 +238,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun missingCores(): List<Core> = installedCores().let { done -> coresToInstall().filter { it.lib !in done } }
 
-    fun applyProfile() = run(str(R.string.busy_applying_profile)) { applyProfileNow() }
+    fun applyProfile() = run(str(R.string.busy_applying_profile)) { if (closeGameFirst()) applyProfileNow() }
+
+    /** [com.brumeh.pocketbolts.ui.CloseGame]: last before a job that closes RetroArch, after its own questions. */
+    private suspend fun closeGameFirst() = com.brumeh.pocketbolts.ui.CloseGame.pass(shell)
 
     private suspend fun applyProfileNow() {
         retroArch.applyConfig(com.brumeh.pocketbolts.retroarch.AutoLoad.respect(
@@ -277,7 +282,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Creates the folders and points RetroArch at them, after asking about folders it would replace ([askFirst]). */
     fun applyFolders() = run(str(R.string.busy_creating_folders)) {
-        if (!askFirst(setup = false) { kept -> applyFoldersNow(kept) }) applyFoldersNow(emptyMap())
+        if (!askFirst(setup = false) { kept -> if (closeGameFirst()) applyFoldersNow(kept) }) { if (closeGameFirst()) applyFoldersNow(emptyMap()) }
     }
 
     private var afterAnswer: (suspend (Map<String, String>) -> Unit)? = null
@@ -373,7 +378,9 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * screen, which owns those choices.
      */
     fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
-        val go: suspend (Map<String, String>) -> Unit = { kept ->
+        val go: suspend (Map<String, String>) -> Unit = go@{ kept ->
+            // Once for the whole run, after the folders question.
+            if (!closeGameFirst()) return@go
             // After an update or a Systems change its steps are marked done, but what moved is written again.
             redo(prefs.getString(KEY_PICKS, null) != null && (picksPending() || curationChanges().isNotEmpty()))
             setUp(shaders, looks, kept)
@@ -450,6 +457,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * tuning rewritten and, when the power changed, the filters and looks too.
      */
     fun applyPicks(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
+        if (!closeGameFirst()) return@run
         // No place for the folders question here: a folder step that would ask is left undone, for Setup's own button.
         val asks = applyLeavesFolders(prefs.getBoolean(KEY_FOLDERS, false), keepRowsNow())
         redo(true)
@@ -569,6 +577,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private fun str(id: Int, vararg args: Any): String = getApplication<PocketBoltsApp>().getString(id, *args)
 
     fun restoreConfig() = run(str(R.string.busy_restoring)) {
+        if (!closeGameFirst()) return@run
         // Before the old retroarch.cfg comes back: the override folder is read from the one Bolts wrote,
         // where its files are (the user's old cfg may name another folder, or none).
         retroArch.removeOverrides(ownOverrides())

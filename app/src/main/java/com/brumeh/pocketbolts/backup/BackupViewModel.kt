@@ -93,6 +93,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun import() = run("Importing") {
+        if (!closeGameFirst()) return@run
         val u = _ui.value
         val preview = u.preview ?: return@run
         val notes = files.import(preview, u.chosen) { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
@@ -100,6 +101,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun undo() = run(getApplication<Application>().getString(R.string.busy_undoing)) {
+        if (!closeGameFirst()) return@run
         val left = files.undoLastImport()
         val app = getApplication<Application>()
         _ui.update { it.copy(done = if (left.isEmpty()) app.getString(R.string.backup_undone) else app.getString(R.string.backup_undone_left, left.joinToString(", "))) }
@@ -110,6 +112,8 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         val n = withContext(Dispatchers.IO) { runCatching { files.changedSinceImport() }.getOrNull() }
         _ui.update { it.copy(undoChanged = n) }
     }
+
+    private suspend fun closeGameFirst() = com.brumeh.pocketbolts.ui.CloseGame.pass(getApplication<PocketBoltsApp>().shell)
 
     fun closePreview() = _ui.update { it.copy(preview = null) }
 

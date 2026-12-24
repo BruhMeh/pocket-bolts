@@ -1034,6 +1034,9 @@
         <item quantity="many">%1$d sistemas cambiados por ti</item>
         <item quantity="other">%1$d sistemas cambiados por ti</item>
     </plurals>
+    <string name="close_game_ask">RetroArch está abierto</string>
+    <string name="close_game_detail">Bolts cierra RetroArch para cambiar sus ajustes. Si hay un juego abierto, se pierde lo que aún no guardó. Guarda y cierra el juego antes; sin juego abierto, puedes seguir.</string>
+    <string name="close_game_go">Cerrar y continuar</string>
     <string name="autoload_title">Puede volver un save antiguo</string>
     <string name="autoload_why">Si RetroArch se cerró a la fuerza, un juego puede continuar desde un punto antiguo. Guardar ahí borra tu save más nuevo.</string>
     <string name="autoload_cost">Si desactivas la continuación automática, los juegos abren en la pantalla de título, con tu último save, y ya no continúan solos donde lo dejaste.</string>

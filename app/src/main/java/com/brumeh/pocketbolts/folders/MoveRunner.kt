@@ -187,11 +187,20 @@ class MoveRunner(private val app: PocketBoltsApp) {
      */
     fun request(context: Context, action: Action) {
         if (!queued.compareAndSet(false, true)) return
-        _state.update { it.copy(phase = action.phase, failure = null, cardOut = false, bad = emptyList()) }
-        // A service Android refused to start must not leave every later step ignored.
-        try { LibraryMoveService.start(context, action) } catch (e: RuntimeException) {
-            queued.set(false)
-            scope.launch { lock.withLock { restore() } }
+        // Copy, Continue, Use the new place and Go back close RetroArch and ES-DE, and Cancel once the paths moved:
+        // asked first ([com.brumeh.pocketbolts.ui.CloseGame]); a second press while it asks is dropped by [queued].
+        val closes = action in setOf(Action.RUN, Action.USE_NEW, Action.BACK) || (action == Action.CANCEL && paths.stage != LibraryPaths.Stage.NONE)
+        scope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            if (closes && !com.brumeh.pocketbolts.ui.CloseGame.pass(app.shell)) {
+                queued.set(false)
+                return@launch
+            }
+            _state.update { it.copy(phase = action.phase, failure = null, cardOut = false, bad = emptyList()) }
+            // A service Android refused to start must not leave every later step ignored.
+            try { LibraryMoveService.start(context, action) } catch (e: RuntimeException) {
+                queued.set(false)
+                scope.launch { lock.withLock { restore() } }
+            }
         }
     }
 

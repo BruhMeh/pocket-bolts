@@ -6,6 +6,9 @@
   state could bring back an older point, and saving there replaced your newer save. Games now open at their title screen
   with your latest save. If an older setup left the resume on, Setup asks once: turn it off, or keep it on (then Pocket
   Bolts leaves it alone).
+- With system access, Pocket Bolts asks before it closes RetroArch to change it while RetroArch is open (Set up everything,
+  the setup steps, Looks, Filters, Controls, Hotkeys, RetroAchievements, Import and Undo, Move my library): save and close
+  the game first, or close and continue. When RetroArch is not open nothing changes.
 - Importing a settings file a second time no longer writes over the saves and states you played since the first import.
 - A core setting, remap or shader preset you saved yourself is no longer lost when the setup or Looks runs again.
 - Every file of yours that Pocket Bolts replaces is now kept as a copy (.before-pocketbolts, -2, -3...), and undoing an
