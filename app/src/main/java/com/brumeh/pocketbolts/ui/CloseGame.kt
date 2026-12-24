@@ -49,7 +49,8 @@ object CloseGame {
             if (!shell.status.value.hasShell) return true
             val open = try {
                 kotlinx.coroutines.withTimeoutOrNull(CHECK_MS) {
-                    shell.exec(Privilege.SHELL, "dumpsys activity activities", CHECK_MS, timeoutOk = true).takeIf { it.ok }?.output?.let { RaOpen.live(it, RetroArch.PKG) }
+                    // Package-limited: smaller, faster, and no other app's data.
+                    shell.exec(Privilege.SHELL, "dumpsys activity -p ${RetroArch.PKG} activities", CHECK_MS, timeoutOk = true).takeIf { it.ok }?.output?.let { RaOpen.live(it, RetroArch.PKG) }
                 } == true
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

@@ -6,7 +6,8 @@ package com.brumeh.pocketbolts.retroarch
  * task left in recents whose process is gone (its record shows `app=null`), nor an activity that is finishing.
  */
 object RaOpen {
-    private val record = Regex("""Hist #\d+: ActivityRecord\{\S+ u\d+ ([\w.]+)/""")
+    // Android 11 prints "Hist #0:", Android 13 "Hist  #0:".
+    private val record = Regex("""Hist\s+#\d+:\s+ActivityRecord\{\S+ u\d+ ([\w.]+)/""")
 
     fun live(dump: String, pkg: String): Boolean {
         var ours = false
