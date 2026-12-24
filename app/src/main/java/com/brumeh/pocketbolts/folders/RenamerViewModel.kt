@@ -84,7 +84,8 @@ class RenamerViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun followDirs(folders: Folders): FollowDirs {
         val cfg = runCatching { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(bolts.retroArch.readConfig()) }.getOrNull()
         fun abs(key: String) = cfg?.get(key)?.takeIf { it.startsWith("/") }
-        fun on(key: String) = cfg?.get(key)?.let { it == "true" } ?: true
+        // A key missing from a config read: RetroArch's own default (sorting by game folder off, by core on). Unread: both looked at.
+        fun on(key: String, default: Boolean) = cfg?.let { c -> c[key]?.let { it == "true" } ?: default } ?: true
         val base = "/storage/emulated/0/RetroArch"
         val config = abs("rgui_config_directory") ?: "$base/config"
         val playlists = abs("playlist_directory") ?: "$base/playlists"
@@ -92,9 +93,9 @@ class RenamerViewModel(app: Application) : AndroidViewModel(app) {
         return FollowDirs(
             // "default" in retroarch.cfg: saves beside the game, which the plan always looks at.
             saves = if (cfg != null) abs("savefile_directory") else folders.saves,
-            savesByContent = on("sort_savefiles_by_content_enable"), savesByCore = on("sort_savefiles_enable"),
+            savesByContent = on("sort_savefiles_by_content_enable", false), savesByCore = on("sort_savefiles_enable", true),
             states = if (cfg != null) abs("savestate_directory") else folders.states,
-            statesByContent = on("sort_savestates_by_content_enable"), statesByCore = on("sort_savestates_enable"),
+            statesByContent = on("sort_savestates_by_content_enable", false), statesByCore = on("sort_savestates_enable", true),
             config = config,
             remaps = abs("input_remapping_directory") ?: "$config/remaps",
             cheats = abs("cheat_database_path") ?: "$base/cheats",

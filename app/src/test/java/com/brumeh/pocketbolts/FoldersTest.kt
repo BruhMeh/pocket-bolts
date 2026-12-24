@@ -30,16 +30,20 @@ class FoldersTest {
     }
 
     @Test fun aKeptRomsFolderStaysKeptOnTheNextApply() {
-        val kept = mapOf(Folders.ROMS_KEY to "/storage/emulated/0/Games")
+        val games = "/storage/emulated/0/Games"
+        val kept = mapOf(Folders.ROMS_KEY to games)
         // First apply: the answer keeps it (and is remembered). Second apply: no row, no answer; it still stays.
-        assertEquals(kept, Folders.withKeptRoms(kept, null))
-        assertEquals(kept, Folders.withKeptRoms(emptyMap(), "/storage/emulated/0/Games"))
-        assertEquals(kept + ("system_directory" to "/b"), Folders.withKeptRoms(mapOf("system_directory" to "/b"), "/storage/emulated/0/Games"))
+        assertEquals(kept, Folders.withKeptRoms(kept, null, games))
+        assertEquals(kept, Folders.withKeptRoms(emptyMap(), games, "$games/"))
+        assertEquals(kept + ("system_directory" to "/b"), Folders.withKeptRoms(mapOf("system_directory" to "/b"), games, games))
         // This answer's own ROMs choice wins; nothing kept before: nothing added.
-        assertEquals(mapOf(Folders.ROMS_KEY to "/x"), Folders.withKeptRoms(mapOf(Folders.ROMS_KEY to "/x"), "/storage/emulated/0/Games"))
-        assertEquals(emptyMap<String, String>(), Folders.withKeptRoms(emptyMap(), null))
+        assertEquals(mapOf(Folders.ROMS_KEY to "/x"), Folders.withKeptRoms(mapOf(Folders.ROMS_KEY to "/x"), games, games))
+        assertEquals(emptyMap<String, String>(), Folders.withKeptRoms(emptyMap(), null, games))
         // Applied: RetroArch's ROMs key is left out of what is written.
         val f = Folders.under("/storage/1A2B-3C4D")
-        assertFalse(Folders.ROMS_KEY in f.retroArchKeys() - Folders.withKeptRoms(emptyMap(), "/storage/emulated/0/Games").keys)
+        assertFalse(Folders.ROMS_KEY in f.retroArchKeys() - Folders.withKeptRoms(emptyMap(), games, games).keys)
+        // RetroArch installed again (no ROMs key, or no config) or pointed elsewhere: the remembered folder no longer counts.
+        for (cfg in listOf(null, "", "/storage/emulated/0/Other"))
+            assertEquals(emptyMap<String, String>(), Folders.withKeptRoms(emptyMap(), games, cfg))
     }
 }

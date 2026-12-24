@@ -279,6 +279,11 @@ class Screen(private val service: SetupAutomation) {
         return (found.firstNotNullOfOrNull(::clickable) ?: found.firstOrNull())?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
     }
 
+    /** Scrolls a row that scrolls sideways (wide and short, as a tab row past the screen's width) forward; false when none moves. */
+    fun scrollRow(): Boolean = all().filter { it.isScrollable }
+        .map { it to android.graphics.Rect().also(it::getBoundsInScreen) }.filter { (_, r) -> r.width() > 2 * r.height() }
+        .minByOrNull { (_, r) -> r.height() }?.first?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
+
     /** Scrolls the biggest scrollable list on screen forward (the page, not a tab rail beside it); false at its end. */
     fun scroll(): Boolean = all().filter { it.isScrollable }.maxByOrNull { n ->
         android.graphics.Rect().also(n::getBoundsInScreen).let { it.width().toLong() * it.height() }

@@ -253,11 +253,15 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun closeGameFirst() = com.brumeh.pocketbolts.ui.CloseGame.pass(shell)
 
     private suspend fun applyProfileNow() {
-        retroArch.applyConfig(com.brumeh.pocketbolts.retroarch.AutoLoad.respect(
+        val cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())
+        val profile = com.brumeh.pocketbolts.retroarch.AutoLoad.respect(
             BaseProfile.forTier(tier) + com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication()),
-            prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false),
-            com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()),
-        ))
+            prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), cfg,
+        )
+        // Saves already in a folder keep the sorting RetroArch files them by (read after the folders step, so the folder chosen).
+        retroArch.applyConfig(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.brumeh.pocketbolts.retroarch.SortKeys.respect(profile, cfg) { Folders.countFiles(it) }
+        })
         // The core files also carry Looks' screen line: it stays when the tuning is rewritten.
         retroArch.grantOwnStorage()
         val dir = retroArch.configDir()
@@ -356,14 +360,17 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun applyFoldersNow(answered: Map<String, String>) {
         // A ROMs folder kept before stays kept on every apply (Create folders, Set up everything, new picks) until Use the new folders.
-        val kept = Folders.withKeptRoms(answered, prefs.getString(KEY_ROMS_KEPT, null))
+        val cfgRoms = try {
+            com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())[Folders.ROMS_KEY]
+        } catch (e: com.brumeh.pocketbolts.RetroArchNotOpened) { null }
+        val kept = Folders.withKeptRoms(answered, prefs.getString(KEY_ROMS_KEPT, null), cfgRoms)
         val f = _ui.value.folders?.keeping(kept) ?: return
         val p = systemPicks()
         retroArch.createFolders(f.toCreate(p.systems().filter(p::enabled)))
         retroArch.applyConfig(f.retroArchKeys() - kept.keys)
         prefs.edit().putString("roms", f.roms).putString("bios", f.bios).putString("saves", f.saves)
             .putString("states", f.states).putBoolean(KEY_FOLDERS, true)
-            .apply { kept[Folders.ROMS_KEY]?.let { putString(KEY_ROMS_KEPT, it) } }.apply()
+            .apply { kept[Folders.ROMS_KEY]?.let { putString(KEY_ROMS_KEPT, it) } ?: remove(KEY_ROMS_KEPT) }.apply()
     }
 
     /** Folders: whether RetroArch's own folder still holds the earlier saves or states the left note speaks of (a listing, off the main thread). */
