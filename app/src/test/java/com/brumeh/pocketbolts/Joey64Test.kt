@@ -93,4 +93,17 @@ class Joey64Test {
         val other = Joey64.esdeSystems("<systemList>\n<system>\n<name>snes</name>\n</system>\n</systemList>")!!
         assertTrue("<name>snes</name>" in other && "<name>n64</name>" in other)
     }
+
+    @Test fun theReportsQuestionOrTheQuietLibraryEndsTheWait() {
+        val g = com.brumeh.pocketbolts.automation.Joey64Guide
+        // Its question, over the library: answered, whatever else shows.
+        assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.ANSWER, g.afterSkips(question = true, skip = false, library = true, quiet = 0))
+        // The import page or RetroAchievements first.
+        assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.SKIP, g.afterSkips(question = false, skip = true, library = false, quiet = 0))
+        // The library alone: waited for a moment (the question comes over it), then no question (0.2.18.1).
+        assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.WAIT, g.afterSkips(question = false, skip = false, library = true, quiet = g.QUIET - 1))
+        assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.NO_QUESTION, g.afterSkips(question = false, skip = false, library = true, quiet = g.QUIET))
+        // Nothing known on screen yet: wait.
+        assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.WAIT, g.afterSkips(question = false, skip = false, library = false, quiet = 10))
+    }
 }

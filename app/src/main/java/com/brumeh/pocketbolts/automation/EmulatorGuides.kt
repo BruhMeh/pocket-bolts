@@ -361,6 +361,10 @@ class SeedlessGuide(private val context: Context, private val screen: Screen, pr
 class Joey64Guide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
 
+    /** Joey64 did not ask about reports and its Send reports could not be turned off here: still on. */
+    var reportsLeftOn = false
+        private set
+
     /** False when Joey64 opened past its first run: nothing to pick. */
     suspend fun run(games: String, data: String, noGames: () -> Nothing): Boolean {
         launch(context, Joey64.PKG)
@@ -384,18 +388,56 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
         if (screen.find(t("datafolder_failed_title")) != null) throw GuidedSetupStopped("Joey64 could not use $data")
         screen.click(next)
         onStep("finish")
-        // The import page, then RetroAchievements, each with Skip; then the reports question over the library.
-        // By text, so the pressable one is taken (its hint row also says Skip).
-        repeat(30) {
+        // The import page, then RetroAchievements, each with Skip; then the reports question over the library, or the library with
+        // no question (0.2.18.1 takes itself for a test build: reports start on and it never asks). By text, so the pressable one
+        // is taken (its hint row also says Skip).
+        var quiet = 0
+        repeat(40) {
             delay(1_000)
-            if (screen.find(t("reports_no_thanks")) != null && screen.click(t("reports_no_thanks"))) { delay(1_000); return true }
-            if (screen.find(t("import_skip")) != null) screen.click(t("import_skip")) else if (screen.find(t("ra_setup_skip")) != null) screen.click(t("ra_setup_skip"))
+            val question = screen.find(t("reports_no_thanks")) != null
+            val skip = screen.find(t("import_skip")) != null || screen.find(t("ra_setup_skip")) != null
+            val library = screen.find(t("rail_settings")) != null
+            when (afterSkips(question, skip, library, quiet)) {
+                After.ANSWER -> if (screen.click(t("reports_no_thanks"))) { delay(1_000); return true }
+                After.SKIP -> if (!screen.click(t("import_skip"))) screen.click(t("ra_setup_skip"))
+                After.NO_QUESTION -> { reportsLeftOn = !reportsOff(::t); return true }
+                After.WAIT -> {}
+            }
+            quiet = if (library && !question && !skip) quiet + 1 else 0
         }
         throw GuidedSetupStopped("no reports question in Joey64")
     }
 
+    /** Send reports off in Settings › About, by Joey64's own texts: its dialog's Off row, then the row reads "Off ›". */
+    private suspend fun reportsOff(t: (String) -> String): Boolean {
+        if (!screen.click(t("rail_settings"))) return false
+        screen.wait(8_000) { screen.find(t("settings_tab_about")) }?.let(screen::click) ?: return false
+        val row = screen.findScrolling(t("about_row_send_reports")) ?: return false
+        screen.click(row)
+        val off = screen.wait(8_000) { screen.find(t("reports_off_detail")) } ?: return false
+        screen.click(off)
+        return screen.wait(5_000) { screen.find(t("common_off") + " ›") } != null
+    }
+
+    internal enum class After { ANSWER, SKIP, NO_QUESTION, WAIT }
+
     internal companion object {
-        /** Its string names and English texts (strings.xml of 0.2.17). */
+        /** Seconds the library shows with no question before the guide takes it that none comes. */
+        const val QUIET = 4
+
+        /**
+         * What ends the wait after the data folder: the reports question (answer it), a Skip (press it), or the library shown
+         * [quiet] seconds in a row with neither, [QUIET] at least (no question: turn reports off in Settings). Not by
+         * Joey64's version number: the next release may ask again.
+         */
+        fun afterSkips(question: Boolean, skip: Boolean, library: Boolean, quiet: Int): After = when {
+            question -> After.ANSWER
+            skip -> After.SKIP
+            library && quiet >= QUIET -> After.NO_QUESTION
+            else -> After.WAIT
+        }
+
+        /** Its string names and English texts (strings.xml of 0.2.17 and 0.2.18.1). */
         val TEXTS = mapOf(
             "firstrun_choose" to "Choose ROMs folder",
             "firstrun_use" to "Use this folder",
@@ -406,6 +448,11 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
             "import_skip" to "Skip",
             "ra_setup_skip" to "Skip",
             "reports_no_thanks" to "No thanks",
+            "rail_settings" to "Settings",
+            "settings_tab_about" to "About",
+            "about_row_send_reports" to "Send reports",
+            "reports_off_detail" to "Joey64 sends nothing.",
+            "common_off" to "Off",
         )
     }
 }

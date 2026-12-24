@@ -2,6 +2,8 @@
 
 ## 0.9.9
 
+- Joey64 0.2.18.1: Set it up for me no longer stops waiting for a reports question this version doesn't ask (its reports
+  start on); it turns Send reports off in Joey64's Settings › About and applies its settings, and says so when it can't.
 - ARMSX2 3.0.5: when Set it up for me reaches its question about copying your data to the new folder, Pocket Bolts steps
   aside and leaves the choice to you (its text says what each answer keeps), then finishes the setup.
 - RetroArch no longer resumes a game from its automatic save state at start, and closing a game no longer saves where you

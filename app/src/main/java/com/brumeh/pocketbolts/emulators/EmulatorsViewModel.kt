@@ -444,6 +444,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             // The emulator was already as the guide would leave it: said in green, not as a stop.
             var already = false
             var firmwareRefused = false
+            var joeyReports = false
             when (e) {
                 Standalone.AZAHAR, Standalone.AZAHAR_RF -> com.brumeh.pocketbolts.automation.AzaharGuide(app, screen, onStep, e.pkg)
                     .run(azaharUser(e), "$roms/n3ds".takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } }) {
@@ -472,8 +473,11 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 Standalone.SEEDLESSDS -> com.brumeh.pocketbolts.automation.SeedlessGuide(app, screen, onStep).run(games)
                 Standalone.HAKUX -> com.brumeh.pocketbolts.automation.HakuxGuide(app, screen, onStep).run(games)
                 Standalone.XENDROID -> already = !com.brumeh.pocketbolts.automation.XenDroidGuide(app, screen, onStep).run(games)
-                Standalone.JOEY64 -> already = !com.brumeh.pocketbolts.automation.Joey64Guide(app, screen, onStep)
-                    .run(games, Joey64.DATA) { throw com.brumeh.pocketbolts.Told(str(R.string.emu_joey64_no_games, games)) }
+                Standalone.JOEY64 -> {
+                    val guide = com.brumeh.pocketbolts.automation.Joey64Guide(app, screen, onStep)
+                    already = !guide.run(games, Joey64.DATA) { throw com.brumeh.pocketbolts.Told(str(R.string.emu_joey64_no_games, games)) }
+                    joeyReports = guide.reportsLeftOn
+                }
                 Standalone.EDEN -> firmwareRefused = !com.brumeh.pocketbolts.automation.EdenGuide(app, screen, onStep)
                     .run(keys!!, switchFiles[com.brumeh.pocketbolts.bios.EmuFileKind.SWITCH_FIRMWARE], games.takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } })
                 Standalone.DOLPHIN -> com.brumeh.pocketbolts.automation.DolphinGuide(app, screen, onStep)
@@ -516,6 +520,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 store.load()?.let { login -> runCatching { setup.setAchievements(e, login, store.hardcore) } }
             }
             setUpDone(e)
+            // Its settings are in; reports are not off, which the person has to know (the steps say where).
+            if (joeyReports) throw com.brumeh.pocketbolts.automation.GuidedSetupStopped("no 'Send reports' in Joey64")
             if (firmwareRefused) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_firmware_refused, e.label))
             _ui.update { it.copy(done = when {
                 already -> str(R.string.emu_guided_already, e.label)
