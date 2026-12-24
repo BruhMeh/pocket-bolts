@@ -403,7 +403,12 @@ class MoveRunner(private val app: PocketBoltsApp) {
     /** RetroArch's keys and Bolts' saved folders, for [LibraryPaths]. */
     private val sink = object : LibraryPaths.Sink {
         override suspend fun cfg() = RetroArchCfg.parse(app.retroArch.readConfig())
-        override suspend fun writeKeys(keys: Map<String, String>) { if (keys.isNotEmpty()) app.retroArch.applyConfig(keys) }
+        override suspend fun writeKeys(keys: Map<String, String>) {
+            if (keys.isEmpty()) return
+            // RetroArch ignores a folder key whose folder is missing (an empty Saves is not copied) and saves beside the games.
+            keys.values.filter { it.startsWith("/") }.forEach { File(it).mkdirs() }
+            app.retroArch.applyConfig(keys)
+        }
         override suspend fun moveCopies(roots: Map<String, String>) = app.retroArch.moveCopies(roots)
         override fun moveFolders(roots: Map<String, String>, back: Boolean) {
             val e = prefs.edit()
