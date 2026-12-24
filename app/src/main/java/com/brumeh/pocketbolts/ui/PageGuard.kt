@@ -2,7 +2,7 @@ package com.brumeh.pocketbolts.ui
 
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.onFocusedBoundsChanged
 
@@ -47,9 +47,15 @@ object PageGuard {
         now < if (seen(changedAt, placedAt)) placedAt!! + SETTLE_MS else changedAt + CAP_MS
 }
 
-/** The page shown changes with [key]: a click waits until focus has settled on it. */
+/**
+ * The page shown changes with [key]: a click waits until focus has settled on it. Marked when the composition is applied,
+ * not in a coroutine: that runs in a later main-thread message, after keys that waited while a slow page composed.
+ */
 @Composable
-fun NewPage(key: Any?) = LaunchedEffect(key) { PageGuard.changed() }
+fun NewPage(key: Any?) = DisposableEffect(key) {
+    PageGuard.changed()
+    onDispose { }
+}
 
 /** On a page's container: focus landing on one of its controls. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
