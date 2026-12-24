@@ -72,10 +72,11 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
 
         /**
          * [kept] with the ROMs folder kept at an earlier question ([romsKept]): the question leaves that row out from then
-         * on, so without it the next apply would write the new ROMs folder over the kept one.
+         * on, so without it the next apply would write the new ROMs folder over the kept one. Only while retroarch.cfg still
+         * names it ([cfgRoms]): RetroArch installed again has no ROMs key, and Bolts' own folder is written then.
          */
-        fun withKeptRoms(kept: Map<String, String>, romsKept: String?): Map<String, String> =
-            if (romsKept == null || ROMS_KEY in kept) kept else kept + (ROMS_KEY to romsKept)
+        fun withKeptRoms(kept: Map<String, String>, romsKept: String?, cfgRoms: String?): Map<String, String> =
+            if (romsKept == null || ROMS_KEY in kept || cfgRoms?.trim()?.trimEnd('/') != romsKept.trimEnd('/')) kept else kept + (ROMS_KEY to romsKept)
         private val ORDER = listOf(ROMS_KEY, "system_directory", "savefile_directory", "savestate_directory")
 
         /** RetroArch's own saves and states folders: where its "default" puts them on Android. */
