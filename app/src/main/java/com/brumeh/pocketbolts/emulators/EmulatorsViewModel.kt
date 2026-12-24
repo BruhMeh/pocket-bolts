@@ -121,6 +121,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     /** The GPU driver picks, assets/gpu_drivers.json. */
     val drivers: GpuDrivers = GpuDrivers.load(app)
 
+    // Above init: its first refresh() runs before the properties below it are set.
+    private val reads = com.brumeh.pocketbolts.LatestOnly()
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             val renderer = Gpu.renderer
@@ -141,8 +144,6 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     private fun cleanUpA11y() = viewModelScope.launch {
         com.brumeh.pocketbolts.automation.SetupAutomation.cleanUp(getApplication(), bolts.shell)?.let { c -> _ui.update { it.copy(a11yLeft = c) } }
     }
-
-    private val reads = com.brumeh.pocketbolts.LatestOnly()
 
     /**
      * Reads the versions, picks and folders off the main thread (ES-DE's settings on a slow card held it for up to a minute),
