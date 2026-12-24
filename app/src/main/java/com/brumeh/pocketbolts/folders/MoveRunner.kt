@@ -160,11 +160,13 @@ class MoveRunner(private val app: PocketBoltsApp) {
                 app.retroArch.grantOwnStorage()
                 val fat32 = fat32(target)
                 val scanner = LibraryMove(File(files, "library-move-scan.json"))
-                val chosen = pairs(folders, target, kinds)
+                val left = beside(folders)
+                val chosen = pairs(folders, target, kinds - left)
                 val scan = scanner.scan(chosen, fat32)
                 val targetHasFiles = chosen.any { p -> File(p.to).walkTopDown().any { it.isFile } }
                 val own = mapOf(Kind.ROMS to folders.roms, Kind.BIOS to folders.bios, Kind.SAVES to folders.saves, Kind.STATES to folders.states)
-                val sizes = own.filterValues { it.isNotEmpty() }.mapValues { (_, f) -> scanner.scan(listOf(MovePair(f, f)), fat32 = false).bytes }
+                // A kind left out of the copy shows no size: its line goes.
+                val sizes = own.filterValues { it.isNotEmpty() }.mapValues { (k, f) -> if (k in left) 0L else scanner.scan(listOf(MovePair(f, f)), fat32 = false).bytes }
                 val free = free(target)
                 val stick = ppssppStick()
                 _state.update { s -> if (!asked()) s else s.copy(phase = Phase.READY, scan = scan, sizes = sizes, fat32 = fat32, free = free, targetHasFiles = targetHasFiles, ppsspp = stick, pairs = chosen.associate { it.from to it.to }) }
@@ -269,7 +271,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
             val target = s.target ?: return restore()
             // First: killed right after the start, Continue still knows the card and its file system.
             prefs.edit().putString(KEY_TARGET, target).putBoolean(KEY_BACK, false).putBoolean(KEY_FAT32, s.fat32).commit()
-            m.start(pairs(folders, target, s.kinds))
+            m.start(pairs(folders, target, s.kinds - beside(folders)))
         }
         _state.update { it.copy(roots = m.pairs.associate { p -> p.from to p.to }) }
         val outcome = steps(m).copy(fat32(), { stopping }, ::onStep) { done, total, file ->
@@ -400,6 +402,16 @@ class MoveRunner(private val app: PocketBoltsApp) {
 
     fun installed(pkg: String) = runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isSuccess
 
+    /**
+     * Saves (or states) at "default" that sit beside the games go with the games: RetroArch's own folder, kept as Bolts' folder,
+     * is left out of the copy, so its key stays as it is and the folder is never deleted.
+     */
+    private suspend fun beside(folders: Folders): Set<Kind> {
+        val cfg = sink.cfg()
+        if (besideKinds(folders, cfg, mapOf("savefile_directory" to null, "savestate_directory" to null)).isEmpty()) return emptySet()
+        return besideKinds(folders, cfg, kotlinx.coroutines.withContext(Dispatchers.IO) { Folders.besideGames(Folders.gamesFolders(app, cfg, folders.roms)) })
+    }
+
     /** RetroArch's keys and Bolts' saved folders, for [LibraryPaths]. */
     private val sink = object : LibraryPaths.Sink {
         override suspend fun cfg() = RetroArchCfg.parse(app.retroArch.readConfig())
@@ -495,6 +507,15 @@ class MoveRunner(private val app: PocketBoltsApp) {
 
         /** Whether the card [id] is mounted as vfat in [mounts] (/proc/mounts). */
         fun isFat32(mounts: String, id: String) = mounts.lines().any { l -> l.split(' ').let { it.size > 2 && it[1] == "/mnt/media_rw/$id" && it[2] == "vfat" } }
+
+        /**
+         * The kinds whose saves sit beside the games ([counts]: [Folders.besideGames], null = holds files): Bolts' folder for it is
+         * RetroArch's own and its key is "default" or empty. They are left out of [pairs], so the key stays and that folder is never
+         * deleted; the saves beside the games go with the games.
+         */
+        fun besideKinds(folders: Folders, cfg: Map<String, String>, counts: Map<String, Int?>): Set<Kind> =
+            mapOf(Kind.SAVES to ("savefile_directory" to folders.saves), Kind.STATES to ("savestate_directory" to folders.states))
+                .filterValues { (k, own) -> own == Folders.DEFAULT_PLACES[k] && cfg[k]?.trim().let { it.isNullOrEmpty() || it == "default" } && (counts[k] ?: 1) > 0 }.keys
 
         /**
          * The copy's pairs: each ticked folder goes to its place under [target]; one inside another ticked

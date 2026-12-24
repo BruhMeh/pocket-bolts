@@ -199,8 +199,11 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                     val inRetroArch = listOfNotNull(stringResource(R.string.label_saves).takeIf { folders.saves == Folders.DEFAULT_PLACES["savefile_directory"] },
                         stringResource(R.string.label_states).takeIf { folders.states == Folders.DEFAULT_PLACES["savestate_directory"] })
                     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-                    if (ui.foldersApplied && inRetroArch.isNotEmpty() && ui.busy == null) Text(stringResource(R.string.folders_kept_note,
-                        if (inRetroArch.size == 2) stringResource(R.string.folders_and, inRetroArch[0], inRetroArch[1]) else inRetroArch[0]), color = muted, modifier = Modifier.textStop())
+                    // Only for a kind whose folder there holds files: saves kept only beside the games are not "in RetroArch's folder".
+                    val keptThere = listOfNotNull(stringResource(R.string.label_saves).takeIf { folders.saves == Folders.DEFAULT_PLACES["savefile_directory"] && "savefile_directory" in ui.ownHolds },
+                        stringResource(R.string.label_states).takeIf { folders.states == Folders.DEFAULT_PLACES["savestate_directory"] && "savestate_directory" in ui.ownHolds })
+                    if (ui.foldersApplied && keptThere.isNotEmpty() && ui.busy == null) Text(stringResource(R.string.folders_kept_note,
+                        if (keptThere.size == 2) stringResource(R.string.folders_and, keptThere[0], keptThere[1]) else keptThere[0]), color = muted, modifier = Modifier.textStop())
                     androidx.compose.runtime.LaunchedEffect(Unit) { vm.checkLeft() }
                     if (ui.leftNote && inRetroArch.isEmpty() && ui.busy == null) Text(stringResource(R.string.folders_left_note), color = muted, modifier = Modifier.textStop())
                     ui.busy?.let { Text(it) }
@@ -244,10 +247,12 @@ fun KeepFoldersBlock(c: com.brumeh.pocketbolts.ui.Confirm, ask: com.brumeh.pocke
         val rel = p.removePrefix(v.path).trim('/')
         return if (v.removable) context.getString(R.string.folders_sd, rel) else rel.ifEmpty { p }
     }
+    val besideGames = stringResource(R.string.folders_beside_games)
     val lines = ask.rows.map { r ->
         val name = names[r.key] ?: r.key
-        if (r.files == null) stringResource(R.string.folders_keep_line, name, place(r.now), place(r.new))
-        else stringResource(R.string.folders_keep_line_files, name, place(r.now), androidx.compose.ui.res.pluralStringResource(R.plurals.folders_files, r.files, r.files), place(r.new))
+        val now = when { !r.beside -> place(r.now); r.there -> stringResource(R.string.folders_and, place(r.now), besideGames); else -> besideGames }
+        if (r.files == null) stringResource(R.string.folders_keep_line, name, now, place(r.new))
+        else stringResource(R.string.folders_keep_line_files, name, now, androidx.compose.ui.res.pluralStringResource(R.plurals.folders_files, r.files, r.files), place(r.new))
     }
     val holds = { key: String -> ask.rows.any { it.key == key && (it.files ?: 1) > 0 } }
     val cost = when {

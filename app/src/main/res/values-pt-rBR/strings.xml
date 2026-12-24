@@ -285,6 +285,7 @@
     <string name="folders_use_new">Usar as pastas novas</string>
     <string name="folders_kept_note">%1$s ficam na pasta do RetroArch. Para mudar, copie os arquivos para o novo lugar e depois mude a pasta aqui.</string>
     <string name="folders_and">%1$s e %2$s</string>
+    <string name="folders_beside_games">ao lado dos jogos</string>
     <string name="folders_left_note">Os saves e states de antes continuam na pasta do RetroArch. Copie para as pastas novas para continuar de onde parou.</string>
     <string name="folders_needs_ra">Instale o RetroArch e abra-o uma vez primeiro.</string>
     <string name="folders_done">Feito. O RetroArch usa estas pastas.</string>
@@ -1041,8 +1042,9 @@
     <string name="close_game_go">Fechar e continuar</string>
     <string name="autoload_title">Um save antigo pode voltar</string>
     <string name="autoload_why">Se o RetroArch foi fechado à força, um jogo pode continuar de um ponto antigo. Aí o seu save mais novo pode ser apagado, mesmo sem salvar de novo.</string>
-    <string name="autoload_cost">Se você desligar a continuação automática, os jogos abrem na tela de título, com o seu último save, e não continuam mais sozinhos de onde você parou. Fechar o jogo também deixa de guardar onde você parou.</string>
+    <string name="autoload_cost">Com a continuação automática desligada, os jogos abrem na tela de título com o seu último save, e fechar o jogo não guarda mais onde você parou.</string>
     <string name="close_game_no_access">Feche o jogo no RetroArch antes: sem acesso ao sistema, o Bolts não vê se ele está aberto.</string>
+    <string name="autoload_no_access">Sem acesso ao sistema: feche o jogo antes.</string>
     <string name="autoload_off">Desligar</string>
     <string name="autoload_keep">Deixar ligado</string>
     <string name="curation_title">As indicações mudaram</string>

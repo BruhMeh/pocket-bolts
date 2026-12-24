@@ -282,6 +282,7 @@
     <string name="folders_use_new">Use the new folders</string>
     <string name="folders_kept_note">%1$s stay in RetroArch\'s folder. To move them, copy the files to the new place, then change the folder here.</string>
     <string name="folders_and">%1$s and %2$s</string>
+    <string name="folders_beside_games">beside your games</string>
     <string name="folders_left_note">Your earlier saves and states are still in RetroArch\'s folder. Copy them to the new folders to play on from them.</string>
     <string name="folders_needs_ra">Install RetroArch and open it once first.</string>
     <string name="folders_done">Done. RetroArch uses these folders.</string>
@@ -1005,8 +1006,9 @@
     <string name="close_game_go">Close and continue</string>
     <string name="autoload_title">An old save can come back</string>
     <string name="autoload_why">If RetroArch was closed by force, a game can continue from an older point. Your newer save can then be replaced, even if you don\'t save again.</string>
-    <string name="autoload_cost">If you turn automatic resume off, games open at the title screen with your latest save, and no longer continue where you stopped on their own. Closing a game no longer saves where you stopped, either.</string>
+    <string name="autoload_cost">With automatic resume off, games open at the title screen with your latest save, and closing a game no longer saves where you stopped.</string>
     <string name="close_game_no_access">Close your game in RetroArch first: without system access, Bolts can\'t see whether it\'s open.</string>
+    <string name="autoload_no_access">No system access: close your game first.</string>
     <string name="autoload_off">Turn it off</string>
     <string name="autoload_keep">Keep it on</string>
     <string name="curation_title">Our picks changed</string>

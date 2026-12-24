@@ -31,9 +31,10 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
      * "default", not RetroArch's own place); a ROMs value equal to [romsAnswered] was kept before and is not asked again.
      * B: the saves or states key is RetroArch's own (a path in its folder or private data, or "default" / empty, which is
      * [DEFAULT_PLACES]) and that folder holds files or cannot be listed. [count] gives a folder's files (0: empty or missing, null: could not be listed, which is not empty); every
-     * listed saves or states folder carries it.
+     * listed saves or states folder carries it. With "default" or empty, the files [beside] the games count too ([besideGames]):
+     * a game opened from a frontend saves there.
      */
-    fun keepRows(cfg: Map<String, String>, saved: Folders?, romsAnswered: String?, count: (String) -> Int?): List<KeepRow> {
+    fun keepRows(cfg: Map<String, String>, saved: Folders?, romsAnswered: String?, beside: Map<String, Int?> = emptyMap(), count: (String) -> Int?): List<KeepRow> {
         val new = retroArchKeys()
         val ours = saved?.retroArchKeys().orEmpty()
         return ORDER.mapNotNull { key ->
@@ -49,7 +50,12 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
                     // RetroArch's own saves or states folder: the path it names (inside its folder, its private data), else where "default" puts them.
                     val place = if (now.startsWith("/")) now else DEFAULT_PLACES.getValue(key)
                     if (place == new.getValue(key).trimEnd('/') || place == ours[key]?.trimEnd('/')) null
-                    else count(place).let { c -> if (c == null || c > 0) KeepRow(key, place, new.getValue(key), c) else null }
+                    else {
+                        val c = count(place)
+                        val b = if (now.startsWith("/") || key !in beside) 0 else beside[key]
+                        val total = if (c == null || b == null) null else c + b
+                        if (total != null && total == 0) null else KeepRow(key, place, new.getValue(key), total, beside = b != 0, there = c != 0)
+                    }
                 }
             }
         }
@@ -62,13 +68,19 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
         states = kept["savestate_directory"] ?: states,
     )
 
-    /** A folder [key] that RetroArch uses now ([now]) and that writing [new] would replace; [files] for saves and states (null: not counted). */
-    data class KeepRow(val key: String, val now: String, val new: String, val files: Int?)
+    /**
+     * A folder [key] that RetroArch uses now ([now]) and that writing [new] would replace; [files] for saves and states (null: not counted).
+     * [beside]: saves or states beside the games too ("default" from a frontend); [there]: files in [now] as well.
+     */
+    data class KeepRow(val key: String, val now: String, val new: String, val files: Int?, val beside: Boolean = false, val there: Boolean = true)
 
     companion object {
         fun under(root: String) = Folders("$root/ROMs", "$root/BIOS", "$root/Saves", "$root/States")
 
         const val ROMS_KEY = "rgui_browser_directory"
+
+        /** Bolts' pref holding the ROMs folder kept at the question. */
+        const val ROMS_KEPT = "folders_roms_kept"
 
         /**
          * [kept] with the ROMs folder kept at an earlier question ([romsKept]): the question leaves that row out from then
@@ -107,6 +119,67 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
             path.isEmpty() || path == "default" || path == "/storage/emulated/0/RetroArch" || path.startsWith("/storage/emulated/0/RetroArch/") ||
                 path.startsWith("/data/") || "/Android/data/com.retroarch" in path ||
                 (key == "rgui_browser_directory" && Regex("/storage/(emulated/0|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})").matches(path))
+
+        private val STATE = Regex("""\.state(\d+|\.auto)?$""")
+
+        /**
+         * Every games folder a game can be started from, for the saves beside the games: RetroArch's file browser ([cfgRoms]),
+         * ES-DE's ([esde]: "default" saves beside the game when a frontend starts it) and Bolts' own ([bolts]: saved, kept at
+         * the question, on the page), through [gamesRoots]. The question and Move both take this list.
+         */
+        fun gamesFolders(cfgRoms: String?, esde: String?, vararg bolts: String?): List<String> = gamesRoots(listOfNotNull(cfgRoms, esde, *bolts))
+
+        /** [gamesFolders] as this device has them: ES-DE's settings and Bolts' saved and kept folders read here (call it off the main thread). */
+        fun gamesFolders(context: Context, cfg: Map<String, String>, vararg page: String?): List<String> {
+            val prefs = context.getSharedPreferences("setup", Context.MODE_PRIVATE)
+            val esde = com.brumeh.pocketbolts.retroarch.FrontendCores.esdeRoms(volumes(context).map { it.path })
+            return gamesFolders(cfg[ROMS_KEY], esde, prefs.getString("roms", null), prefs.getString(ROMS_KEPT, null), *page)
+        }
+
+        /** The games folders worth walking for saves beside the games: not a storage root or RetroArch's own place, none inside another. */
+        fun gamesRoots(games: List<String>): List<String> {
+            val all = games.map { it.trim().trimEnd('/') }.filter { (it.startsWith("/") || java.io.File(it).isAbsolute) && !retroArchsOwn(ROMS_KEY, it) }.distinct()
+            return all.filterNot { g -> all.any { o -> g != o && g.startsWith("$o/") } }
+        }
+
+        /** A name with a file extension (game.nes, Tilt.zip): not walked into. "Dr. Mario" or "FCEUmm" may be a folder. */
+        private val EXT = Regex("""\.[A-Za-z0-9]{1,5}$""")
+
+        /** ES-DE plays a folder named like a playlist ("Final Fantasy VII.m3u", the discs inside) as one game: RetroArch saves in it. */
+        private val GAME_FOLDER = Regex("""\.m3u$""", RegexOption.IGNORE_CASE)
+
+        /**
+         * RetroArch's saves (.srm) and states under the games folders [games] ([gamesRoots]), one walk for both: where its
+         * "default" files them for a game opened from a frontend. By names only (no stat per file, which a big library on a
+         * slow card cannot afford): a name with an extension is a file, except a .m3u name (ES-DE's folder-as-game), which is
+         * tried as a folder; the others are listed as folders. A save inside a folder whose name looks like a file ("Game.v2")
+         * is missed. RetroArch's own folders are never counted. Null for both when a games folder cannot be listed, without
+         * all-files access, or past [maxEntries] or [maxMs] (holds files, count unknown).
+         */
+        fun besideGames(games: List<String>, maxEntries: Int = 300_000, maxMs: Long = 4_000, access: Boolean = android.os.Environment.isExternalStorageManager()): Map<String, Int?> {
+            val roots = gamesRoots(games).filter { java.io.File(it).isDirectory }
+            if (roots.isEmpty()) return mapOf("savefile_directory" to 0, "savestate_directory" to 0)
+            val unknown = mapOf<String, Int?>("savefile_directory" to null, "savestate_directory" to null)
+            if (!access) return unknown
+            val end = System.currentTimeMillis() + maxMs
+            val stack = ArrayDeque(roots.map { it to true })
+            var saves = 0; var states = 0; var seen = 0
+            while (stack.isNotEmpty()) {
+                val (dir, root) = stack.removeLast()
+                // A games folder that cannot be listed is unknown; an inner name that does not list was a file without an extension.
+                val names = java.io.File(dir).list() ?: if (root) return unknown else continue
+                for (n in names) when {
+                    n.endsWith(".srm") -> saves++
+                    STATE.containsMatchIn(n) -> states++
+                    EXT.containsMatchIn(n) && !GAME_FOLDER.containsMatchIn(n) -> Unit
+                    !retroArchsOwn("", "$dir/$n") -> stack += "$dir/$n" to false
+                }
+                seen += names.size
+                // Not seen to the end: a save may be further down. Asking costs one press; missing it hides saves without a word.
+                if (seen > maxEntries || System.currentTimeMillis() > end) return unknown
+            }
+            return mapOf("savefile_directory" to saves, "savestate_directory" to states)
+        }
 
         /** Internal storage first, then SD cards. */
         fun volumes(context: Context): List<Volume> =

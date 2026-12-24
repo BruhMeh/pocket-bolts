@@ -119,4 +119,57 @@ class FoldersKeepTest {
         assertNull(b.saveFolder("savefile_directory", "default", "/storage/1A2B-3C4D/Saves"))
         assertNull(b.saveFolder("savefile_directory", "default", null))
     }
+
+    @Test fun savesBesideTheGamesAreListedForADefaultKey() {
+        val dflt = first + ("savefile_directory" to "default") + ("savestate_directory" to "")
+        fun beside(saves: Int?, states: Int?) = mapOf("savefile_directory" to saves, "savestate_directory" to states)
+        // Only beside the games: the row's place stays RetroArch's own (what Keep these keeps), its count the files beside.
+        assertEquals(listOf(KeepRow("savefile_directory", raSaves, new.saves, 2, beside = true, there = false)),
+            new.keepRows(dflt, null, null, beside(2, 0)) { 0 })
+        // In RetroArch/saves as well: both counted.
+        assertEquals(listOf(KeepRow("savefile_directory", raSaves, new.saves, 3, beside = true, there = true)),
+            new.keepRows(dflt, null, null, beside(2, 0)) { if (it == raSaves) 1 else 0 })
+        // Past the walk's limit: holding files, no count.
+        assertEquals(listOf(null, null), new.keepRows(dflt, null, null, beside(null, null)) { 0 }.map { it.files })
+        // A path RetroArch names: files beside the games are not its saves.
+        assertEquals(emptyList<KeepRow>(), new.keepRows(first, null, null, beside(5, 5)) { 0 })
+    }
+
+    @Test fun theWalkBesideTheGamesCountsSavesAndStatesOnce() {
+        val root = Files.createTempDirectory("games").toFile()
+        java.io.File(root, "nes/FCEUmm/Tilt.srm").apply { parentFile!!.mkdirs(); writeText("x") }
+        java.io.File(root, "nes/FCEUmm/Tilt.state").writeText("x")
+        java.io.File(root, "nes/FCEUmm/Tilt.state.auto").writeText("x")
+        java.io.File(root, "nes/FCEUmm/Tilt.state.png").writeText("x")
+        java.io.File(root, "nes/Tilt.nes").writeText("x")
+        // A folder with a dot in its name is walked; a file without an extension is skipped.
+        java.io.File(root, "nes/Dr. Mario/FCEUmm/Dr. Mario.srm").apply { parentFile!!.mkdirs(); writeText("x") }
+        java.io.File(root, "nes/README").writeText("x")
+        // ES-DE's folder-as-game: walked, its saves counted; a plain .m3u file is just a file.
+        java.io.File(root, "psx/Final Fantasy VII.M3U/Beetle PSX HW/Final Fantasy VII.srm").apply { parentFile!!.mkdirs(); writeText("x") }
+        java.io.File(root, "psx/Tilt.m3u").writeText("x")
+        val path = root.invariantSeparatorsPath
+        val counts = mapOf("savefile_directory" to 3, "savestate_directory" to 2)
+        // A folder inside another is walked once; a missing one adds nothing.
+        assertEquals(counts, Folders.besideGames(listOf(path, "$path/nes", "$path/gone"), access = true))
+        // Past the limit, even with none found: not seen to the end, so it holds files.
+        val empty = Files.createTempDirectory("big").toFile().apply { repeat(5) { java.io.File(this, "g$it.nes").writeText("x") } }
+        assertEquals(mapOf("savefile_directory" to null, "savestate_directory" to null), Folders.besideGames(listOf(empty.invariantSeparatorsPath), maxEntries = 2, access = true))
+        assertEquals(mapOf("savefile_directory" to null, "savestate_directory" to null), Folders.besideGames(listOf(path), access = false))
+        assertEquals(mapOf("savefile_directory" to 0, "savestate_directory" to 0), Folders.besideGames(emptyList(), access = false))
+        root.deleteRecursively(); empty.deleteRecursively()
+    }
+
+    @Test fun storageRootsAndRetroArchsOwnFoldersAreNeverWalked() {
+        // A fresh RetroArch's file browser starts at a storage root: walking it would reach Android/data and RetroArch/saves.
+        assertEquals(emptyList<String>(), Folders.gamesRoots(listOf("/storage/emulated/0", "/storage/emulated/0/", "/storage/1A2B-3C4D", "/storage/emulated/0/RetroArch", "default", "")))
+        assertEquals(listOf("/storage/1A2B-3C4D/ROMs"), Folders.gamesRoots(listOf("/storage/1A2B-3C4D", "/storage/1A2B-3C4D/ROMs", "/storage/1A2B-3C4D/ROMs/nes")))
+    }
+
+    @Test fun theQuestionAndMoveShareOneListOfGamesFolders() {
+        // A fresh RetroArch's browser at the storage root (left out), ES-DE's own folder elsewhere, Bolts' saved, kept and page folders.
+        val list = Folders.gamesFolders("/storage/emulated/0", "/storage/5E6F-7A8B/ES-DE/ROMs", "/storage/1A2B-3C4D/ROMs", "/storage/emulated/0/Games/", "/storage/1A2B-3C4D/ROMs")
+        assertEquals(listOf("/storage/5E6F-7A8B/ES-DE/ROMs", "/storage/1A2B-3C4D/ROMs", "/storage/emulated/0/Games"), list)
+        assertEquals(list.distinct(), list)
+    }
 }
