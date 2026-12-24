@@ -734,7 +734,8 @@ fun gated(vararg needs: Need, writes: Boolean = true): Boolean {
     val reason = missing(*needs)
     if (reason == null) {
         // Through the folder grant alone Bolts writes RetroArch's config without seeing whether a game is open.
-        if (writes && Need.RA_CFG in needs && Need.SHELL !in needs && !status.hasShell) {
+        // Only once the shell's status is known: drawn and dropped at start, it moved the page under the arrival focus.
+        if (writes && Need.RA_CFG in needs && Need.SHELL !in needs && status.checked && !status.hasShell) {
             Text(stringResource(com.brumeh.pocketbolts.R.string.close_game_no_access), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return false

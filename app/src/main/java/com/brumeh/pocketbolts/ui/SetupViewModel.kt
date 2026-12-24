@@ -137,15 +137,9 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val access = shell.refresh()
             checkLooksOnce()
-            // Through the shell or the folder grant; a config that cannot be read shows no notice.
-            val cfg = runCatching { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()) }.getOrNull()
-            val autoLoadOn = com.brumeh.pocketbolts.retroarch.AutoLoad.notice(
-                prefs.getBoolean(KEY_PROFILE, false), cfg, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false),
-            )
             _ui.update {
                 it.copy(
                     access = access,
-                    autoLoadOn = autoLoadOn,
                     retroArch = retroArch.probe(),
                     // shortcut: without root we cannot list RetroArch's private cores folder, so we
                     // remember our own installs; switch to QUERY_INSTALLED_CORES when stable has it.
@@ -169,6 +163,13 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Needs the access just read: at a cold start the shell status is still empty before this.
             getApplication<PocketBoltsApp>().updater.removeLeftover()
+            // After the page has its state: the whole config is a slow read through some shells. Through the shell or the folder
+            // grant; a config that cannot be read shows no notice.
+            val cfg = runCatching { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()) }.getOrNull()
+            val autoLoadOn = com.brumeh.pocketbolts.retroarch.AutoLoad.notice(
+                prefs.getBoolean(KEY_PROFILE, false), cfg, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false),
+            )
+            _ui.update { it.copy(autoLoadOn = autoLoadOn) }
         }
     }
 

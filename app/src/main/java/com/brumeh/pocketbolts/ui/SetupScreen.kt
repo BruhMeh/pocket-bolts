@@ -279,6 +279,25 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                 // A press meanwhile: the user moved on from the tile, so the page stays where it is.
                 if (!tiles.of(id).focused && steps > 0 && com.brumeh.pocketbolts.ui.KeyPresses.count == presses) listState.scrollToItem(0)
             }
+            // The page opens on the state it had before its reads (access unknown: Set up everything disabled, the Access step
+            // open lower down) and arrival puts focus there; the reads finish later, slower on a busy device. Until the first
+            // key press, the first read, and the older-save card coming in, put the page back at its top with focus on its
+            // entry, as arrival would have; a press since leaves the page where the person took it.
+            val entry = com.brumeh.pocketbolts.ui.LocalPageEntry.current
+            val refocus = com.brumeh.pocketbolts.ui.LocalRefocusPage.current
+            val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+            val opened = androidx.compose.runtime.remember { com.brumeh.pocketbolts.ui.KeyPresses.count }
+            androidx.compose.runtime.LaunchedEffect(ui.loaded, ui.autoLoadOn) {
+                if (!ui.loaded || backToTile != null || com.brumeh.pocketbolts.ui.KeyPresses.count != opened) return@LaunchedEffect
+                androidx.compose.runtime.withFrameNanos { }
+                listState.scrollToItem(0)
+                androidx.compose.runtime.withFrameNanos { }
+                if (com.brumeh.pocketbolts.ui.KeyPresses.count != opened) return@LaunchedEffect
+                entry.value?.let { runCatching { it.requestFocus() } } ?: run { focusManager.clearFocus(); androidx.compose.runtime.withFrameNanos { }; refocus() }
+                // The card above the entry is seen from its first line, even where the entry sits low in it.
+                androidx.compose.runtime.withFrameNanos { }
+                if (ui.autoLoadOn && com.brumeh.pocketbolts.ui.KeyPresses.count == opened) listState.scrollToItem(0)
+            }
             // The check asks for presses: its card is first and in view, whatever was scrolled to.
             androidx.compose.runtime.LaunchedEffect(ui.padCheck != null) { if (ui.padCheck != null) listState.animateScrollToItem(0) }
             androidx.compose.foundation.lazy.LazyColumn(
@@ -358,7 +377,11 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
                 com.brumeh.pocketbolts.folders.KeepFoldersBlock(keep, ask, ui.volumes, vm)
             } else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 AppButton(stringResource(R.string.recommended_go), onRecommended, Modifier.focusRequester(go), enabled = idle && access && moving == null, primary = true)
+                // Setup's primary control: where arrival, and the page taking focus back, put it.
+                com.brumeh.pocketbolts.ui.PageEntry(go, on = idle && access && moving == null)
                 AppButton(stringResource(R.string.recommended_choose), onChoose, Modifier.focusRequester(chooseFocus), enabled = idle)
+                // Before the first read (access unknown, Set up everything disabled) arrival stays at the top, here, not on a step below.
+                com.brumeh.pocketbolts.ui.PageEntry(chooseFocus, on = !ui.loaded)
                 // B on the question: focus back on Set up everything.
                 androidx.compose.runtime.LaunchedEffect(Unit) { if (keep.refocus) { keep.refocus = false; runCatching { go.requestFocus() } } }
             }
