@@ -594,6 +594,115 @@ class LibraryMoveTest {
         assertEquals(Stays.FAILED, again.deleteOld()!!.stays[rom("psx/")])
     }
 
+    /** The library with empty .nomedia markers, in ROMs and in a save folder. */
+    private fun withMarkers(): LibraryMove {
+        library()
+        put(old, "ROMs/gba/.nomedia", "")
+        put(old, "Saves/.nomedia", "")
+        return move().apply { start(folders); copy(fat32 = false) }
+    }
+
+    /** What Android's media scanner does to an empty .nomedia: writes its folder's path into it. */
+    private fun scanner(root: File) = root.walkTopDown().filter { it.name == ".nomedia" }
+        .forEach { it.writeText(it.parentFile!!.path); it.setLastModified(1_900_000_000_000) }
+
+    @Test fun aNomediaTheScannerFilledPassesTheCheck() {
+        val m = withMarkers()
+        scanner(new)
+        assertEquals(emptyList<MoveItem>(), m.quickCheck())
+        scanner(old)
+        assertEquals(emptyList<MoveItem>(), m.quickCheck())
+    }
+
+    @Test fun aNomediaTheScannerFilledIsNoNewerFile() {
+        val m = withMarkers()
+        scanner(new)
+        scanner(old)
+        val n = m.newerFiles(fat32 = false)
+        assertEquals(0, n.copied)
+        assertEquals(emptyList<MoveItem>(), n.bothKept)
+        assertEquals(emptyList<MoveItem>(), n.changedAtTarget)
+        assertEquals(emptyList<String>(), new.walkTopDown().filter { "(old place)" in it.name }.map { it.name }.toList())
+    }
+
+    @Test fun deleteFinishesWithNomediaTheScannerFilled() {
+        val m = withMarkers()
+        scanner(new)
+        m.newerFiles(fat32 = false)
+        scanner(old)
+        val d = m.deleteOld()!!
+        assertEquals(emptyMap<MoveItem, Stays>(), d.stays)
+        assertEquals(emptyList<File>(), old.walkTopDown().filter { it.isFile }.toList())
+        assertFalse(File(old, "ROMs/gba").exists())
+        assertTrue(File(new, "ROMs/gba/.nomedia").exists())
+        assertTrue(File(new, "Saves/.nomedia").exists())
+    }
+
+    @Test fun cancelRemovesACopyWhoseNomediaTheScannerFilled() {
+        val m = withMarkers()
+        scanner(new)
+        assertEquals(emptyList<MoveItem>(), m.cancel())
+        assertFalse(File(new, "ROMs").exists())
+        assertFalse(File(new, "Saves").exists())
+    }
+
+    @Test fun goingBackWithNomediaTheScannerFilled() {
+        val m = withMarkers()
+        scanner(new)
+        scanner(old)
+        val b = m.copyBack()
+        assertEquals(emptyList<MoveItem>(), b.beside)
+        assertEquals(emptyList<MoveItem>(), b.notBack)
+        assertEquals(emptyList<MoveItem>(), m.deleteNew())
+        assertFalse(File(new, "ROMs").exists())
+        assertFalse(File(new, "Saves").exists())
+        assertTrue(File(old, "ROMs/gba/.nomedia").exists())
+    }
+
+    @Test fun anotherNomediaAtTheTargetIsNoConflictAndStays() {
+        library()
+        put(old, "ROMs/gba/.nomedia", "")
+        put(new, "ROMs/gba/.nomedia", "/storage/emulated/0/ROMs/gba")
+        val m = move()
+        m.start(folders)
+        assertEquals(emptyList<MoveItem>(), m.copy(fat32 = false).conflicts)
+        assertEquals(emptyList<MoveItem>(), m.quickCheck())
+        assertEquals(emptyMap<MoveItem, Stays>(), m.deleteOld()!!.stays)
+        assertEquals("/storage/emulated/0/ROMs/gba", File(new, "ROMs/gba/.nomedia").readText())
+    }
+
+    @Test fun aNomediaWithContentFromTheStartPassesTheCheckToo() {
+        library()
+        put(old, "ROMs/gba/.nomedia", "/storage/1A2B-3C4D/ROMs/gba")
+        put(old, "Saves/.nomedia", "/storage/1A2B-3C4D/Saves")
+        val m = move().apply { start(folders); copy(fat32 = false) }
+        scanner(new)
+        assertEquals(emptyList<MoveItem>(), m.quickCheck())
+        scanner(old)
+        assertEquals(emptyMap<MoveItem, Stays>(), m.deleteOld()!!.stays)
+    }
+
+    @Test fun onlyAFileNamedExactlyNomediaMayDiffer() {
+        library()
+        put(old, "ROMs/gba/.nomedia", "")
+        put(old, "ROMs/gba/x.nomedia", "")
+        put(old, "ROMs/psx/.NoMedia", "")
+        put(old, "Saves/.nomedia", "")
+        val m = move().apply { start(folders); copy(fat32 = false) }
+        scanner(new)
+        // The files beside the markers, changed the same way: these still stop the move, and only they are named.
+        for (rel in listOf("ROMs/gba/x.nomedia", "ROMs/psx/.NoMedia", "ROMs/gba/Zelda.gba", "Saves/Golden Sun.srm"))
+            File(new, rel).apply { writeText(parentFile!!.path); setLastModified(1_900_000_000_000) }
+        assertEquals(listOf(rom("gba/Zelda.gba"), rom("gba/x.nomedia"), rom("psx/.NoMedia"), save("Golden Sun.srm")).sortedBy { it.toString() },
+            m.quickCheck().sortedBy { it.toString() })
+    }
+
+    @Test fun aSaveChangedTheSameWayIsStillCaught() {
+        val m = withMarkers()
+        File(new, "Saves/Golden Sun.srm").apply { writeText(parentFile!!.path); setLastModified(1_900_000_000_000) }
+        assertEquals(listOf(save("Golden Sun.srm")), m.quickCheck())
+    }
+
     private fun killed(): RuntimeException = LibraryMove.Killed()
     private fun rom(p: String) = MoveItem(0, p)
     private fun save(p: String) = MoveItem(1, p)
