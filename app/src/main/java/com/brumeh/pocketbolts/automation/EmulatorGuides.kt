@@ -393,9 +393,11 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
         // no question (0.2.18.1 takes itself for a test build: reports start on and it never asks). By text, so the pressable one
         // is taken (its hint row also says Skip). A built-in pad that reports external (the Konkr Pocket Advance's) gets the New controller card over
         // the library: Player 1, since its Not now leaves a new pad with no player, and in a game a seen pad with none is unused.
+        // Once only, and only if that row is there: a second card can be for a controller the person connected, and is left to them.
         val newPad = t("connecting_card_title_new").substringBefore("%1${'$'}s").trim()
         val player1 = t("controls_player_n").replace("%1${'$'}d", "1")
         var quiet = 0
+        var picked = false
         repeat(40) {
             delay(1_000)
             val pad = newPad.isNotEmpty() && screen.find(newPad, prefix = true) != null
@@ -403,7 +405,7 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
             val skip = screen.find(t("import_skip")) != null || screen.find(t("ra_setup_skip")) != null
             val library = screen.find(t("rail_settings")) != null
             when (afterSkips(question, skip, library, quiet, pad)) {
-                After.PLAYER_1 -> screen.click(player1)
+                After.PLAYER_1 -> if (!picked) picked = screen.click(player1)
                 After.ANSWER -> if (screen.click(t("reports_no_thanks"))) { delay(1_000); return true }
                 After.SKIP -> if (!screen.click(t("import_skip"))) screen.click(t("ra_setup_skip"))
                 After.NO_QUESTION -> { reportsLeftOn = !reportsOff(::t); return true }
