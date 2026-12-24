@@ -327,6 +327,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         val then = afterAnswer ?: return
         clearKeepAsk()
         val kept = if (keep) ask.rows.associate { it.key to it.now } else emptyMap()
+        // Use the new folders: a ROMs folder kept at an earlier question goes too.
+        if (!keep) prefs.edit().remove(KEY_ROMS_KEPT).apply()
         if (!keep && ask.rows.any { it.key in Folders.DEFAULT_PLACES && it.now == Folders.DEFAULT_PLACES[it.key] && it.files != 0 })
             prefs.edit().putBoolean(KEY_LEFT, true).putBoolean(KEY_LEFT_SETUP, true).apply()
         run(str(if (ask.setup) R.string.busy_setting_up else R.string.busy_creating_folders)) { then(kept) }
@@ -342,7 +344,9 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * Writes the folders: [kept] keys stay in retroarch.cfg as they are, and kept BIOS, saves and states become Bolts'
      * folders too (Backup, BIOS copy and Move follow them); a kept ROMs value is remembered, Bolts' games folder stays new.
      */
-    private suspend fun applyFoldersNow(kept: Map<String, String>) {
+    private suspend fun applyFoldersNow(answered: Map<String, String>) {
+        // A ROMs folder kept before stays kept on every apply (Create folders, Set up everything, new picks) until Use the new folders.
+        val kept = Folders.withKeptRoms(answered, prefs.getString(KEY_ROMS_KEPT, null))
         val f = _ui.value.folders?.keeping(kept) ?: return
         val p = systemPicks()
         retroArch.createFolders(f.toCreate(p.systems().filter(p::enabled)))

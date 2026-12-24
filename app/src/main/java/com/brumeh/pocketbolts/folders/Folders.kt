@@ -69,6 +69,13 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
         fun under(root: String) = Folders("$root/ROMs", "$root/BIOS", "$root/Saves", "$root/States")
 
         const val ROMS_KEY = "rgui_browser_directory"
+
+        /**
+         * [kept] with the ROMs folder kept at an earlier question ([romsKept]): the question leaves that row out from then
+         * on, so without it the next apply would write the new ROMs folder over the kept one.
+         */
+        fun withKeptRoms(kept: Map<String, String>, romsKept: String?): Map<String, String> =
+            if (romsKept == null || ROMS_KEY in kept) kept else kept + (ROMS_KEY to romsKept)
         private val ORDER = listOf(ROMS_KEY, "system_directory", "savefile_directory", "savestate_directory")
 
         /** RetroArch's own saves and states folders: where its "default" puts them on Android. */
