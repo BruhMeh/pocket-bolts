@@ -267,7 +267,8 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
 
         /**
          * Writes to [to] a restore zip with [backup]'s prefs after [edit], and its manifest: ARMSX2 3.0.6
-         * refuses a zip without one. A backup with none (ARMSX1, older ARMSX2) gives a zip without it.
+         * refuses a zip without one. ARMSX1 and ARMSX2 3.0.5 write it too; a backup with none (older builds)
+         * gives a zip without it.
          */
         internal fun restoreZip(backup: java.io.File, to: java.io.File, edit: (String) -> String) {
             java.util.zip.ZipFile(backup).use { z ->
