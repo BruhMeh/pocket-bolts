@@ -175,6 +175,25 @@ internal fun Screen.declineDriverOffer(tx: AppTexts): Boolean {
     return true
 }
 
+/** An ARMSX library's menu button (☰). A library left scrolled down is scrolled back one step toward it per call. */
+internal fun Screen.armsxMenu(tx: AppTexts): android.view.accessibility.AccessibilityNodeInfo? =
+    find(tx.t("games.overflow.openNavigation", "Open navigation")) ?: run { scroll(back = true); null }
+
+/**
+ * Opens an ARMSX library's drawer and returns its Settings entry ("App Settings" on ARMSX3), null when it never shows.
+ * Nothing is scrolled while the drawer is shut (but back up to the menu button): a list scrolled then is the library,
+ * and its menu button goes off screen. The driver offer is declined while waiting, as it can take a press.
+ */
+internal suspend fun Screen.openArmsxDrawer(tx: AppTexts): android.view.accessibility.AccessibilityNodeInfo? {
+    val names = listOf(tx.t("action.settings", "Settings"), tx.t("action.appSettings", "App Settings"))
+    fun entry() = names.firstNotNullOfOrNull { find(it) }
+    return ArmsxGuide.drawerEntry(
+        shown = ::entry,
+        press = { wait(5_000) { declineDriverOffer(tx); armsxMenu(tx) }?.let(::click) },
+        await = { wait(5_000) { declineDriverOffer(tx); entry() } },
+    )
+}
+
 /**
  * Changes an ARMSX app's private prefs (shared_prefs/ARMSX2.xml) without root, through its own
  * Settings › App backup: "Back up app data" into [folder], [edit] the prefs inside the zip, then
@@ -192,8 +211,7 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
         val dir = java.io.File(folder)
         val before = dir.listFiles().orEmpty().map { it.name }.toSet()
         settings(pkg, tx)
-        screen.declineDriverOffer(tx)
-        val export = screen.findScrolling(tx.t("app.backup.export", "Back up app data"), tries = 15) ?: throw GuidedSetupStopped("no 'Back up app data'")
+        val export = screen.findScrolling(tx.t("app.backup.export", "Back up app data"), tries = 15) { screen.declineDriverOffer(tx) } ?: throw GuidedSetupStopped("no 'Back up app data'")
         screen.click(export)
         picker.save(folder)
         // The zip is written in the background: wait for its "Backup saved" status.
@@ -203,8 +221,7 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
         val ours = java.io.File(dir, "Bolts-$pkg.zip")
         try {
             restoreZip(backup, ours, edit)
-            screen.declineDriverOffer(tx)
-            val restore = screen.findScrolling(tx.t("app.backup.import", "Restore app data"), tries = 15) ?: throw GuidedSetupStopped("no 'Restore app data'")
+            val restore = screen.findScrolling(tx.t("app.backup.import", "Restore app data"), tries = 15) { screen.declineDriverOffer(tx) } ?: throw GuidedSetupStopped("no 'Restore app data'")
             val window = screen.window(pkg)
             screen.click(restore)
             picker.open(ours.path)
@@ -255,18 +272,9 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
     private suspend fun settings(pkg: String, tx: AppTexts) {
         val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: throw GuidedSetupStopped("$pkg is not installed")
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        val navLabel = tx.t("games.overflow.openNavigation", "Open navigation")
-        // ARMSX1/2 call it "Settings", ARMSX3 "App Settings".
-        val names = listOf(tx.t("action.settings", "Settings"), tx.t("action.appSettings", "App Settings"))
-        fun entry() = names.firstNotNullOfOrNull { screen.find(it) }
-        screen.wait(20_000) { screen.declineDriverOffer(tx); screen.find(navLabel) } ?: throw GuidedSetupStopped("no navigation menu")
-        // Right after its first setup the app may still be busy (library scan) and miss the first tap.
-        for (attempt in 1..3) {
-            screen.declineDriverOffer(tx)
-            screen.find(navLabel)?.let(screen::click)
-            if (screen.wait(5_000) { entry() } != null) break
-        }
-        if (!(entry()?.let(screen::click) ?: false)) throw GuidedSetupStopped("no 'Settings'")
+        screen.wait(20_000) { screen.declineDriverOffer(tx); screen.armsxMenu(tx) } ?: throw GuidedSetupStopped("no navigation menu")
+        // Right after its first setup the app may still be busy (library scan) and miss the first tap: three tries.
+        screen.click(screen.openArmsxDrawer(tx) ?: throw GuidedSetupStopped("no 'Settings'"))
         delay(1_200)
     }
 
@@ -343,8 +351,7 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
         val driverPage = tx.t("setup.page.driver.title", "GPU driver")
         val driverDone = listOf(tx.t("setup.driver.installed", "Installed."), tx.t("setup.driver.failed", "The download didn't"), "Couldn't")
         val biosErrors = BIOS_ERRORS + tx.t("setup.bios.error.noneFound", "No valid PS2 BIOS")
-        val library = tx.t("games.overflow.openNavigation", "Open navigation")
-        fun shown() = screen.find(next) ?: screen.find(letsGo) ?: screen.find(library)
+        fun shown() = screen.find(next) ?: screen.find(letsGo) ?: screen.armsxMenu(tx)
         screen.wait(20_000) { screen.declineDriverOffer(tx); shown() } ?: throw GuidedSetupStopped("the setup did not show")
         // The library's texts are read below: not while the driver offer hides them.
         if (screen.declineDriverOffer(tx)) screen.wait(5_000) { shown() }
@@ -357,9 +364,16 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
             // "No ROMs folders configured" also shows while its games cache is empty (right after a setup,
             // until its own refresh): the folder is in its prefs, so the pages would change nothing.
             if (gamesListed) { trace("$pkg already set up, games cache empty"); return false }
-            if (again) reopenSetup(tx) else pastOffer({ screen.declineDriverOffer(tx) }) { screen.click(tx.t("games.toolbar.setup", "Setup")).takeIf { it } }
-            // The pages could not be reached: the user adds the folder by hand.
-            screen.wait(10_000) { screen.declineDriverOffer(tx); screen.find(next) ?: screen.find(letsGo) } ?: throw AlreadySetUp("the setup did not show")
+            val setupRow = tx.t("games.overflow.setup", "Setup / Change Folders")
+            suspend fun pages() = screen.wait(10_000) { screen.declineDriverOffer(tx); screen.find(next) ?: screen.find(letsGo) } != null
+            if (again) reopenSetup(tx) else screen.click(tx.t("games.toolbar.setup", "Setup"))
+            // A press the driver offer took is made once more: the row again where it still shows, else from the drawer.
+            if (!pages()) {
+                if (!again) screen.click(tx.t("games.toolbar.setup", "Setup"))
+                else screen.findWhere { setupRow in it }?.let(screen::click) ?: reopenSetup(tx)
+                // The pages could not be reached: the user adds the folder by hand.
+                if (!pages()) throw AlreadySetUp("the setup did not show")
+            }
         }
         // Pages opened again keep their data folder and driver: only the games folder is added.
         var dataDone = again
@@ -471,24 +485,19 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
     /** With games folders set, the toolbar has no "Setup": the drawer (☰) has it, or Settings › App. */
     private suspend fun reopenSetup(tx: AppTexts) {
         val setup = tx.t("games.overflow.setup", "Setup / Change Folders")
-        suspend fun row() = screen.findScrolling(setup) ?: screen.findWhere { setup in it }
-        val offer = { screen.declineDriverOffer(tx) }
-        // The driver offer can come up over any step: a step it covered is tried again. An open drawer is not opened twice.
-        val inDrawer = pastOffer(offer) {
-            screen.findWhere { setup in it } ?: run {
-                screen.click(tx.t("games.overflow.openNavigation", "Open navigation"))
-                delay(800)
-                row()
-            }
-        }
-        if (inDrawer != null) { screen.click(inDrawer); return }
-        val app = pastOffer(offer) {
-            screen.click(tx.t("action.settings", "Settings"))
-            screen.wait(8_000) { screen.find(tx.t("tab.app", "App")) }
+        val offer = { screen.declineDriverOffer(tx); Unit }
+        suspend fun row() = screen.findScrolling(setup, each = offer) ?: screen.findWhere { setup in it }
+        // Scrolled only once the drawer shows its entry: the list is then the drawer, not the library behind.
+        screen.openArmsxDrawer(tx) ?: throw AlreadySetUp("no '$setup' in the menu")
+        row()?.let { screen.click(it); return }
+        // From the open drawer to Settings › App; a press the offer took is made once more.
+        val app = (1..2).firstNotNullOfOrNull {
+            screen.openArmsxDrawer(tx)?.let(screen::click)
+            screen.wait(8_000) { offer(); screen.find(tx.t("tab.app", "App")) }
         } ?: throw AlreadySetUp("no '$setup' in the menu")
         screen.click(app)
         delay(800)
-        screen.click(pastOffer(offer) { row() } ?: throw AlreadySetUp("no '$setup' in Settings"))
+        screen.click(row() ?: throw AlreadySetUp("no '$setup' in Settings"))
     }
 
     /**
@@ -519,15 +528,14 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
         private const val INTERNAL = "/storage/emulated/0"
 
         /**
-         * [step]'s answer. When it found nothing and [offer] then finds the driver offer up (the step's taps went to it),
-         * [offer] has closed it and the step runs again, three times at most.
+         * A drawer's entry: [shown] when the drawer is open already, else up to three times [press] its menu button and
+         * [await] the entry (a busy library or the driver offer can take a press).
          */
-        internal suspend fun <T : Any> pastOffer(offer: () -> Boolean, step: suspend () -> T?): T? {
+        internal suspend fun <T : Any> drawerEntry(shown: () -> T?, press: suspend () -> Unit, await: suspend () -> T?): T? {
             repeat(3) {
-                offer()
-                val found = step()
-                if (found != null || !offer()) return found
-                delay(800)
+                shown()?.let { return it }
+                press()
+                await()?.let { return it }
             }
             return null
         }

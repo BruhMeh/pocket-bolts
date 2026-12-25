@@ -291,10 +291,10 @@ class Screen(private val service: SetupAutomation) {
         return n?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
     }
 
-    /** Scrolls the biggest scrollable list on screen forward (the page, not a tab rail beside it); false at its end. */
-    fun scroll(): Boolean = all().filter { it.isScrollable }.maxByOrNull { n ->
+    /** Scrolls the biggest scrollable list on screen forward (the page, not a tab rail beside it), or [back]; false at its end. */
+    fun scroll(back: Boolean = false): Boolean = all().filter { it.isScrollable }.maxByOrNull { n ->
         android.graphics.Rect().also(n::getBoundsInScreen).let { it.width().toLong() * it.height() }
-    }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
+    }?.performAction(if (back) AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
 
     /** Waits up to [ms] for [check]; null on timeout. */
     suspend fun <T : Any> wait(ms: Long = 15_000, check: () -> T?): T? = withTimeoutOrNull(ms) {
@@ -323,9 +323,10 @@ class Screen(private val service: SetupAutomation) {
         return packages().let { it.isEmpty() || pkg in it }
     }
 
-    /** Finds [text], scrolling the list when it is not on screen yet. */
-    suspend fun findScrolling(text: String, tries: Int = 8): AccessibilityNodeInfo? {
+    /** Finds [text], scrolling the list when it is not on screen yet; [each] runs before every look (closing what can cover the list). */
+    suspend fun findScrolling(text: String, tries: Int = 8, each: () -> Unit = {}): AccessibilityNodeInfo? {
         repeat(tries) {
+            each()
             find(text)?.let { return it }
             if (!scroll()) { delay(300); return find(text) }
             delay(350)
