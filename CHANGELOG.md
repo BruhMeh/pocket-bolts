@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.11
+
+- ARMSX2 3.0.6, without root: Set it up for me no longer stops with "the restore failed". This version only takes back a
+  backup that carries its own description, and asks before restoring it; Pocket Bolts now sends that and answers the question.
+- ARMSX2: its offer of a newer GPU driver, shown over its main screen after an update, no longer stops the setup.
+  Pocket Bolts answers "Not now"; the driver you use stays.
+- ARMSX1 and ARMSX2, without root: when the app doesn't confirm that the settings were restored, the setup stops and says
+  so. Before, it counted as done.
+- Joey64: its "Update available" question no longer stops Set it up for me; Pocket Bolts answers "Later". Update it from
+  Emulators.
+- Hotkeys: Dolphin 2612 and later have their own hotkeys on Android, and the page says where to set them.
+
 ## 0.9.10
 
 - Cemu on handhelds with one screen: Pocket Bolts installs Cemu 0.5.2 again. The project it comes from now publishes
