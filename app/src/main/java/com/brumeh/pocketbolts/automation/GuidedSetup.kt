@@ -166,8 +166,8 @@ class FolderPicker(private val context: Context, private val screen: Screen) {
 /**
  * Changes an ARMSX app's private prefs (shared_prefs/ARMSX2.xml) without root, through its own
  * Settings › App backup: "Back up app data" into [folder], [edit] the prefs inside the zip, then
- * "Restore app data" from a zip holding just those prefs (restore replaces only the files it
- * carries, then restarts the app). Both zips are deleted afterwards.
+ * "Restore app data" from a zip holding just those prefs and the backup's manifest (restore
+ * replaces only the files it carries, then restarts the app). Both zips are deleted afterwards.
  */
 class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) {
     private val picker = FolderPicker(context, screen)
@@ -189,19 +189,29 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
             ?: throw GuidedSetupStopped("the backup was not saved")
         val ours = java.io.File(dir, "Bolts-$pkg.zip")
         try {
-            val prefs = java.util.zip.ZipFile(backup).use { z -> z.getEntry(PREFS)?.let { e -> z.getInputStream(e).reader().readText() } }
-                ?: throw GuidedSetupStopped("no prefs in the backup")
-            java.util.zip.ZipOutputStream(ours.outputStream()).use { z ->
-                z.putNextEntry(java.util.zip.ZipEntry(PREFS))
-                z.write(edit(prefs).toByteArray())
-                z.closeEntry()
-            }
+            restoreZip(backup, ours, edit)
             val restore = screen.findScrolling(tx.t("app.backup.import", "Restore app data"), tries = 15) ?: throw GuidedSetupStopped("no 'Restore app data'")
+            val window = screen.window(pkg)
             screen.click(restore)
             picker.open(ours.path)
-            // "Restored … Restarting": the app comes back with the new prefs.
-            screen.wait(30_000) { screen.findWhere(restored::matches) ?: screen.findWhere(failed::matches) }
-            if (screen.findWhere(failed::matches) != null) throw GuidedSetupStopped("the restore failed")
+            // The app sets "Restored … Restarting" and quits in the same step, so the text is seldom drawn:
+            // a new window of the app (its restart) is the sign the restore went through.
+            fun outcome() = when {
+                screen.findWhere(failed::matches) != null -> FAILED
+                screen.findWhere(restored::matches) != null -> RESTORED
+                window != null && screen.window(pkg).let { it != null && it != window } -> RESTORED
+                else -> null
+            }
+            // ARMSX2 3.0.6 and later ask first, with a title the same as the Restore row: press the confirm button.
+            val asks = tx.pattern(ASKS.first, ASKS.second)
+            var end = screen.wait(30_000) { outcome() ?: ASKED.takeIf { screen.findWhere(asks::matches) != null } }
+            if (end == ASKED) {
+                val confirm = tx.t(CONFIRM.first, CONFIRM.second)
+                if (!screen.click(confirm)) throw GuidedSetupStopped("no '$confirm'")
+                end = screen.wait(30_000) { outcome() }
+            }
+            if (end == FAILED) throw GuidedSetupStopped("the restore failed")
+            if (end == null) throw GuidedSetupStopped("the restore did not finish")
             delay(4_000)
         } finally {
             com.brumeh.pocketbolts.retroarch.deleteShared(context, backup, ours)
@@ -244,8 +254,37 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
         delay(1_200)
     }
 
-    private companion object {
-        const val PREFS = "prefs/ARMSX2.xml"
+    companion object {
+        private const val PREFS = "prefs/ARMSX2.xml"
+        private const val MANIFEST = "armsx2-backup.json"
+        private const val FAILED = "failed"
+        private const val RESTORED = "restored"
+        private const val ASKED = "asked"
+
+        /** ARMSX2's restore question and its confirm button (keys and English texts from its I18n.kt; the question's first sentence). */
+        val ASKS = "library.restoreConfirmLocalBody" to "The archive contains %d validated files."
+        val CONFIRM = "action.import" to "Import"
+
+        /**
+         * Writes to [to] a restore zip with [backup]'s prefs after [edit], and its manifest: ARMSX2 3.0.6
+         * refuses a zip without one. A backup with none (ARMSX1, older ARMSX2) gives a zip without it.
+         */
+        internal fun restoreZip(backup: java.io.File, to: java.io.File, edit: (String) -> String) {
+            java.util.zip.ZipFile(backup).use { z ->
+                val prefs = z.getEntry(PREFS)?.let { e -> z.getInputStream(e).reader().readText() } ?: throw GuidedSetupStopped("no prefs in the backup")
+                val manifest = z.getEntry(MANIFEST)?.let { e -> z.getInputStream(e).readBytes() }
+                java.util.zip.ZipOutputStream(to.outputStream()).use { out ->
+                    if (manifest != null) {
+                        out.putNextEntry(java.util.zip.ZipEntry(MANIFEST))
+                        out.write(manifest)
+                        out.closeEntry()
+                    }
+                    out.putNextEntry(java.util.zip.ZipEntry(PREFS))
+                    out.write(edit(prefs).toByteArray())
+                    out.closeEntry()
+                }
+            }
+        }
     }
 }
 

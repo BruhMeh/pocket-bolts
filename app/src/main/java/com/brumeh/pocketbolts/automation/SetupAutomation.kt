@@ -173,6 +173,11 @@ class Screen(private val service: SetupAutomation) {
     /** The apps whose windows are on screen, top first (for traces). */
     fun packages(): List<String> = roots().mapNotNull { it.packageName?.toString() }
 
+    /** The id of [pkg]'s app window, null when none is on screen; a restarted app shows a new one. */
+    fun window(pkg: String): Int? = runCatching {
+        service.windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.root?.packageName == pkg }?.id
+    }.getOrNull()
+
     private fun all(): Sequence<AccessibilityNodeInfo> = roots().asSequence().flatMap { walk(it) }
 
     private fun walk(n: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
