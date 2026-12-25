@@ -238,7 +238,7 @@
     <string name="hk_menu_needs">RetroArch\'s menu always needs a button: there is no None.</string>
     <string name="hk_menu_keep">Menu can\'t be left without a button: give this one a free button.</string>
     <string name="hk_armsx_too">ARMSX1, ARMSX2 and ARMSX3 use it too.</string>
-    <string name="hk_standalones_too">PPSSPP, Azahar, ARMSX1, ARMSX2 and ARMSX3 use it too. In Azahar the game also gets the hotkey button. Dolphin has no hotkeys on Android.</string>
+    <string name="hk_standalones_too">PPSSPP, Azahar, ARMSX1, ARMSX2 and ARMSX3 use it too. In Azahar the game also gets the hotkey button. Dolphin 2612 and later have their own hotkeys. Set them in Dolphin, under Settings &gt; Hotkeys.</string>
     <string name="hk_ra_only">RetroArch only: ARMSX has no such hotkey.</string>
     <string name="hk_armsx_axis">The emulators keep their own button for this one (%1$s is an axis on this pad).</string>
     <string name="hk_gambatte_clash">Game Boy (Gambatte core): R2 fast-forwards by itself, so this combo also fast-forwards a moment there.</string>
