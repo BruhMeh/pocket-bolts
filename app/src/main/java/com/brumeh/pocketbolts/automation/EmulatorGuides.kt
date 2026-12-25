@@ -356,7 +356,7 @@ class SeedlessGuide(private val context: Context, private val screen: Screen, pr
  * Joey64's first run (Compose, so read by its own texts): Choose ROMs folder and the N64 folder, Use
  * this folder; Choose folder and its data folder, Continue once its data is there; Skip the import
  * from another emulator and RetroAchievements; Player 1 for the device's own pad when Joey64 takes it for a new controller;
- * No thanks to reports. Joey64 adds only a folder that
+ * Later to its own update question (Bolts updates it); No thanks to reports. Joey64 adds only a folder that
  * has N64 games: an empty one stops the run with [noGames].
  */
 class Joey64Guide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
@@ -404,14 +404,16 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
             val question = screen.find(t("reports_no_thanks")) != null
             val skip = screen.find(t("import_skip")) != null || screen.find(t("ra_setup_skip")) != null
             val library = screen.find(t("rail_settings")) != null
-            when (afterSkips(question, skip, library, quiet, pad)) {
+            val update = screen.find(t("update_available")) != null
+            when (afterSkips(question, skip, library, quiet, pad, update)) {
+                After.LATER -> later(::t)
                 After.PLAYER_1 -> if (!picked) picked = screen.click(player1)
                 After.ANSWER -> if (screen.click(t("reports_no_thanks"))) { delay(1_000); return true }
                 After.SKIP -> if (!screen.click(t("import_skip"))) screen.click(t("ra_setup_skip"))
                 After.NO_QUESTION -> { reportsLeftOn = !reportsOff(::t); return true }
                 After.WAIT -> {}
             }
-            quiet = if (library && !question && !skip && !pad) quiet + 1 else 0
+            quiet = if (library && !question && !skip && !pad && !update) quiet + 1 else 0
         }
         // Nothing known for the whole wait: its folders are set, so the settings are applied and the person told how to turn reports off.
         trace("Joey64: no reports question and no library seen")
@@ -421,6 +423,7 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
 
     /** Send reports off in Settings › About, by Joey64's own texts: its dialog's Off row, then the row reads "Off ›". */
     private suspend fun reportsOff(t: (String) -> String): Boolean {
+        later(t)
         if (!screen.click(t("rail_settings"))) return false
         // The tab row scrolls sideways and About can be past its edge, out of the tree (1280 px wide): the row around a tab
         // shown first (Appearance, or Saves further right once Appearance has scrolled away) is scrolled until About shows.
@@ -442,18 +445,28 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
         return screen.wait(5_000) { screen.find(reports)?.let { screen.findInRow(it, shown) } } != null
     }
 
-    internal enum class After { PLAYER_1, ANSWER, SKIP, NO_QUESTION, WAIT }
+    /**
+     * Joey64's update question (it looks over the network, so it can come late, over the library) answered Later: Bolts
+     * updates Joey64 itself. Tied to the question's title, as "Later" alone is also a hint and a restart button.
+     */
+    private fun later(t: (String) -> String) {
+        if (screen.find(t("update_available")) != null) screen.click(t("update_later"))
+    }
+
+    internal enum class After { LATER, PLAYER_1, ANSWER, SKIP, NO_QUESTION, WAIT }
 
     internal companion object {
         /** Seconds the library shows with no question before the guide takes it that none comes. */
         const val QUIET = 4
 
         /**
-         * What ends the wait after the data folder: the New controller card ([pad]: Player 1, the wait goes on), the reports
+         * What ends the wait after the data folder: Joey64's update question ([update]: Later, the wait goes on; the reports
+         * question waits for it), the New controller card ([pad]: Player 1, the wait goes on), the reports
          * question (answer it), a Skip (press it), or the library shown [quiet] seconds in a row with none, [QUIET] at least (no
          * question: turn reports off in Settings). Not by Joey64's version number: the next release may ask again.
          */
-        fun afterSkips(question: Boolean, skip: Boolean, library: Boolean, quiet: Int, pad: Boolean = false): After = when {
+        fun afterSkips(question: Boolean, skip: Boolean, library: Boolean, quiet: Int, pad: Boolean = false, update: Boolean = false): After = when {
+            update -> After.LATER
             pad -> After.PLAYER_1
             question -> After.ANSWER
             skip -> After.SKIP
@@ -461,7 +474,7 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
             else -> After.WAIT
         }
 
-        /** Its string names and English texts (strings.xml of 0.2.17 and 0.2.18.1). */
+        /** Its string names and English texts (strings.xml of 0.2.17, 0.2.18.1 and 0.2.19). */
         val TEXTS = mapOf(
             "firstrun_choose" to "Choose ROMs folder",
             "firstrun_use" to "Use this folder",
@@ -482,6 +495,8 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
             "about_row_send_reports" to "Send reports",
             "reports_off_detail" to "Joey64 sends nothing.",
             "common_off" to "Off",
+            "update_available" to "Update available",
+            "update_later" to "Later",
         )
     }
 }
