@@ -44,4 +44,15 @@ class AppTextsTest {
         val (wKey, wEn) = com.brumeh.pocketbolts.automation.ArmsxGuide.COPY_WORKING
         assertEquals("setup.copy.working" to "Preparing the new data folder…", wKey to AppTexts.ENGLISH.t(wKey, wEn))
     }
+
+    @Test fun armsx2sRestoreQuestionAndConfirm() {
+        // As ARMSX2 3.0.6 writes them (I18n.kt for English, i18n/pt-BR.json), the question with its count filled in.
+        val (key, en) = com.brumeh.pocketbolts.automation.ArmsxPrefsRoute.ASKS
+        val asks = AppTexts.ENGLISH.pattern(key, en)
+        assertTrue(asks.matches("The archive contains 2 validated files. Existing matching files will be replaced, including any saved settings and memory cards in the archive. This device’s data folder, BIOS selection and game folders will stay selected. The app will restart after restoration. Continue?"))
+        assertFalse(asks.matches("Restore app data"))
+        val (cKey, cEn) = com.brumeh.pocketbolts.automation.ArmsxPrefsRoute.CONFIRM
+        assertEquals("action.import" to "Import", cKey to AppTexts.ENGLISH.t(cKey, cEn))
+        assertEquals("Importar", AppTexts(mapOf(cKey to "Importar")).t(cKey, cEn))
+    }
 }
