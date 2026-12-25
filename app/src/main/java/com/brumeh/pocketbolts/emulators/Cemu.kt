@@ -20,6 +20,15 @@ object Cemu {
     const val DUAL_SCREEN_RELEASE = "0.3.1"
 
     /**
+     * Release installed on one-screen bodies. The repository's latest release is now another app
+     * under its own package (WatermelonU), which Android does not see as Cemu.
+     */
+    const val ONE_SCREEN_RELEASE = "0.5.2"
+
+    /** The release tag installed on this body: every body is pinned, so Cemu has no newer version to offer. */
+    fun release(dualScreen: Boolean) = if (dualScreen) DUAL_SCREEN_RELEASE else ONE_SCREEN_RELEASE
+
+    /**
      * Wii U GamePad on player 1 from our RetroArch controller profile, by position: Wii U A =
      * right button, B = bottom, X = top, Y = left. [uuid] is the Android InputDevice descriptor,
      * which is how Cemu finds the pad. Button ids are Cemu's (VPADController::ButtonId); the

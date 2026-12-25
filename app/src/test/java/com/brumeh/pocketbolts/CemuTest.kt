@@ -67,4 +67,9 @@ class CemuTest {
         )
         assertEquals("""{"emulationSettings":{"isPadVisible":true,"isPadOnExternalDisplay":true}}""", Cemu.dualScreen(""))
     }
+
+    @Test fun eachBodyInstallsItsPinnedRelease() {
+        assertEquals("0.5.2", Cemu.release(dualScreen = false))
+        assertEquals("0.3.1", Cemu.release(dualScreen = true))
+    }
 }
