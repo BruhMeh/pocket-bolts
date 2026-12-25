@@ -188,7 +188,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         fun row(app: Standalone?, label: String, installed: String, installedAt: Long): UpdateRow {
             val id = app?.name ?: RETROARCH
             val latest = cache.getString("v_$id", null)?.let { Latest(it, cache.getLong("p_$id", 0).takeIf { p -> p > 0 }) }
-            return UpdateRow(app, label, installed, latest?.version, latest != null && Updates.newer(installed, latest, installedAt), store = false)
+            return Updates.row(app, label, installed, latest, installedAt)
         }
         val ra = bolts.retroArch.state()
         val raRow = when {

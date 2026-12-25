@@ -1,6 +1,7 @@
 package com.brumeh.pocketbolts
 
 import com.brumeh.pocketbolts.emulators.Latest
+import com.brumeh.pocketbolts.emulators.Standalone
 import com.brumeh.pocketbolts.emulators.Updates
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -57,5 +58,14 @@ class UpdatesTest {
         assertEquals(Latest("2609b", 1794101431535), Updates.fromJson("""{"shortrev":"2609b","date":"2026-11-08T01:30:31.535Z","artifacts":[]}"""))
         assertEquals(null, Updates.fromJson("""{"message":"API rate limit exceeded"}"""))
         assertEquals("1.20.4", Updates.ppssppVersion("https://www.ppsspp.org/files/1_20_4/ppsspp.apk"))
+    }
+
+    @Test fun aPinnedAppIgnoresTheVersionAnEarlierCheckSaved() {
+        // Cemu's repository now publishes WatermelonU as its latest release; an earlier check saved it.
+        val saved = Latest("2.6.097020d-0.0.1", 1_000)
+        val cemu = Updates.row(Standalone.CEMU, "Cemu", "0.5.2", saved, installedAt = 2_000)
+        assertEquals(false, cemu.newer)
+        assertEquals(null, cemu.latest)
+        assertEquals(true, Updates.row(Standalone.DOLPHIN, "Dolphin", "0.5.2", saved, installedAt = 2_000).newer)
     }
 }

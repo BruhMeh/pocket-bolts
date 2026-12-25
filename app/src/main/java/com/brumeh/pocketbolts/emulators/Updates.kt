@@ -17,6 +17,15 @@ data class UpdateRow(val app: Standalone?, val label: String, val installed: Str
 
 /** Compares an installed versionName with what its source offers. */
 object Updates {
+    /** Apps installed from a fixed release: never offered an update, whatever an earlier check saved. */
+    val PINNED = setOf(Standalone.CEMU)
+
+    /** [app]'s row (null: RetroArch) from what the last check saved for it ([saved], null: not checked). */
+    fun row(app: Standalone?, label: String, installed: String, saved: Latest?, installedAt: Long): UpdateRow {
+        val latest = saved?.takeIf { app !in PINNED }
+        return UpdateRow(app, label, installed, latest?.version, latest != null && newer(installed, latest, installedAt), store = false)
+    }
+
     /** The version without a leading name or "v": "XenDroid-0b11201" → "0b11201", "v1.3.0" → "1.3.0". */
     fun clean(v: String) = v.trim().dropWhile { !it.isDigit() }
 

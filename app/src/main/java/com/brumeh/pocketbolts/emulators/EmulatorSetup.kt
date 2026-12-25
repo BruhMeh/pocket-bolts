@@ -29,12 +29,12 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         runCatching { context.packageManager.getPackageInfo(e.pkg, 0).lastUpdateTime }.getOrDefault(0L)
 
     /**
-     * What [install] would fetch now, as a version. Null for store apps and for Cemu on two-screen
-     * bodies (a pinned release: nothing newer to offer). Blocking: call off the main thread.
+     * What [install] would fetch now, as a version. Null for store apps and for apps on a pinned
+     * release ([Updates.PINNED]: nothing newer to offer). Blocking: call off the main thread.
      */
     fun latest(e: Standalone): Latest? = when (val src = e.source) {
         is Source.GitHub -> when {
-            e == Standalone.CEMU && dualScreen() -> null
+            e in Updates.PINNED -> null
             // Tags are commit hashes: a different stable tag, published after this install, is newer.
             src.scan -> Github.stable(src.repo, src.pick).let { Updates.of(it.tag_name, it.published_at) }
             else -> Updates.fromJson(Github.api(src.repo, Github.LATEST))
@@ -45,14 +45,14 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         is Source.Store -> null
     }
 
-    /** Newest GitHub release, through the shell like RetroArch (no installer prompt with root). */
+    /** Newest GitHub release (Cemu: its pinned one), through the shell like RetroArch (no installer prompt with root). */
     suspend fun install(e: Standalone, onProgress: (Float?) -> Unit) {
         withContext(Dispatchers.IO) {
             var sha256: String? = null
             val url = when (val src = e.source) {
                 is Source.GitHub -> {
                     val release = when {
-                        e == Standalone.CEMU && dualScreen() -> Github.tagged(src.repo, Cemu.DUAL_SCREEN_RELEASE)
+                        e == Standalone.CEMU -> Github.tagged(src.repo, Cemu.release(dualScreen()))
                         src.scan -> Github.stable(src.repo, src.pick)
                         else -> Github.latest(src.repo)
                     }
