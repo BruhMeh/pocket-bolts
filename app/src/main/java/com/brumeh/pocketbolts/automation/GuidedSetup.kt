@@ -180,6 +180,7 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
         val dir = java.io.File(folder)
         val before = dir.listFiles().orEmpty().map { it.name }.toSet()
         settings(pkg, tx)
+        declineDriverOffer(tx)
         val export = screen.findScrolling(tx.t("app.backup.export", "Back up app data"), tries = 15) ?: throw GuidedSetupStopped("no 'Back up app data'")
         screen.click(export)
         picker.save(folder)
@@ -190,6 +191,7 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
         val ours = java.io.File(dir, "Bolts-$pkg.zip")
         try {
             restoreZip(backup, ours, edit)
+            declineDriverOffer(tx)
             val restore = screen.findScrolling(tx.t("app.backup.import", "Restore app data"), tries = 15) ?: throw GuidedSetupStopped("no 'Restore app data'")
             val window = screen.window(pkg)
             screen.click(restore)
@@ -244,14 +246,24 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
         // ARMSX1/2 call it "Settings", ARMSX3 "App Settings".
         val names = listOf(tx.t("action.settings", "Settings"), tx.t("action.appSettings", "App Settings"))
         fun entry() = names.firstNotNullOfOrNull { screen.find(it) }
-        screen.wait(20_000) { screen.find(navLabel) } ?: throw GuidedSetupStopped("no navigation menu")
+        screen.wait(20_000) { declineDriverOffer(tx); screen.find(navLabel) } ?: throw GuidedSetupStopped("no navigation menu")
         // Right after its first setup the app may still be busy (library scan) and miss the first tap.
         for (attempt in 1..3) {
+            declineDriverOffer(tx)
             screen.find(navLabel)?.let(screen::click)
             if (screen.wait(5_000) { entry() } != null) break
         }
         if (!(entry()?.let(screen::click) ?: false)) throw GuidedSetupStopped("no 'Settings'")
         delay(1_200)
+    }
+
+    /**
+     * ARMSX2's GPU driver offer, shown once per app version after an update, over whatever screen is up
+     * (it waits on the network). "Not now": the driver in use is the person's to change.
+     */
+    private fun declineDriverOffer(tx: AppTexts) {
+        val current = tx.pattern(OFFER_CURRENT.first, OFFER_CURRENT.second)
+        if (screen.findWhere(current::matches) != null) screen.click(tx.t(OFFER_NOT_NOW.first, OFFER_NOT_NOW.second))
     }
 
     companion object {
@@ -264,6 +276,10 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
         /** ARMSX2's restore question and its confirm button (keys and English texts from its I18n.kt; the question's first sentence). */
         val ASKS = "library.restoreConfirmLocalBody" to "The archive contains %d validated files."
         val CONFIRM = "action.import" to "Import"
+
+        /** The driver offer's "In use now: <driver>" line (only that offer has it) and its decline button. */
+        val OFFER_CURRENT = "driverOffer.current" to "In use now: %s"
+        val OFFER_NOT_NOW = "driverOffer.notNow" to "Not now"
 
         /**
          * Writes to [to] a restore zip with [backup]'s prefs after [edit], and its manifest: ARMSX2 3.0.6

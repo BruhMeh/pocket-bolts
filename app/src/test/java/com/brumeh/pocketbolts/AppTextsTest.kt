@@ -55,4 +55,16 @@ class AppTextsTest {
         assertEquals("action.import" to "Import", cKey to AppTexts.ENGLISH.t(cKey, cEn))
         assertEquals("Importar", AppTexts(mapOf(cKey to "Importar")).t(cKey, cEn))
     }
+
+    @Test fun armsx2sDriverOfferAndItsDecline() {
+        // As ARMSX2 3.0.5 and 3.0.6 write them (I18n.kt for English, i18n/pt-BR.json).
+        val route = com.brumeh.pocketbolts.automation.ArmsxPrefsRoute
+        val (key, en) = route.OFFER_CURRENT
+        assertTrue(AppTexts.ENGLISH.pattern(key, en).matches("In use now: malisx2 0.6.2 (Mali-G57)"))
+        assertFalse(AppTexts.ENGLISH.pattern(key, en).matches("A newer GPU driver is out"))
+        assertTrue(AppTexts(mapOf(key to "Em uso agora: %s")).pattern(key, en).matches("Em uso agora: malisx2 0.6.2"))
+        val (nKey, nEn) = route.OFFER_NOT_NOW
+        assertEquals("driverOffer.notNow" to "Not now", nKey to AppTexts.ENGLISH.t(nKey, nEn))
+        assertEquals("Agora não", AppTexts(mapOf(nKey to "Agora não")).t(nKey, nEn))
+    }
 }
