@@ -108,5 +108,10 @@ class Joey64Test {
         // The New controller card over the library (a built-in pad that reports external): Player 1 first, whatever else shows.
         assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.PLAYER_1, g.afterSkips(question = false, skip = false, library = false, quiet = 0, pad = true))
         assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.PLAYER_1, g.afterSkips(question = true, skip = true, library = true, quiet = g.QUIET, pad = true))
+        // Joey64's own update question over the library (a release newer than the one installed): Later first, never
+        // taken for a library with no question.
+        assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.LATER, g.afterSkips(question = false, skip = false, library = true, quiet = g.QUIET, update = true))
+        assertEquals(com.brumeh.pocketbolts.automation.Joey64Guide.After.LATER, g.afterSkips(question = true, skip = false, library = true, quiet = 0, pad = true, update = true))
+        assertEquals("Update available" to "Later", g.TEXTS["update_available"] to g.TEXTS["update_later"])
     }
 }
