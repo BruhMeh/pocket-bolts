@@ -7,7 +7,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /** The newest version a source offers; [published] in epoch ms, null when the source gives no date. */
 data class Latest(val version: String, val published: Long?)
 
-/** One installed app on the Updates pane: [app] null is RetroArch. [latest] null: not checked (or not checkable). */
+/** One installed app on the Updates pane: [app] null is RetroArch. [latest] null: not checked (or not checkable); a pinned app's is the installed one. */
 data class UpdateRow(val app: Standalone?, val label: String, val installed: String, val latest: String?, val newer: Boolean, val store: Boolean) {
     val id get() = app?.name ?: RETROARCH
 
@@ -22,7 +22,8 @@ object Updates {
 
     /** [app]'s row (null: RetroArch) from what the last check saved for it ([saved], null: not checked). */
     fun row(app: Standalone?, label: String, installed: String, saved: Latest?, installedAt: Long): UpdateRow {
-        val latest = saved?.takeIf { app !in PINNED }
+        // Pinned: whatever is installed counts as up to date, so its card leads with Open, not with an Update that changes nothing.
+        val latest = if (app in PINNED) Latest(installed, null) else saved
         return UpdateRow(app, label, installed, latest?.version, latest != null && newer(installed, latest, installedAt), store = false)
     }
 

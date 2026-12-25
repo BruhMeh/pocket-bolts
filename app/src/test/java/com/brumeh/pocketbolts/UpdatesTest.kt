@@ -65,7 +65,9 @@ class UpdatesTest {
         val saved = Latest("2.6.097020d-0.0.1", 1_000)
         val cemu = Updates.row(Standalone.CEMU, "Cemu", "0.5.2", saved, installedAt = 2_000)
         assertEquals(false, cemu.newer)
-        assertEquals(null, cemu.latest)
+        // Up to date also when never checked: the card shows Open instead of Update.
+        assertEquals(true, cemu.current)
+        assertEquals(true, Updates.row(Standalone.CEMU, "Cemu", "99a3909a", null, installedAt = 2_000).current)
         assertEquals(true, Updates.row(Standalone.DOLPHIN, "Dolphin", "0.5.2", saved, installedAt = 2_000).newer)
     }
 }
