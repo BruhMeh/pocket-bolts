@@ -213,7 +213,8 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
                 end = screen.wait(30_000) { outcome() }
             }
             if (end == FAILED) throw GuidedSetupStopped("the restore failed")
-            if (end == null) throw GuidedSetupStopped("the restore did not finish")
+            // ARMSX1 can quit after a good restore without coming back up: only an app still on screen has not finished.
+            if (end == null && screen.window(pkg) != null) throw GuidedSetupStopped("the restore did not finish")
             delay(4_000)
         } finally {
             com.brumeh.pocketbolts.retroarch.deleteShared(context, backup, ours)
