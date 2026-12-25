@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.10
+
+- Cemu on handhelds with one screen: Pocket Bolts installs Cemu 0.5.2 again. The project it comes from now publishes
+  another app, WatermelonU, as its latest version, so Pocket Bolts installed that one, kept showing Cemu as not installed
+  and offered Cemu 0.5.2 an update that never finished. That update is no longer offered. The Pocket DS keeps Cemu 0.3.1.
+
 ## 0.9.9
 
 - Joey64 0.2.18.1: Set it up for me no longer stops waiting for a reports question this version doesn't ask (its reports
