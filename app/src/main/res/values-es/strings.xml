@@ -238,7 +238,7 @@
     <string name="hk_menu_needs">El menú de RetroArch siempre necesita un botón: no hay «Ninguno».</string>
     <string name="hk_menu_keep">El menú no puede quedarse sin botón: dale a este un botón libre.</string>
     <string name="hk_armsx_too">ARMSX1, ARMSX2 y ARMSX3 también lo usan.</string>
-    <string name="hk_standalones_too">PPSSPP, Azahar, ARMSX1, ARMSX2 y ARMSX3 también lo usan. En Azahar el juego también recibe el botón de atajo. Dolphin no tiene atajos en Android.</string>
+    <string name="hk_standalones_too">PPSSPP, Azahar, ARMSX1, ARMSX2 y ARMSX3 también lo usan. En Azahar el juego también recibe el botón de atajo. Dolphin 2612 y versiones posteriores tienen sus propios atajos. Configúralos en Dolphin, en Settings &gt; Hotkeys.</string>
     <string name="hk_ra_only">Solo en RetroArch: ARMSX no tiene ese atajo.</string>
     <string name="hk_armsx_axis">Los emuladores mantienen su propio botón para este (%1$s es un eje en este mando).</string>
     <string name="hk_gambatte_clash">Game Boy (core Gambatte): R2 solo hace avance rápido, así que esta combinación también acelera un momento allí.</string>
