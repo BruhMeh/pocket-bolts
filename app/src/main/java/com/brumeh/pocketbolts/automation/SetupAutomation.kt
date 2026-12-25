@@ -291,8 +291,11 @@ class Screen(private val service: SetupAutomation) {
         return n?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
     }
 
-    /** Scrolls the biggest scrollable list on screen forward (the page, not a tab rail beside it), or [back]; false at its end. */
-    fun scroll(back: Boolean = false): Boolean = all().filter { it.isScrollable }.maxByOrNull { n ->
+    /**
+     * Scrolls the biggest scrollable list on screen forward (the page, not a tab rail beside it), or [back]; false at its end.
+     * Never Bolts' own page, which [roots] falls back to until the app shows: kept scrolling, Bolts is never idle and Android holds the app's start.
+     */
+    fun scroll(back: Boolean = false): Boolean = all().filter { it.isScrollable && it.packageName != service.packageName }.maxByOrNull { n ->
         android.graphics.Rect().also(n::getBoundsInScreen).let { it.width().toLong() * it.height() }
     }?.performAction(if (back) AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
 
