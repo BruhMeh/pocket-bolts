@@ -165,14 +165,14 @@ object Backup {
         return RetroArchCfg.without(text, com.brumeh.pocketbolts.looks.Frames.KEYS.toSet())?.takeIf { RetroArchCfg.parse(it).isNotEmpty() }
     }
 
-    /**
-     * After an import or its undo, from the frame pick [before] and the prefs [after]: Looks is due again when a frame is
-     * picked (its pictures are drawn for this panel, never carried) or the pick changed (frames drawn here must go).
-     */
     /** The imported choices [prefs] pick a frame: Looks must draw it for this screen (an import never draws). */
     fun bringsFrame(prefs: Map<String, JsonPrimitive>) =
         prefs["frame_style"]?.takeIf { it.isString }?.content.let { v -> com.brumeh.pocketbolts.looks.Frames.Style.entries.any { it.name == v } }
 
+    /**
+     * After an import or its undo, from the frame pick [before] and the prefs [after]: Looks is due again when a frame is
+     * picked (its pictures are drawn for this panel, never carried) or the pick changed (frames drawn here must go).
+     */
     fun framesToDraw(before: Any?, after: Map<String, *>) =
         before != after["frame_style"] || com.brumeh.pocketbolts.looks.Frames.Style.entries.any { it.name == after["frame_style"] }
 
