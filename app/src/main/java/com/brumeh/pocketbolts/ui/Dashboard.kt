@@ -137,7 +137,8 @@ fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit,
                     // The ring alone marks focus: a violet focus fill would hide violet text.
                     .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {
                         chosen = true
-                        if (screen == selected) focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Right) else onSelect(screen)
+                        // The page already open: focus goes into it, a page change for a second A pressed right after.
+                        if (screen == selected) { PageGuard.changed(); focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Right) } else onSelect(screen)
                     }
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,

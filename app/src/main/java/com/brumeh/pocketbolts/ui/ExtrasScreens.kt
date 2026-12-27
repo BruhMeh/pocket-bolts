@@ -301,18 +301,17 @@ fun ErrorNote(failure: com.brumeh.pocketbolts.Failure) {
 @Composable
 fun LooksScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    // The SNES look has focus or was just changed: the preview shows an SNES game in it.
+    var snesChosen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(ui.frame) { snesChosen = false }
+    val snes = snesChosen && ui.frame == com.brumeh.pocketbolts.looks.Frames.Style.CONSOLE && snesInstalled(ui.cores)
     ScreenFrame(
         stringResource(R.string.step_looks),
         stringResource(R.string.looks_intro),
         stringResource(R.string.ui_hint_cycle),
-        side = { PreviewBlock({
-            // The Night Shift, a pure Game Boy game, at the chosen screen shape on this panel.
-            val (pw, ph) = ui.panel
-            val place = com.brumeh.pocketbolts.looks.ScreenFit.placement("gb", ui.aspect, pw, ph, ui.crop)
-            GamePreview("nightshift", palette = ui.palette, screen = place?.let { ScreenShape(pw.toFloat() / ph, it) })
-        }) {
+        side = { PreviewBlock({ LooksPreview(ui, vm, snes) }) {
             Text(
-                stringResource(R.string.looks_gb_detail) + if (ui.palette.perGame) " " + stringResource(R.string.looks_gb_per_game) else "",
+                snesCaption(ui, snes) ?: (stringResource(R.string.looks_gb_detail) + if (ui.palette.perGame) " " + stringResource(R.string.looks_gb_per_game) else ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -373,6 +372,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
                 androidx.compose.material3.Switch(ui.crop, vm::setCrop, Modifier.focusRing().label(stringResource(R.string.crop_overscan)))
             }
         }
+        item { FrameSection(ui, vm) { snesChosen = it } }
         item {
             Text(stringResource(R.string.looks_gb), style = MaterialTheme.typography.titleMedium)
             val palettes = com.brumeh.pocketbolts.looks.GbPalette.entries

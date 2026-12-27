@@ -165,10 +165,8 @@ internal class AwayCount {
 
 /** What is on screen now, across every window (the setup app and the system's folder picker). */
 class Screen(private val service: SetupAutomation) {
-    // Bolts' own windows are skipped: the install cover is touchable, so it can be listed, and its caption names the emulator.
     private fun roots(): List<AccessibilityNodeInfo> =
-        runCatching { service.windows.mapNotNull { it.root }.filter { it.packageName != service.packageName } }.getOrDefault(emptyList())
-            .ifEmpty { listOfNotNull(service.rootInActiveWindow) }
+        choose(runCatching { service.windows.mapNotNull { it.root } }.getOrDefault(emptyList()), { service.rootInActiveWindow }, service.packageName) { it.packageName }
 
     /** The apps whose windows are on screen, top first (for traces). */
     fun packages(): List<String> = roots().mapNotNull { it.packageName?.toString() }
@@ -291,11 +289,8 @@ class Screen(private val service: SetupAutomation) {
         return n?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
     }
 
-    /**
-     * Scrolls the biggest scrollable list on screen forward (the page, not a tab rail beside it), or [back]; false at its end.
-     * Never Bolts' own page, which [roots] falls back to until the app shows: kept scrolling, Bolts is never idle and Android holds the app's start.
-     */
-    fun scroll(back: Boolean = false): Boolean = all().filter { it.isScrollable && it.packageName != service.packageName }.maxByOrNull { n ->
+    /** Scrolls the biggest scrollable list on screen forward (the page, not a tab rail beside it), or [back]; false at its end. Never Bolts' page ([choose]). */
+    fun scroll(back: Boolean = false): Boolean = all().filter { it.isScrollable }.maxByOrNull { n ->
         android.graphics.Rect().also(n::getBoundsInScreen).let { it.width().toLong() * it.height() }
     }?.performAction(if (back) AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
 
@@ -322,8 +317,10 @@ class Screen(private val service: SetupAutomation) {
 
     /** True too when an app's window can't be read: one busy loading answers nothing, and may be [pkg]. */
     private fun isOn(pkg: String): Boolean {
-        if (runCatching { service.windows.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.root == null } }.getOrDefault(true)) return true
-        return packages().let { it.isEmpty() || pkg in it }
+        val apps = runCatching {
+            service.windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }.map { it.root?.packageName?.toString() }
+        }.getOrNull() ?: return true
+        return stillOn(apps, pkg)
     }
 
     /** Finds [text], scrolling the list when it is not on screen yet; [each] runs before every look (closing what can cover the list). */
@@ -335,5 +332,21 @@ class Screen(private val service: SetupAutomation) {
             delay(350)
         }
         return find(text)
+    }
+
+    internal companion object {
+        /**
+         * The windows to read: every listed one but Bolts' own, else the active one when none is listed and it is not Bolts'.
+         * Never Bolts' page: its labels are the guides' too (the rail says Setup, About, Controls), and the install cover's
+         * caption names the emulator. Bolts alone on screen gives nothing.
+         */
+        fun <T> choose(listed: List<T>, active: () -> T?, own: String, pkg: (T) -> CharSequence?): List<T> =
+            listed.filter { pkg(it)?.toString() != own }.ifEmpty { listOfNotNull(active()?.takeIf { pkg(it)?.toString() != own }) }
+
+        /**
+         * Whether the app [pkg] may still be on screen, from the app windows' packages (null: a window that can't be read yet,
+         * which may be it). Nothing listed is not taken for gone (a window loading); Bolts' page or another app alone is.
+         */
+        fun stillOn(apps: List<String?>, pkg: String): Boolean = apps.isEmpty() || null in apps || pkg in apps
     }
 }

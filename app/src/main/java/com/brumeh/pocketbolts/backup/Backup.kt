@@ -99,7 +99,7 @@ object Backup {
 
     /** Which section each app pref belongs to; null = not exported (device facts like cores_installed). */
     fun prefSection(key: String): Section? = when {
-        key in setOf("aspect", "crop_overscan", "gb_palette", "menu_driver", "menu_theme", "profile_applied", "looks_applied") -> Section.SETTINGS
+        key in setOf("aspect", "crop_overscan", "gb_palette", "menu_driver", "menu_theme", "profile_applied", "looks_applied", "frame_style", "frame_snes_look") -> Section.SETTINGS
         key == "shaders_applied" || key.startsWith("shader_") -> Section.FILES
         key == "controls_saved" || key == com.brumeh.pocketbolts.controls.PadLayouts.KEY_AUTO -> Section.CONTROLS
         key in setOf("roms", "bios", "saves", "states", "folders_applied") -> Section.FOLDERS
@@ -155,6 +155,22 @@ object Backup {
      */
     fun fitPrefs(prefs: Map<String, JsonPrimitive>, model: String?, padsLeft: Boolean): Map<String, JsonPrimitive> =
         prefs.filter { (k, v) -> prefSection(k) != Section.CONTROLS || (padsLeft && (k != com.brumeh.pocketbolts.controls.PadLayouts.KEY_AUTO || v.content == model)) }
+
+    /**
+     * A config file as it travels: without our frame keys, whose pictures are drawn for this device's panel (the person's
+     * own overlay lines stay); null when nothing else is left in it.
+     */
+    fun portableConfig(text: String): String? {
+        if (!com.brumeh.pocketbolts.retroarch.Marks.ours(text) || RetroArchCfg.parse(text).keys.none { it in com.brumeh.pocketbolts.looks.Frames.KEYS }) return text
+        return RetroArchCfg.without(text, com.brumeh.pocketbolts.looks.Frames.KEYS.toSet())?.takeIf { RetroArchCfg.parse(it).isNotEmpty() }
+    }
+
+    /**
+     * After an import or its undo, from the frame pick [before] and the prefs [after]: Looks is due again when a frame is
+     * picked (its pictures are drawn for this panel, never carried) or the pick changed (frames drawn here must go).
+     */
+    fun framesToDraw(before: Any?, after: Map<String, *>) =
+        before != after["frame_style"] || com.brumeh.pocketbolts.looks.Frames.Style.entries.any { it.name == after["frame_style"] }
 
     /**
      * Where saves or states ([key]) are for a backup: retroarch.cfg's path ([cfg]), else Bolts' [saved] folder only when it is
