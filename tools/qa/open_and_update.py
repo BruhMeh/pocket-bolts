@@ -166,7 +166,7 @@ def main(a):
                 return 2
             ok &= check("published version opens", lambda: open_once(a.package, act, a.wait))
         good, msg = install(a.apk, update=bool(a.published or before))
-        what = "update over " + ("the published version" if a.published else f"the installed {before}") if (a.published or before) else "install"
+        what = "update over " + (f"the installed {before}" if before else "the published version") if (a.published or before) else "install"
         if not good:
             say("FAIL", f"{what}: {msg[0]}")
             return 1
