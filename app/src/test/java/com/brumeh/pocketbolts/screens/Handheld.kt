@@ -346,6 +346,16 @@ class Handheld(
         it.boundsInRoot to Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()))
     }
 
+    /** Whether the label [text] lost its end (an ellipsis): its spot can be whole on screen and still be cut. */
+    fun ellipsized(text: String): Boolean {
+        val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        val n = node(text)
+        fun ask(n: SemanticsNode) { n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out); n.children.forEach(::ask) }
+        ask(n)
+        check(out.isNotEmpty()) { "no text layout for $text" }
+        return out.any { it.hasVisualOverflow }
+    }
+
     /** Whether [text] is on screen with nothing cut. */
     fun whole(text: String) = place(text).let { (shown, full) -> shown.height >= full.height - 1 && shown.width >= full.width - 1 }
 
