@@ -704,9 +704,12 @@ class Run:
             now = md5s(f"{ROOT}/config") | {CFG: hashlib.md5(cat(CFG)).hexdigest()}
             check(now == want, f"Update: the three changes and every RetroArch file are the same (md5) {when}", ", ".join(p.rsplit("/", 1)[-1] for p in {*now, *want} if now.get(p) != want.get(p)))
 
+        # A test build can keep the published version's name, so the install is told by its update time.
+        stamp = lambda: sh(f"dumpsys package {pkg} | grep -m1 lastUpdateTime").strip()
+        before = stamp()
         r = adb("install", "-r", str(new), timeout=300)
         now = sh(f"dumpsys package {pkg} | grep -m1 versionName")
-        check(b"Success" in r.stdout and now != version, f"Update: installs over the published version ({version.split('=')[-1]} to {now.split('=')[-1]})", (r.stdout + r.stderr).decode("utf8", "replace")[-160:])
+        check(b"Success" in r.stdout and stamp() != before, f"Update: installs over the published version ({version.split('=')[-1]} to {now.split('=')[-1]})", (r.stdout + r.stderr).decode("utf8", "replace")[-160:])
         same("after the install")
         app.open()
         nodes, _ = app.settled()
