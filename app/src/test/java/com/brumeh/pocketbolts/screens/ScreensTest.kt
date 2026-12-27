@@ -405,7 +405,36 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         still("Systems")
     }
 
-    @org.junit.Ignore("Setup's list scrolls 1 px back and forth every 3 frames while the question is open; the shared block is not changed here")
+    /** A games folder RetroArch names that is not its own: the folders question lists it (no file counted). */
+    private val theirGames = "rgui_browser_directory = \"/storage/emulated/0/MyGames\"\n"
+
+    @Test fun theFoldersQuestionComesToRestInFolders() = device(cfg = theirGames) {
+        open(FOLDERS)
+        goTo("folders_apply")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the folders question") { shows(text("folders_keep_ask")) }
+        still("Folders")
+    }
+
+    @Test fun theFoldersQuestionComesToRestInSetup() = device(cfg = theirGames) {
+        goTo("recommended_go")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        frames(4000)
+        until("the folders question") { shows(text("folders_keep_ask")) }
+        still("Setup")
+    }
+
+    @Test fun anotherQuestionComesToRest() = device(undoImport = true) {
+        open(BACKUP)
+        goTo("backup_undo")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the undo question") { shows(text("confirm_undo_import_ask")) }
+        still("Backup")
+    }
+
     @Test fun theSettingsQuestionComesToRestOnSetup() = device(cfg = chosen.entries.joinToString("") { (k, v) -> "$k = \"$v\"\n" }) {
         goTo("recommended_go")
         frames(1000)
