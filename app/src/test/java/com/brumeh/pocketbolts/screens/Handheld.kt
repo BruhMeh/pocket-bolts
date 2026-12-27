@@ -1,0 +1,445 @@
+package com.brumeh.pocketbolts.screens
+
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageInfo
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.DocumentsContract
+import android.view.InputDevice
+import android.view.KeyEvent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import com.brumeh.pocketbolts.MainActivity
+import com.brumeh.pocketbolts.retroarch.RaFolder
+import com.brumeh.pocketbolts.retroarch.RetroArch
+import com.brumeh.pocketbolts.shell.ProcessShell
+import com.brumeh.pocketbolts.shell.ShellResult
+import com.brumeh.pocketbolts.shell.XsuShell
+import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
+import org.robolectric.shadows.StorageVolumeBuilder
+import java.io.File
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
+import java.time.Duration
+
+/** A window the app runs in, in dp, at that device's density. */
+enum class Size(val w: Int, val h: Int, val dpi: Int) {
+    MICRO(640, 427, 240), // MICRO 2, Micro Classic
+    BLOCK(549, 411, 280),
+    DMG(551, 480, 360),
+    VERT(545, 490, 470),
+    PAM(640, 480, 320),
+    WIDE(853, 480, 360), // Pocket S, the DS's top screen
+}
+
+/** The root shell of the device, without a device: remembers every command and answers the reads the app makes. */
+@Implements(ProcessShell::class)
+class FakeShell {
+    @RealObject lateinit var real: ProcessShell
+
+    @Implementation suspend fun isReady(): Boolean = on && real is XsuShell
+
+    @Implementation suspend fun exec(command: String, timeoutMs: Long): ShellResult {
+        commands += command
+        // On the app's clock, as this runs on its main thread.
+        if (slow.isNotEmpty() && slow in command) kotlinx.coroutines.delay(SLOW_MS)
+        return ShellResult(0, when {
+            command.trim() == "id -u" -> "0"
+            command.startsWith("cat ") && RetroArch.CFG in command -> cfg
+            "echo cfg" in command -> listOfNotNull("cfg", "bak".takeIf { cfgBackup }).joinToString("\n")
+            else -> ""
+        })
+    }
+
+    companion object {
+        var on = true
+        var cfgBackup = false
+        var cfg = ""
+        /** Commands with this text take [SLOW_MS]; empty: none does. */
+        var slow = ""
+        const val SLOW_MS = 3000L
+        val commands: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
+    }
+}
+
+/** One control or D-pad stop on screen. [whole]: nothing cuts it, neither its card, the list's edge nor a squeezed layout. */
+class Spot(val id: String, val label: String, val clickable: Boolean, val enabled: Boolean, val focused: Boolean, val rail: Boolean, val whole: Boolean, val shown: Rect, val full: Rect) {
+    override fun toString() = "$id [shown $shown of $full]"
+}
+
+/**
+ * The real app (MainActivity, its view models, its key handling) in a window of [size], driven by key events only.
+ * The app's two clocks, Compose's and Android's, move together one frame at a time, so a press has an exact time.
+ */
+class Handheld(
+    private val rule: ComposeTestRule, val size: Size, lang: String = "en", scale: Float = 1f,
+    root: Boolean = true, retroArch: Boolean = true, cfgBackup: Boolean = false, undoImport: Boolean = false,
+    cfg: String = "", settingsDone: Boolean = false, slow: String = "",
+) : AutoCloseable {
+    private val app get() = RuntimeEnvironment.getApplication()
+    private val controller: org.robolectric.android.controller.ActivityController<MainActivity>
+    val activity: MainActivity get() = controller.get()
+
+    init {
+        // No test reaches the network: every connection goes to a closed local port, but for other tests' own local servers.
+        ProxySelector.setDefault(object : ProxySelector() {
+            override fun select(uri: URI) = listOf(if (uri.host == "127.0.0.1") Proxy.NO_PROXY else Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", 1)))
+            override fun connectFailed(uri: URI, sa: SocketAddress, e: java.io.IOException) = Unit
+        })
+        FakeShell.on = root
+        FakeShell.cfgBackup = cfgBackup
+        FakeShell.cfg = cfg
+        FakeShell.slow = slow
+        FakeShell.commands.clear()
+        RuntimeEnvironment.setQualifiers("$lang-w${size.w}dp-h${size.h}dp-land-${size.dpi}dpi")
+        RuntimeEnvironment.setFontScale(scale)
+        app.getSharedPreferences("ui", 0).edit().putBoolean("onboarding_done", true).commit()
+        app.getSharedPreferences("updates", 0).edit().putLong("checked", Long.MAX_VALUE / 2).commit()
+        if (settingsDone) app.getSharedPreferences("setup", 0).edit().putBoolean("profile_applied", true).commit()
+        // Without a shell the app reads retroarch.cfg through a folder grant.
+        if (!root && cfg.isNotEmpty()) {
+            val tree = DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", RaFolder.FOLDER)
+            app.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            shadowOf(app.contentResolver).registerInputStreamSupplier(DocumentsContract.buildDocumentUriUsingTree(tree, RaFolder.FOLDER + "/retroarch.cfg")) { cfg.byteInputStream() }
+        }
+        if (undoImport) File(app.filesDir, "last-import.json").writeText("{}")
+        if (retroArch) shadowOf(app.packageManager).installPackage(PackageInfo().apply {
+            packageName = RetroArch.PKG
+            versionName = "1.22.2"
+            applicationInfo = android.content.pm.ApplicationInfo().also { it.packageName = RetroArch.PKG }
+            activities = arrayOf(ActivityInfo().also { it.packageName = RetroArch.PKG; it.name = RetroArch.SIDELOAD_ACTIVITY; it.exported = true })
+        })
+        val storage = shadowOf(app.getSystemService(android.os.storage.StorageManager::class.java))
+        storage.resetStorageVolumeList()
+        listOf("/storage/emulated/0" to "Internal", "/storage/1A2B-3C4D" to "SD").forEachIndexed { i, (path, name) ->
+            org.robolectric.shadows.ShadowEnvironment.addExternalDir(path)
+            storage.addStorageVolume(StorageVolumeBuilder("v$i", File(path), name, android.os.Process.myUserHandle(), "mounted").apply { if (i == 1) setIsRemovable(true) else setIsPrimary(true) }.build())
+        }
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        // The handheld's own pad: with one, the app leaves touch mode by itself at start.
+        val pad = org.robolectric.shadows.ShadowInputDevice.makeInputDeviceNamed("Pad")
+        org.robolectric.util.ReflectionHelpers.setField(pad, "mId", PAD)
+        org.robolectric.util.ReflectionHelpers.setField(pad, "mSources", InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_DPAD)
+        shadowOf(app.getSystemService(android.hardware.input.InputManager::class.java)).addInputDevice(pad)
+        rule.mainClock.autoAdvance = false
+        // androidx keeps the first application it saw in a static: the next test's view models would live in the last test's app.
+        org.robolectric.util.ReflectionHelpers.setStaticField(androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory::class.java, "_instance", null)
+        controller = Robolectric.buildActivity(MainActivity::class.java)
+        // Left open, the app would keep the next test waiting for it without end.
+        try {
+            controller.setup().windowFocusChanged(true)
+            // Else every frame a view asks for moves Android's clock on its own, away from Compose's.
+            org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+            org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(FRAME))
+            until("the first page has focus") { focused() != null }
+            settle()
+        } catch (e: Throwable) {
+            close()
+            throw e
+        }
+    }
+
+    override fun close() {
+        controller.pause().stop().destroy()
+        shadowOf(Looper.getMainLooper()).idle()
+        // State written while closing: left pending, the next test waits for it without end.
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+    }
+
+    fun text(name: String): String = activity.getString(activity.resources.getIdentifier(name, "string", activity.packageName).also { check(it != 0) { "no string $name" } })
+
+    // --- time ---
+
+    fun frame() {
+        rule.mainClock.advanceTimeByFrame()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FRAME))
+    }
+
+    fun frames(ms: Long) = repeat(((ms + FRAME - 1) / FRAME).toInt()) { frame() }
+
+    /**
+     * Until the screen has looked the same for [quiet] frames, give or take [STILL] px: a page whose two scroll rules
+     * round differently can waver by a pixel without end. Work on other threads gets a little real time each frame.
+     */
+    fun settle(quiet: Int = 10) {
+        var same = 0
+        var last = emptyList<Spot>()
+        repeat(300) {
+            frame()
+            Thread.sleep(1)
+            val now = spots()
+            if (still(last, now)) same++ else { same = 0; last = now }
+            if (same >= quiet) return
+        }
+        error("the screen never settles: $last")
+    }
+
+    private fun still(a: List<Spot>, b: List<Spot>) = a.size == b.size && a.indices.all { i ->
+        a[i].id == b[i].id && a[i].focused == b[i].focused && a[i].enabled == b[i].enabled &&
+            kotlin.math.abs(a[i].shown.top - b[i].shown.top) <= STILL && kotlin.math.abs(a[i].shown.left - b[i].shown.left) <= STILL &&
+            kotlin.math.abs(a[i].shown.bottom - b[i].shown.bottom) <= STILL
+    }
+
+    fun until(what: String, done: () -> Boolean) {
+        val end = System.nanoTime() + 5_000_000_000
+        while (!done()) {
+            check(System.nanoTime() < end) { "never: $what. On screen: ${spots()}" }
+            frame()
+            Thread.sleep(2)
+        }
+    }
+
+    // --- keys ---
+
+    private val fallback = HashMap<Int, Long>()
+
+    /** Controls of the page that took a whole click key press, in order. */
+    val clicked = mutableListOf<String>()
+
+    /**
+     * What Android does with a pad key: the window gets it first; one it leaves unhandled comes back as its key map's
+     * fallback (Generic.kcm), with the same down time. A press whose down was handled gets none on its release.
+     */
+    private fun send(action: Int, code: Int, downAt: Long) {
+        val now = SystemClock.uptimeMillis()
+        fun event(code: Int, flags: Int) = KeyEvent(downAt, now, action, code, 0, 0, PAD, 0, flags, InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_DPAD)
+        val handled = activity.window.decorView.dispatchKeyEvent(event(code, 0))
+        val other = FALLBACK[code] ?: return
+        path += "${name(code)} ${if (action == 0) "down" else "up"} at $now, taken by the app before any control: $handled"
+        if (action == KeyEvent.ACTION_DOWN) {
+            if (handled) return
+            fallback[code] = downAt
+        } else if (fallback.remove(code) == null) return
+        val on = focused()
+        val taken = activity.window.decorView.dispatchKeyEvent(event(other, KeyEvent.FLAG_FALLBACK or if (handled) KeyEvent.FLAG_CANCELED else 0))
+        if (taken && !handled && action == KeyEvent.ACTION_UP && other == KeyEvent.KEYCODE_DPAD_CENTER && on?.rail == false) clicked += on.label
+    }
+
+    /** One press held [hold] ms, without waiting after it. */
+    fun tap(code: Int, hold: Long = 60) {
+        val at = SystemClock.uptimeMillis()
+        send(KeyEvent.ACTION_DOWN, code, at)
+        frames(hold)
+        send(KeyEvent.ACTION_UP, code, at)
+    }
+
+    /** One press, and the screen settled after it. */
+    fun press(code: Int, times: Int = 1) = repeat(times) {
+        tap(code)
+        settle()
+        path += name(code) + " -> " + (focused()?.let { if (it.whole) it.id else "$it, cut" } ?: "nothing focused")
+    }
+
+    /** Every settled press and where the focus was after it, for a failure's message. */
+    val path = mutableListOf<String>()
+
+    /** The window as a picture, for a failure. */
+    fun picture(file: File) {
+        val view = activity.window.decorView
+        val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        view.draw(android.graphics.Canvas(bitmap))
+        file.parentFile!!.mkdirs()
+        file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    // --- what is on screen ---
+
+    /** Every window's tree as it is now. The rule's own finders wait for idle first, which moves the clock between two presses. */
+    private fun roots(): List<SemanticsNode> {
+        fun under(v: android.view.View): List<SemanticsNode> = when (v) {
+            is androidx.compose.ui.platform.ViewRootForTest -> listOf(v.semanticsOwner.rootSemanticsNode)
+            is android.view.ViewGroup -> (0 until v.childCount).flatMap { under(v.getChildAt(it)) }
+            else -> emptyList()
+        }
+        return android.view.inspector.WindowInspector.getGlobalWindowViews().flatMap(::under)
+    }
+
+    /** Every control and D-pad stop in the tree now, in reading order. A control below the list's edge is there too, but not whole. */
+    fun spots(): List<Spot> {
+        val out = mutableListOf<Spot>()
+        for (root in roots()) {
+            val px = root.layoutInfo.density.density
+            // The text of each list item, to name its controls: other items come and go, so theirs would not do.
+            val texts = mutableListOf<Triple<LayoutInfo, Offset, String>>()
+            val found = mutableListOf<Pair<LayoutInfo?, Spot>>()
+            fun visit(n: SemanticsNode, list: LayoutInfo?) {
+                val c = n.config
+                val words = (c.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: c.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")).orEmpty()
+                val clickable = c.getOrNull(SemanticsActions.OnClick) != null
+                val item = generateSequence(n.layoutInfo) { it.parentInfo }.firstOrNull { it.parentInfo === list && list != null }
+                if (clickable || c.getOrNull(SemanticsProperties.Focused) != null) {
+                    val shown = n.boundsInRoot
+                    // From its centre: the focus ring's growth moves the corner, and with it the text nearest to the control.
+                    val half = Offset(n.size.width / 2f, n.size.height / 2f)
+                    val centre = n.layoutInfo.coordinates.localToRoot(half)
+                    val full = Rect(centre - half, centre + half)
+                    // A control lower than 32 dp (the shortest the app draws, a switch) is a layout that ran out of room.
+                    val whole = shown.width >= full.width - 1 && shown.height >= full.height - 1 && (!clickable || full.height >= 32 * px - 1)
+                    found += item to Spot(words, words, clickable, c.getOrNull(SemanticsProperties.Disabled) == null, c.getOrNull(SemanticsProperties.Focused) == true, n.positionInRoot.x < RAIL * px, whole, shown, full)
+                }
+                if (!clickable && words.isNotEmpty() && item != null) texts += Triple(item, n.positionInRoot, words)
+                val inner = if (c.getOrNull(SemanticsActions.ScrollBy) != null) n.layoutInfo else list
+                n.children.forEach { visit(it, inner) }
+            }
+            visit(root, null)
+            // Two texts, as cards can share the same reason line. By place, not by order: the focused control moves to the end of its row's drawing order.
+            found.mapTo(out) { (item, s) ->
+                val near = texts.filter { (i, at) -> i === item && at.x <= s.full.left + 8 * px && at.y < s.full.bottom }.sortedBy { (_, at) -> (at - s.full.topLeft).getDistanceSquared() }.take(2)
+                if (s.rail || near.isEmpty()) s else Spot("${near.sortedBy { it.second.y }.joinToString(" / ") { it.third }} > ${s.label}", s.label, s.clickable, s.enabled, s.focused, false, s.whole, s.shown, s.full)
+            }
+        }
+        return out
+    }
+
+    fun page() = spots().filter { !it.rail }
+
+    fun focused() = spots().firstOrNull { it.focused }
+
+    fun shows(text: String): Boolean {
+        fun has(n: SemanticsNode): Boolean = n.config.getOrNull(SemanticsProperties.Text)?.any { text in it.text } == true || n.children.any(::has)
+        return roots().any(::has)
+    }
+
+    private fun node(text: String): SemanticsNode {
+        fun find(n: SemanticsNode): SemanticsNode? =
+            if (n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true) n else n.children.firstNotNullOfOrNull(::find)
+        return roots().firstNotNullOfOrNull(::find) ?: error("not on the page: $text")
+    }
+
+    /** The place of the text or control with exactly [text]: what shows of it, and all of it. */
+    fun place(text: String): Pair<Rect, Rect> = node(text).let {
+        it.boundsInRoot to Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()))
+    }
+
+    /** Whether [text] is on screen with nothing cut. */
+    fun whole(text: String) = place(text).let { (shown, full) -> shown.height >= full.height - 1 && shown.width >= full.width - 1 }
+
+    /** The lines of the text [text]; true: that line is on screen, not cut. */
+    fun lines(text: String): List<Boolean> {
+        val n = node(text)
+        val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        n.config[SemanticsActions.GetTextLayoutResult].action!!(laid)
+        val shown = n.boundsInRoot
+        return List(laid[0].lineCount) { shown.height > 0 && n.positionInRoot.y + laid[0].getLineTop(it) >= shown.top - 1 && n.positionInRoot.y + laid[0].getLineBottom(it) <= shown.bottom + 1 }
+    }
+
+    /** Top and bottom of the page's list on screen. */
+    fun list(): Rect {
+        fun find(n: SemanticsNode): SemanticsNode? = if (n.config.getOrNull(SemanticsActions.ScrollBy) != null && n.positionInRoot.x > RAIL) n else n.children.firstNotNullOfOrNull(::find)
+        return roots().firstNotNullOf(::find).boundsInRoot
+    }
+
+    // --- moves ---
+
+    /** Opens a section with L1 from Setup, [back] sections before it (Controls keeps L1 and R1 for itself). */
+    fun open(back: Int) {
+        press(KeyEvent.KEYCODE_BUTTON_L1, back)
+        until("the page has focus") { focused()?.rail == false }
+        settle()
+    }
+
+    /** Moves the focus onto the section [down] places under Setup in the rail, without opening it. */
+    fun rail(down: Int) {
+        repeat(4) { if (focused()?.rail != true) press(KeyEvent.KEYCODE_DPAD_LEFT) }
+        check(focused()?.rail == true) { "Left never reaches the rail: ${focused()}" }
+        press(KeyEvent.KEYCODE_DPAD_DOWN, down)
+    }
+
+    /**
+     * Walks the whole page with the D-pad: every direction from every stop, going back over known moves to the stops
+     * with one still to try. A press that only scrolls is tried again until it no longer does. Stops early on the control
+     * with the text [to].
+     */
+    fun walk(to: String? = null): Walk {
+        val w = Walk()
+        val moves = HashMap<String, MutableMap<Int, String>>()
+        var now = focused()?.id ?: error("nothing focused")
+        page().forEach(w::note)
+        fun move(key: Int) {
+            val from = now
+            while (true) {
+                val was = spots()
+                press(key)
+                page().forEach(w::note)
+                val f = focused()
+                if (f == null) { w.lost += "${name(key)} from $from"; press(KeyEvent.KEYCODE_DPAD_DOWN); break }
+                if (f.rail) { press(KeyEvent.KEYCODE_DPAD_RIGHT); break }
+                if (f.id != from || still(was, spots())) break
+            }
+            now = focused()?.id ?: error("nothing focused")
+            moves.getOrPut(from) { HashMap() }[key] = now
+        }
+        repeat(300) {
+            if (to != null && focused()?.label == to) return w
+            val untried = ARROWS.firstOrNull { it !in moves[now].orEmpty() }
+            if (untried != null) return@repeat move(untried)
+            // The first step of the shortest known way to a stop with a direction left.
+            val seen = hashSetOf(now)
+            var edge = moves[now].orEmpty().map { it.key to it.value }.filter { seen.add(it.second) }
+            while (edge.isNotEmpty()) {
+                edge.firstOrNull { (_, stop) -> ARROWS.any { it !in moves[stop].orEmpty() } }?.let { return@repeat move(it.first) }
+                edge = edge.flatMap { (first, stop) -> moves[stop].orEmpty().values.filter(seen::add).map { first to it } }
+            }
+            return w
+        }
+        error("the walk never ends")
+    }
+
+    private fun name(key: Int) = NAMES[key] ?: KeyEvent.keyCodeToString(key).removePrefix("KEYCODE_")
+
+    companion object {
+        const val FRAME = 16L
+        const val PAD = 1
+        const val RAIL = 60
+        const val STILL = 2f
+        // keyCodeToString gives numbers here.
+        private val NAMES = mapOf(19 to "UP", 20 to "DOWN", 21 to "LEFT", 22 to "RIGHT", 96 to "A", 97 to "B", 102 to "L1", 103 to "R1")
+        private val ARROWS = listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_LEFT)
+        private val FALLBACK = mapOf(
+            KeyEvent.KEYCODE_BUTTON_A to KeyEvent.KEYCODE_DPAD_CENTER,
+            KeyEvent.KEYCODE_BUTTON_B to KeyEvent.KEYCODE_BACK,
+            KeyEvent.KEYCODE_BUTTON_START to KeyEvent.KEYCODE_DPAD_CENTER,
+        )
+    }
+}
+
+/** What a walk over a page saw. */
+class Walk {
+    private val all = LinkedHashMap<String, Spot>()
+    private val whole = HashSet<String>()
+    val stops = LinkedHashSet<String>()
+    private val cutStops = LinkedHashSet<String>()
+    /** Moves that left nothing focused. */
+    val lost = mutableListOf<String>()
+
+    fun note(s: Spot) {
+        all[s.id] = s
+        if (s.whole) whole += s.id
+        if (s.focused) { stops += s.id; if (!s.whole) cutStops += s.toString() }
+    }
+
+    /** What is wrong with the page: a control that is missing, never whole on screen, or never focused though enabled. */
+    fun problems(expected: List<String>): List<String> =
+        expected.filter { e -> all.values.none { it.clickable && it.label == e } }.map { "missing: $it" } +
+            all.values.filter { it.clickable && it.enabled && it.id !in whole }.map { "never whole: $it" } +
+            all.values.filter { it.clickable && it.enabled && it.id !in stops }.map { "not reached: $it" } +
+            cutStops.map { "focused but cut: $it" } + lost.map { "focus lost: $it" }
+
+    /** Disabled controls the D-pad passes without ever showing them whole. */
+    fun disabledCut(): List<String> = all.values.filter { it.clickable && !it.enabled && it.id !in whole }.map { "disabled, never whole: $it" }
+}
