@@ -136,12 +136,12 @@
     <string name="backup_other_pad">Hecho para otro mando: este dispositivo tiene %1$s, así que los atajos apuntarían a los botones equivocados. En los dispositivos AYANEO y Konkr, el modo del mando en AyaSettings (Xbox o AYANEO) cambia esto: cámbialo y vuelve a cargar el archivo, o asigna los controles aquí.</string>
     <string name="backup_import">Importar</string>
     <string name="cancel">Cancelar</string>
-    <string name="backup_kept_note">Los archivos que ya están aquí se guardan como copias .before-pocketbolts. Los ajustes de RetroArch se pueden restaurar desde la lista.</string>
+    <string name="backup_kept_note">Un archivo de aquí con el mismo nombre queda al lado, como copia .before-pocketbolts. Los ajustes de RetroArch se pueden restaurar desde la lista.</string>
     <string name="busy_saving_settings">Guardando tus ajustes</string>
     <string name="backup_saved_done">Guardado. Comparte el archivo o guárdalo para configurar otro dispositivo.</string>
     <string name="busy_reading_file">Leyendo el archivo</string>
     <string name="backup_not_kept">No importado: %1$s. No se pudo guardar una copia del archivo que ya estaba aquí, así que quedó como estaba.</string>
-    <string name="backup_imported">Importado. Tus propios archivos se guardaron como copias .before-pocketbolts.</string>
+    <string name="backup_imported">Importado.</string>
     <string name="busy_undoing">Deshaciendo la importación</string>
     <string name="backup_undone">Se deshizo la importación.</string>
     <string name="backup_undone_left">Se deshizo la importación, salvo estos archivos, que quedaron como estaban porque no se pudo hacer o reponer una copia: %1$s. Deshaz otra vez para volver a intentarlo.</string>
@@ -1349,5 +1349,26 @@
         <item quantity="one">Los valores de Bolts volvieron en %d ajuste.</item>
         <item quantity="many">Los valores de Bolts volvieron en %d ajustes.</item>
         <item quantity="other">Los valores de Bolts volvieron en %d ajustes.</item>
+    </plurals>
+    <string name="backup_frames_to_draw">Falta dibujar los marcos para esta pantalla: abre Aspecto y pulsa Usar este aspecto.</string>
+    <plurals name="backup_hidden_by_system">
+        <item quantity="one">RetroArch deja de ver el archivo que ya está aquí: la copia guarda los saves en una carpeta por sistema. Deshacer la última importación lo vuelve a mostrar.</item>
+        <item quantity="many">RetroArch deja de ver los %d archivos que ya están aquí: la copia guarda los saves en una carpeta por sistema. Deshacer la última importación los vuelve a mostrar.</item>
+        <item quantity="other">RetroArch deja de ver los %d archivos que ya están aquí: la copia guarda los saves en una carpeta por sistema. Deshacer la última importación los vuelve a mostrar.</item>
+    </plurals>
+    <plurals name="backup_hidden_flat">
+        <item quantity="one">RetroArch deja de ver el archivo que ya está aquí: la copia guarda los saves sin carpeta por sistema. Deshacer la última importación lo vuelve a mostrar.</item>
+        <item quantity="many">RetroArch deja de ver los %d archivos que ya están aquí: la copia guarda los saves sin carpeta por sistema. Deshacer la última importación los vuelve a mostrar.</item>
+        <item quantity="other">RetroArch deja de ver los %d archivos que ya están aquí: la copia guarda los saves sin carpeta por sistema. Deshacer la última importación los vuelve a mostrar.</item>
+    </plurals>
+    <plurals name="backup_copies_kept">
+        <item quantity="one">1 archivo que ya estaba aquí quedó junto al nuevo como copia .before-pocketbolts, en %2$s.</item>
+        <item quantity="many">%1$d archivos que ya estaban aquí quedaron junto a los nuevos como copias .before-pocketbolts, en %2$s.</item>
+        <item quantity="other">%1$d archivos que ya estaban aquí quedaron junto a los nuevos como copias .before-pocketbolts, en %2$s.</item>
+    </plurals>
+    <plurals name="backup_out_of_sight">
+        <item quantity="one">RetroArch ya no ve el archivo de este dispositivo; sigue en %2$s. Deshacer la última importación lo vuelve a mostrar.</item>
+        <item quantity="many">RetroArch ya no ve %1$d archivos de este dispositivo; siguen en %2$s. Deshacer la última importación los vuelve a mostrar.</item>
+        <item quantity="other">RetroArch ya no ve %1$d archivos de este dispositivo; siguen en %2$s. Deshacer la última importación los vuelve a mostrar.</item>
     </plurals>
 </resources>

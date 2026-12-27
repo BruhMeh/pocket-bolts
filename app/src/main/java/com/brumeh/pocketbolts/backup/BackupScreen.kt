@@ -145,6 +145,11 @@ fun BackupScreen(vm: BackupViewModel) {
                             AppChip(section in ui.chosen, { vm.toggle(section) }, stringResource(section.label))
                             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (section == Section.SIGN_INS) WarnLine(stringResource(R.string.backup_replaces_logins), style = MaterialTheme.typography.bodySmall)
+                            // Only while Saves and states is ticked: unticked, the sorting stays and nothing is hidden.
+                            if (section == Section.SAVES && section in ui.chosen) preview.outOfSight?.let { o ->
+                                val res = if (o.bySystem) R.plurals.backup_hidden_by_system else R.plurals.backup_hidden_flat
+                                WarnLine(androidx.compose.ui.res.pluralStringResource(res, o.count, o.count), style = MaterialTheme.typography.bodySmall)
+                            }
                             if (section == Section.CONTROLS && preview.otherPad != null) {
                                 WarnLine(stringResource(R.string.backup_other_pad, preview.otherPad), style = MaterialTheme.typography.bodySmall)
                             }
@@ -172,6 +177,7 @@ fun BackupScreen(vm: BackupViewModel) {
 private fun Status(ui: BackupUi, gated: Boolean = false) {
     Busy(ui.busy, ui.progress, ui.error, gated)
     ui.done?.let { Text(it, color = OkColor) }
+    ui.warn.forEach { WarnLine(it) }
 }
 
 /**
