@@ -55,15 +55,26 @@ class EsdeCustomKeepTest {
         assertEquals(setOf("es_find_rules.xml", "es_systems.xml"), dir.files().keys)
     }
 
-    @Test fun aFileWithoutItsClosingTagIsKeptBeforeItIsReplaced() {
+    @Test fun aFileWithContentThatCantBeReadStaysUntouched() {
         val dir = custom()
         val cut = "<?xml version=\"1.0\"?>\n<ruleList>\n    <emulator name=\"MINE\">\n"
+        val commented = "<?xml version=\"1.0\"?>\n<!-- <systemList> -->\n"
         File(dir, "es_find_rules.xml").writeText(cut)
-        File(dir, "es_systems.xml").writeText("")
+        File(dir, "es_systems.xml").writeText(commented)
+        Joey64.ESDE.addTo(dir)
+        assertEquals("no entry added, no copy made", mapOf("es_find_rules.xml" to cut, "es_systems.xml" to commented), dir.files())
+    }
+
+    @Test fun aBlankOrSelfClosedFileIsWrittenAfterItsCopy() {
+        val dir = custom()
+        File(dir, "es_find_rules.xml").writeText("\n  \n")
+        File(dir, "es_systems.xml").writeText("<?xml version=\"1.0\"?>\n<systemList />\n")
         Joey64.ESDE.addTo(dir)
         val f = dir.files()
-        assertEquals(cut, f["es_find_rules.xml.before-pocketbolts"])
-        assertEquals("", f["es_systems.xml.before-pocketbolts"])
+        assertEquals("\n  \n", f["es_find_rules.xml.before-pocketbolts"])
+        assertEquals("<?xml version=\"1.0\"?>\n<systemList />\n", f["es_systems.xml.before-pocketbolts"])
+        assertTrue("Joey64" in f.getValue("es_find_rules.xml"))
+        assertTrue("</systemList>" in f.getValue("es_systems.xml"))
     }
 
     @Test fun eachEsdeFolderKeepsItsOwnCopy() {
