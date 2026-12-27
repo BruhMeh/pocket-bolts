@@ -247,8 +247,9 @@ internal fun questionPlace(p: String, volumes: List<Volume>, sd: (String) -> Str
  * The folders question, the same in Folders and in Setup's card: one line per folder (now, its file count for saves and
  * states, where it would go), what stays and what it costs; Keep these first and focused, Use the new folders, B cancels.
  */
+/** The folders question's lines, one per folder, and its closing detail: shown alone, or with the settings question. */
 @Composable
-fun KeepFoldersBlock(c: com.brumeh.pocketbolts.ui.Confirm, ask: com.brumeh.pocketbolts.ui.KeepAsk, volumes: List<Volume>, vm: com.brumeh.pocketbolts.ui.SetupViewModel) {
+fun keepFolderLines(ask: com.brumeh.pocketbolts.ui.KeepAsk, volumes: List<Volume>): List<String> {
     val context = androidx.compose.ui.platform.LocalContext.current
     val names = mapOf(Folders.ROMS_KEY to "ROMs", "system_directory" to "BIOS",
         "savefile_directory" to stringResource(R.string.label_saves), "savestate_directory" to stringResource(R.string.label_states))
@@ -267,9 +268,13 @@ fun KeepFoldersBlock(c: com.brumeh.pocketbolts.ui.Confirm, ask: com.brumeh.pocke
         holds("savestate_directory") -> R.string.folders_cost_states
         else -> null
     }
-    val detail = stringResource(if (ask.rows.size == 4) R.string.folders_files_stay else R.string.folders_keep_detail) + (cost?.let { " " + stringResource(it) } ?: "")
+    return lines + (stringResource(if (ask.rows.size == 4) R.string.folders_files_stay else R.string.folders_keep_detail) + (cost?.let { " " + stringResource(it) } ?: ""))
+}
+
+@Composable
+fun KeepFoldersBlock(c: com.brumeh.pocketbolts.ui.Confirm, ask: com.brumeh.pocketbolts.ui.KeepAsk, volumes: List<Volume>, vm: com.brumeh.pocketbolts.ui.SetupViewModel) {
     com.brumeh.pocketbolts.ui.ConfirmBlock(
-        c, stringResource(R.string.folders_keep_ask), (lines + detail).joinToString("\n"), stringResource(R.string.folders_use_new), { vm.answerKeep(false) },
+        c, stringResource(R.string.folders_keep_ask), keepFolderLines(ask, volumes).joinToString("\n"), stringResource(R.string.folders_use_new), { vm.answerKeep(false) },
         first = stringResource(R.string.folders_keep) to { vm.answerKeep(true) }, onCancel = vm::clearKeepAsk,
     )
 }
