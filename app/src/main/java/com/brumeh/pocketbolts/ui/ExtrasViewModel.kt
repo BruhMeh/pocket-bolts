@@ -173,17 +173,20 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyShaders() = run(getApplication<Application>().getString(R.string.busy_installing_shaders), FILTERS) {
         if (!com.brumeh.pocketbolts.ui.CloseGame.pass(getApplication<com.brumeh.pocketbolts.PocketBoltsApp>().shell)) return@run
-        applyShadersNow { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
+        shadersNow(page = true) { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
     }
 
     /** The filters on screen, without the busy wrapper: the Recommended setup calls it too. */
-    suspend fun applyShadersNow(onProgress: (String, Float?) -> Unit) {
+    suspend fun applyShadersNow(onProgress: (String, Float?) -> Unit) = shadersNow(false, onProgress)
+
+    /** [page]: the Filters page's own press, which takes its keys back from the person's kept ones. */
+    private suspend fun shadersNow(page: Boolean, onProgress: (String, Float?) -> Unit) {
         // The picks on screen were made at the power of that moment: a power changed since gets its own.
         val u = _ui.value.let { it.copy(choice = stylePicks(it.style, it.choice, tier, screenHeight)) }
         // Every file the chosen presets reference, not just a pack folder: an older pack lacks newer passes.
         installer.ensureFiles(ShaderPlan.files(u.choice, tier).values.filterNotNull().filter { it.endsWith(".slangp") }.toSet(), onProgress)
         onProgress(getApplication<Application>().getString(R.string.progress_writing_presets), null)
-        installer.apply(u.choice, tier)
+        installer.apply(u.choice, tier, page)
         prefs.edit().putString(KEY_STYLE, u.style.name).putBoolean(KEY_SHADERS, true).putInt(com.brumeh.pocketbolts.shaders.ShaderPlan.KEY_PLAN, com.brumeh.pocketbolts.shaders.ShaderPlan.PLAN).apply {
             u.choice.forEach { (id, o) -> putString("shader_$id", o.id) }
         }.apply()
@@ -223,26 +226,31 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             // Start from this folder's own options if any, else the core's global ones.
             val base = listOf(folderOpt, File(dir, "${core.configDir}.opt")).firstOrNull { it.exists() }?.readText()
             dir.mkdirs()
-            folderOpt.writeText(GbPalette.folderOptions(base, u.palette, core.lib))
+            val palette = GbPalette.folderOptions(base, u.palette, core.lib)
+            folderOpt.writeText(palette)
+            // Only the palette's own options: the rest of the file is the core's options as the person has them.
+            retroArch.remember("${core.configDir}/gb.opt", u.palette.options(core.lib), whole = true)
         }
         // The overscan crop, as each core's own option (its global options file keeps the rest).
         for (core in Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
             val options = com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(core.lib, u.crop).takeIf { it.isNotEmpty() } ?: continue
+            val target = "${core.configDir}/${core.configDir}.opt"
+            val write = com.brumeh.pocketbolts.retroarch.KeepWrites.options(options, retroArch.kept()[target].orEmpty())
             val opt = File(File(retroArch.configDir(), core.configDir), "${core.configDir}.opt")
             opt.parentFile?.mkdirs()
-            opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.exists()) opt.readText() else "", options))
+            opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.exists()) opt.readText() else "", write))
+            retroArch.remember(target, write)
         }
         // Whole pixels per system, by the Fit rule on this panel: the old files go first.
         val (w, h) = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication())
         retroArch.removeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.allPaths())
         retroArch.writeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.files(u.aspect, w, h, u.crop))
-        for ((path, on) in com.brumeh.pocketbolts.looks.ScreenFit.coreLevel(u.aspect, w, h, u.crop)) {
-            val f = File(retroArch.configDir(), path)
-            val ours = f.isFile && com.brumeh.pocketbolts.retroarch.Marks.ours(f.readText())
-            // A user's own core file is set aside only when there is a line to write.
-            if (!ours && on == null) continue
-            com.brumeh.pocketbolts.retroarch.writeOwnFile(f, com.brumeh.pocketbolts.looks.ScreenFit.withScreen(if (ours) f.readText() else null, on))
-        }
+        // Use these looks (not saved yet) is the page's own press: it takes the screen line back where the person kept it.
+        val page = !saved
+        com.brumeh.pocketbolts.looks.ScreenFit.writeCoreLevel(
+            File(retroArch.configDir()), com.brumeh.pocketbolts.looks.ScreenFit.coreLevel(u.aspect, w, h, u.crop), retroArch.kept(), page,
+            { retroArch.written.load().files[it] }, retroArch::remember,
+        ).takeIf { page }?.forEach { retroArch.written.unkeep(it, setOf(com.brumeh.pocketbolts.looks.ScreenFit.KEY)) }
         // Frames live in those system files, just rewritten: drawn again for this shape, crop, cores and panel.
         val dir = File(retroArch.configDir())
         var frame = u.frame
@@ -264,7 +272,9 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             frame = null
         }
         _ui.update { it.copy(frame = frame, framesKept = kept, framesFailed = u.frame != null && frame == null) }
-        retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
+        // From Looks' own page the person's pick goes in, kept or not; inside a setup kept keys stay.
+        val looks = u.aspect.cfg() + u.menu.cfg(u.menuTheme)
+        retroArch.applyConfig(looks, taken = if (saved) emptySet() else looks.keys)
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true)
             .putString(KEY_FRAME, frame?.name ?: OFF).putString(KEY_SNES_LOOK, u.snesLook).putInt(KEY_FRAME_KEPT, kept).apply()

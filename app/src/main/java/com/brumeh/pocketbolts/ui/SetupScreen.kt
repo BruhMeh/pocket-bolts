@@ -336,7 +336,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                         // The run's two-press check (above) takes the place of this card while the run lasts.
                         ui.padCheck != null -> Unit
                         // Set up everything's folders question, in its card whichever card showed before.
-                        ui.keepAsk?.setup == true -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
+                        ui.keepAsk?.setup == true || ui.settingsAsk?.setup == true -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
                         ui.autoDone -> Picked(ui, idle, onOpen, onEmulator, { onSystems(null) }, systemsButton, tiles)
                         !ui.manual -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
                         done == total -> AllSet()
@@ -375,7 +375,12 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
             val keep = rememberConfirm()
             val go = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
             val ask = ui.keepAsk?.takeIf { it.setup }
-            if (ask != null) {
+            val settingsAsk = ui.settingsAsk?.takeIf { it.setup }
+            if (settingsAsk != null) {
+                // Leaving Setup: the question goes and nothing runs.
+                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (vm.ui.value.settingsAsk?.setup == true) vm.clearSettingsAsk() } }
+                KeepSettingsBlock(keep, settingsAsk, ui.volumes, vm)
+            } else if (ask != null) {
                 // Leaving Setup: the question goes and nothing runs.
                 androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (vm.ui.value.keepAsk?.setup == true) vm.clearKeepAsk() } }
                 com.brumeh.pocketbolts.folders.KeepFoldersBlock(keep, ask, ui.volumes, vm)

@@ -51,6 +51,48 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** RetroArch's files folder through a folder grant, when there is no shell. */
     val folder = RaFolder(context)
 
+    /** What Bolts last wrote into RetroArch's files ([WrittenRecord]). */
+    val written = WrittenRecords(File(context.filesDir, "written.json"))
+
+    /** RetroArch's first install time: another install makes [written] stop counting. */
+    private fun installTime() = runCatching { context.packageManager.getPackageInfo(PKG, 0).firstInstallTime }.getOrDefault(0L)
+
+    /** Records [values] written into [target] (a path under the config folder, or [WrittenRecord.CFG]). */
+    fun remember(target: String, values: Map<String, String>, whole: Boolean = false) = written.remember(target, values, installTime(), whole)
+
+    /** The person's kept marks for this install of RetroArch: marks from another install no longer count. */
+    fun kept(): Map<String, Set<String>> = written.load().takeIf { it.installTime == installTime() }?.kept.orEmpty()
+
+    /** [keys] of [target] are the person's from now on, for this install. */
+    fun keep(target: String, keys: Set<String>) = written.keep(target, keys, installTime())
+
+    /**
+     * Writes only [values] into the file at [path] under the config folder (the rest of it stays as it is) and records
+     * them; then their marks go. Use Bolts' values: Bolts' values back for kept keys, nothing else touched.
+     */
+    suspend fun writeKeys(path: String, values: Map<String, String>) {
+        grantOwnStorage()
+        val f = File(configDir(), path)
+        withContext(Dispatchers.IO) {
+            val now = f.takeIf { it.isFile }?.readText()
+            writeSafely(f, RetroArchCfg.merge(now.orEmpty(), values).toByteArray(), theirs = path.endsWith(".cfg") && now != null && !Marks.ours(now))
+            remember(path, values)
+            written.unkeep(path, values.keys)
+        }
+    }
+
+    /**
+     * The record while it still describes this RetroArch, read against retroarch.cfg now. A config that cannot be read
+     * says nothing about it: the record stays, for this install.
+     */
+    suspend fun record(): WrittenRecord {
+        val cfg = try { RetroArchCfg.parse(readConfig()) } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        }
+        return withContext(Dispatchers.IO) { written.current(installTime(), cfg) }
+    }
+
     private fun cfgRoute() = route(shell.status.value.hasShell, folder.refresh())
 
     /** Fills in what only a shell (or the folder grant) can see: files in RetroArch's Android/data folder. */
@@ -150,14 +192,25 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         }
     }
 
-    /** Merges [values] into retroarch.cfg; the first change keeps the original as [BACKUP]. */
-    suspend fun applyConfig(values: Map<String, String>) {
+    /**
+     * Merges [values] into retroarch.cfg; the first change keeps the original as [BACKUP]. Keys the person kept are left
+     * as RetroArch has them, unless [taken] back: the person picked them on Bolts' own page, and their marks go.
+     */
+    suspend fun applyConfig(values: Map<String, String>, taken: Set<String> = emptySet()) {
+        val kept = withContext(Dispatchers.IO) { kept()[WrittenRecord.CFG].orEmpty() } - taken
+        applyConfigAll(values - kept)
+        // Only once written: a press that failed leaves the marks.
+        if (taken.isNotEmpty()) withContext(Dispatchers.IO) { written.unkeep(WrittenRecord.CFG, taken) }
+    }
+
+    private suspend fun applyConfigAll(values: Map<String, String>) {
         stop()
         val current = readConfig()
         val merged = RetroArchCfg.merge(current, values)
         if (cfgRoute() == CfgRoute.GRANT) {
             if (!folder.exists(BACKUP_NAME) && !folder.exists(OLD_BACKUP_NAME)) folder.write(BACKUP_NAME, current)
             if (!folder.write(CFG_NAME, merged)) throw NoBackendException(Privilege.SHELL)
+            withContext(Dispatchers.IO) { remember(WrittenRecord.CFG, values) }
             return
         }
         val tmp = File(staging, "retroarch.cfg")
@@ -165,6 +218,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         // Deleted even when the copy fails: retroarch.cfg may hold the sign-in token.
         val r = try { shell.exec(Privilege.SHELL, "[ -f ${sq(BACKUP)} ] || [ -f ${sq(OLD_BACKUP)} ] || cp ${sq(CFG)} ${sq(BACKUP)}; cp ${sq(tmp.path)} ${sq(CFG)}") } finally { tmp.delete() }
         check(r.ok) { r.output.takeLast(200) }
+        withContext(Dispatchers.IO) { remember(WrittenRecord.CFG, values) }
     }
 
     /**
@@ -288,12 +342,14 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
 
     /**
      * Writes per-core override files (path under the config folder to text). A user's own file in
-     * the way is set aside first ([setAside]).
+     * the way is set aside first ([setAside]), and so is one of ours the person changed since ([writeOwnFile]'s keepEdits).
+     * Each file is recorded once written.
      */
-    suspend fun writeOverrides(files: Map<String, String>) {
+    suspend fun writeOverrides(files: Map<String, String>, replace: Set<String> = emptySet()) {
         grantOwnStorage()
         val dir = configDir()
-        withContext(Dispatchers.IO) { files.forEach { (path, text) -> writeOwnFile(File(dir, path), text) } }
+        val record = record()
+        withContext(Dispatchers.IO) { KeepWrites.writeFiles(File(dir), files, record, replace) { path, set -> remember(path, set, whole = true) } }
     }
 
     /** Removes our override files at [paths] and puts back the user's newest own copy where ours went. */
@@ -339,11 +395,12 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         }
     }
 
-    /** Puts back the retroarch.cfg the user had before our first change. */
+    /** Puts back the retroarch.cfg the user had before our first change; what Bolts wrote no longer counts. */
     suspend fun restoreConfig() {
         stop()
         val r = shell.exec(Privilege.SHELL, "B=${sq(BACKUP)}; [ -f \"\$B\" ] || B=${sq(OLD_BACKUP)}; [ -f \"\$B\" ] && ${putBack("\"\$B\"")} && rm \"\$B\"")
         check(r.ok) { "no backup to restore" }
+        written.drop()
     }
 
     /** Copies retroarch.cfg aside before an import, so the import alone can be undone. */

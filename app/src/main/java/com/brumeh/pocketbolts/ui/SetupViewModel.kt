@@ -41,6 +41,12 @@ data class SetupUi(
     val foldersApplied: Boolean = false,
     /** The folders RetroArch uses now that the next write would replace, asked about in Setup ([KeepAsk.setup]) or Folders. */
     val keepAsk: KeepAsk? = null,
+    /** The settings RetroArch has now that a press would replace, asked about before anything is written. */
+    val settingsAsk: SettingsAsk? = null,
+    /** Settings the person kept: Bolts leaves them as RetroArch has them. */
+    val keptSettings: Int = 0,
+    /** After Use Bolts' values: how many settings got Bolts' values back. */
+    val valuesBack: Int? = null,
     /** Earlier saves or states are still in RetroArch's own folder after "Use the new folders": said in Folders while there, in Setup once. */
     val leftNote: Boolean = false,
     val leftNoteSetup: Boolean = false,
@@ -182,10 +188,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Turns RetroArch's automatic state off, load and save: those two keys alone. */
+    /** Turns RetroArch's automatic state off, load and save: those two keys alone, taken back if the person kept them. */
     fun autoLoadOff() = run(str(R.string.busy_applying_profile)) {
         if (!closeGameFirst()) return@run
-        retroArch.applyConfig(com.brumeh.pocketbolts.retroarch.AutoLoad.KEYS.associateWith { "false" })
+        retroArch.applyConfig(com.brumeh.pocketbolts.retroarch.AutoLoad.KEYS.associateWith { "false" }, taken = com.brumeh.pocketbolts.retroarch.AutoLoad.KEYS.toSet())
     }
 
     /** Keeps the automatic state on: remembered, and later writes of the profile and imports leave both keys alone. */
@@ -267,7 +273,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         retroArch.writeOverrides(com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, tier).mapValues { (path, text) ->
             val old = java.io.File(dir, path).takeIf { it.isFile }?.readText()?.takeIf(com.brumeh.pocketbolts.retroarch.Marks::ours)
             com.brumeh.pocketbolts.looks.ScreenFit.keepScreen(old, text)
-        })
+        }, replace = replaceNext)
         writeCoreOptions()
 
         prefs.edit().putBoolean(KEY_PROFILE, true).apply()
@@ -424,8 +430,173 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             redo(prefs.getString(KEY_PICKS, null) != null && (picksPending() || curationChanges().isNotEmpty()))
             setUp(shaders, looks, kept)
         }
-        // Asked first, only when the run will write the folders; nothing runs before the answer.
-        if (prefs.getBoolean(KEY_FOLDERS, false) || !askFirst(setup = true, go)) go(emptyMap())
+        // Asked first, only when the run will write the folders, and for settings it would replace; nothing runs before the answer.
+        val changes = settingsChanges(redoing(prefs.getString(KEY_PICKS, null) != null && (picksPending() || curationChanges().isNotEmpty())))
+        if (changes.isEmpty()) {
+            if (prefs.getBoolean(KEY_FOLDERS, false) || !askFirst(setup = true, go)) go(emptyMap())
+            return@run
+        }
+        val rows = if (prefs.getBoolean(KEY_FOLDERS, false)) emptyList() else keepRowsNow()
+        // One question for both: Keep these keeps the folders and the settings, Use Bolts' takes the new folders and Bolts' settings.
+        askSettings(SettingsAsk(changes, setup = true, folders = rows.takeIf { it.isNotEmpty() }?.let { KeepAsk(it, true) })) { keep ->
+            val kept = if (keep) rows.associate { it.key to it.now } else emptyMap()
+            if (!keep && rows.isNotEmpty()) keptFoldersGone(rows)
+            go(kept)
+        }
+    }
+
+    private var afterSettings: (suspend (Boolean) -> Unit)? = null
+
+    /** Core files of the person's where a listed key takes Bolts' value ("path|key"): the next profile write's. */
+    private var replaceNext: Set<String> = emptySet()
+
+    internal fun askSettings(ask: SettingsAsk, then: suspend (Boolean) -> Unit) {
+        afterSettings = then
+        _ui.update { it.copy(settingsAsk = ask) }
+    }
+
+    /**
+     * The answer: [keep] marks every listed setting as the person's (Bolts no longer writes it), else Bolts' values go in,
+     * also into the person's own core files. Then the press runs.
+     */
+    fun answerSettings(keep: Boolean) {
+        val ask = _ui.value.settingsAsk ?: return
+        val then = afterSettings ?: return
+        clearSettingsAsk()
+        run(str(R.string.busy_setting_up)) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                if (keep) ask.changes.groupBy { it.file }.forEach { (file, cs) -> retroArch.keep(file, cs.flatMap { c -> realKeys(c.key) }.toSet()) }
+            }
+            replaceNext = if (keep) emptySet() else ask.changes.map { "${it.file}|${it.key}" }.toSet()
+            try { then(keep) } finally { replaceNext = emptySet() }
+            refreshKeptNow()
+        }
+    }
+
+    /** B, or leaving the page: nothing written, nothing marked. */
+    fun clearSettingsAsk() {
+        afterSettings = null
+        _ui.update { it.copy(settingsAsk = null) }
+    }
+
+    /** Use the new folders at the joint question: as [answerKeep] does for them. */
+    private fun keptFoldersGone(rows: List<Folders.KeepRow>) {
+        prefs.edit().remove(KEY_ROMS_KEPT).apply()
+        if (rows.any { it.key in Folders.DEFAULT_PLACES && it.now == Folders.DEFAULT_PLACES[it.key] && it.files != 0 })
+            prefs.edit().putBoolean(KEY_LEFT, true).putBoolean(KEY_LEFT_SETUP, true).apply()
+    }
+
+    /** The done flags a run clears ([stepsToRedo]) when [changed]: which of its writes happen. */
+    private fun redoing(changed: Boolean): Pair<Boolean, Boolean> {
+        val powerChanged = prefs.getString(KEY_PICKS, null)?.substringBefore('|') != systemPicks().power.name
+        val keys = stepsToRedo(changed, powerChanged)
+        return (!prefs.getBoolean(KEY_PROFILE, false) || KEY_PROFILE in keys) to (!prefs.getBoolean("looks_applied", false) || "looks_applied" in keys)
+    }
+
+    /** Looks' screen shape is two keys in retroarch.cfg, shown and kept as one setting. */
+    private fun realKeys(key: String) = if (key == com.brumeh.pocketbolts.retroarch.SettingNames.LOOKS_SHAPE) SHAPE_KEYS else setOf(key)
+
+    private fun shapeOf(values: Map<String, String>): String? {
+        val ratio = values["aspect_ratio_index"]?.trim() ?: return null
+        val whole = values["video_scale_integer"]?.trim() ?: return null
+        return com.brumeh.pocketbolts.looks.Aspect.entries.firstOrNull { it.cfg() == mapOf("aspect_ratio_index" to ratio, "video_scale_integer" to whole) }?.name ?: "$ratio · $whole"
+    }
+
+    /** [values] with Looks' screen shape as one key, when both of its keys are there. */
+    private fun withShape(values: Map<String, String>) = shapeOf(values)?.let { values + (com.brumeh.pocketbolts.retroarch.SettingNames.LOOKS_SHAPE to it) } ?: values
+
+    /**
+     * What a run would replace of what someone chose ([com.brumeh.pocketbolts.retroarch.KeepCheck]): the profile and the core
+     * files when [redo]'s first is on, Looks' menu and screen shape when its second is. A config that cannot be read: nothing.
+     */
+    private suspend fun settingsChanges(redo: Pair<Boolean, Boolean>): List<com.brumeh.pocketbolts.retroarch.KeepCheck.Changed> {
+        val (profile, looks) = redo
+        if (!profile && !looks) return emptyList()
+        val cfg = try { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()) } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            return emptyList()
+        }
+        runCatching { retroArch.grantOwnStorage() }
+        val dir = runCatching { retroArch.configDir() }.getOrNull()
+        val CFG = com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG
+        val shape = com.brumeh.pocketbolts.retroarch.SettingNames.LOOKS_SHAPE
+        val aspect = com.brumeh.pocketbolts.looks.Aspect.saved(prefs.getString("aspect", null))
+        val menu = com.brumeh.pocketbolts.looks.MenuDriver.entries.firstOrNull { it.name == prefs.getString("menu_driver", null) } ?: com.brumeh.pocketbolts.looks.MenuDriver.OZONE
+        val looksValues = mapOf(shape to aspect.name, "menu_driver" to menu.id)
+        // Read on the main thread, as the profile's write reads it.
+        val measured = com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication())
+        val profileTier = tier
+        val profileCores = cores
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val writes = planned(cfg, profile, measured, profileTier, profileCores)
+            if (looks) writes[CFG] = writes[CFG].orEmpty() + looksValues
+            val now = { file: String ->
+                if (file == CFG) withShape(cfg)
+                else dir?.let { java.io.File(it, file) }?.takeIf { it.isFile }?.let { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(it.readText()) }
+            }
+            val r = retroArch.record()
+            val record = r.copy(
+                files = r.files + (CFG to withShape(r.files[CFG].orEmpty())),
+                kept = r.kept + (CFG to r.kept[CFG].orEmpty().let { k -> if (k.containsAll(SHAPE_KEYS)) k + shape else k }),
+            ).takeIf { r.files.isNotEmpty() || r.kept.isNotEmpty() }
+            val rebuilt = if (record == null) com.brumeh.pocketbolts.retroarch.KeepCheck.rebuilt(prefs.getString(KEY_PICKS, null), looksValues, cfg) else null
+            com.brumeh.pocketbolts.retroarch.KeepCheck.changes(writes, now, record, rebuilt, com.brumeh.pocketbolts.retroarch.SettingNames.NAMES.keys)
+        }
+    }
+
+    /** What the profile writes, per file (retroarch.cfg, each core's .cfg and .opt), with retroarch.cfg as it is [cfg]. */
+    private fun planned(cfg: Map<String, String>, profile: Boolean, measured: Map<String, String>, tier: Tier, cores: List<com.brumeh.pocketbolts.retroarch.Core>): MutableMap<String, Map<String, String>> {
+        val writes = mutableMapOf<String, Map<String, String>>()
+        if (!profile) return writes
+        val p = com.brumeh.pocketbolts.retroarch.AutoLoad.respect(BaseProfile.forTier(tier) + measured, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), cfg)
+        writes[com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG] = com.brumeh.pocketbolts.retroarch.SortKeys.respect(p, cfg) { Folders.countFiles(it) }
+        com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, tier).forEach { (path, text) -> writes[path] = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(text) }
+        cores.forEach { c -> com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions[c.lib]?.let { writes["${c.configDir}/${c.configDir}.opt"] = it } }
+        return writes
+    }
+
+    fun refreshKept() = viewModelScope.launch { refreshKeptNow() }
+
+    private suspend fun refreshKeptNow() {
+        val kept = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { retroArch.kept() }
+        _ui.update { it.copy(keptSettings = keptCount(kept)) }
+    }
+
+    /** How many settings the person kept (Looks' screen shape counted once), for Systems' line. */
+    private fun keptCount(kept: Map<String, Set<String>>) =
+        kept.entries.sumOf { (_, keys) -> keys.size - if (keys.containsAll(SHAPE_KEYS)) 1 else 0 }
+
+    /**
+     * Use Bolts' values: every kept setting gets Bolts' value back and is Bolts' again, with no question (the person's own
+     * press). Only the kept keys are written, each in its own file: what changed since, nobody was asked about, stays.
+     */
+    fun useBoltsValues() = run(str(R.string.busy_applying_profile)) {
+        if (!closeGameFirst()) return@run
+        val kept = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { retroArch.kept() }
+        val cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())
+        val CFG = com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG
+        // Looks' values only once Looks was applied: never its defaults over a menu nobody set here.
+        val looks = if (prefs.getBoolean("looks_applied", false)) {
+            val aspect = com.brumeh.pocketbolts.looks.Aspect.saved(prefs.getString("aspect", null))
+            val menu = com.brumeh.pocketbolts.looks.MenuDriver.entries.firstOrNull { it.name == prefs.getString("menu_driver", null) } ?: com.brumeh.pocketbolts.looks.MenuDriver.OZONE
+            aspect.cfg() + menu.cfg(prefs.getInt("menu_theme", 1))
+        } else emptyMap()
+        val measured = com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication())
+        val profileTier = tier
+        val profileCores = cores
+        val writes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            planned(cfg, true, measured, profileTier, profileCores).also { it[CFG] = it[CFG].orEmpty() + looks }
+        }
+        val back = com.brumeh.pocketbolts.retroarch.KeepWrites.boltsValues(writes, kept)
+        back.forEach { (file, values) ->
+            if (file == CFG) retroArch.applyConfig(values, taken = values.keys) else retroArch.writeKeys(file, values)
+        }
+        // Kept keys with nothing to write now (a core no longer picked, Looks never applied) are Bolts' again too: the next
+        // write that has them sets them. Only what was written counts for the line.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { retroArch.written.unkeep() }
+        refreshKeptNow()
+        val n = keptCount(back.mapValues { it.value.keys })
+        _ui.update { it.copy(valuesBack = n.takeIf { it > 0 }) }
     }
 
     /** Clears the done flags [stepsToRedo] names, so the setup that follows writes them again. */
@@ -501,8 +672,13 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         if (!closeGameFirst()) return@run
         // No place for the folders question here: a folder step that would ask is left undone, for Setup's own button.
         val asks = applyLeavesFolders(prefs.getBoolean(KEY_FOLDERS, false), keepRowsNow())
-        redo(true)
-        setUp(shaders, looks, emptyMap(), skipFolders = asks)
+        val go: suspend () -> Unit = {
+            redo(true)
+            setUp(shaders, looks, emptyMap(), skipFolders = asks)
+        }
+        // Settings the person changed that this would replace: asked first, nothing written before the answer.
+        val changes = settingsChanges(redoing(true))
+        if (changes.isEmpty()) go() else askSettings(SettingsAsk(changes, setup = false)) { go() }
     }
 
     private suspend fun setUp(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit, kept: Map<String, String>, skipFolders: Boolean = false) {
@@ -736,9 +912,12 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             for (core in Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
                 val options = com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions[core.lib] ?: continue
+                val target = "${core.configDir}/${core.configDir}.opt"
+                val write = com.brumeh.pocketbolts.retroarch.KeepWrites.options(options, retroArch.kept()[target].orEmpty())
                 val opt = java.io.File(java.io.File(dir, core.configDir), "${core.configDir}.opt")
                 opt.parentFile?.mkdirs()
-                opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.isFile) opt.readText() else "", options))
+                opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.isFile) opt.readText() else "", write))
+                retroArch.remember(target, write)
             }
         }
     }
@@ -777,6 +956,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
+        val SHAPE_KEYS = setOf("aspect_ratio_index", "video_scale_integer")
 
         const val PRESS_WAIT = 20_000L
         val MOTION_AXES = intArrayOf(
@@ -844,3 +1024,6 @@ internal fun applyLeavesFolders(foldersDone: Boolean, rows: List<Folders.KeepRow
 
 /** The folders question: [rows] to keep or replace, raised by Set up everything ([setup]) or by Create folders. */
 data class KeepAsk(val rows: List<Folders.KeepRow>, val setup: Boolean)
+
+/** Settings a press would replace ([changes]); [setup]: Set up everything (with its folders question, [folders], when both list something). */
+data class SettingsAsk(val changes: List<com.brumeh.pocketbolts.retroarch.KeepCheck.Changed>, val setup: Boolean, val folders: KeepAsk? = null)

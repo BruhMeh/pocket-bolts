@@ -33,9 +33,6 @@ object Marks {
         return first + more
     }
 
-    /** The newest kept copy of [file], or null. */
-    fun newest(file: File): File? = copies(file).lastOrNull()
-
     /** Where the next copy of [file] goes: the first name, or one number past the highest copy. */
     fun next(file: File): File {
         val dir = file.absoluteFile.parentFile!!
@@ -112,23 +109,29 @@ fun writeSafely(
 /**
  * Writes [text] to [file] when not null, or removes it. Only files this app marked are ever
  * deleted; a user's own file in the way is set aside first ([writeSafely]), and left alone on removal.
+ * With [keepEdits], one of ours that the person changed since is set aside too: it differs from the keys Bolts last
+ * [written] there, or, with no record of them, the write would change it.
  */
-fun writeOwnFile(file: File, text: String?) {
-    val ours = file.isFile && Marks.ours(file.readText())
+fun writeOwnFile(file: File, text: String?, keepEdits: Boolean = false, written: Map<String, String>? = null) {
+    val now = file.takeIf { it.isFile }?.readText()
+    val ours = now != null && Marks.ours(now)
     if (text == null) {
         if (ours) file.delete()
         return
     }
-    writeSafely(file, text.toByteArray(), theirs = !ours)
+    // Edited, and this write changes a value in it: a file holding only kept or added keys is not copied on every write.
+    val edited = keepEdits && ours && RetroArchCfg.parse(now!!) != RetroArchCfg.parse(text) && (written?.let { RetroArchCfg.parse(now) != it } ?: true)
+    writeSafely(file, text.toByteArray(), theirs = !ours || edited)
 }
 
 /**
  * Removes our [file] and puts back the person's newest kept copy in its place (a rename, else a copy checked by content,
- * which leaves the copy too); a person's own file there stays.
+ * which leaves the copy too); a person's own file there stays. A copy of our own file that they edited stays a copy: it
+ * still carries our mark, so put back it would be taken for ours again.
  */
 fun removeOwnFile(file: File, rename: (File, File) -> Boolean = File::renameTo) {
     writeOwnFile(file, null)
-    if (!file.exists()) Marks.newest(file)?.let { moveOrCopy(it, file, rename) }
+    if (!file.exists()) Marks.copies(file).lastOrNull { !Marks.ours(it.readText()) }?.let { moveOrCopy(it, file, rename) }
 }
 
 /**

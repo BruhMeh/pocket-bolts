@@ -56,6 +56,8 @@ class FakeShell {
 
     @Implementation suspend fun exec(command: String, timeoutMs: Long): ShellResult {
         commands += command
+        // retroarch.cfg written from the app's staging copy: the next read sees what was written.
+        Regex("""cp '([^']+)' '[^']*/retroarch\.cfg'$""").find(command.trim())?.let { m -> java.io.File(m.groupValues[1]).takeIf { it.isFile }?.let { cfg = it.readText() } }
         // On the app's clock, as this runs on its main thread.
         if (slow.isNotEmpty() && slow in command) kotlinx.coroutines.delay(SLOW_MS)
         return ShellResult(0, when {
@@ -94,6 +96,8 @@ class Handheld(
     setupPrefs: Map<String, Any> = emptyMap(),
 ) : AutoCloseable {
     private val app get() = RuntimeEnvironment.getApplication()
+    /** RetroArch's config folder for this test, deleted at the end. */
+    val configDir: File = kotlin.io.path.createTempDirectory("ra-config").toFile()
     private val controller: org.robolectric.android.controller.ActivityController<MainActivity>
     val activity: MainActivity get() = controller.get()
 
@@ -105,7 +109,10 @@ class Handheld(
         })
         FakeShell.on = root
         FakeShell.cfgBackup = cfgBackup
-        FakeShell.cfg = cfg
+        // RetroArch's config folder, this test's own: what one test writes there never reaches another, nor the PC's own
+        // folders (RetroArch's default, /storage/..., would land on C:\storage). An absolute path without the drive
+        // letter, as retroarch.cfg holds it; an empty cfg stays empty (RetroArch never opened).
+        FakeShell.cfg = if (cfg.isEmpty()) cfg else "rgui_config_directory = \"${configDir.absolutePath.substringAfter(':').replace('\\', '/')}\"\n$cfg"
         FakeShell.slow = slow
         FakeShell.commands.clear()
         RuntimeEnvironment.setQualifiers("$lang-w${size.w}dp-h${size.h}dp-land-${size.dpi}dpi")
@@ -114,7 +121,8 @@ class Handheld(
         app.getSharedPreferences("updates", 0).edit().putLong("checked", Long.MAX_VALUE / 2).commit()
         if (settingsDone) app.getSharedPreferences("setup", 0).edit().putBoolean("profile_applied", true).commit()
         app.getSharedPreferences("setup", 0).edit().apply {
-            setupPrefs.forEach { (k, v) -> if (v is Boolean) putBoolean(k, v) else putString(k, v.toString()) }
+            @Suppress("UNCHECKED_CAST")
+            setupPrefs.forEach { (k, v) -> when (v) { is Boolean -> putBoolean(k, v); is Int -> putInt(k, v); is Set<*> -> putStringSet(k, v as Set<String>); else -> putString(k, v.toString()) } }
         }.commit()
         // Without a shell the app reads retroarch.cfg through a folder grant.
         if (!root && cfg.isNotEmpty()) {
@@ -126,6 +134,8 @@ class Handheld(
         if (retroArch) shadowOf(app.packageManager).installPackage(PackageInfo().apply {
             packageName = RetroArch.PKG
             versionName = "1.22.2"
+            // A real install time: marks and records belong to one, and 0 would hide a record started without it.
+            firstInstallTime = 1_700_000_000_000L
             applicationInfo = android.content.pm.ApplicationInfo().also { it.packageName = RetroArch.PKG }
             activities = arrayOf(ActivityInfo().also { it.packageName = RetroArch.PKG; it.name = RetroArch.SIDELOAD_ACTIVITY; it.exported = true })
         })
@@ -177,6 +187,7 @@ class Handheld(
     override fun close() {
         controller.pause().stop().destroy()
         shadowOf(Looper.getMainLooper()).idle()
+        configDir.deleteRecursively()
         // State written while closing: left pending, the next test waits for it without end.
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
     }
@@ -280,6 +291,17 @@ class Handheld(
     // --- what is on screen ---
 
     /** Every window's tree as it is now. The rule's own finders wait for idle first, which moves the clock between two presses. */
+    /** Every node on screen with its text and place: two equal dumps mean nothing was laid out, scrolled, added or dropped. */
+    fun layoutDump(): List<String> {
+        val out = mutableListOf<String>()
+        fun walk(n: SemanticsNode) {
+            out += "${n.id} ${n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()} ${n.boundsInRoot}"
+            n.children.forEach(::walk)
+        }
+        roots().forEach(::walk)
+        return out
+    }
+
     private fun roots(): List<SemanticsNode> {
         fun under(v: android.view.View): List<SemanticsNode> = when (v) {
             is androidx.compose.ui.platform.ViewRootForTest -> listOf(v.semanticsOwner.rootSemanticsNode)

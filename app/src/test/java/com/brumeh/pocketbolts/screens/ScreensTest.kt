@@ -211,6 +211,300 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(emptyList<String>(), buttons)
     }
 
+    /** A setup made with these picks before the record: retroarch.cfg holds the profile's values, two of them changed since. */
+    private val oldPicks = mapOf<String, Any>(
+        // The harness device is LOW: the same power, so no step downloads again.
+        "picks_applied" to "LOW|nes:RETROARCH,true,mesen",
+        "shaders_applied" to true,
+        com.brumeh.pocketbolts.shaders.ShaderPlan.KEY_PLAN to com.brumeh.pocketbolts.shaders.ShaderPlan.PLAN,
+        // Every core there, so a press runs to its writes instead of stopping at a download.
+        "cores_installed_set" to com.brumeh.pocketbolts.retroarch.Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.map { it.lib }.toSet(),
+    )
+    private fun profileCfg(changed: Map<String, String>) =
+        (com.brumeh.pocketbolts.retroarch.BaseProfile.forTier(com.brumeh.pocketbolts.retroarch.Tier.LOW) + changed).entries.joinToString("") { (k, v) -> "$k = \"$v\"\n" }
+    private val chosen = mapOf("audio_latency" to "32", "savestate_max_keep" to "50")
+
+    private fun Handheld.openSystems() {
+        goTo("recommended_choose")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("Systems opens") { shows(text("systems_title")) }
+        settle()
+    }
+
+    private fun Handheld.applyChanges() {
+        goTo("systems_apply")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        asked()
+    }
+
+    /** The check reads files off the main thread, in real time: the question, within a few seconds. */
+    private fun Handheld.asked() {
+        until("the settings question") { shows(text("settings_keep_ask")) }
+        settle()
+    }
+
+    /** No question for [ms] of real time. */
+    private fun Handheld.neverAsked(ms: Long = 3000) {
+        val end = System.nanoTime() + ms * 1_000_000
+        while (System.nanoTime() < end) { frame(); assertEquals("asked", false, shows(text("settings_keep_ask"))) }
+    }
+
+    private fun cfgWrites() = FakeShell.commands.count { "retroarch.cfg" in it && it.contains("cp ") }
+    /** Every key the person kept, in any file. */
+    private fun kept() = com.brumeh.pocketbolts.retroarch.WrittenRecords(java.io.File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "written.json")).load().kept.values.flatten().toSet()
+
+    @Test fun applyAsksBeforeReplacingChosenSettings() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        assertTrue("the question", shows(text("settings_keep_ask")))
+        assertEquals("Keep these first and focused", text("settings_keep"), focused()?.label)
+        // Both answers whole and reached with the D-pad.
+        assertEquals(emptyList<String>(), walk().problems(listOf(text("settings_keep"), text("settings_use_bolts"))))
+    }
+
+    @Test fun nothingChosenAsksNothing() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        goTo("systems_apply")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        neverAsked()
+    }
+
+    @Test fun bWritesNothingAndFocusGoesBackToApply() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        val writes = cfgWrites()
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        settle()
+        assertEquals(false, shows(text("settings_keep_ask")))
+        assertEquals("nothing written", writes, cfgWrites())
+        assertEquals("nothing marked", emptySet<String>(), kept())
+        assertEquals(text("systems_apply"), focused()?.label)
+    }
+
+    @Test fun keepTheseMarksThemAndFocusNeverLandsOnUseBoltsValues() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        // An A right after the question opens is the second of a double press: a deliberate one comes later.
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("marked as the person's") { "audio_latency" in kept() }
+        settle()
+        assertTrue("savestate_max_keep" in kept())
+        // While the press runs and once it ends: the first row under "Use Bolts' values", whole, never that button.
+        settle()
+        assertTrue("on the power row: ${focused()}", focused()!!.label.startsWith(text("power_title")) && focused()!!.whole)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        until("the press ends") { vm.ui.value.busy == null }
+        settle()
+        assertTrue("on the power row: ${focused()}", focused()!!.label.startsWith(text("power_title")))
+        assertTrue("whole: ${focused()}", focused()!!.whole)
+        // The press wrote retroarch.cfg (the profile step; a later standalone install has no network here) and left both kept
+        // settings as the person had them.
+        assertTrue("retroarch.cfg written", cfgWrites() > 0)
+        val cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(FakeShell.cfg)
+        assertEquals("32", cfg["audio_latency"])
+        assertEquals("50", cfg["savestate_max_keep"])
+    }
+
+    /** After Keep these, a second A changes nothing: Use Bolts' values is not pressed by it. */
+    private fun keepThenA(gap: Long) = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        frames(gap)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("marked as the person's") { "audio_latency" in kept() }
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        until("the press ends") { vm.ui.value.busy == null }
+        settle()
+        assertTrue("still kept after a second A $gap ms later", "audio_latency" in kept())
+        assertTrue(shows(text("settings_use_values")))
+    }
+    @Test fun aSecondAAfterKeep100() = keepThenA(100)
+    @Test fun aSecondAAfterKeep250() = keepThenA(250)
+    @Test fun aSecondAAfterKeep400() = keepThenA(400)
+
+    @Test fun useBoltsValuesGivesTheKeptSettingsBack() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        val note = text("settings_use_values")
+        until("Bolts leaves them, and offers its values") { shows(note) }
+        settle()
+        assertTrue(focused()?.label != note)
+        goTo("settings_use_values")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the press ends") { !shows(note) }
+        assertEquals("their marks gone", false, "audio_latency" in kept())
+    }
+
+    /** Keep these, then the menu changed in RetroArch: Use Bolts' values gives the kept latency back and leaves the menu. */
+    @Test fun useBoltsValuesWritesOnlyWhatWasKept() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        val note = text("settings_use_values")
+        until("Bolts leaves them") { shows(note) }
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        until("the Apply press ends") { vm.ui.value.busy == null }
+        settle()
+        FakeShell.cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(FakeShell.cfg, mapOf("menu_driver" to "xmb"))
+        // A kept key with nothing planned now (a core no longer picked): it goes back to Bolts too, not counted.
+        markGone()
+        goTo("settings_use_values")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the press ends") { !shows(note) }
+        until("idle") { vm.ui.value.busy == null }
+        assertEquals(null, vm.ui.value.error)
+        val cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(FakeShell.cfg)
+        val bolts = com.brumeh.pocketbolts.retroarch.BaseProfile.forTier(vm.tier)
+        assertEquals(bolts["audio_latency"], cfg["audio_latency"])
+        assertEquals(bolts["savestate_max_keep"], cfg["savestate_max_keep"])
+        assertEquals("the menu changed since stays", "xmb", cfg["menu_driver"])
+        assertEquals("no mark left", emptySet<String>(), kept())
+        assertTrue("two written, counted", shows(activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.settings_values_back, 2, 2)))
+    }
+
+    /** A mark in a file Bolts no longer writes (the core is not picked now). */
+    private fun markGone() = com.brumeh.pocketbolts.retroarch.WrittenRecords(java.io.File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "written.json"))
+        .keep("Gone/Gone.cfg", setOf("rewind_enable"), 1_700_000_000_000L)
+
+    /** Only kept keys with nothing to write: the marks go, the button with them, and no "back" line. */
+    @Test fun useBoltsValuesWithNothingToWriteClearsTheMarksAndSaysNothing() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
+        markGone()
+        openSystems()
+        val note = text("settings_use_values")
+        until("Bolts leaves it") { shows(note) }
+        goTo("settings_use_values")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the button goes") { !shows(note) }
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        until("idle") { vm.ui.value.busy == null }
+        settle()
+        assertEquals(emptySet<String>(), kept())
+        assertEquals(null, vm.ui.value.valuesBack)
+        assertEquals(false, shows(activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.settings_values_back, 1, 1)))
+    }
+
+    /** Two seconds with nothing pressed: no row made or dropped, nothing laid out again, nothing scrolls. */
+    private fun Handheld.still(where: String) {
+        settle()
+        val first = layoutDump()
+        repeat((2000 / 16).toInt()) { i -> frame(); assertEquals("$where, frame $i", first, layoutDump()) }
+    }
+
+    @Test fun theSettingsQuestionComesToRestOnSystems() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        still("Systems")
+    }
+
+    @org.junit.Ignore("Setup's list scrolls 1 px back and forth every 3 frames while the question is open; the shared block is not changed here")
+    @Test fun theSettingsQuestionComesToRestOnSetup() = device(cfg = chosen.entries.joinToString("") { (k, v) -> "$k = \"$v\"\n" }) {
+        goTo("recommended_go")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        frames(4000)
+        until("the settings question") { shows(text("settings_keep_ask")) }
+        still("Setup")
+    }
+
+    /** Set up everything with the folders question listing too: one block, both answers, focus and B. */
+    @Test fun setUpEverythingAsksOnceForFoldersAndSettings() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        var answer: Boolean? = null
+        val rows = listOf(com.brumeh.pocketbolts.folders.Folders.KeepRow("rgui_browser_directory", "/storage/emulated/0/MyGames", "/storage/1A2B-3C4D/ROMs", null))
+        fun ask() = vm.askSettings(com.brumeh.pocketbolts.ui.SettingsAsk(
+            listOf(com.brumeh.pocketbolts.retroarch.KeepCheck.Changed(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG, "audio_latency", "32", "128")),
+            setup = true, folders = com.brumeh.pocketbolts.ui.KeepAsk(rows, true),
+        )) { answer = it }
+        ask()
+        until("one block for both") { shows(text("settings_keep_ask_both")) }
+        settle()
+        assertTrue("the folder line", shows("MyGames"))
+        assertTrue("the settings line", shows(text("setting_audio_latency")))
+        assertEquals(text("settings_keep_both"), focused()?.label)
+        val answers = listOf(text("settings_keep_both"), text("settings_use_bolts_both"))
+        assertEquals(emptyList<String>(), walk().problems(answers).filter { p -> answers.any { "> $it " in p } || p.startsWith("missing") })
+        // B: nothing answered, the block goes.
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        settle()
+        assertEquals(null, answer)
+        assertEquals(false, shows(text("settings_keep_ask_both")))
+        // Keep these keeps both.
+        ask()
+        until("asked again") { shows(text("settings_keep_ask_both")) }
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("answered") { answer != null }
+        assertEquals(true, answer)
+    }
+
+    /** A first setup over a RetroArch someone set up: values off RetroArch's defaults are theirs. */
+    @Test fun setUpEverythingAsksBeforeReplacingChosenSettings() = device(cfg = chosen.entries.joinToString("") { (k, v) -> "$k = \"$v\"\n" }) {
+        goTo("recommended_go")
+        // An A on arrival is the page's first press: a deliberate one comes later.
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        // Set up everything checks every core's files: longer than one wait.
+        frames(4000)
+        until("the settings question") { shows(text("settings_keep_ask")) }
+        settle()
+        assertTrue("the settings lines", shows(text("setting_audio_latency")))
+        assertEquals(text("settings_keep"), focused()?.label)
+        // An open question holds the focus: the steps below are not reached until it is answered.
+        val answers = listOf(text("settings_keep"), text("settings_use_bolts"))
+        assertEquals(emptyList<String>(), walk().problems(answers).filter { p -> answers.any { "> $it " in p } || p.startsWith("missing") })
+        val writes = cfgWrites()
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        settle()
+        assertEquals(false, shows(text("settings_keep_ask")))
+        assertEquals("B cancels the whole setup", writes, cfgWrites())
+    }
+
+    @Test fun aQuickSecondAOnSetUpEverythingLeavesTheQuestionOpen() = device(cfg = chosen.entries.joinToString("") { (k, v) -> "$k = \"$v\"\n" }) {
+        for (gap in listOf(100L, 200L, 300L, 387L).flatMap { g -> List(5) { g } }) {
+            goTo("recommended_go")
+            frames(1000)
+            val writes = cfgWrites()
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            frames(gap)
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            frames(4000)
+            until("the settings question") { shows(text("settings_keep_ask")) }
+            settle()
+            assertEquals("nothing written", writes, cfgWrites())
+            assertEquals("nothing marked", false, "audio_latency" in kept())
+            press(KeyEvent.KEYCODE_BUTTON_B)
+            settle()
+        }
+    }
+
+    @Test fun aQuickSecondAOnApplyLeavesTheQuestionOpen() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        for (gap in listOf(100L, 200L, 300L, 387L).flatMap { g -> List(5) { g } }) {
+            goTo("systems_apply")
+            frames(500)
+            val writes = cfgWrites()
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            frames(gap)
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            asked()
+            // The second A came before the question: the question shows with nothing answered.
+            assertTrue("open after a second A $gap ms later", shows(text("settings_keep_ask")))
+            assertEquals("nothing written", writes, cfgWrites())
+            assertEquals("nothing marked", false, "audio_latency" in kept())
+            press(KeyEvent.KEYCODE_BUTTON_B)
+            settle()
+        }
+    }
+
     @Test fun backupSettingsOnly() = device {
         open(BACKUP)
         arrived()

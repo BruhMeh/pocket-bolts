@@ -55,7 +55,7 @@ import com.brumeh.pocketbolts.ui.theme.Dimens
  * up, our pick marked and what the user changed kept as theirs; first, the device power. [onSetUp]
  * runs the first setup (back on Setup), [onApply] sets up what changed after it.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, startOn: String? = null) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -89,6 +89,33 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
     }
     val name = { s: String -> Catalog.systems.firstOrNull { it.id == s }?.name ?: Standalone.SYSTEM_NAMES[s] ?: s }
     val power = stringResource(tierLabel(picks.power))
+    // Apply changes would replace settings someone chose: the question takes the whole content area until answered.
+    val keep = rememberConfirm()
+    val applyFocus = remember { FocusRequester() }
+    var answered by remember { mutableStateOf(false) }
+    val settingsAsk = ui.settingsAsk?.takeIf { !it.setup }
+    if (settingsAsk != null) {
+        androidx.compose.runtime.SideEffect { answered = true }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (vm.ui.value.settingsAsk?.setup == false) vm.clearSettingsAsk() } }
+        ScreenFrame(stringResource(R.string.systems_title), null, stringResource(R.string.hint_bar)) {
+            item { KeepSettingsBlock(keep, settingsAsk, ui.volumes, vm) }
+        }
+        return
+    }
+    LaunchedEffect(Unit) { vm.refreshKept() }
+    // B: focus back on Apply changes. An answer: on the first row under "Use Bolts' values" (never on it) as the page comes
+    // back, and again when the press ends.
+    val powerView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(answered, idle, ui.busy, ui.progress != null, ui.keptSettings) {
+        if (!answered) return@LaunchedEffect
+        if (keep.refocus) { keep.refocus = false; answered = false; androidx.compose.runtime.withFrameNanos { }; runCatching { applyFocus.requestFocus() }; return@LaunchedEffect }
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { powerTile.requestFocus() }
+        // The press's lines above it grow after the focus move's own scroll: whole again once they are laid out.
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        runCatching { powerView.bringIntoView() }
+        if (idle) answered = false
+    }
     ScreenFrame(
         stringResource(R.string.systems_title),
         if (picks.chosen != null) stringResource(R.string.systems_intro_override, power) else stringResource(R.string.systems_intro, power),
@@ -108,14 +135,20 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
                     AppButton(
                         stringResource(if (firstDone) R.string.systems_apply else R.string.recommended_go),
                         if (firstDone) onApply else onSetUp,
-                        Modifier.fillMaxWidth(), primary = true, enabled = idle && gate == null,
+                        Modifier.fillMaxWidth().focusRequester(applyFocus), primary = true, enabled = idle && gate == null,
                     )
                     Busy(ui.busy, ui.progress, ui.error, gated = gate != null)
                 }
+                // Settings kept at the question: Bolts leaves them, until the person takes Bolts' values back here.
+                if (ui.keptSettings > 0) {
+                    Text(pluralStringResource(R.plurals.settings_kept_note, ui.keptSettings, ui.keptSettings), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppButton(stringResource(R.string.settings_use_values), vm::useBoltsValues, Modifier.fillMaxWidth(), enabled = idle)
+                }
+                ui.valuesBack?.takeIf { ui.keptSettings == 0 }?.let { ResultLine(pluralStringResource(R.plurals.settings_values_back, it, it), ui.busy, ui.error) }
                 picks.changedCount().takeIf { it > 0 }?.let {
                     Text(pluralStringResource(R.plurals.systems_changed_count, it, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                SystemTile(open == POWER, stringResource(R.string.power_title), picks.chosen?.let { stringResource(R.string.power_using, stringResource(tierLabel(it))) } ?: power, picks.chosen != null, Modifier.focusRequester(powerTile)) {
+                SystemTile(open == POWER, stringResource(R.string.power_title), picks.chosen?.let { stringResource(R.string.power_using, stringResource(tierLabel(it))) } ?: power, picks.chosen != null, Modifier.focusRequester(powerTile).bringIntoViewRequester(powerView)) {
                     open = POWER; jump = true
                 }
                 systems.forEachIndexed { i, s ->

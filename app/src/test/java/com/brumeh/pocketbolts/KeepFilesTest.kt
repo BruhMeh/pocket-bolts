@@ -58,7 +58,7 @@ class KeepFilesTest {
         File(dir, "Mesen/Mesen.cfg.before-retrosetup").writeText("oldest\n")
         writeOwnFile(f, ours)
         assertEquals(mapOf("Mesen/Mesen.cfg.before-retrosetup" to "oldest\n", "Mesen/Mesen.cfg.before-pocketbolts-2" to "newer\n"), others(f))
-        assertEquals(File(dir, "Mesen/Mesen.cfg.before-pocketbolts-2").absoluteFile, Marks.newest(f))
+        assertEquals(File(dir, "Mesen/Mesen.cfg.before-pocketbolts-2").absoluteFile, Marks.copies(f).last().absoluteFile)
     }
 
     @Test fun whatCantBeKeptIsNotWrittenOver() {
@@ -90,6 +90,29 @@ class KeepFilesTest {
         removeOwnFile(f)
         assertEquals("second\n", f.readText())
         assertEquals(mapOf("Mesen/Mesen.cfg.before-pocketbolts" to "first\n"), others(f))
+    }
+
+    @Test fun removingPutsBackThePersonsCopyNeverACopyOfOurEditedFile() {
+        val f = File(dir, "Mesen/Mesen.cfg").apply { parentFile!!.mkdirs(); writeText("theirs\n") }
+        val ours = "${Marks.MARK}\nrewind_enable = \"true\"\n"
+        writeOwnFile(f, ours)
+        // They edited our file; the next write sets it aside, mark and all.
+        f.writeText("$ours" + "audio_latency = \"32\"\n")
+        writeOwnFile(f, ours, keepEdits = true, written = mapOf("rewind_enable" to "true"))
+        removeOwnFile(f)
+        assertEquals("theirs\n", f.readText())
+        assertEquals(mapOf("Mesen/Mesen.cfg.before-pocketbolts-2" to "$ours" + "audio_latency = \"32\"\n"), others(f))
+    }
+
+    @Test fun removingWithOnlyACopyOfOurEditedFileLeavesNoFileAndKeepsTheCopy() {
+        val f = File(dir, "Mesen/Mesen.cfg").apply { parentFile!!.mkdirs() }
+        val ours = "${Marks.MARK}\nrewind_enable = \"true\"\n"
+        writeOwnFile(f, ours)
+        f.writeText("$ours" + "audio_latency = \"32\"\n")
+        writeOwnFile(f, ours, keepEdits = true, written = mapOf("rewind_enable" to "true"))
+        removeOwnFile(f)
+        assertFalse(f.exists())
+        assertEquals(mapOf("Mesen/Mesen.cfg.before-pocketbolts" to "$ours" + "audio_latency = \"32\"\n"), others(f))
     }
 
     @Test fun twoImportsWithASavePlayedBetweenKeepBothSaves() {
