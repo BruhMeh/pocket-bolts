@@ -230,10 +230,12 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         // The overscan crop, as each core's own option (its global options file keeps the rest).
         for (core in Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
             val options = com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(core.lib, u.crop).takeIf { it.isNotEmpty() } ?: continue
+            val target = "${core.configDir}/${core.configDir}.opt"
+            val write = com.brumeh.pocketbolts.retroarch.KeepWrites.options(options, retroArch.written.load().kept[target].orEmpty())
             val opt = File(File(retroArch.configDir(), core.configDir), "${core.configDir}.opt")
             opt.parentFile?.mkdirs()
-            opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.exists()) opt.readText() else "", options))
-            retroArch.remember("${core.configDir}/${core.configDir}.opt", options)
+            opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.exists()) opt.readText() else "", write))
+            retroArch.remember(target, write)
         }
         // Whole pixels per system, by the Fit rule on this panel: the old files go first.
         val (w, h) = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication())
@@ -267,7 +269,9 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             frame = null
         }
         _ui.update { it.copy(frame = frame, framesKept = kept, framesFailed = u.frame != null && frame == null) }
-        retroArch.applyConfig(u.aspect.cfg() + u.menu.cfg(u.menuTheme))
+        // From Looks' own page the person's pick goes in, kept or not; inside a setup kept keys stay.
+        val looks = u.aspect.cfg() + u.menu.cfg(u.menuTheme)
+        retroArch.applyConfig(looks, taken = if (saved) emptySet() else looks.keys)
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true)
             .putString(KEY_FRAME, frame?.name ?: OFF).putString(KEY_SNES_LOOK, u.snesLook).putInt(KEY_FRAME_KEPT, kept).apply()

@@ -736,10 +736,12 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             for (core in Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
                 val options = com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions[core.lib] ?: continue
+                val target = "${core.configDir}/${core.configDir}.opt"
+                val write = com.brumeh.pocketbolts.retroarch.KeepWrites.options(options, retroArch.written.load().kept[target].orEmpty())
                 val opt = java.io.File(java.io.File(dir, core.configDir), "${core.configDir}.opt")
                 opt.parentFile?.mkdirs()
-                opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.isFile) opt.readText() else "", options))
-                retroArch.remember("${core.configDir}/${core.configDir}.opt", options)
+                opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.isFile) opt.readText() else "", write))
+                retroArch.remember(target, write)
             }
         }
     }

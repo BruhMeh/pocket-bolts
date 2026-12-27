@@ -89,6 +89,24 @@ class WrittenRecords(private val file: File) {
     fun <T> afterWrite(target: String, values: Map<String, String>, installTime: Long, whole: Boolean = false, write: () -> T): T =
         write().also { remember(target, values, installTime, whole) }
 
+    /** [keys] of [target] are the person's from now on: Bolts leaves them as RetroArch has them. */
+    fun keep(target: String, keys: Set<String>) = update { r -> r.copy(kept = r.kept + (target to (r.kept[target].orEmpty() + keys))) }
+
+    /** [keys] of [target] (null: all of its) are Bolts' again; [target] null clears every mark. */
+    fun unkeep(target: String? = null, keys: Set<String>? = null) = update { r ->
+        r.copy(kept = when {
+            target == null -> emptyMap()
+            keys == null -> r.kept - target
+            else -> (r.kept + (target to (r.kept[target].orEmpty() - keys))).filterValues { it.isNotEmpty() }
+        })
+    }
+
+    private fun update(change: (WrittenRecord) -> WrittenRecord) {
+        val next = change(load())
+        file.parentFile?.mkdirs()
+        writeSafely(file, json.encodeToString(WrittenRecord.serializer(), next).toByteArray(), theirs = false)
+    }
+
     /** Forgets every value and kept mark: RetroArch's old config put back. */
     fun drop() {
         file.delete()

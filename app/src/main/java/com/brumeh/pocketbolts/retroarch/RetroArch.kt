@@ -165,8 +165,17 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         }
     }
 
-    /** Merges [values] into retroarch.cfg; the first change keeps the original as [BACKUP]. */
-    suspend fun applyConfig(values: Map<String, String>) {
+    /**
+     * Merges [values] into retroarch.cfg; the first change keeps the original as [BACKUP]. Keys the person kept are left
+     * as RetroArch has them, unless [taken] back: the person picked them on Bolts' own page, and their marks go.
+     */
+    suspend fun applyConfig(values: Map<String, String>, taken: Set<String> = emptySet()) {
+        val kept = withContext(Dispatchers.IO) { written.load().kept[WrittenRecord.CFG].orEmpty() } - taken
+        if (taken.isNotEmpty()) withContext(Dispatchers.IO) { written.unkeep(WrittenRecord.CFG, taken) }
+        applyConfigAll(values - kept)
+    }
+
+    private suspend fun applyConfigAll(values: Map<String, String>) {
         stop()
         val current = readConfig()
         val merged = RetroArchCfg.merge(current, values)
@@ -308,14 +317,17 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
      * the way is set aside first ([setAside]), and so is one of ours the person changed since ([writeOwnFile]'s keepEdits).
      * Each file is recorded once written.
      */
-    suspend fun writeOverrides(files: Map<String, String>) {
+    suspend fun writeOverrides(files: Map<String, String>, replace: Set<String> = emptySet()) {
         grantOwnStorage()
         val dir = configDir()
         val record = record()
         withContext(Dispatchers.IO) {
             files.forEach { (path, text) ->
-                writeOwnFile(File(dir, path), text, keepEdits = true, written = record.files[path])
-                remember(path, RetroArchCfg.parse(text), whole = true)
+                val f = File(dir, path)
+                val last = record.files[path]
+                val (out, set) = KeepWrites.override(path, text, f.takeIf { it.isFile }?.readText(), record.kept[path].orEmpty(), replace, last?.keys)
+                writeOwnFile(f, out, keepEdits = true, written = last)
+                remember(path, set, whole = true)
             }
         }
     }
