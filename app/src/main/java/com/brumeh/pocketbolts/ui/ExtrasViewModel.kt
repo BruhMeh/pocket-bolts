@@ -223,7 +223,9 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             // Start from this folder's own options if any, else the core's global ones.
             val base = listOf(folderOpt, File(dir, "${core.configDir}.opt")).firstOrNull { it.exists() }?.readText()
             dir.mkdirs()
-            folderOpt.writeText(GbPalette.folderOptions(base, u.palette, core.lib))
+            val palette = GbPalette.folderOptions(base, u.palette, core.lib)
+            folderOpt.writeText(palette)
+            retroArch.remember("${core.configDir}/gb.opt", com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(palette), whole = true)
         }
         // The overscan crop, as each core's own option (its global options file keeps the rest).
         for (core in Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
@@ -231,6 +233,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             val opt = File(File(retroArch.configDir(), core.configDir), "${core.configDir}.opt")
             opt.parentFile?.mkdirs()
             opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.exists()) opt.readText() else "", options))
+            retroArch.remember("${core.configDir}/${core.configDir}.opt", options)
         }
         // Whole pixels per system, by the Fit rule on this panel: the old files go first.
         val (w, h) = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication())

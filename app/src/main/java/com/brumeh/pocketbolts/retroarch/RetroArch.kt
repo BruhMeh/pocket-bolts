@@ -51,6 +51,21 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** RetroArch's files folder through a folder grant, when there is no shell. */
     val folder = RaFolder(context)
 
+    /** What Bolts last wrote into RetroArch's files ([WrittenRecord]). */
+    val written = WrittenRecords(File(context.filesDir, "written.json"))
+
+    /** RetroArch's first install time: another install makes [written] stop counting. */
+    private fun installTime() = runCatching { context.packageManager.getPackageInfo(PKG, 0).firstInstallTime }.getOrDefault(0L)
+
+    /** Records [values] written into [target] (a path under the config folder, or [WrittenRecord.CFG]). */
+    fun remember(target: String, values: Map<String, String>, whole: Boolean = false) = written.remember(target, values, installTime(), whole)
+
+    /** The record while it still describes this RetroArch, read against retroarch.cfg now. */
+    suspend fun record(): WrittenRecord {
+        val cfg = runCatching { RetroArchCfg.parse(readConfig()) }.getOrDefault(emptyMap())
+        return withContext(Dispatchers.IO) { written.current(installTime(), cfg) }
+    }
+
     private fun cfgRoute() = route(shell.status.value.hasShell, folder.refresh())
 
     /** Fills in what only a shell (or the folder grant) can see: files in RetroArch's Android/data folder. */
@@ -158,6 +173,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         if (cfgRoute() == CfgRoute.GRANT) {
             if (!folder.exists(BACKUP_NAME) && !folder.exists(OLD_BACKUP_NAME)) folder.write(BACKUP_NAME, current)
             if (!folder.write(CFG_NAME, merged)) throw NoBackendException(Privilege.SHELL)
+            withContext(Dispatchers.IO) { remember(WrittenRecord.CFG, values) }
             return
         }
         val tmp = File(staging, "retroarch.cfg")
@@ -165,6 +181,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         // Deleted even when the copy fails: retroarch.cfg may hold the sign-in token.
         val r = try { shell.exec(Privilege.SHELL, "[ -f ${sq(BACKUP)} ] || [ -f ${sq(OLD_BACKUP)} ] || cp ${sq(CFG)} ${sq(BACKUP)}; cp ${sq(tmp.path)} ${sq(CFG)}") } finally { tmp.delete() }
         check(r.ok) { r.output.takeLast(200) }
+        withContext(Dispatchers.IO) { remember(WrittenRecord.CFG, values) }
     }
 
     /**
@@ -288,12 +305,19 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
 
     /**
      * Writes per-core override files (path under the config folder to text). A user's own file in
-     * the way is set aside first ([setAside]).
+     * the way is set aside first ([setAside]), and so is one of ours the person changed since ([writeOwnFile]'s keepEdits).
+     * Each file is recorded once written.
      */
     suspend fun writeOverrides(files: Map<String, String>) {
         grantOwnStorage()
         val dir = configDir()
-        withContext(Dispatchers.IO) { files.forEach { (path, text) -> writeOwnFile(File(dir, path), text) } }
+        val record = record()
+        withContext(Dispatchers.IO) {
+            files.forEach { (path, text) ->
+                writeOwnFile(File(dir, path), text, keepEdits = true, written = record.files[path])
+                remember(path, RetroArchCfg.parse(text), whole = true)
+            }
+        }
     }
 
     /** Removes our override files at [paths] and puts back the user's newest own copy where ours went. */
@@ -339,11 +363,12 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         }
     }
 
-    /** Puts back the retroarch.cfg the user had before our first change. */
+    /** Puts back the retroarch.cfg the user had before our first change; what Bolts wrote no longer counts. */
     suspend fun restoreConfig() {
         stop()
         val r = shell.exec(Privilege.SHELL, "B=${sq(BACKUP)}; [ -f \"\$B\" ] || B=${sq(OLD_BACKUP)}; [ -f \"\$B\" ] && ${putBack("\"\$B\"")} && rm \"\$B\"")
         check(r.ok) { "no backup to restore" }
+        written.drop()
     }
 
     /** Copies retroarch.cfg aside before an import, so the import alone can be undone. */

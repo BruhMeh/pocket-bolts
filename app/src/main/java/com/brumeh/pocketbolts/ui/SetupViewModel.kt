@@ -732,6 +732,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                 val opt = java.io.File(java.io.File(dir, core.configDir), "${core.configDir}.opt")
                 opt.parentFile?.mkdirs()
                 opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.isFile) opt.readText() else "", options))
+                retroArch.remember("${core.configDir}/${core.configDir}.opt", options)
             }
         }
     }

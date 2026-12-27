@@ -112,14 +112,18 @@ fun writeSafely(
 /**
  * Writes [text] to [file] when not null, or removes it. Only files this app marked are ever
  * deleted; a user's own file in the way is set aside first ([writeSafely]), and left alone on removal.
+ * With [keepEdits], one of ours that the person changed since is set aside too: it differs from the keys Bolts last
+ * [written] there, or, with no record of them, the write would change it.
  */
-fun writeOwnFile(file: File, text: String?) {
-    val ours = file.isFile && Marks.ours(file.readText())
+fun writeOwnFile(file: File, text: String?, keepEdits: Boolean = false, written: Map<String, String>? = null) {
+    val now = file.takeIf { it.isFile }?.readText()
+    val ours = now != null && Marks.ours(now)
     if (text == null) {
         if (ours) file.delete()
         return
     }
-    writeSafely(file, text.toByteArray(), theirs = !ours)
+    val edited = keepEdits && ours && (written?.let { RetroArchCfg.parse(now!!) != it } ?: (now != text))
+    writeSafely(file, text.toByteArray(), theirs = !ours || edited)
 }
 
 /**
