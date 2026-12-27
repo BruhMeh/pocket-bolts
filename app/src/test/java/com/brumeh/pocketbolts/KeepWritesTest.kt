@@ -116,7 +116,7 @@ class KeepWritesTest {
         val fit = com.brumeh.pocketbolts.looks.ScreenFit
         fit.allPaths().forEach { com.brumeh.pocketbolts.retroarch.removeOwnFile(File(conf, it)) }
         KeepWrites.writeFiles(conf, fit.files(aspect, 1280, 960, false), records.load(), emptySet()) { p, v -> records.remember(p, v, 7, whole = true) }
-        fit.writeCoreLevel(conf, fit.coreLevel(aspect, 1280, 960, false), { records.load().files[it] }) { p, v, whole -> records.remember(p, v, 7, whole) }
+        fit.writeCoreLevel(conf, fit.coreLevel(aspect, 1280, 960, false), records.load().kept, page = false, { records.load().files[it] }) { p, v, whole -> records.remember(p, v, 7, whole) }
     }
 
     private fun copies() = conf.walkTopDown().filter { it.isFile && Marks.isKept(it.name) }.map { it.relativeTo(conf).path.replace('\\', '/') }.toList()
@@ -231,5 +231,48 @@ class KeepWritesTest {
         assertEquals("mine", RetroArchCfg.parse(File(conf, corePath).readText())[coreKey])
         assertEquals("mine", RetroArchCfg.parse(File(conf, optPath).readText())[optKey])
         assertEquals(setOf("audio_latency"), records.current(7, cfg).kept[CFG])
+    }
+
+    // --- Looks' screen line in a person's own core file ---
+
+    private val fit = com.brumeh.pocketbolts.looks.ScreenFit
+    private val line by lazy { fit.coreLevel(com.brumeh.pocketbolts.looks.Aspect.SHARP, 1280, 960, false).entries.first { it.value != null } }
+    private fun looksLine(page: Boolean, kept: Map<String, Set<String>> = emptyMap()) =
+        fit.writeCoreLevel(conf, mapOf(line.key to line.value), kept, page, { records.load().files[it] }) { p, v, whole -> records.remember(p, v, 7, whole) }
+
+    @Test fun looksWritesIntoAPersonsOwnCoreFile() {
+        val f = File(conf, line.key).apply { parentFile.mkdirs(); writeText(theirs) }
+        looksLine(page = false)
+        val now = RetroArchCfg.parse(f.readText())
+        assertTrue("our line on top", f.readText().startsWith(Marks.MARK))
+        assertEquals("their keys stay", "false", now["rewind_enable"])
+        assertEquals("true", now["video_smooth"])
+        assertEquals("our key added", "${line.value}", now[fit.KEY])
+        assertEquals("a copy of theirs, the first time", theirs, File(f.path + Marks.KEEP).readText())
+        looksLine(page = false)
+        assertEquals("no second copy", listOf(line.key + Marks.KEEP), copies())
+        assertEquals("their keys still there", "true", RetroArchCfg.parse(f.readText())["video_smooth"])
+    }
+
+    @Test fun aScreenLineAlreadyTheirsIsWrittenOnlyByTheLooksPage() {
+        val mine = "${!line.value!!}"
+        val f = File(conf, line.key).apply { parentFile.mkdirs(); writeText(theirs + "${fit.KEY} = \"$mine\"\n") }
+        assertEquals("inside a setup it stays", emptySet<String>(), looksLine(page = false))
+        assertEquals(mine, RetroArchCfg.parse(f.readText())[fit.KEY])
+        assertEquals(setOf(line.key), looksLine(page = true))
+        assertEquals("${line.value}", RetroArchCfg.parse(f.readText())[fit.KEY])
+        assertEquals("their other keys stay", "true", RetroArchCfg.parse(f.readText())["video_smooth"])
+    }
+
+    @Test fun aKeptScreenLineStaysInsideASetup() {
+        looksLine(page = false)
+        val f = File(conf, line.key)
+        val mine = "${!line.value!!}"
+        f.writeText(RetroArchCfg.merge(f.readText(), mapOf(fit.KEY to mine)))
+        val kept = mapOf(line.key to setOf(fit.KEY))
+        looksLine(page = false, kept = kept)
+        assertEquals(mine, RetroArchCfg.parse(f.readText())[fit.KEY])
+        looksLine(page = true, kept = kept)
+        assertEquals("${line.value}", RetroArchCfg.parse(f.readText())[fit.KEY])
     }
 }

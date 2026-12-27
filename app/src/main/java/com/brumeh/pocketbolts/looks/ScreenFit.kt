@@ -161,20 +161,32 @@ object ScreenFit {
     }
 
     /**
-     * Sets the screen line of each core file in [lines] under [dir] (null: taken out), in our file or, when there is a line
-     * to write, in a new one (a person's file set aside). Only that key is recorded: [recorded] reads a file's record and
-     * [remember] (target, values, whole) changes it.
+     * Sets the screen line of each core file in [lines] under [dir] (null: taken out). In our file it is set or taken out; a
+     * person's own file is written into (their keys stay, our line goes on top, a copy of theirs is kept the first time),
+     * only when there is a line to write. A screen line already theirs, or one they [kept], is written only by the Looks
+     * page's own press ([page]); inside a setup it stays. Only that key is recorded: [recorded] reads a file's record and
+     * [remember] (target, values, whole) changes it. Returns the files where the line was written.
      */
-    fun writeCoreLevel(dir: java.io.File, lines: Map<String, Boolean?>, recorded: (String) -> Map<String, String>?, remember: (String, Map<String, String>, Boolean) -> Unit) {
+    fun writeCoreLevel(
+        dir: java.io.File, lines: Map<String, Boolean?>, kept: Map<String, Set<String>>, page: Boolean,
+        recorded: (String) -> Map<String, String>?, remember: (String, Map<String, String>, Boolean) -> Unit,
+    ): Set<String> {
+        val written = mutableSetOf<String>()
         for ((path, on) in lines) {
             val f = java.io.File(dir, path)
-            val ours = f.isFile && com.brumeh.pocketbolts.retroarch.Marks.ours(f.readText())
-            // A user's own core file is set aside only when there is a line to write.
+            val now = f.takeIf { it.isFile }?.readText()
+            val ours = now != null && com.brumeh.pocketbolts.retroarch.Marks.ours(now)
             if (!ours && on == null) continue
-            com.brumeh.pocketbolts.retroarch.writeOwnFile(f, withScreen(if (ours) f.readText() else null, on))
-            if (on != null) remember(path, mapOf(KEY to "$on"), false)
+            if (KEY in kept[path].orEmpty() && !page) continue
+            val text = if (now != null && !ours) {
+                if (KEY in RetroArchCfg.parse(now) && !page) continue
+                RetroArch.OWN_MARK + "\n" + RetroArchCfg.merge(now, mapOf(KEY to "$on"))
+            } else withScreen(now, on)
+            com.brumeh.pocketbolts.retroarch.writeOwnFile(f, text)
+            if (on != null) { remember(path, mapOf(KEY to "$on"), false); written += path }
             else recorded(path)?.let { remember(path, it - KEY, true) }
         }
+        return written
     }
 
     /** The profile's new core override [text], keeping the screen line [old] (our previous file) had. */

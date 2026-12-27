@@ -245,10 +245,12 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         val (w, h) = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication())
         retroArch.removeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.allPaths())
         retroArch.writeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.files(u.aspect, w, h, u.crop))
+        // Use these looks (not saved yet) is the page's own press: it takes the screen line back where the person kept it.
+        val page = !saved
         com.brumeh.pocketbolts.looks.ScreenFit.writeCoreLevel(
-            File(retroArch.configDir()), com.brumeh.pocketbolts.looks.ScreenFit.coreLevel(u.aspect, w, h, u.crop),
+            File(retroArch.configDir()), com.brumeh.pocketbolts.looks.ScreenFit.coreLevel(u.aspect, w, h, u.crop), retroArch.kept(), page,
             { retroArch.written.load().files[it] }, retroArch::remember,
-        )
+        ).takeIf { page }?.forEach { retroArch.written.unkeep(it, setOf(com.brumeh.pocketbolts.looks.ScreenFit.KEY)) }
         // Frames live in those system files, just rewritten: drawn again for this shape, crop, cores and panel.
         val dir = File(retroArch.configDir())
         var frame = u.frame
