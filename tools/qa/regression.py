@@ -472,12 +472,16 @@ class Run:
         listing = sh(f"find '{ROOT}' | sort")
         key("BUTTON_A", wait=0)
         nodes, _ = app.settled()
-        asked = check(find(nodes, t["folders_replace_ask"]) is not None, "Folders: asks before replacing folders chosen in RetroArch", "no question")
+        # The question's text changed between versions: either one counts.
+        ask = next((t[k] for k in ("folders_keep_ask", "folders_replace_ask") if k in t and find(nodes, t[k]) is not None), None)
+        asked = check(ask is not None, "Folders: asks before replacing folders chosen in RetroArch", "no question")
         if asked:
-            check(t["cancel"] in names(nodes), "Folders: Cancel has the focus", names(nodes))
+            # The choice that changes nothing has the focus: Cancel in older versions, Keep these since then.
+            safe = [t[k] for k in ("folders_keep", "cancel") if k in t]
+            check(any(x in names(nodes) for x in safe), "Folders: the choice that changes nothing has the focus", names(nodes))
             key("BACK", wait=0)
             nodes, _ = app.settled(1)
-            check(find(nodes, t["folders_replace_ask"]) is None and t["folders_apply"] in names(nodes), "Folders: B closes the question, focus back on its button", names(nodes))
+            check(find(nodes, ask) is None and t["folders_apply"] in names(nodes), "Folders: B closes the question, focus back on its button", names(nodes))
         check(hashlib.md5(cat(CFG)).digest() == hashlib.md5(cfg).digest(), "Folders: retroarch.cfg is the same (md5)")
         check(sh(f"find '{ROOT}' | sort") == listing, "Folders: no folder was made")
         crash = app.crashed()
