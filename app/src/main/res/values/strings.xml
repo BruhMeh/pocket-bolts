@@ -1251,4 +1251,60 @@
     <string name="move_check_again">Check again</string>
     <string name="move_nothing">Nothing to move: the chosen folders on %1$s hold no files.</string>
     <string name="move_target_has_files">%1$s already has files in these folders. Yours are added to them; nothing there is replaced.</string>
+    <!-- Settings Bolts would change, by the names RetroArch's menu gives them. -->
+    <string name="setting_video_driver">Video driver</string>
+    <string name="setting_video_refresh_rate">Refresh rate</string>
+    <string name="setting_run_ahead_enabled">Run-ahead</string>
+    <string name="setting_run_ahead_frames">Run-ahead frames</string>
+    <string name="setting_run_ahead_secondary_instance">Second instance for run-ahead</string>
+    <string name="setting_rewind_enable">Rewind</string>
+    <string name="setting_rewind_granularity">Rewind frames</string>
+    <string name="setting_rewind_buffer_size">Rewind buffer size</string>
+    <string name="setting_video_frame_delay_auto">Automatic frame delay</string>
+    <string name="setting_audio_latency">Audio latency</string>
+    <string name="setting_audio_rewind_mute">Mute when rewinding</string>
+    <string name="setting_input_overlay_enable">On-screen overlay</string>
+    <string name="setting_sort_savefiles_by_content_enable">Saves in folders by content</string>
+    <string name="setting_sort_savestates_by_content_enable">States in folders by content</string>
+    <string name="setting_savestate_auto_index">Auto increment state slot</string>
+    <string name="setting_savestate_auto_load">Auto load state</string>
+    <string name="setting_savestate_auto_save">Auto save state</string>
+    <string name="setting_savestate_max_keep">States to keep</string>
+    <string name="setting_quit_on_close_content">Quit when closing content</string>
+    <string name="setting_quit_press_twice">Press quit twice</string>
+    <string name="setting_menu_shader_pipeline">Menu background effect</string>
+    <string name="setting_quick_menu_show_shaders">Shaders in the Quick Menu</string>
+    <string name="setting_video_shader_enable">Shaders</string>
+    <string name="setting_video_shader_preset_save_reference_enable">Save shader presets as reference</string>
+    <string name="setting_auto_shaders_enable">Auto load shader presets</string>
+    <string name="setting_enable_device_vibration">Device vibration</string>
+    <string name="setting_swanstation_gpu_pgxpenable">PGXP geometry correction</string>
+    <string name="setting_dosbox_pure_mouse_input">Mouse input</string>
+    <string name="setting_menu_driver">Menu</string>
+    <string name="settings_keep_ask">Keep the settings RetroArch has now?</string>
+    <string name="settings_keep_ask_both">Keep the folders and settings RetroArch has now?</string>
+    <string name="settings_line">%1$s: %2$s → %3$s</string>
+    <string name="settings_line_core">%1$s (%2$s): %3$s → %4$s</string>
+    <string name="settings_cores_more">%1$s, %2$s and %3$d more</string>
+    <string name="settings_more">and %d more</string>
+    <string name="settings_rest">Bolts\' other settings are applied either way.</string>
+    <string name="settings_keep">Keep these</string>
+    <string name="settings_keep_both">Keep these</string>
+    <string name="settings_use_bolts">Use Bolts\'</string>
+    <string name="settings_use_bolts_both">Use Bolts\'</string>
+    <string name="settings_use_values">Use Bolts\' values</string>
+    <string name="value_on">On</string>
+    <string name="value_off">Off</string>
+    <plurals name="settings_would_change">
+        <item quantity="one">Bolts would change %d setting:</item>
+        <item quantity="other">Bolts would change %d settings:</item>
+    </plurals>
+    <plurals name="settings_kept_note">
+        <item quantity="one">Bolts leaves %d setting as RetroArch has it.</item>
+        <item quantity="other">Bolts leaves %d settings as RetroArch has them.</item>
+    </plurals>
+    <plurals name="settings_values_back">
+        <item quantity="one">Bolts\' values are back for %d setting.</item>
+        <item quantity="other">Bolts\' values are back for %d settings.</item>
+    </plurals>
 </resources>

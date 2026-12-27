@@ -1291,4 +1291,63 @@
     <string name="move_check_again">Revisar otra vez</string>
     <string name="move_nothing">Nada que mover: las carpetas elegidas en %1$s no tienen archivos.</string>
     <string name="move_target_has_files">%1$s ya tiene archivos en estas carpetas. Los tuyos se suman a ellos; no se reemplaza nada.</string>
+    <!-- Settings Bolts would change, by the names RetroArch's menu gives them. -->
+    <string name="setting_video_driver">Controlador de vídeo</string>
+    <string name="setting_video_refresh_rate">Frecuencia de actualización</string>
+    <string name="setting_run_ahead_enabled">Run-ahead</string>
+    <string name="setting_run_ahead_frames">Fotogramas de run-ahead</string>
+    <string name="setting_run_ahead_secondary_instance">Segunda instancia para run-ahead</string>
+    <string name="setting_rewind_enable">Rebobinado</string>
+    <string name="setting_rewind_granularity">Fotogramas de rebobinado</string>
+    <string name="setting_rewind_buffer_size">Tamaño del búfer de rebobinado</string>
+    <string name="setting_video_frame_delay_auto">Retraso de fotogramas automático</string>
+    <string name="setting_audio_latency">Latencia de audio</string>
+    <string name="setting_audio_rewind_mute">Silenciar al rebobinar</string>
+    <string name="setting_input_overlay_enable">Superposición en pantalla</string>
+    <string name="setting_sort_savefiles_by_content_enable">Saves en carpetas por contenido</string>
+    <string name="setting_sort_savestates_by_content_enable">States en carpetas por contenido</string>
+    <string name="setting_savestate_auto_index">Avanzar la ranura del state sola</string>
+    <string name="setting_savestate_auto_load">Cargar state automáticamente</string>
+    <string name="setting_savestate_auto_save">Guardar state automáticamente</string>
+    <string name="setting_savestate_max_keep">States a conservar</string>
+    <string name="setting_quit_on_close_content">Salir al cerrar el contenido</string>
+    <string name="setting_quit_press_twice">Pulsar salir dos veces</string>
+    <string name="setting_menu_shader_pipeline">Efecto de fondo del menú</string>
+    <string name="setting_quick_menu_show_shaders">Shaders en el menú rápido</string>
+    <string name="setting_video_shader_enable">Shaders</string>
+    <string name="setting_video_shader_preset_save_reference_enable">Guardar presets de shaders como referencia</string>
+    <string name="setting_auto_shaders_enable">Cargar presets de shaders automáticamente</string>
+    <string name="setting_enable_device_vibration">Vibración del dispositivo</string>
+    <string name="setting_swanstation_gpu_pgxpenable">Corrección de geometría PGXP</string>
+    <string name="setting_dosbox_pure_mouse_input">Entrada de ratón</string>
+    <string name="setting_menu_driver">Menú</string>
+    <string name="settings_keep_ask">¿Mantener los ajustes que tiene RetroArch ahora?</string>
+    <string name="settings_keep_ask_both">¿Mantener las carpetas y los ajustes que tiene RetroArch ahora?</string>
+    <string name="settings_line">%1$s: %2$s → %3$s</string>
+    <string name="settings_line_core">%1$s (%2$s): %3$s → %4$s</string>
+    <string name="settings_cores_more">%1$s, %2$s y %3$d más</string>
+    <string name="settings_more">y %d más</string>
+    <string name="settings_rest">Los demás ajustes de Bolts se aplican en ambos casos.</string>
+    <string name="settings_keep">Mantener estos</string>
+    <string name="settings_keep_both">Mantener todo</string>
+    <string name="settings_use_bolts">Usar los de Bolts</string>
+    <string name="settings_use_bolts_both">Usar lo de Bolts</string>
+    <string name="settings_use_values">Usar los valores de Bolts</string>
+    <string name="value_on">Activado</string>
+    <string name="value_off">Desactivado</string>
+    <plurals name="settings_would_change">
+        <item quantity="one">Bolts cambiaría %d ajuste:</item>
+        <item quantity="many">Bolts cambiaría %d ajustes:</item>
+        <item quantity="other">Bolts cambiaría %d ajustes:</item>
+    </plurals>
+    <plurals name="settings_kept_note">
+        <item quantity="one">Bolts deja %d ajuste como está en RetroArch.</item>
+        <item quantity="many">Bolts deja %d ajustes como están en RetroArch.</item>
+        <item quantity="other">Bolts deja %d ajustes como están en RetroArch.</item>
+    </plurals>
+    <plurals name="settings_values_back">
+        <item quantity="one">Los valores de Bolts volvieron en %d ajuste.</item>
+        <item quantity="many">Los valores de Bolts volvieron en %d ajustes.</item>
+        <item quantity="other">Los valores de Bolts volvieron en %d ajustes.</item>
+    </plurals>
 </resources>
