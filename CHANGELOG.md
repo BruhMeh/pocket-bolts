@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Looks: a new Frame setting puts a frame around games that leave empty space on the screen: a pattern and colour
+  for each system, the console itself, or a wood or black TV, drawn for this screen. It is off by default, never
+  covers or stretches the picture, and leaves your own overlays alone. With Console, SNES games can have the US
+  or the Super Famicom and PAL look.
+- Looks: turning the overscan crop off now also shows the overscan in bsnes, which kept it hidden before.
+
 ## 0.9.11
 
 - ARMSX2 3.0.6, without root: Set it up for me no longer stops with "the restore failed". This version only takes back a

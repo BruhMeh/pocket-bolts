@@ -74,6 +74,26 @@
     <string name="step_backup">Backup</string>
     <string name="backup_detail">Save or load your setup</string>
     <string name="step_looks">Looks</string>
+    <string name="frames_failed">Frames could not be drawn (not enough memory or storage), so they are off. The rest of Looks is applied.</string>
+    <string name="looks_frame">Frame</string>
+    <string name="frame_off">Off</string>
+    <string name="frame_pattern">Pattern</string>
+    <string name="frame_pattern_detail">Each system gets its own pattern and colour.</string>
+    <string name="frame_console">Console</string>
+    <string name="frame_console_detail">Each system\'s own machine: its colour, plastic and lines.</string>
+    <string name="frame_tv_wood">Wood TV</string>
+    <string name="frame_tv_black">Black TV</string>
+    <string name="frame_detail">Around games that leave empty space. It never covers or stretches the picture.</string>
+    <string name="frame_none_fits">No frame fits here: games fill the screen with this screen shape.</string>
+    <string name="snes_look">SNES look</string>
+    <string name="snes_look_us">US</string>
+    <string name="snes_look_sfc">Super Famicom, PAL</string>
+    <string name="snes_preview_us">SNES games in this frame, US look.</string>
+    <string name="snes_preview_sfc">SNES games in this frame, Super Famicom and PAL look.</string>
+    <plurals name="frame_own_kept">
+        <item quantity="one">Your own overlay stays for %d system.</item>
+        <item quantity="other">Your own overlay stays for %d systems.</item>
+    </plurals>
     <string name="looks_detail">Screen shape, colours and menu</string>
 
     <string name="section_settings">RetroArch settings</string>

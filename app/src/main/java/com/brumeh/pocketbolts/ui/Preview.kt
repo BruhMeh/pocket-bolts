@@ -37,21 +37,12 @@ private fun rememberFrame(name: String): IntArray? {
  * lines between pixels that the LCD grid filters add (a hint of the look, not the shader itself).
  */
 @Composable
-fun GamePreview(name: String, palette: GbPalette? = null, grid: Boolean = false, screen: ScreenShape? = null) {
+fun GamePreview(name: String, palette: GbPalette? = null, grid: Boolean = false, screen: ScreenShape? = null, frame: androidx.compose.ui.graphics.ImageBitmap? = null) {
     val pixels = rememberFrame(name) ?: return
     val image = remember(pixels, palette) {
         Bitmap.createBitmap(palette?.recolor(pixels) ?: pixels, W, H, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
-    // On this panel's outline, the game where the chosen screen shape draws it.
-    if (screen != null) {
-        Canvas(Modifier.widthIn(max = 240.dp).fillMaxWidth().aspectRatio(screen.panelAspect)) {
-            drawRect(Color.Black)
-            val w = (size.width * screen.place.width).toFloat()
-            val h = (size.height * screen.place.height).toFloat()
-            drawImage(image, dstOffset = IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()), dstSize = IntSize(w.toInt(), h.toInt()), filterQuality = FilterQuality.None)
-        }
-        return
-    }
+    if (screen != null) return OnPanel(image, screen, frame, FilterQuality.None)
     // The picture's own shape at the column's width (240 dp at most): no empty band under it.
     Canvas(Modifier.widthIn(max = 240.dp).fillMaxWidth().aspectRatio(W.toFloat() / H)) {
         val scale = minOf(size.width / W, size.height / H)
@@ -61,6 +52,34 @@ fun GamePreview(name: String, palette: GbPalette? = null, grid: Boolean = false,
             for (x in 1 until W) drawLine(line, Offset(x * scale, 0f), Offset(x * scale, H * scale), strokeWidth = 1f)
             for (y in 1 until H) drawLine(line, Offset(0f, y * scale), Offset(W * scale, y * scale), strokeWidth = 1f)
         }
+    }
+}
+
+/**
+ * A screenshot from assets/preview/screens on this panel's outline, in [frame] if any: [crop] keeps the
+ * left part of a wide shot at that width ÷ height.
+ */
+@Composable
+fun ShotPreview(name: String, screen: ScreenShape, frame: androidx.compose.ui.graphics.ImageBitmap?, crop: Float) {
+    val context = LocalContext.current
+    val image = remember(name) {
+        runCatching {
+            val b = context.assets.open("preview/screens/$name.jpg").use(BitmapFactory::decodeStream)
+            Bitmap.createBitmap(b, 0, 0, minOf(b.width, (b.height * crop).toInt()), b.height).asImageBitmap()
+        }.getOrNull()
+    } ?: return
+    OnPanel(image, screen, frame, FilterQuality.Low)
+}
+
+/** On this panel's outline, the game where the chosen screen shape draws it, and the frame over the whole panel. */
+@Composable
+private fun OnPanel(image: androidx.compose.ui.graphics.ImageBitmap, screen: ScreenShape, frame: androidx.compose.ui.graphics.ImageBitmap?, quality: FilterQuality) {
+    Canvas(Modifier.widthIn(max = 240.dp).fillMaxWidth().aspectRatio(screen.panelAspect)) {
+        drawRect(Color.Black)
+        val w = (size.width * screen.place.width).toFloat()
+        val h = (size.height * screen.place.height).toFloat()
+        drawImage(image, dstOffset = IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()), dstSize = IntSize(w.toInt(), h.toInt()), filterQuality = quality)
+        frame?.let { drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt())) }
     }
 }
 
