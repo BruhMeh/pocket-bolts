@@ -210,6 +210,98 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(emptyList<String>(), buttons)
     }
 
+    /** A setup made with these picks before the record: retroarch.cfg holds the profile's values, two of them changed since. */
+    private val oldPicks = mapOf<String, Any>("picks_applied" to "MID|nes:RETROARCH,true,mesen")
+    private fun profileCfg(changed: Map<String, String>) =
+        (com.brumeh.pocketbolts.retroarch.BaseProfile.forTier(com.brumeh.pocketbolts.retroarch.Tier.MID) + changed).entries.joinToString("") { (k, v) -> "$k = \"$v\"\n" }
+    private val chosen = mapOf("audio_latency" to "32", "savestate_max_keep" to "50")
+
+    private fun Handheld.openSystems() {
+        goTo("recommended_choose")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("Systems opens") { shows(text("systems_title")) }
+        settle()
+    }
+
+    private fun Handheld.applyChanges() {
+        goTo("systems_apply")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        asked()
+    }
+
+    /** The check reads files off the main thread, in real time: the question, within a few seconds. */
+    private fun Handheld.asked() {
+        until("the settings question") { shows(text("settings_keep_ask")) }
+        settle()
+    }
+
+    /** No question for [ms] of real time. */
+    private fun Handheld.neverAsked(ms: Long = 3000) {
+        val end = System.nanoTime() + ms * 1_000_000
+        while (System.nanoTime() < end) { frame(); assertEquals("asked", false, shows(text("settings_keep_ask"))) }
+    }
+
+    private fun cfgWrites() = FakeShell.commands.count { "retroarch.cfg" in it && it.contains("cp ") }
+    private fun kept() = java.io.File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "written.json").takeIf { it.isFile }?.readText().orEmpty()
+
+    @Test fun applyAsksBeforeReplacingChosenSettings() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        assertTrue("the question", shows(text("settings_keep_ask")))
+        assertEquals("Keep these first and focused", text("settings_keep"), focused()?.label)
+        // Both answers whole and reached with the D-pad.
+        assertEquals(emptyList<String>(), walk().problems(listOf(text("settings_keep"), text("settings_use_bolts"))))
+    }
+
+    @Test fun nothingChosenAsksNothing() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        goTo("systems_apply")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        neverAsked()
+    }
+
+    @Test fun bWritesNothingAndFocusGoesBackToApply() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        val writes = cfgWrites()
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        settle()
+        assertEquals(false, shows(text("settings_keep_ask")))
+        assertEquals("nothing written", writes, cfgWrites())
+        assertEquals("nothing marked", false, "kept\"" in kept() && "audio_latency" in kept().substringAfter("kept"))
+        assertEquals(text("systems_apply"), focused()?.label)
+    }
+
+    @Test fun keepTheseMarksThemAndFocusNeverLandsOnUseBoltsValues() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        // An A right after the question opens is the second of a double press: a deliberate one comes later.
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("marked as the person's") { "audio_latency" in kept().substringAfter("\"kept\"") }
+        settle()
+        assertTrue("savestate_max_keep" in kept().substringAfter("\"kept\""))
+        assertTrue(focused()?.label != text("settings_use_values"))
+    }
+
+    @Test fun aQuickSecondAOnApplyLeavesTheQuestionOpen() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        for (gap in listOf(100L, 200L, 300L, 387L)) {
+            goTo("systems_apply")
+            val writes = cfgWrites()
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            frames(gap)
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            asked()
+            // The second A came before the question: the question shows with nothing answered.
+            assertTrue("open after a second A $gap ms later", shows(text("settings_keep_ask")))
+            assertEquals("nothing written", writes, cfgWrites())
+            assertEquals("nothing marked", false, "audio_latency" in kept().substringAfter("\"kept\""))
+            press(KeyEvent.KEYCODE_BUTTON_B)
+            settle()
+        }
+    }
+
     @Test fun backupSettingsOnly() = device {
         open(BACKUP)
         arrived()

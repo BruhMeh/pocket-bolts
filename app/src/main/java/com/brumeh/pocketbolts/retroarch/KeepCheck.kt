@@ -25,8 +25,8 @@ object KeepCheck {
 
     /**
      * The settings [writes] (file → keys about to be written) would change, in order: retroarch.cfg first, then the
-     * core files. [now] reads a file's keys (null: no file); a key missing from a core's .cfg is retroarch.cfg's value
-     * there. [record] (held for this RetroArch) or else [rebuilt] gives the last values; [kept] keys are the person's and
+     * core files. [now] reads a file's keys (null: no file, so nothing to lose in it); a key missing from a core's .cfg
+     * that is there is retroarch.cfg's value. [record] (held for this RetroArch) or else [rebuilt] gives the last values; [kept] keys are the person's and
      * are not written at all; only [named] keys are ever listed (the rest is written as today).
      */
     fun changes(
@@ -43,7 +43,8 @@ object KeepCheck {
             val there = now(file)
             keys.mapNotNull { (key, new) ->
                 if (key !in named || key in kept[file].orEmpty()) return@mapNotNull null
-                val value = there?.get(key) ?: if (file.endsWith(".cfg") && file != WrittenRecord.CFG) cfg[key] else null
+                // A core file that is not there holds no per-core choice: nothing of the person's to lose there.
+                val value = there?.get(key) ?: if (there != null && file.endsWith(".cfg") && file != WrittenRecord.CFG) cfg[key] else null
                 val recorded = record?.files?.get(file)?.get(key)
                 val last = recorded ?: rebuilt?.get(file)?.get(key)
                 val isDefault = if (file == WrittenRecord.CFG || file.endsWith(".cfg")) defaults[key] else null

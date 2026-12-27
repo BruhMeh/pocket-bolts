@@ -80,6 +80,8 @@ class KeepCheckTest {
         val cfgOnly = mapOf(CFG to mapOf("rewind_enable" to "true"), gambatte to emptyMap<String, String>())
         assertEquals(emptyList<Changed>(), KeepCheck.changes(mapOf(gambatte to mapOf("rewind_enable" to "true")), cfgOnly::get, WrittenRecord(7, mapOf(gambatte to mapOf("rewind_enable" to "false"))), null, named))
         assertEquals(listOf(Changed(gambatte, "rewind_enable", "true", "false")), KeepCheck.changes(mapOf(gambatte to mapOf("rewind_enable" to "false")), cfgOnly::get, WrittenRecord(7, mapOf(gambatte to mapOf("rewind_enable" to "false"))), null, named))
+        // No core file at all: no per-core choice to lose.
+        assertEquals(emptyList<Changed>(), KeepCheck.changes(mapOf(gambatte to mapOf("rewind_enable" to "false")), mapOf(CFG to mapOf("rewind_enable" to "true"))::get, WrittenRecord(7, mapOf(gambatte to mapOf("rewind_enable" to "false"))), null, named))
         // A core option missing from its file is the core's own default: nothing anyone chose.
         assertEquals(emptyList<Changed>(), KeepCheck.changes(mapOf(swan to mapOf("swanstation_GPU_PGXPEnable" to "true")), mapOf(swan to emptyMap<String, String>())::get, null, null, named))
     }

@@ -523,16 +523,20 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         val aspect = com.brumeh.pocketbolts.looks.Aspect.saved(prefs.getString("aspect", null))
         val menu = com.brumeh.pocketbolts.looks.MenuDriver.entries.firstOrNull { it.name == prefs.getString("menu_driver", null) } ?: com.brumeh.pocketbolts.looks.MenuDriver.OZONE
         val looksValues = mapOf(shape to aspect.name, "menu_driver" to menu.id)
+        // Read on the main thread, as the profile's write reads it.
+        val measured = com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication())
+        val profileTier = tier
+        val profileCores = cores
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val writes = mutableMapOf<String, Map<String, String>>()
             if (profile) {
                 val p = com.brumeh.pocketbolts.retroarch.AutoLoad.respect(
-                    BaseProfile.forTier(tier) + com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication()),
+                    BaseProfile.forTier(profileTier) + measured,
                     prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), cfg,
                 )
                 writes[CFG] = com.brumeh.pocketbolts.retroarch.SortKeys.respect(p, cfg) { Folders.countFiles(it) }
-                com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, tier).forEach { (path, text) -> writes[path] = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(text) }
-                cores.forEach { c -> com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions[c.lib]?.let { writes["${c.configDir}/${c.configDir}.opt"] = it } }
+                com.brumeh.pocketbolts.retroarch.CoreTuning.files(profileCores, profileTier).forEach { (path, text) -> writes[path] = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(text) }
+                profileCores.forEach { c -> com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions[c.lib]?.let { writes["${c.configDir}/${c.configDir}.opt"] = it } }
             }
             if (looks) writes[CFG] = writes[CFG].orEmpty() + looksValues
             val now = { file: String ->
