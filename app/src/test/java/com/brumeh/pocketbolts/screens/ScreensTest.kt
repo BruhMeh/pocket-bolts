@@ -284,6 +284,44 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue(focused()?.label != text("settings_use_values"))
     }
 
+    @Test fun useBoltsValuesGivesTheKeptSettingsBack() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        val note = text("settings_use_values")
+        until("Bolts leaves them, and offers its values") { shows(note) }
+        settle()
+        assertTrue(focused()?.label != note)
+        goTo("settings_use_values")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("their marks gone") { "audio_latency" !in kept().substringAfter("\"kept\"") }
+        until("the result line") { !shows(note) }
+    }
+
+    /** A first setup over a RetroArch someone set up: values off RetroArch's defaults are theirs. */
+    @Test fun setUpEverythingAsksBeforeReplacingChosenSettings() = device(cfg = chosen.entries.joinToString("") { (k, v) -> "$k = \"$v\"\n" }) {
+        goTo("recommended_go")
+        // An A on arrival is the page's first press: a deliberate one comes later.
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        // Set up everything checks every core's files: longer than one wait.
+        frames(4000)
+        until("the settings question") { shows(text("settings_keep_ask")) }
+        settle()
+        assertTrue("the settings lines", shows(text("setting_audio_latency")))
+        assertEquals(text("settings_keep"), focused()?.label)
+        // An open question holds the focus: the steps below are not reached until it is answered.
+        val answers = listOf(text("settings_keep"), text("settings_use_bolts"))
+        assertEquals(emptyList<String>(), walk().problems(answers).filter { p -> answers.any { "> $it " in p } || p.startsWith("missing") })
+        val writes = cfgWrites()
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        settle()
+        assertEquals(false, shows(text("settings_keep_ask")))
+        assertEquals("B cancels the whole setup", writes, cfgWrites())
+    }
+
     @Test fun aQuickSecondAOnApplyLeavesTheQuestionOpen() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
         openSystems()
         for (gap in listOf(100L, 200L, 300L, 387L)) {
