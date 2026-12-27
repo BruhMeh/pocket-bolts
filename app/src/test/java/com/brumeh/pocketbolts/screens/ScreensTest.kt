@@ -163,6 +163,10 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
 
     @Test fun backupSamePageDoubleA() = device { samePageDoubleA(BACKUP_DOWN, "nav_backup") }
 
+    @Test fun biosSamePageDoubleA() = device { samePageDoubleA(BIOS_DOWN, "step_bios") }
+
+    @Test fun emulatorsSamePageDoubleA() = device { samePageDoubleA(EMULATORS_DOWN, "nav_emulators") }
+
     @Test fun foldersDoubleA() = device {
         doubleA(FOLDERS_DOWN)
         until("A creates the folders") { FakeShell.commands.any { it.startsWith("mkdir") } }
@@ -370,6 +374,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         const val BACKUP = 2
         const val FOLDERS = 5
         /** Places under Setup in the rail. */
+        const val EMULATORS_DOWN = 1
         const val FOLDERS_DOWN = 5
         const val BIOS_DOWN = 6
         const val BACKUP_DOWN = 8
