@@ -291,6 +291,21 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
      */
     suspend fun ppssppHasMemstick(): Boolean = ppssppConfig() != null
 
+    /**
+     * With root: PPSSPP's memory stick choice that would make it open past its welcome screen ([Ppsspp.staleStick]), where
+     * the guide's taps land elsewhere. PPSSPP is stopped and the choice set aside (memstick_dir.txt.before-pocketbolts, numbered
+     * after the first, never replaced): with no choice PPSSPP asks for a stick again, and the guide picks [ours].
+     */
+    suspend fun ppssppForgetStaleStick(ours: String) {
+        if (!shell.status.value.hasRoot) return
+        val choice = shell.exec(Privilege.ROOT, "cat ${sq(Ppsspp.MEMSTICK_FILE)}").takeIf { it.ok }?.output ?: return
+        val stale = Ppsspp.staleStick(choice, ours) { shell.exec(Privilege.ROOT, "[ -d ${sq(it)} ]").ok } ?: return
+        com.brumeh.pocketbolts.automation.trace("ppsspp: memory stick choice $stale set aside")
+        val keep = com.brumeh.pocketbolts.retroarch.Marks.KEEP
+        shell.exec(Privilege.ROOT, "am force-stop ${Standalone.PPSSPP.pkg}; f=${sq(Ppsspp.MEMSTICK_FILE)}; k=\"${'$'}f$keep\"; i=1; " +
+            "while [ -e \"${'$'}k\" ]; do i=${'$'}((i+1)); k=\"${'$'}f$keep-${'$'}i\"; done; mv \"${'$'}f\" \"${'$'}k\"")
+    }
+
     /** ARMSX2's achievements.ini: in our prepared Custom folder when it uses it, else its internal one. */
     // shortcut: a folder picked elsewhere is not found.
     private fun armsx2Ra(): String =

@@ -60,6 +60,19 @@ object Ppsspp {
     }.toMap()
 
     /**
+     * The memory stick folder [memstickDir] (memstick_dir.txt's text) names, when that choice must go before the guide:
+     * it is [ours] (Bolts makes that folder again, empty, before the guide, so PPSSPP would take it and open past its
+     * welcome screen), or a folder gone from a volume [isDir] shows. Null when it is the person's folder and there, on a
+     * card not mounted now, outside shared storage or unreadable. Only asked when no ini was found.
+     */
+    suspend fun staleStick(memstickDir: String, ours: String, isDir: suspend (String) -> Boolean): String? {
+        val dir = memstickIni(memstickDir)?.removeSuffix(INI) ?: return null
+        if (dir == ours) return dir
+        val volume = Regex("^/storage/(emulated/0|[^/]+)").find(dir)?.value ?: return null
+        return dir.takeIf { isDir(volume) && !isDir(it) }
+    }
+
+    /**
      * The ppsspp.ini in the memory stick [memstickDir] (memstick_dir.txt's text) names: a path, or a
      * tree URI (`content://…/tree/primary%3APPSSPP` → /storage/emulated/0/PPSSPP). Null when unreadable.
      */
