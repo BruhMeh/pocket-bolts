@@ -154,6 +154,14 @@ class Handheld(
         }
     }
 
+    /** The person leaves the app (to Android's settings) and comes back: pages re-read what may have changed meanwhile. */
+    fun leaveAndComeBack() {
+        controller.windowFocusChanged(false).pause().stop()
+        frames(200)
+        controller.start().resume().windowFocusChanged(true)
+        settle()
+    }
+
     override fun close() {
         controller.pause().stop().destroy()
         shadowOf(Looper.getMainLooper()).idle()
