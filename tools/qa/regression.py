@@ -7,7 +7,7 @@
 Usage:
   regression.py <adb-serial> [debug.apk] (--holds LIST --as NAME | --no-holds) [--only sections,folders,...]
                 [--update-from OLD.apk [--update-to NEW.apk]]
-  regression.py <adb-serial> --restore        put a device back after a run that lost its adb link
+  regression.py <adb-serial> --restore        put a device back after a run that lost its adb link (same $OUT)
   regression.py --self-test                   check the parsers, no device needed
 
   debug.apk      the build to test (default: the newest debug APK of this checkout); it runs beside the release app
@@ -52,6 +52,10 @@ KEEP = "/data/local/tmp/bolts-regression"
 # The two folders of the owner that an import writes to whatever retroarch.cfg says.
 SHARED = {"pads": f"{d.RA_SHARED}/autoconfig", "presets": f"{d.RA_SHARED}/shaders/pocketbolts"}
 DOWNLOAD = "/storage/emulated/0/Download"
+# Device settings a run can change (Bolts turns its accessibility service on and off): saved whole on the PC first.
+SETTINGS = [("secure", "enabled_accessibility_services"), ("secure", "accessibility_enabled"),
+            ("secure", "notified_non_accessibility_category_services")]
+STATE = "settings-before.json"
 ACTIVITY = "com.brumeh.pocketbolts.MainActivity"
 SECTIONS = ["nav_setup", "nav_emulators", "step_controls", "nav_filters", "step_looks",
             "step_folders", "step_bios", "nav_achievements", "nav_backup", "nav_about"]
@@ -339,10 +343,9 @@ class Run:
         self.saves = md5s(*self.save_dirs)
         print(f"  (the owner's {len(self.saves)} save and state files will be compared by md5)" if self.save_dirs else
               "  (RetroArch keeps saves beside the games: this run writes none there, they are not compared)")
+        save_settings()
         # Kept on the device, readable only by the shell: a run cut short can still be put back.
-        sh(f"mkdir -m 700 '{KEEP}' && mkdir '{KEEP}/ra' && cd '{RA_DIR}' && for f in retroarch*.cfg*; do cat \"$f\" > '{KEEP}/ra/'\"$f\"; done; "
-           f"settings get secure enabled_accessibility_services > '{KEEP}/a11y'; "
-           f"settings get secure notified_non_accessibility_category_services > '{KEEP}/notified'")
+        sh(f"mkdir -m 700 '{KEEP}' && mkdir '{KEEP}/ra' && cd '{RA_DIR}' && for f in retroarch*.cfg*; do cat \"$f\" > '{KEEP}/ra/'\"$f\"; done")
         same = sh(f"cd '{RA_DIR}' && md5sum retroarch*.cfg*") == sh(f"cd '{KEEP}/ra' && md5sum retroarch*.cfg*")
         if not same or cat(f"{KEEP}/ra/retroarch.cfg") != self.cfg:
             sh(f"rm -rf '{KEEP}'")
@@ -741,6 +744,44 @@ class Run:
             line("NOT RUN", f"adb link lost while putting the device back ({e}): run with --restore")
 
 
+def setting(ns, k):
+    return sh(f"settings get {ns} {k}").strip()
+
+
+def save_settings():
+    """The settings in SETTINGS, whole, into $OUT on the PC before anything changes; the run stops if that fails."""
+    import json
+    state = {f"{ns} {k}": setting(ns, k) for ns, k in SETTINGS}
+    f = OUT / STATE
+    try:
+        OUT.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(state, indent=1), encoding="utf8")
+        ok = json.loads(f.read_text(encoding="utf8")) == state
+    except OSError:
+        ok = False
+    if not ok:
+        raise Refused(f"the settings could not be saved to {f}")
+
+
+def restore_settings():
+    """Each saved setting that differs now is written back and read again; one line per setting put back. Then
+    whether the accessibility services in the list are bound (reading the screen can unbind one)."""
+    import json
+    f = OUT / STATE
+    if not f.is_file():
+        line("NOT RUN", f"settings not put back: no {f}")
+        return
+    for key, was in json.loads(f.read_text(encoding="utf8")).items():
+        ns, k = key.split(" ", 1)
+        if setting(ns, k) == was:
+            continue
+        sh(f"settings delete {ns} {k}" if was == "null" else f"settings put {ns} {k} '{was}'")
+        check(setting(ns, k) == was, f"setting {k} put back", setting(ns, k))
+    listed = setting("secure", "enabled_accessibility_services")
+    bound = sh("dumpsys accessibility | grep -m1 'Bound services'").strip()
+    check(listed in ("", "null") or "label=" in bound, f"accessibility: {listed} listed and a service bound", bound[:120])
+
+
 def put_back(pkgs, zips=()):
     """The device as it was: only this run's own files are deleted, and the backup goes last, once it is back."""
     for p in pkgs:
@@ -762,14 +803,7 @@ def put_back(pkgs, zips=()):
                f"cd '{folder}' && find . -type f | while read -r f; do [ -f '{KEEP}/{name}/'\"$f\" ] || rm \"$f\"; done", timeout=120)
     for z in zips:
         sh(f"rm -f '{DOWNLOAD}/{z}'; content delete --uri content://media/external/file --where \"_data='{DOWNLOAD}/{z}'\"")
-    a11y = sh(f"cat '{KEEP}/a11y'")
-    if a11y and a11y != "null":
-        # Reading the screen can unbind a service although it stays in the list: written again, Android binds it.
-        sh(f"settings put secure enabled_accessibility_services ''; settings put secure enabled_accessibility_services '{a11y}'; settings put secure accessibility_enabled 1")
-    # Writing the list again empties Android's record of the services it already told the person about.
-    notified = sh(f"cat '{KEEP}/notified' 2>/dev/null").strip()
-    if notified and notified != "null":
-        sh(f"settings put secure notified_non_accessibility_category_services '{notified}'")
+    restore_settings()
     sh(f"rm -rf '{ROOT}'; input keyevent HOME")
     sh(f"rm -rf '{KEEP}'")
     time.sleep(3)
