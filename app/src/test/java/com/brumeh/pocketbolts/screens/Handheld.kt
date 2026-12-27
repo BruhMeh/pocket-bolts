@@ -56,6 +56,8 @@ class FakeShell {
 
     @Implementation suspend fun exec(command: String, timeoutMs: Long): ShellResult {
         commands += command
+        // retroarch.cfg written from the app's staging copy: the next read sees what was written.
+        Regex("""cp '([^']+)' '[^']*/retroarch\.cfg'$""").find(command.trim())?.let { m -> java.io.File(m.groupValues[1]).takeIf { it.isFile }?.let { cfg = it.readText() } }
         // On the app's clock, as this runs on its main thread.
         if (slow.isNotEmpty() && slow in command) kotlinx.coroutines.delay(SLOW_MS)
         return ShellResult(0, when {
@@ -114,7 +116,8 @@ class Handheld(
         app.getSharedPreferences("updates", 0).edit().putLong("checked", Long.MAX_VALUE / 2).commit()
         if (settingsDone) app.getSharedPreferences("setup", 0).edit().putBoolean("profile_applied", true).commit()
         app.getSharedPreferences("setup", 0).edit().apply {
-            setupPrefs.forEach { (k, v) -> if (v is Boolean) putBoolean(k, v) else putString(k, v.toString()) }
+            @Suppress("UNCHECKED_CAST")
+            setupPrefs.forEach { (k, v) -> when (v) { is Boolean -> putBoolean(k, v); is Int -> putInt(k, v); is Set<*> -> putStringSet(k, v as Set<String>); else -> putString(k, v.toString()) } }
         }.commit()
         // Without a shell the app reads retroarch.cfg through a folder grant.
         if (!root && cfg.isNotEmpty()) {
@@ -126,6 +129,8 @@ class Handheld(
         if (retroArch) shadowOf(app.packageManager).installPackage(PackageInfo().apply {
             packageName = RetroArch.PKG
             versionName = "1.22.2"
+            // A real install time: marks and records belong to one, and 0 would hide a record started without it.
+            firstInstallTime = 1_700_000_000_000L
             applicationInfo = android.content.pm.ApplicationInfo().also { it.packageName = RetroArch.PKG }
             activities = arrayOf(ActivityInfo().also { it.packageName = RetroArch.PKG; it.name = RetroArch.SIDELOAD_ACTIVITY; it.exported = true })
         })

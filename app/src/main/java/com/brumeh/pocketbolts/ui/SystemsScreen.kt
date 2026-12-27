@@ -106,7 +106,7 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
     // B: focus back on Apply changes. An answer: on the first row under "Use Bolts' values" (never on it) as the page comes
     // back, and again when the press ends.
     val powerView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    LaunchedEffect(answered, idle, ui.progress != null, ui.keptSettings) {
+    LaunchedEffect(answered, idle, ui.busy, ui.progress != null, ui.keptSettings) {
         if (!answered) return@LaunchedEffect
         if (keep.refocus) { keep.refocus = false; answered = false; androidx.compose.runtime.withFrameNanos { }; runCatching { applyFocus.requestFocus() }; return@LaunchedEffect }
         androidx.compose.runtime.withFrameNanos { }

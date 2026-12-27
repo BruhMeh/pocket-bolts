@@ -48,16 +48,21 @@ class KeepWritesTest {
     @Test fun changedAgainMakesNumberedCopiesNeverOverwritten() {
         val f = File(dir, path).apply { parentFile.mkdirs(); writeText(theirs) }
         write(f)
-        val second = f.readText().replace("video_smooth = \"true\"", "video_smooth = \"false\"")
+        // A key of Bolts' changed: the write puts Bolts' value back, so the edit goes aside first, each time.
+        val second = f.readText().replace("run_ahead_enabled = \"true\"", "run_ahead_enabled = \"false\"")
         f.writeText(second)
         write(f)
-        val third = f.readText().replace("rewind_enable = \"false\"", "rewind_enable = \"1\"")
+        val third = f.readText().replace("run_ahead_enabled = \"true\"", "run_ahead_enabled = \"1\"")
         f.writeText(third)
         write(f)
         assertEquals(theirs, File(f.path + Marks.KEEP).readText())
         assertEquals(second, File(f.path + Marks.KEEP + "-2").readText())
         assertEquals(third, File(f.path + Marks.KEEP + "-3").readText())
-        assertEquals("a key they added stays in the file", "false", RetroArchCfg.parse(f.readText())["video_smooth"])
+        // A key of theirs changed: it stays in the file, so nothing is lost and nothing is copied.
+        f.writeText(f.readText().replace("video_smooth = \"true\"", "video_smooth = \"false\""))
+        write(f)
+        assertEquals("false", RetroArchCfg.parse(f.readText())["video_smooth"])
+        assertFalse(File(f.path + Marks.KEEP + "-4").exists())
     }
 
     @Test fun theRecordHoldsOnlyWhatBoltsSet() {
@@ -127,7 +132,11 @@ class KeepWritesTest {
     @Test fun aPersonsEditBetweenLooksAndApplyIsCopied() {
         apply(); looks()
         val f = conf.walkTopDown().first { it.isFile && it.name.endsWith(".cfg") && com.brumeh.pocketbolts.looks.ScreenFit.KEY in it.readText() && it.parentFile.name == it.nameWithoutExtension }
-        val edited = f.readText() + "audio_latency = \"32\"\n"
+        // A value Bolts set, changed by the person: the next Apply writes Bolts' value, so the edit is copied first.
+        // One of the core's tuning keys (Apply carries the screen line over as it is, so that one is never overwritten).
+        val tuning = com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, com.brumeh.pocketbolts.retroarch.Tier.MID).getValue(f.relativeTo(conf).path.replace('\\', '/'))
+        val key = RetroArchCfg.parse(tuning).keys.first { it != com.brumeh.pocketbolts.looks.ScreenFit.KEY }
+        val edited = RetroArchCfg.merge(f.readText(), mapOf(key to "edited"))
         f.writeText(edited)
         apply()
         assertEquals(listOf(f.relativeTo(conf).path.replace('\\', '/') + Marks.KEEP), copies())
@@ -141,5 +150,86 @@ class KeepWritesTest {
         assertTrue("the second write fails: $failed", failed != null)
         assertEquals(RetroArchCfg.parse(bolts), records.load().files[path])
         assertEquals(null, records.load().files["Snes9x/Snes9x.cfg"])
+    }
+
+    @Test fun aValueOfTheirsLeftAloneTheFirstTimeStaysTheSecondTime() {
+        val (first, set) = KeepWrites.override(path, bolts, "rewind_enable = \"false\"\n", emptySet(), emptySet())
+        val (second, again) = KeepWrites.override(path, bolts, first, emptySet(), emptySet(), set.keys)
+        assertEquals("false", RetroArchCfg.parse(second)["rewind_enable"])
+        assertEquals("their key is not recorded as Bolts'", set, again)
+        // Use Bolts' on it: Bolts' value goes in.
+        val (third, _) = KeepWrites.override(path, bolts, second, emptySet(), setOf("$path|rewind_enable"), again.keys)
+        assertEquals("true", RetroArchCfg.parse(third)["rewind_enable"])
+    }
+
+    @Test fun anOlderSetupsMarkedFileKeepsTheKeysBoltsNeverWrites() {
+        val now = bolts.replace("rewind_enable = \"true\"", "rewind_enable = \"false\"") + "video_smooth = \"true\"\n"
+        val (out, set) = KeepWrites.override(path, bolts, now, emptySet(), emptySet(), last = null)
+        val written = RetroArchCfg.parse(out)
+        assertEquals("a key Bolts never writes stays", "true", written["video_smooth"])
+        assertEquals("a key Bolts writes takes Bolts' value", "true", written["rewind_enable"])
+        assertFalse(set.containsKey("video_smooth"))
+    }
+
+    @Test fun anEditedFileIsNotCopiedAgainWhenTheWriteLeavesItAsItIs() {
+        val f = File(dir, path).apply { parentFile.mkdirs() }
+        write(f)
+        // The person changes a key and keeps it: every later write leaves the file as it is.
+        f.writeText(f.readText().replace("rewind_enable = \"true\"", "rewind_enable = \"false\""))
+        write(f, kept = setOf("rewind_enable"))
+        write(f, kept = setOf("rewind_enable"))
+        assertEquals(emptyList<String>(), dir.walkTopDown().filter { it.isFile && Marks.isKept(it.name) }.map { it.name }.toList())
+        assertEquals("false", RetroArchCfg.parse(f.readText())["rewind_enable"])
+    }
+
+    @Test fun useBoltsValuesWritesOnlyTheKeptKeys() {
+        val planned = mapOf(
+            com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG to mapOf("audio_latency" to "128", "menu_driver" to "ozone"),
+            path to mapOf("rewind_enable" to "true", "run_ahead_enabled" to "true"),
+        )
+        val kept = mapOf(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG to setOf("audio_latency"), path to setOf("rewind_enable"))
+        assertEquals(
+            mapOf(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG to mapOf("audio_latency" to "128"), path to mapOf("rewind_enable" to "true")),
+            KeepWrites.boltsValues(planned, kept),
+        )
+    }
+
+    /** An older setup (no record): Keep these, Apply again, then a power change; every kept key stays as the person had it. */
+    @Test fun keptKeysHoldThroughApplyAndAPowerChangeWithTheRealWriters() {
+        val CFG = com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG
+        fun cores(t: com.brumeh.pocketbolts.retroarch.Tier) = com.brumeh.pocketbolts.retroarch.Catalog.systems.flatMap { it.cores(t) }.distinctBy { it.lib }
+        val tuning = com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores(com.brumeh.pocketbolts.retroarch.Tier.MID), com.brumeh.pocketbolts.retroarch.Tier.MID)
+        val corePath = tuning.keys.first()
+        val coreKey = RetroArchCfg.parse(tuning.getValue(corePath)).keys.first()
+        val (lib, options) = com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions.entries.first()
+        val optDir = cores(com.brumeh.pocketbolts.retroarch.Tier.MID).first { it.lib == lib }.configDir
+        val optPath = "$optDir/$optDir.opt"
+        val optKey = options.keys.first()
+        // What an older Bolts left, then the person's three changes.
+        var cfg = com.brumeh.pocketbolts.retroarch.BaseProfile.forTier(com.brumeh.pocketbolts.retroarch.Tier.MID) + ("audio_latency" to "32")
+        tuning.forEach { (p, t) -> File(conf, p).apply { parentFile.mkdirs(); writeText(t) } }
+        File(conf, corePath).writeText(RetroArchCfg.merge(File(conf, corePath).readText(), mapOf(coreKey to "mine")))
+        File(conf, optPath).apply { parentFile.mkdirs(); writeText(RetroArchCfg.merge("", options + (optKey to "mine"))) }
+        // Keep these.
+        records.keep(CFG, setOf("audio_latency"), 7)
+        records.keep(corePath, setOf(coreKey), 7)
+        records.keep(optPath, setOf(optKey), 7)
+        fun press(t: com.brumeh.pocketbolts.retroarch.Tier) {
+            val r = records.current(7, cfg)
+            // retroarch.cfg as applyConfig writes it, the core files as writeOverrides does, options as writeCoreOptions.
+            val values = com.brumeh.pocketbolts.retroarch.BaseProfile.forTier(t) - r.kept[CFG].orEmpty()
+            cfg = cfg + values
+            records.remember(CFG, values, 7)
+            KeepWrites.writeFiles(conf, com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores(t), t), records.current(7, cfg), emptySet()) { p, v -> records.remember(p, v, 7, whole = true) }
+            val write = KeepWrites.options(options, records.current(7, cfg).kept[optPath].orEmpty())
+            File(conf, optPath).writeText(RetroArchCfg.merge(File(conf, optPath).readText(), write))
+            records.remember(optPath, write, 7)
+        }
+        press(com.brumeh.pocketbolts.retroarch.Tier.MID)
+        press(com.brumeh.pocketbolts.retroarch.Tier.HIGH)
+        assertEquals("32", cfg["audio_latency"])
+        assertEquals("mine", RetroArchCfg.parse(File(conf, corePath).readText())[coreKey])
+        assertEquals("mine", RetroArchCfg.parse(File(conf, optPath).readText())[optKey])
+        assertEquals(setOf("audio_latency"), records.current(7, cfg).kept[CFG])
     }
 }

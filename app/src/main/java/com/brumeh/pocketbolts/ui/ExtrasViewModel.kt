@@ -173,17 +173,20 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyShaders() = run(getApplication<Application>().getString(R.string.busy_installing_shaders), FILTERS) {
         if (!com.brumeh.pocketbolts.ui.CloseGame.pass(getApplication<com.brumeh.pocketbolts.PocketBoltsApp>().shell)) return@run
-        applyShadersNow { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
+        shadersNow(page = true) { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
     }
 
     /** The filters on screen, without the busy wrapper: the Recommended setup calls it too. */
-    suspend fun applyShadersNow(onProgress: (String, Float?) -> Unit) {
+    suspend fun applyShadersNow(onProgress: (String, Float?) -> Unit) = shadersNow(false, onProgress)
+
+    /** [page]: the Filters page's own press, which takes its keys back from the person's kept ones. */
+    private suspend fun shadersNow(page: Boolean, onProgress: (String, Float?) -> Unit) {
         // The picks on screen were made at the power of that moment: a power changed since gets its own.
         val u = _ui.value.let { it.copy(choice = stylePicks(it.style, it.choice, tier, screenHeight)) }
         // Every file the chosen presets reference, not just a pack folder: an older pack lacks newer passes.
         installer.ensureFiles(ShaderPlan.files(u.choice, tier).values.filterNotNull().filter { it.endsWith(".slangp") }.toSet(), onProgress)
         onProgress(getApplication<Application>().getString(R.string.progress_writing_presets), null)
-        installer.apply(u.choice, tier)
+        installer.apply(u.choice, tier, page)
         prefs.edit().putString(KEY_STYLE, u.style.name).putBoolean(KEY_SHADERS, true).putInt(com.brumeh.pocketbolts.shaders.ShaderPlan.KEY_PLAN, com.brumeh.pocketbolts.shaders.ShaderPlan.PLAN).apply {
             u.choice.forEach { (id, o) -> putString("shader_$id", o.id) }
         }.apply()
@@ -232,7 +235,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         for (core in Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
             val options = com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(core.lib, u.crop).takeIf { it.isNotEmpty() } ?: continue
             val target = "${core.configDir}/${core.configDir}.opt"
-            val write = com.brumeh.pocketbolts.retroarch.KeepWrites.options(options, retroArch.written.load().kept[target].orEmpty())
+            val write = com.brumeh.pocketbolts.retroarch.KeepWrites.options(options, retroArch.kept()[target].orEmpty())
             val opt = File(File(retroArch.configDir(), core.configDir), "${core.configDir}.opt")
             opt.parentFile?.mkdirs()
             opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.exists()) opt.readText() else "", write))

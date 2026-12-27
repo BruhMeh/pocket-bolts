@@ -188,10 +188,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Turns RetroArch's automatic state off, load and save: those two keys alone. */
+    /** Turns RetroArch's automatic state off, load and save: those two keys alone, taken back if the person kept them. */
     fun autoLoadOff() = run(str(R.string.busy_applying_profile)) {
         if (!closeGameFirst()) return@run
-        retroArch.applyConfig(com.brumeh.pocketbolts.retroarch.AutoLoad.KEYS.associateWith { "false" })
+        retroArch.applyConfig(com.brumeh.pocketbolts.retroarch.AutoLoad.KEYS.associateWith { "false" }, taken = com.brumeh.pocketbolts.retroarch.AutoLoad.KEYS.toSet())
     }
 
     /** Keeps the automatic state on: remembered, and later writes of the profile and imports leave both keys alone. */
@@ -450,7 +450,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     /** Core files of the person's where a listed key takes Bolts' value ("path|key"): the next profile write's. */
     private var replaceNext: Set<String> = emptySet()
 
-    private fun askSettings(ask: SettingsAsk, then: suspend (Boolean) -> Unit) {
+    internal fun askSettings(ask: SettingsAsk, then: suspend (Boolean) -> Unit) {
         afterSettings = then
         _ui.update { it.copy(settingsAsk = ask) }
     }
@@ -465,7 +465,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         clearSettingsAsk()
         run(str(R.string.busy_setting_up)) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                if (keep) ask.changes.groupBy { it.file }.forEach { (file, cs) -> retroArch.written.keep(file, cs.flatMap { c -> realKeys(c.key) }.toSet()) }
+                if (keep) ask.changes.groupBy { it.file }.forEach { (file, cs) -> retroArch.keep(file, cs.flatMap { c -> realKeys(c.key) }.toSet()) }
             }
             replaceNext = if (keep) emptySet() else ask.changes.map { "${it.file}|${it.key}" }.toSet()
             try { then(keep) } finally { replaceNext = emptySet() }
@@ -528,16 +528,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         val profileTier = tier
         val profileCores = cores
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val writes = mutableMapOf<String, Map<String, String>>()
-            if (profile) {
-                val p = com.brumeh.pocketbolts.retroarch.AutoLoad.respect(
-                    BaseProfile.forTier(profileTier) + measured,
-                    prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), cfg,
-                )
-                writes[CFG] = com.brumeh.pocketbolts.retroarch.SortKeys.respect(p, cfg) { Folders.countFiles(it) }
-                com.brumeh.pocketbolts.retroarch.CoreTuning.files(profileCores, profileTier).forEach { (path, text) -> writes[path] = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(text) }
-                profileCores.forEach { c -> com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions[c.lib]?.let { writes["${c.configDir}/${c.configDir}.opt"] = it } }
-            }
+            val writes = planned(cfg, profile, measured, profileTier, profileCores)
             if (looks) writes[CFG] = writes[CFG].orEmpty() + looksValues
             val now = { file: String ->
                 if (file == CFG) withShape(cfg)
@@ -554,26 +545,54 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** How many settings the person kept (Looks' screen shape counted once), for Systems' line. */
+    /** What the profile writes, per file (retroarch.cfg, each core's .cfg and .opt), with retroarch.cfg as it is [cfg]. */
+    private fun planned(cfg: Map<String, String>, profile: Boolean, measured: Map<String, String>, tier: Tier, cores: List<com.brumeh.pocketbolts.retroarch.Core>): MutableMap<String, Map<String, String>> {
+        val writes = mutableMapOf<String, Map<String, String>>()
+        if (!profile) return writes
+        val p = com.brumeh.pocketbolts.retroarch.AutoLoad.respect(BaseProfile.forTier(tier) + measured, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), cfg)
+        writes[com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG] = com.brumeh.pocketbolts.retroarch.SortKeys.respect(p, cfg) { Folders.countFiles(it) }
+        com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, tier).forEach { (path, text) -> writes[path] = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(text) }
+        cores.forEach { c -> com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions[c.lib]?.let { writes["${c.configDir}/${c.configDir}.opt"] = it } }
+        return writes
+    }
+
     fun refreshKept() = viewModelScope.launch { refreshKeptNow() }
 
     private suspend fun refreshKeptNow() {
-        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { retroArch.written.load() }
-        _ui.update { it.copy(keptSettings = keptCount(r)) }
+        val kept = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { retroArch.kept() }
+        _ui.update { it.copy(keptSettings = keptCount(kept)) }
     }
 
-    private fun keptCount(r: com.brumeh.pocketbolts.retroarch.WrittenRecord) =
-        r.kept.entries.sumOf { (_, keys) -> keys.size - if (keys.containsAll(SHAPE_KEYS)) 1 else 0 }
+    private fun keptCount(kept: Map<String, Set<String>>) =
+        kept.entries.sumOf { (_, keys) -> keys.size - if (keys.containsAll(SHAPE_KEYS)) 1 else 0 }
 
-    /** Use Bolts' values: every kept setting gets Bolts' value back and is Bolts' again, with no question (the person's own press). */
+    /**
+     * Use Bolts' values: every kept setting gets Bolts' value back and is Bolts' again, with no question (the person's own
+     * press). Only the kept keys are written, each in its own file: what changed since, nobody was asked about, stays.
+     */
     fun useBoltsValues() = run(str(R.string.busy_applying_profile)) {
         if (!closeGameFirst()) return@run
-        val n = keptCount(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { retroArch.written.load() })
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { retroArch.written.unkeep() }
-        applyProfileNow()
-        val aspect = com.brumeh.pocketbolts.looks.Aspect.saved(prefs.getString("aspect", null))
-        val menu = com.brumeh.pocketbolts.looks.MenuDriver.entries.firstOrNull { it.name == prefs.getString("menu_driver", null) } ?: com.brumeh.pocketbolts.looks.MenuDriver.OZONE
-        retroArch.applyConfig(aspect.cfg() + menu.cfg(prefs.getInt("menu_theme", 1)))
-        _ui.update { it.copy(keptSettings = 0, valuesBack = n) }
+        val kept = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { retroArch.kept() }
+        val n = keptCount(kept)
+        val cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())
+        val CFG = com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG
+        // Looks' values only once Looks was applied: never its defaults over a menu nobody set here.
+        val looks = if (prefs.getBoolean("looks_applied", false)) {
+            val aspect = com.brumeh.pocketbolts.looks.Aspect.saved(prefs.getString("aspect", null))
+            val menu = com.brumeh.pocketbolts.looks.MenuDriver.entries.firstOrNull { it.name == prefs.getString("menu_driver", null) } ?: com.brumeh.pocketbolts.looks.MenuDriver.OZONE
+            aspect.cfg() + menu.cfg(prefs.getInt("menu_theme", 1))
+        } else emptyMap()
+        val measured = com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication())
+        val profileTier = tier
+        val profileCores = cores
+        val writes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            planned(cfg, true, measured, profileTier, profileCores).also { it[CFG] = it[CFG].orEmpty() + looks }
+        }
+        com.brumeh.pocketbolts.retroarch.KeepWrites.boltsValues(writes, kept).forEach { (file, values) ->
+            if (file == CFG) retroArch.applyConfig(values, taken = values.keys) else retroArch.writeKeys(file, values)
+        }
+        refreshKeptNow()
+        _ui.update { it.copy(valuesBack = n) }
     }
 
     /** Clears the done flags [stepsToRedo] names, so the setup that follows writes them again. */
@@ -890,7 +909,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             for (core in Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
                 val options = com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions[core.lib] ?: continue
                 val target = "${core.configDir}/${core.configDir}.opt"
-                val write = com.brumeh.pocketbolts.retroarch.KeepWrites.options(options, retroArch.written.load().kept[target].orEmpty())
+                val write = com.brumeh.pocketbolts.retroarch.KeepWrites.options(options, retroArch.kept()[target].orEmpty())
                 val opt = java.io.File(java.io.File(dir, core.configDir), "${core.configDir}.opt")
                 opt.parentFile?.mkdirs()
                 opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.isFile) opt.readText() else "", write))

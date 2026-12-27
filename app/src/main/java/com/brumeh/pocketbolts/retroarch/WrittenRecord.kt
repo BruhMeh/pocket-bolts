@@ -24,7 +24,8 @@ data class WrittenRecord(
     fun holds(installTime: Long, cfg: Map<String, String>): Boolean {
         if (this.installTime != installTime) return false
         val ours = files[CFG].orEmpty().filter { (k, v) -> RetroArchDefaults.ANDROID[k]?.let { it != v.trim() } == true }
-        return ours.any { (k, v) -> cfg[k]?.trim() == v.trim() }
+        // None to go by (only Looks' keys written, say): it cannot tell, so it holds for this install.
+        return ours.isEmpty() || ours.any { (k, v) -> cfg[k]?.trim() == v.trim() }
     }
 
     companion object {
@@ -89,8 +90,14 @@ class WrittenRecords(private val file: File) {
         writeSafely(file, json.encodeToString(WrittenRecord.serializer(), next).toByteArray(), theirs = false)
     }
 
-    /** [keys] of [target] are the person's from now on: Bolts leaves them as RetroArch has them. */
-    fun keep(target: String, keys: Set<String>) = update { r -> r.copy(kept = r.kept + (target to (r.kept[target].orEmpty() + keys))) }
+    /**
+     * [keys] of [target] are the person's from now on: Bolts leaves them as RetroArch has them. The marks belong to
+     * [installTime]: a record of another install (or none yet) starts again with them, so the next write keeps them.
+     */
+    fun keep(target: String, keys: Set<String>, installTime: Long) = update { old ->
+        val r = if (old.installTime == installTime) old else WrittenRecord(installTime)
+        r.copy(kept = r.kept + (target to (r.kept[target].orEmpty() + keys)))
+    }
 
     /** [keys] of [target] (null: all of its) are Bolts' again; [target] null clears every mark. */
     fun unkeep(target: String? = null, keys: Set<String>? = null) = update { r ->

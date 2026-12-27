@@ -23,8 +23,10 @@ object KeepWrites {
      * The text to write at [path] for Bolts' [text], with the file there [now] (null: none), and the keys Bolts sets in it
      * (what its record keeps). In a core file the person made themselves (no Bolts line), Bolts writes into it: their keys
      * stay, Bolts' keys go where they have none, and a key of theirs in [replace] ("path|key", chosen Use Bolts') takes
-     * Bolts' value; Bolts' line goes on top. In one of Bolts' core files with a record of the keys it set [last] time, keys
-     * the person added stay. [kept] keys are never written: they keep the value in effect now.
+     * Bolts' value; Bolts' line goes on top. In one of Bolts' core files with a record of the keys it set [last] time, every
+     * other key there is the person's and stays, unless it is in [replace]; with no record (an older setup), the keys Bolts
+     * never writes stay. [kept] keys are never written: they keep the value in effect now. The keys returned are only
+     * those Bolts set.
      */
     fun override(path: String, text: String, now: String?, kept: Set<String>, replace: Set<String>, last: Set<String>? = null): Pair<String, Map<String, String>> {
         val bolts = RetroArchCfg.parse(text)
@@ -36,11 +38,22 @@ object KeepWrites {
         val set = bolts - kept
         if (now == null) return (if (kept.isEmpty()) text else RetroArchCfg.without(text, kept) ?: (RetroArch.OWN_MARK + "\n")) to set
         val current = RetroArchCfg.parse(now)
-        val stay = current.filterKeys { it in kept } +
-            if (coreFile(path) && last != null) current - bolts.keys - last - kept else emptyMap()
+        val theirs = when {
+            !coreFile(path) -> emptyMap()
+            last != null -> current.filterKeys { k -> k !in last && k !in kept && "$path|$k" !in replace }
+            else -> current.filterKeys { k -> k !in bolts && k !in BOLTS_KEYS && k !in kept }
+        }
+        val stay = current.filterKeys { it in kept } + theirs
         if (stay.isEmpty() && kept.isEmpty()) return text to set
-        return RetroArchCfg.merge(RetroArchCfg.without(text, kept) ?: (RetroArch.OWN_MARK + "\n"), stay) to set
+        return RetroArchCfg.merge(RetroArchCfg.without(text, kept) ?: (RetroArch.OWN_MARK + "\n"), stay) to set - theirs.keys
     }
+
+    /** Keys Bolts writes into a core file: what an older setup's marked file holds beyond them is the person's. */
+    private val BOLTS_KEYS get() = SettingNames.NAMES.keys + com.brumeh.pocketbolts.looks.ScreenFit.KEY
+
+    /** Use Bolts' values: per file, Bolts' [planned] values for the keys the person [kept] there, and nothing else. */
+    fun boltsValues(planned: Map<String, Map<String, String>>, kept: Map<String, Set<String>>): Map<String, Map<String, String>> =
+        kept.mapValues { (file, keys) -> planned[file].orEmpty().filterKeys { it in keys } }.filterValues { it.isNotEmpty() }
 
     /** Core options to merge into an options file: without the person's [kept] ones. */
     fun options(options: Map<String, String>, kept: Set<String>) = options - kept

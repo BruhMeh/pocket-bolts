@@ -126,4 +126,18 @@ class WrittenRecordTest {
         // Another install still does not count, and is not dropped on a read that says nothing.
         assertEquals(WrittenRecord(), records.current(installTime = 8, cfg = null))
     }
+
+    @Test fun marksMadeWithNoRecordYetOutliveTheFirstWrites() {
+        val r = WrittenRecords(File(dir, "written.json"))
+        r.keep("Gambatte/Gambatte.cfg", setOf("rewind_enable"), installTime = 7)
+        r.remember(WrittenRecord.CFG, mapOf("video_driver" to "vulkan"), installTime = 7)
+        assertEquals(setOf("rewind_enable"), r.current(7, mapOf("video_driver" to "vulkan")).kept["Gambatte/Gambatte.cfg"])
+    }
+
+    @Test fun marksOutliveARunThatWroteOnlyLooksKeys() {
+        val r = WrittenRecords(File(dir, "written.json"))
+        r.remember(WrittenRecord.CFG, mapOf("menu_driver" to "ozone"), installTime = 7)
+        r.keep(WrittenRecord.CFG, setOf("menu_driver"), installTime = 7)
+        assertEquals(setOf("menu_driver"), r.current(7, mapOf("menu_driver" to "xmb")).kept[WrittenRecord.CFG])
+    }
 }

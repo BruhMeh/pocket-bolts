@@ -119,7 +119,8 @@ fun writeOwnFile(file: File, text: String?, keepEdits: Boolean = false, written:
         if (ours) file.delete()
         return
     }
-    val edited = keepEdits && ours && (written?.let { RetroArchCfg.parse(now!!) != it } ?: (now != text))
+    // Edited, and this write changes a value in it: a file holding only kept or added keys is not copied on every write.
+    val edited = keepEdits && ours && RetroArchCfg.parse(now!!) != RetroArchCfg.parse(text) && (written?.let { RetroArchCfg.parse(now) != it } ?: true)
     writeSafely(file, text.toByteArray(), theirs = !ours || edited)
 }
 

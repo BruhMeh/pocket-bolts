@@ -78,9 +78,10 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
 
     /**
      * Writes [choice] as presets. Files we wrote before are replaced or removed; a user's own preset
-     * in the way is kept as `<name>.before-pocketbolts` first.
+     * in the way is kept as `<name>.before-pocketbolts` first. [page]: the Filters page's own press, which takes its
+     * retroarch.cfg keys back from the person's kept ones; inside a setup they stay kept.
      */
-    suspend fun apply(choice: Map<String, ShaderOption>, tier: com.brumeh.pocketbolts.retroarch.Tier) {
+    suspend fun apply(choice: Map<String, ShaderOption>, tier: com.brumeh.pocketbolts.retroarch.Tier, page: Boolean = false) {
         retroArch.grantOwnStorage()
         val configDir = File(retroArch.configDir())
         withContext(Dispatchers.IO) {
@@ -92,14 +93,13 @@ class ShaderInstaller(private val context: Context, private val retroArch: Retro
         }
         // Slang presets need Vulkan (or glcore): the plain "gl" driver only loads GLSL and silently
         // falls back to no filter (seen on the Pocket S).
-        retroArch.applyConfig(
-            mapOf(
-                "video_driver" to "vulkan",
-                "video_shader_dir" to ShaderPlan.ROOT,
-                "video_shader_enable" to "true",
-                "auto_shaders_enable" to "true",
-            ),
+        val keys = mapOf(
+            "video_driver" to "vulkan",
+            "video_shader_dir" to ShaderPlan.ROOT,
+            "video_shader_enable" to "true",
+            "auto_shaders_enable" to "true",
         )
+        retroArch.applyConfig(keys, taken = if (page) keys.keys else emptySet())
     }
 
     /**

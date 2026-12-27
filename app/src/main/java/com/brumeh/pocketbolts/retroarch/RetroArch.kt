@@ -60,6 +60,27 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** Records [values] written into [target] (a path under the config folder, or [WrittenRecord.CFG]). */
     fun remember(target: String, values: Map<String, String>, whole: Boolean = false) = written.remember(target, values, installTime(), whole)
 
+    /** The person's kept marks for this install of RetroArch: marks from another install no longer count. */
+    fun kept(): Map<String, Set<String>> = written.load().takeIf { it.installTime == installTime() }?.kept.orEmpty()
+
+    /** [keys] of [target] are the person's from now on, for this install. */
+    fun keep(target: String, keys: Set<String>) = written.keep(target, keys, installTime())
+
+    /**
+     * Writes only [values] into the file at [path] under the config folder (the rest of it stays as it is) and records
+     * them; then their marks go. Use Bolts' values: Bolts' values back for kept keys, nothing else touched.
+     */
+    suspend fun writeKeys(path: String, values: Map<String, String>) {
+        grantOwnStorage()
+        val f = File(configDir(), path)
+        withContext(Dispatchers.IO) {
+            val now = f.takeIf { it.isFile }?.readText()
+            writeSafely(f, RetroArchCfg.merge(now.orEmpty(), values).toByteArray(), theirs = path.endsWith(".cfg") && now != null && !Marks.ours(now))
+            remember(path, values)
+            written.unkeep(path, values.keys)
+        }
+    }
+
     /**
      * The record while it still describes this RetroArch, read against retroarch.cfg now. A config that cannot be read
      * says nothing about it: the record stays, for this install.
@@ -176,9 +197,10 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
      * as RetroArch has them, unless [taken] back: the person picked them on Bolts' own page, and their marks go.
      */
     suspend fun applyConfig(values: Map<String, String>, taken: Set<String> = emptySet()) {
-        val kept = withContext(Dispatchers.IO) { written.load().kept[WrittenRecord.CFG].orEmpty() } - taken
-        if (taken.isNotEmpty()) withContext(Dispatchers.IO) { written.unkeep(WrittenRecord.CFG, taken) }
+        val kept = withContext(Dispatchers.IO) { kept()[WrittenRecord.CFG].orEmpty() } - taken
         applyConfigAll(values - kept)
+        // Only once written: a press that failed leaves the marks.
+        if (taken.isNotEmpty()) withContext(Dispatchers.IO) { written.unkeep(WrittenRecord.CFG, taken) }
     }
 
     private suspend fun applyConfigAll(values: Map<String, String>) {

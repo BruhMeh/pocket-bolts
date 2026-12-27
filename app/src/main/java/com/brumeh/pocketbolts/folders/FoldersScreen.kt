@@ -243,10 +243,6 @@ internal fun questionPlace(p: String, volumes: List<Volume>, sd: (String) -> Str
     return if (v.removable) sd(rel) else rel.ifEmpty { p }
 }
 
-/**
- * The folders question, the same in Folders and in Setup's card: one line per folder (now, its file count for saves and
- * states, where it would go), what stays and what it costs; Keep these first and focused, Use the new folders, B cancels.
- */
 /** The folders question's lines, one per folder, and its closing detail: shown alone, or with the settings question. */
 @Composable
 fun keepFolderLines(ask: com.brumeh.pocketbolts.ui.KeepAsk, volumes: List<Volume>): List<String> {
@@ -271,6 +267,10 @@ fun keepFolderLines(ask: com.brumeh.pocketbolts.ui.KeepAsk, volumes: List<Volume
     return lines + (stringResource(if (ask.rows.size == 4) R.string.folders_files_stay else R.string.folders_keep_detail) + (cost?.let { " " + stringResource(it) } ?: ""))
 }
 
+/**
+ * The folders question, the same in Folders and in Setup's card: one line per folder (now, its file count for saves and
+ * states, where it would go), what stays and what it costs; Keep these first and focused, Use the new folders, B cancels.
+ */
 @Composable
 fun KeepFoldersBlock(c: com.brumeh.pocketbolts.ui.Confirm, ask: com.brumeh.pocketbolts.ui.KeepAsk, volumes: List<Volume>, vm: com.brumeh.pocketbolts.ui.SetupViewModel) {
     com.brumeh.pocketbolts.ui.ConfirmBlock(
