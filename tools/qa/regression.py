@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-# NOT PROVEN on a device: this version has only passed --self-test. The double A check, Folders, Backup, the update and the
-# restore at the end still need a full run. An import also writes RetroArch's autoconfig and shaders/pocketbolts folders; the
-# script copies them first and puts them back, and that is not proven either. Use it only on a device that can lose its setup.
+# Proven on a device (fails on a build with the fault and passes on the fixed one, twice each; MICRO 2): a second A on
+# Emulators, Controls and Folders presses nothing (the other pages are not pressed by design, BIOS can't show it),
+# Backup has a reachable Save with Full backup, the update over an older version keeps the test files. Putting the
+# device back was right in every run.
+# Not proven: the folders question (caught on the faulty build; on the fixed one passed once and unread once, the page
+# kept redrawing), loading the saved file back (the import checklist could not be set on the MICRO 2), the check that a
+# page never stops drawing, and this version's update check (lastUpdateTime), which has only had the self-test.
 """Pocket Bolts device regression: drives a debug build over adb with the D-pad and says pass or fail.
 
 Usage:
@@ -61,6 +65,10 @@ SECTIONS = ["nav_setup", "nav_emulators", "step_controls", "nav_filters", "step_
             "step_folders", "step_bios", "nav_achievements", "nav_backup", "nav_about"]
 FOLDER_KEYS = {"rgui_browser_directory": "ROMs", "system_directory": "BIOS",
                "savefile_directory": "Saves", "savestate_directory": "States"}
+
+
+class NeverStill(Exception):
+    """The page keeps drawing with nothing pressed, so it can't be read: a fault of the app, never a pass."""
 
 
 class NotRun(Exception):
@@ -195,6 +203,12 @@ class App:
             if "</hierarchy>" in raw:
                 return parse(raw)
             time.sleep(2)  # uiautomator gives up while a page still animates
+        frames = lambda: int((re.search(r"Total frames rendered: (\d+)", sh(f"dumpsys gfxinfo {self.pkg}")) or [0, 0])[1])
+        a = frames()
+        time.sleep(3)
+        drawn = frames() - a
+        if drawn > 20:
+            raise NeverStill(f"the page never stops drawing: {drawn} frames in 3 s with nothing pressed")
         raise NotRun("the screen could not be read")
 
     def install(self, apk):
@@ -730,6 +744,8 @@ class Run:
             body()
         except NotRun as e:
             line("NOT RUN", str(e) or what)
+        except NeverStill as e:
+            check(False, f"{what}: {e}")
 
     def go(self):
         global since
@@ -821,6 +837,10 @@ def restore_settings():
 
 def put_back(pkgs, zips=()):
     """The device as it was: only this run's own files are deleted, and the backup goes last, once it is back."""
+    if not (OUT / STATE).is_file():
+        # Without the settings saved at the start nothing can be checked as put back: the device's copy stays for a
+        # --restore with the run's own $OUT.
+        raise Refused(f"no {OUT / STATE}: nothing put back, the backup on the device ({KEEP}) is kept; run --restore with the run's own OUT")
     for p in pkgs:
         sh(f"am force-stop {p}; pm uninstall {p}")
     was = sh(f"ls -A '{KEEP}/ra'").splitlines()
@@ -847,6 +867,16 @@ def put_back(pkgs, zips=()):
 
 
 def self_test():
+    global OUT
+    import tempfile
+    was, OUT = OUT, Path(tempfile.mkdtemp())
+    try:
+        put_back([])
+        raise AssertionError("put_back must refuse without the saved settings")
+    except Refused:
+        pass
+    finally:
+        OUT = was
     # A focus move alone is no effect; a new text or a changed choice is.
     on = ("pkg", False, (("Systems", (0, 0, 1, 1), True, ("true", None, None)), ("PlayStation", (0, 2, 1, 3), False, ("true", None, "false"))))
     moved = ("pkg", False, (("Systems", (0, 0, 1, 1), False, ("true", None, None)), ("PlayStation", (0, 2, 1, 3), True, ("true", None, "false"))))
