@@ -42,13 +42,43 @@ object FrontendCores {
      * emulator, as ES-DE writes it: an `<alternativeEmulator>` block before the `<gameList>`.
      */
     fun withLabel(xml: String?, label: String): String {
-        val block = "<alternativeEmulator>\n\t<label>${label.replace("&", "&amp;")}</label>\n</alternativeEmulator>"
+        // In the file's own line ends, so taking the block out again gives every other byte back.
+        val nl = if (xml != null && "\r\n" in xml) "\r\n" else "\n"
+        val block = "<alternativeEmulator>$nl\t<label>${label.replace("&", "&amp;")}</label>$nl</alternativeEmulator>"
         if (xml == null) return "<?xml version=\"1.0\"?>\n$block\n<gameList />\n"
         val old = Regex("""<alternativeEmulator>.*?</alternativeEmulator>""", RegexOption.DOT_MATCHES_ALL)
         if (old.containsMatchIn(xml)) return old.replace(xml, Regex.escapeReplacement(block))
-        val decl = Regex("""^\s*<\?xml[^>]*\?>""").find(xml) ?: return "$block\n$xml"
-        return xml.substring(0, decl.range.last + 1) + "\n" + block + xml.substring(decl.range.last + 1)
+        val decl = Regex("""^\s*<\?xml[^>]*\?>""").find(xml) ?: return "$block$nl$xml"
+        return xml.substring(0, decl.range.last + 1) + nl + block + xml.substring(decl.range.last + 1)
     }
+
+    /**
+     * Writes ES-DE's [file] (a gamelist.xml: favourites, play counts) as [change] makes it from its text (null: no file;
+     * null back: leave it). One copy of the person's file is kept before Bolts' first change (`.before-pocketbolts`, never
+     * replaced, also for a file with an earlier version's label), and the new text goes whole through a temp file. Nothing
+     * is written unless the file and the new text both read as ES-DE reads them. False when it was left as it is for that.
+     */
+    fun writeGamelist(file: File, move: (File, File) -> Boolean = ::moveOver, change: (String?) -> String?): Boolean {
+        val old = file.takeIf { it.isFile }?.readText()
+        val new = change(old)?.takeIf { it != old } ?: return true
+        if ((old != null && !esdeReadable(old)) || !esdeReadable(new)) {
+            runCatching { android.util.Log.w("Bolts", "ES-DE ${file.path} left as it is: it would not read") }
+            return false
+        }
+        if (old != null && Marks.copies(file).isEmpty() && !moveOrCopy(file, File(file.path + Marks.KEEP)) { _, _ -> false }) throw CantKeep(file)
+        writeSafely(file, new.toByteArray(), theirs = false, move = move)
+        return true
+    }
+
+    /** [xml] reads as ES-DE reads a gamelist.xml: elements side by side at the top (its chosen emulator beside the list). */
+    fun esdeReadable(xml: String): Boolean = runCatching {
+        val body = xml.removePrefix("\uFEFF").replaceFirst(Regex("""^\s*<\?xml[^>]*\?>"""), "")
+        val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
+            isExpandEntityReferences = false
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+        }
+        factory.newDocumentBuilder().apply { setErrorHandler(null) }.parse(org.xml.sax.InputSource(java.io.StringReader("<r>$body</r>")))
+    }.isSuccess
 
     /** [xml] without a chosen emulator: ES-DE goes back to its own default for the system. */
     fun withoutLabel(xml: String): String =
