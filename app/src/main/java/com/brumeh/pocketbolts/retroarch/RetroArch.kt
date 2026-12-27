@@ -60,9 +60,15 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** Records [values] written into [target] (a path under the config folder, or [WrittenRecord.CFG]). */
     fun remember(target: String, values: Map<String, String>, whole: Boolean = false) = written.remember(target, values, installTime(), whole)
 
-    /** The record while it still describes this RetroArch, read against retroarch.cfg now. */
+    /**
+     * The record while it still describes this RetroArch, read against retroarch.cfg now. A config that cannot be read
+     * says nothing about it: the record stays, for this install.
+     */
     suspend fun record(): WrittenRecord {
-        val cfg = runCatching { RetroArchCfg.parse(readConfig()) }.getOrDefault(emptyMap())
+        val cfg = try { RetroArchCfg.parse(readConfig()) } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        }
         return withContext(Dispatchers.IO) { written.current(installTime(), cfg) }
     }
 

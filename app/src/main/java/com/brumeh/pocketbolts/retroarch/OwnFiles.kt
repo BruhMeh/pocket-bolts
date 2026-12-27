@@ -33,9 +33,6 @@ object Marks {
         return first + more
     }
 
-    /** The newest kept copy of [file], or null. */
-    fun newest(file: File): File? = copies(file).lastOrNull()
-
     /** Where the next copy of [file] goes: the first name, or one number past the highest copy. */
     fun next(file: File): File {
         val dir = file.absoluteFile.parentFile!!
@@ -128,11 +125,12 @@ fun writeOwnFile(file: File, text: String?, keepEdits: Boolean = false, written:
 
 /**
  * Removes our [file] and puts back the person's newest kept copy in its place (a rename, else a copy checked by content,
- * which leaves the copy too); a person's own file there stays.
+ * which leaves the copy too); a person's own file there stays. A copy of our own file that they edited stays a copy: it
+ * still carries our mark, so put back it would be taken for ours again.
  */
 fun removeOwnFile(file: File, rename: (File, File) -> Boolean = File::renameTo) {
     writeOwnFile(file, null)
-    if (!file.exists()) Marks.newest(file)?.let { moveOrCopy(it, file, rename) }
+    if (!file.exists()) Marks.copies(file).lastOrNull { !Marks.ours(it.readText()) }?.let { moveOrCopy(it, file, rename) }
 }
 
 /**

@@ -64,10 +64,14 @@ class WrittenRecords(private val file: File) {
 
     fun load(): WrittenRecord = runCatching { json.decodeFromString(WrittenRecord.serializer(), file.readText()) }.getOrDefault(WrittenRecord())
 
-    /** The record while it [WrittenRecord.holds] for this RetroArch; one that no longer does is dropped. */
-    fun current(installTime: Long, cfg: Map<String, String>): WrittenRecord {
+    /**
+     * The record while it [WrittenRecord.holds] for this RetroArch; one that no longer does is dropped. [cfg] null (it could
+     * not be read) says nothing either way: the record stays for this install.
+     */
+    fun current(installTime: Long, cfg: Map<String, String>?): WrittenRecord {
         val r = load()
         if (r.files.isEmpty() && r.kept.isEmpty()) return r
+        if (cfg == null) return r.takeIf { it.installTime == installTime } ?: WrittenRecord()
         if (r.holds(installTime, cfg)) return r
         drop()
         return WrittenRecord()
@@ -84,10 +88,6 @@ class WrittenRecords(private val file: File) {
         file.parentFile?.mkdirs()
         writeSafely(file, json.encodeToString(WrittenRecord.serializer(), next).toByteArray(), theirs = false)
     }
-
-    /** Runs [write] and records [values] only once it went through: a write that fails half way records nothing. */
-    fun <T> afterWrite(target: String, values: Map<String, String>, installTime: Long, whole: Boolean = false, write: () -> T): T =
-        write().also { remember(target, values, installTime, whole) }
 
     /** [keys] of [target] are the person's from now on: Bolts leaves them as RetroArch has them. */
     fun keep(target: String, keys: Set<String>) = update { r -> r.copy(kept = r.kept + (target to (r.kept[target].orEmpty() + keys))) }

@@ -86,14 +86,6 @@ class WrittenRecordTest {
         assertEquals(mapOf("rewind_enable" to "false"), records.load().files["Gambatte/Gambatte.cfg"])
     }
 
-    @Test fun aWriteThatFailsIsNotRecorded() {
-        val records = WrittenRecords(File(dir, "written.json"))
-        runCatching { records.afterWrite("Gambatte/Gambatte.cfg", bolts, installTime = 7, whole = true) { throw java.io.IOException("disk full") } }
-        assertNull(records.load().files["Gambatte/Gambatte.cfg"])
-        records.afterWrite("Gambatte/Gambatte.cfg", bolts, installTime = 7, whole = true) { }
-        assertEquals(bolts, records.load().files["Gambatte/Gambatte.cfg"])
-    }
-
     // --- 220-3, 220-4, 220-5: when the record stops counting ---
 
     private val written = WrittenRecord(
@@ -124,5 +116,14 @@ class WrittenRecordTest {
         records.remember(WrittenRecord.CFG, mapOf("video_driver" to "vulkan"), installTime = 7)
         assertEquals("another install", WrittenRecord(), records.current(installTime = 8, cfg = mapOf("video_driver" to "vulkan")))
         assertFalse(File(dir, "written.json").exists())
+    }
+
+    @Test fun aConfigThatCannotBeReadKeepsIt() {
+        val records = WrittenRecords(File(dir, "written.json"))
+        records.remember(WrittenRecord.CFG, mapOf("video_driver" to "vulkan"), installTime = 7)
+        assertEquals(mapOf("video_driver" to "vulkan"), records.current(installTime = 7, cfg = null).files[WrittenRecord.CFG])
+        assertTrue(File(dir, "written.json").exists())
+        // Another install still does not count, and is not dropped on a read that says nothing.
+        assertEquals(WrittenRecord(), records.current(installTime = 8, cfg = null))
     }
 }

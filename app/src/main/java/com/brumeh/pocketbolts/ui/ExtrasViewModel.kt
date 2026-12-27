@@ -225,7 +225,8 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             dir.mkdirs()
             val palette = GbPalette.folderOptions(base, u.palette, core.lib)
             folderOpt.writeText(palette)
-            retroArch.remember("${core.configDir}/gb.opt", com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(palette), whole = true)
+            // Only the palette's own options: the rest of the file is the core's options as the person has them.
+            retroArch.remember("${core.configDir}/gb.opt", u.palette.options(core.lib), whole = true)
         }
         // The overscan crop, as each core's own option (its global options file keeps the rest).
         for (core in Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
@@ -247,6 +248,9 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             // A user's own core file is set aside only when there is a line to write.
             if (!ours && on == null) continue
             com.brumeh.pocketbolts.retroarch.writeOwnFile(f, com.brumeh.pocketbolts.looks.ScreenFit.withScreen(if (ours) f.readText() else null, on))
+            val key = com.brumeh.pocketbolts.looks.ScreenFit.KEY
+            if (on != null) retroArch.remember(path, mapOf(key to "$on"))
+            else retroArch.written.load().files[path]?.let { retroArch.remember(path, it - key, whole = true) }
         }
         // Frames live in those system files, just rewritten: drawn again for this shape, crop, cores and panel.
         val dir = File(retroArch.configDir())
