@@ -56,4 +56,11 @@ class BackupOutOfSightTest {
         val cfg = here(true) + ("savestate_directory" to saves.path)
         assertEquals(1, Backup.outOfSight(backup(false), brings, cfg, count)!!.count)
     }
+
+    @Test fun theFramesLineOnlyWhenTheImportBringsAFrame() {
+        fun p(v: String?) = v?.let { mapOf("frame_style" to kotlinx.serialization.json.JsonPrimitive(it)) } ?: emptyMap()
+        assertEquals(true, Backup.bringsFrame(p(com.brumeh.pocketbolts.looks.Frames.Style.entries.first().name)))
+        assertEquals("Frame off in the file", false, Backup.bringsFrame(p("off")))
+        assertEquals("no frame choice imported (settings unticked)", false, Backup.bringsFrame(p(null)))
+    }
 }

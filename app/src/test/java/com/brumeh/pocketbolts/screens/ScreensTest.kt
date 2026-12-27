@@ -547,6 +547,121 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         check("backup_settings_only", "backup_full", "backup_include_signins", "backup_save_file", "backup_load_file", "backup_undo")
     }
 
+    // --- An import that brings saves sorted the other way ---
+
+    /** This device's saves folder, inside the test's own temp folder, with [files] (relative path to text). */
+    private fun Handheld.savesHere(files: Map<String, String>): java.io.File =
+        java.io.File(configDir, "Saves").apply { files.forEach { (p, t) -> java.io.File(this, p).apply { parentFile!!.mkdirs(); writeText(t) } } }
+
+    /** retroarch.cfg as it holds a folder: an absolute path without the drive letter. */
+    private fun cfgPath(f: java.io.File) = f.absolutePath.substringAfter(':').replace('\\', '/')
+
+    /** A settings file from another device that keeps saves without a folder per system, with [saves]. */
+    private fun Handheld.settingsFile(saves: Map<String, String>, prefs: Map<String, String> = emptyMap()): android.net.Uri {
+        val f = java.io.File(activity.cacheDir, "test-${System.nanoTime()}.zip")
+        java.util.zip.ZipOutputStream(f.outputStream()).use { z ->
+            fun put(name: String, text: String) { z.putNextEntry(java.util.zip.ZipEntry(name)); z.write(text.toByteArray()); z.closeEntry() }
+            val manifest = com.brumeh.pocketbolts.backup.Manifest(app = "0.9.11", device = "Other", created = "2026-12-20T10:00:00",
+                prefs = prefs.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) })
+            put(com.brumeh.pocketbolts.backup.Backup.MANIFEST, kotlinx.serialization.json.Json.encodeToString(com.brumeh.pocketbolts.backup.Manifest.serializer(), manifest))
+            put(com.brumeh.pocketbolts.backup.Backup.CFG, "sort_savefiles_by_content_enable = \"false\"\nsort_savestates_by_content_enable = \"false\"\nvideo_smooth = \"true\"\n")
+            saves.forEach { (name, text) -> put(com.brumeh.pocketbolts.backup.Backup.SAVES + name, text) }
+        }
+        // Served as the system picker would: a content URI the resolver reads.
+        val uri = android.net.Uri.parse("content://com.android.externalstorage.documents/document/test-${f.name}")
+        org.robolectric.Shadows.shadowOf(activity.contentResolver).registerInputStreamSupplier(uri) { f.inputStream() }
+        return uri
+    }
+
+    /** A device that sorts saves into a folder per system, with two saves of its own. */
+    private fun sortedDevice(saves: String) = "savefile_directory = \"$saves\"\nsort_savefiles_by_content_enable = \"true\"\nsort_savestates_by_content_enable = \"true\"\n"
+
+    private fun Handheld.openSettingsFile(uri: android.net.Uri): com.brumeh.pocketbolts.backup.BackupViewModel {
+        open(BACKUP)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.backup.BackupViewModel::class.java]
+        // As from the system picker: the file is opened while Bolts is away, then Bolts comes back.
+        leaveAndComeBack { vm.open(uri) }
+        until("the preview") { vm.ui.value.preview != null }
+        until("a control takes focus") { focused() != null }
+        settle()
+        assertTrue("it arrives whole: ${focused()}", focused()!!.whole)
+        // On the wide screen the whole preview fits: the focus arrives on Import.
+        if (size == Size.WIDE) assertEquals(text("backup_import"), focused()?.label)
+        settle()
+        return vm
+    }
+
+    private fun Handheld.importAndWait() {
+        goTo("backup_import")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("imported") { shows(text("backup_imported")) }
+        settle()
+    }
+
+    @Test fun thePreviewSaysWhichSavesTheImportHides() = device(cfg = "x = \"1\"\n") {
+        val here = savesHere(mapOf("mGBA/A.srm" to "a", "mGBA/B.srm" to "b"))
+        FakeShell.cfg += sortedDevice(cfgPath(here))
+        openSettingsFile(settingsFile(mapOf("Game.srm" to "new")))
+        val line = activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.backup_hidden_flat, 2, 2)
+        assertTrue("the amber line in Saves and states", shows(line))
+        // The note under Import, reached by scrolling on small screens.
+        goTo("backup_import")
+        settle()
+        assertTrue("the note under Import", shows(text("backup_kept_note")))
+        // Unticked, the sorting stays: no line.
+        goTo("section_saves")
+        frames(500)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        assertEquals(false, shows(line))
+        // Ticked again: back, and the import stays reachable and whole.
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        assertTrue(shows(line))
+        // Import and Cancel each whole when reached. (Down from the chip first scrolls to the long line below it, as on
+        // every page, when no control is near enough.)
+        for (c in listOf("backup_import", "cancel")) { goTo(c); settle(); assertTrue("$c whole: ${focused()}", focused()!!.whole) }
+    }
+
+    @Test fun theImportSaysWhatItHidAndMakesNoCopyClaim() = device(cfg = "x = \"1\"\n") {
+        val here = savesHere(mapOf("mGBA/A.srm" to "a", "mGBA/B.srm" to "b"))
+        FakeShell.cfg += sortedDevice(cfgPath(here))
+        openSettingsFile(settingsFile(mapOf("Game.srm" to "new")))
+        importAndWait()
+        assertEquals("only the new save was written", "new", java.io.File(here, "Game.srm").readText())
+        assertEquals("no copies sentence without copies", false, shows(".before-pocketbolts"))
+        // The folder as retroarch.cfg names it (not on a volume here, so shown as it is).
+        assertTrue("the amber line names the count and the folder", shows(activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.backup_out_of_sight, 2, 2, cfgPath(here))))
+        // Load a settings file and Undo the last import: 16 dp apart, both rings whole (12 dp reach).
+        val load = page().first { it.label == text("backup_load_file") }
+        val undo = page().first { it.label == text("backup_undo") }
+        val dp = activity.resources.displayMetrics.density
+        assertTrue("gap ${(undo.full.top - load.full.bottom) / dp} dp", undo.full.top - load.full.bottom >= 16 * dp - 1)
+        // Each whole when the D-pad reaches it. (Up from Load scrolls the page to the text above it, as on every page.)
+        goTo("backup_load_file")
+        settle()
+        assertTrue("Load whole: ${focused()}", focused()!!.whole)
+        goTo("backup_undo")
+        settle()
+        assertTrue("Undo whole: ${focused()}", focused()!!.whole)
+    }
+
+    @Test fun theResultCountsTheCopiesItMade() = device(cfg = "x = \"1\"\n") {
+        val here = savesHere(mapOf("Game.srm" to "mine", "mGBA/A.srm" to "a"))
+        FakeShell.cfg += sortedDevice(cfgPath(here))
+        openSettingsFile(settingsFile(mapOf("Game.srm" to "new")))
+        importAndWait()
+        assertTrue("the copies line", shows(activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.backup_copies_kept, 1, 1, java.io.File(cfgPath(here)).path)))
+        assertEquals("mine", java.io.File(here, "Game.srm" + com.brumeh.pocketbolts.retroarch.Marks.KEEP).readText())
+    }
+
+    @Test fun anImportWithAFrameSaysToDrawItInLooks() = device(cfg = "x = \"1\"\n") {
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to com.brumeh.pocketbolts.looks.Frames.Style.entries.first().name)))
+        importAndWait()
+        assertTrue(shows(text("backup_frames_to_draw")))
+    }
+
     @Test fun backupUndoConfirm() = device(undoImport = true) {
         open(BACKUP)
         confirms("backup_undo")
