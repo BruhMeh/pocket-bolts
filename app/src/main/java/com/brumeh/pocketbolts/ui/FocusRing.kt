@@ -197,7 +197,8 @@ fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 
     val extra = with(androidx.compose.ui.platform.LocalDensity.current) { around.toPx() }
     // Keyed on enabled only: clearing lost must not restart (and so cancel) this before the scroll.
     androidx.compose.runtime.LaunchedEffect(enabled) {
-        if (!enabled || !lost) return@LaunchedEffect
+        // Back from its own run, or enabled by a gate whose access button held focus and left.
+        if (!enabled || !(lost || GateHandoff.take())) return@LaunchedEffect
         requester.requestFocus()
         // After the focus move's own scroll and the note's, so this band (note, button and its ring) wins.
         repeat(2) { androidx.compose.runtime.withFrameNanos { } }
