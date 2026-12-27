@@ -65,6 +65,14 @@ class EsdeCustomKeepTest {
         assertEquals("no entry added, no copy made", mapOf("es_find_rules.xml" to cut, "es_systems.xml" to commented), dir.files())
     }
 
+    @Test fun noSystemEntryWithoutItsRule() {
+        val dir = custom()
+        val cut = "<?xml version=\"1.0\"?>\n<ruleList>\n    <emulator name=\"MINE\">\n"
+        File(dir, "es_find_rules.xml").writeText(cut)
+        Joey64.ESDE.addTo(dir)
+        assertEquals(mapOf("es_find_rules.xml" to cut, "es_systems.xml" to systems), dir.files())
+    }
+
     @Test fun aBlankOrSelfClosedFileIsWrittenAfterItsCopy() {
         val dir = custom()
         File(dir, "es_find_rules.xml").writeText("\n  \n")

@@ -528,6 +528,8 @@ class EsdeCustom(
         for ((name, change) in listOf("es_find_rules.xml" to ::rules, "es_systems.xml" to ::systems)) {
             val f = java.io.File(dir, name)
             change(f.takeIf { it.isFile }?.readText())?.let { com.brumeh.pocketbolts.retroarch.writeSafely(f, it.toByteArray(), theirs = f.isFile) }
+            // Without our rule (a rules file that can't be read) a system naming this emulator would not start its games.
+            if ("name=\"$emulator\"" !in java.io.File(dir, "es_find_rules.xml").readText()) return
         }
     }
 
