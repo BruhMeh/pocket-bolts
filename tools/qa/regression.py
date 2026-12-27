@@ -190,7 +190,7 @@ class App:
         self.pkg, self.tr = pkg, tr
 
     def ui(self):
-        for _ in range(5):
+        for _ in range(10):
             raw = adb("exec-out", "uiautomator dump /dev/tty 2>/dev/null").stdout.decode("utf8", "replace")
             if "</hierarchy>" in raw:
                 return parse(raw)
@@ -429,7 +429,9 @@ class Run:
                     raise NotRun(f"{title}: {what} (the two presses never landed {low} to {high} ms apart)")
 
                 gap, now = again(60, 200, (0.1, 0.12, 0.08, 0.1, 0.12), "quick second A")
-                clean = now == plain and cat(CFG) == cfg
+                # Judged by effect: a page can still move its arrival focus by itself (Emulators puts it on the system
+                # in use once its list is read), which is no press.
+                clean = self.effect(now) == self.effect(plain) and cat(CFG) == cfg
                 check(clean, f"{title}: a second A {gap} ms later does nothing", self.what(plain, now, cfg))
                 write(CFG, cfg)
                 gap, now = again(700, 1500, (0.9, 0.8, 1.0), "single later A")
@@ -444,6 +446,13 @@ class Run:
                 self.one(title, body)
             crash = app.crashed()
             check(not crash, f"{title}: no crash", crash)
+
+    @staticmethod
+    def effect(sig):
+        """What a press can change, without where the focus is: the app on top, the keyboard, the texts on screen and the
+        state of each choice."""
+        top, ime, nodes = sig
+        return top, ime, frozenset(t for t, *_ in nodes if t), frozenset((t, st) for t, _, _, st in nodes if t)
 
     @staticmethod
     def what(plain, now, cfg):
@@ -500,12 +509,29 @@ class Run:
             nodes = app.ui()
             if any("documentsui" in (n.pkg or "") for n in nodes):
                 target = next((n for n in nodes if (n.text.lower() in ("save", "salvar", "guardar") and "Button" in n.cls) if name is None), None) if name is None else find(nodes, name)
-                if target and app.goto(target.text):
+                if target and (app.goto(target.text, tries=8) or self.tab_to(target.text)):
                     key("ENTER", wait=2.5)
+                    if not any("documentsui" in (n.pkg or "") for n in app.ui()):
+                        return
+                if target:
+                    # Some pickers report no D-pad focus on their rows and buttons (MICRO 2): a tap on the control
+                    # itself, inside the system's picker only, never on the app's own page.
+                    sh("input tap %d %d" % target.centre())
+                    time.sleep(2.5)
                     if not any("documentsui" in (n.pkg or "") for n in app.ui()):
                         return
             time.sleep(1)
         raise NotRun("Backup: the system's file picker did not take the " + ("save" if name is None else "file"))
+
+    def tab_to(self, label):
+        """Tab through the picker's controls until [label] has focus (Tab moves focus there where the D-pad does not)."""
+        for _ in range(12):
+            nodes = self.app.ui()
+            f = focus(nodes)
+            if f and label in names(nodes, f):
+                return True
+            key("TAB")
+        return False
 
     def backup(self):
         app, t = self.app, self.app.tr
@@ -810,6 +836,13 @@ def put_back(pkgs, zips=()):
 
 
 def self_test():
+    # A focus move alone is no effect; a new text or a changed choice is.
+    on = ("pkg", False, (("Systems", (0, 0, 1, 1), True, ("true", None, None)), ("PlayStation", (0, 2, 1, 3), False, ("true", None, "false"))))
+    moved = ("pkg", False, (("Systems", (0, 0, 1, 1), False, ("true", None, None)), ("PlayStation", (0, 2, 1, 3), True, ("true", None, "false"))))
+    pressed = ("pkg", False, on[2] + (("Set it up for me", (0, 4, 1, 5), True, ("true", None, None)),))
+    picked = ("pkg", False, (on[2][0], ("PlayStation", (0, 2, 1, 3), False, ("true", None, "true"))))
+    assert Run.effect(on) == Run.effect(moved)
+    assert Run.effect(on) != Run.effect(pressed) and Run.effect(on) != Run.effect(picked)
     cfg = b'a = "1"\nsavefile_directory = "/x/y"\n'
     new = cfg_set(cfg, {"savefile_directory": "/z\\1", "b": "2"})
     assert cfg_get(new, "savefile_directory") == "/z\\1" and cfg_get(new, "b") == "2" and cfg_get(new, "a") == "1"
