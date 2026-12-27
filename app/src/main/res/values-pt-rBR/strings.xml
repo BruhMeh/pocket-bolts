@@ -310,6 +310,8 @@
     <string name="folders_left_note">Os saves e states de antes continuam na pasta do RetroArch. Copie para as pastas novas para continuar de onde parou.</string>
     <string name="folders_needs_ra">Instale o RetroArch e abra-o uma vez primeiro.</string>
     <string name="folders_done">Feito. O RetroArch usa estas pastas.</string>
+    <string name="folders_done_kept">Feito. O RetroArch usa estas pastas e a sua pasta de jogos.</string>
+    <string name="folders_roms_kept">O RetroArch usa a sua pasta: %1$s</string>
     <string name="aspect_fit">Ajustado</string>
     <string name="aspect_fit_detail">Formato do console, altura toda</string>
     <string name="aspect_sharp">Pixels nítidos</string>
@@ -858,7 +860,7 @@
     <string name="emu_guided_step_games">Escolhendo a pasta de jogos…</string>
     <string name="emu_guided_step_driver">Instalando o driver de GPU…</string>
     <string name="emu_guided_step_controls">Mapeando o seu controle…</string>
-    <string name="emu_guided_your_choice">O ARMSX2 pergunta se copia seus dados para a nova pasta: a escolha é sua. O texto dele diz o que cada botão mantém. O Pocket Bolts continua depois da sua resposta.</string>
+    <string name="emu_guided_your_choice">A escolha no ARMSX2 é sua. O Bolts continua depois da resposta.</string>
     <string name="emu_guided_step_finish">Finalizando…</string>
     <string name="emu_guided_done">O %1$s está configurado.</string>
     <string name="emu_guided_already">O %1$s já estava configurado.</string>
@@ -1208,6 +1210,7 @@
     <string name="move_space_short">Falta espaço em %1$s: precisa de %2$s, há %3$s livres. Desmarque algo ou libere espaço.</string>
     <string name="move_copy_first">O Bolts copia primeiro e confere a cópia. Suas pastas antigas ficam até você apagá-las.</string>
     <string name="move_apps_line">O Bolts aponta o RetroArch para o novo lugar, playlists também.</string>
+    <string name="move_kept_games">A sua pasta de jogos (%1$s) fica onde está: você a manteve na pergunta das pastas, e o RetroArch continua usando ela.</string>
     <string name="move_closed">O RetroArch e o ES-DE são fechados antes da cópia.</string>
     <string name="move_copy">Copiar %1$s</string>
     <string name="move_copying">Copiando sua biblioteca</string>

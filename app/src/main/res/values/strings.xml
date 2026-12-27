@@ -306,6 +306,8 @@
     <string name="folders_left_note">Your earlier saves and states are still in RetroArch\'s folder. Copy them to the new folders to play on from them.</string>
     <string name="folders_needs_ra">Install RetroArch and open it once first.</string>
     <string name="folders_done">Done. RetroArch uses these folders.</string>
+    <string name="folders_done_kept">Done. RetroArch uses these folders and your own games folder.</string>
+    <string name="folders_roms_kept">RetroArch uses your own folder: %1$s</string>
     <string name="aspect_fit">Fit</string>
     <string name="aspect_fit_detail">Console shape, full height</string>
     <string name="aspect_sharp">Sharp pixels</string>
@@ -823,7 +825,7 @@
     <string name="emu_guided_step_games">Choosing the games folder…</string>
     <string name="emu_guided_step_driver">Installing its GPU driver…</string>
     <string name="emu_guided_step_controls">Mapping your controller…</string>
-    <string name="emu_guided_your_choice">ARMSX2 asks whether to copy your data to its new folder: the choice is yours. Its text says what each button keeps. Pocket Bolts goes on once you answer.</string>
+    <string name="emu_guided_your_choice">Your choice in ARMSX2. Bolts goes on after you answer.</string>
     <string name="emu_guided_step_finish">Finishing…</string>
     <string name="emu_guided_done">%1$s is set up.</string>
     <string name="emu_guided_already">%1$s was already set up.</string>
@@ -1168,6 +1170,7 @@
     <string name="move_space_short">Not enough room on %1$s: %2$s needed, %3$s free. Untick something or free some space.</string>
     <string name="move_copy_first">Bolts copies first and checks the copy. Your old folders stay until you delete them.</string>
     <string name="move_apps_line">Bolts points RetroArch at the new place, playlists too.</string>
+    <string name="move_kept_games">Your own games folder (%1$s) stays where it is: you kept it at the folders question, and RetroArch keeps using it.</string>
     <string name="move_closed">RetroArch and ES-DE are closed before the copy.</string>
     <string name="move_copy">Copy %1$s</string>
     <string name="move_copying">Copying your library</string>

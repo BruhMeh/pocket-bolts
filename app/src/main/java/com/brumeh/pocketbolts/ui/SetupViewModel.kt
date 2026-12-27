@@ -46,6 +46,8 @@ data class SetupUi(
     val leftNoteSetup: Boolean = false,
     /** RetroArch's own saves and states folders (keys) that hold files or cannot be listed: the kept note speaks only of those. */
     val ownHolds: Set<String> = emptySet(),
+    /** The person's games folder RetroArch keeps using (kept at the folders question, still in retroarch.cfg); null when none. */
+    val romsKept: String? = null,
     val controlsSaved: Boolean = false,
     val profileApplied: Boolean = false,
     val shadersApplied: Boolean = false,
@@ -390,7 +392,12 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     /** Which of RetroArch's own saves and states folders hold files ([SetupUi.ownHolds]), a listing off the main thread. */
     private suspend fun checkOwn() {
         val holds = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Folders.DEFAULT_PLACES.filterValues { (Folders.countFiles(it) ?: 1) > 0 }.keys }
-        _ui.update { it.copy(ownHolds = holds) }
+        // The same condition the next apply keeps it by.
+        val romsKept = prefs.getString(KEY_ROMS_KEPT, null)?.let { kept ->
+            val cfgRoms = runCatching { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())[Folders.ROMS_KEY] }.getOrNull()
+            Folders.withKeptRoms(emptyMap(), kept, cfgRoms)[Folders.ROMS_KEY]
+        }
+        _ui.update { it.copy(ownHolds = holds, romsKept = romsKept) }
     }
 
     private fun savedFolders(): Folders? {
