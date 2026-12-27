@@ -129,6 +129,40 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals("a later A presses once: $clicked", 1, clicked.size)
     }
 
+    /** A on the rail icon of the page already open, and a second A [gaps] ms later: the second presses nothing. Then a later A presses once. */
+    private fun Handheld.samePageDoubleA(down: Int, label: String, gaps: List<Long> = listOf(50, 100, 200, 300)) {
+        rail(down)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("the page has focus") { focused()?.rail == false }
+        frames(1000)
+        for (gap in gaps) {
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            until("back on the rail") { focused()?.rail == true }
+            assertEquals("not on the open page's icon", text(label), focused()?.label)
+            clicked.clear()
+            FakeShell.commands.clear()
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            frames(gap)
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            settle()
+            assertEquals("the second A, $gap ms after the first, pressed", emptyList<String>(), clicked)
+            assertEquals("the second A, $gap ms after the first, changed the device", emptyList<String>(), FakeShell.commands.filter { it.startsWith("mkdir") })
+            frames(1000)
+        }
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        until("back on the rail") { focused()?.rail == true }
+        clicked.clear()
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("the page has focus") { focused()?.rail == false }
+        frames(600)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals("a later A presses once: $clicked", 1, clicked.size)
+    }
+
+    @Test fun foldersSamePageDoubleA() = device { samePageDoubleA(FOLDERS_DOWN, "step_folders") }
+
+    @Test fun backupSamePageDoubleA() = device { samePageDoubleA(BACKUP_DOWN, "nav_backup") }
+
     @Test fun foldersDoubleA() = device {
         doubleA(FOLDERS_DOWN)
         until("A creates the folders") { FakeShell.commands.any { it.startsWith("mkdir") } }
