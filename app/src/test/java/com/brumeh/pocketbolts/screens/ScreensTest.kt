@@ -126,6 +126,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue("the reason points at the buttons", reason)
         assertEquals(listOf(text("ra_folder_allow"), text("files_access_allow")), buttons)
         assertEquals("the action stays off", false, action?.enabled)
+        for (b in buttons) assertEquals("$b cut", false, ellipsized(b))
         // Both reached with the D-pad and seen whole, the page scrolling where it must (Filters' own rows are not this test's).
         val offers = listOf(text("ra_folder_allow"), text("files_access_allow"))
         assertEquals(emptyList<String>(), walk().problems(offers).filter { p -> offers.any { it in p } })

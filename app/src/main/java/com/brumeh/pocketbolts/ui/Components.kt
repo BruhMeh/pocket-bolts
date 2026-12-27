@@ -330,16 +330,16 @@ fun ButtonGroup(labels: List<String>, max: Int = 2, gap: androidx.compose.ui.uni
 }
 
 /**
- * Every button: 48 dp high, one line. [primary] is filled; a card has at most one, the rest are
+ * Every button: at least 48 dp high. [primary] is filled; a card has at most one, the rest are
  * outlined. In a group, give each `Modifier.weight(1f)` in a FlowRow of two for equal widths.
  */
 @Composable
 fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true, danger: Boolean = false) {
     val m = Modifier.focusRing().keepsFocus(enabled).then(modifier).heightIn(min = Dimens.control)
     val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-    // A long label on a narrow button wraps to a second line instead of losing its end.
+    // A long label on a narrow button wraps, over as many lines as it needs, instead of losing its end.
     val label: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-        Text(text, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
     if (primary) androidx.compose.material3.Button(onClick, m, enabled, contentPadding = pad, content = label)
     else androidx.compose.material3.OutlinedButton(
