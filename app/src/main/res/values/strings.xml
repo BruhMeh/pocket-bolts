@@ -887,6 +887,8 @@
     <string name="err_other">That didn\'t work.</string>
     <string name="err_other_hint">Try again. If it keeps failing, share a report from About.</string>
     <string name="ra_folder_allow">Allow access to RetroArch\'s folder</string>
+    <string name="files_access_allow">Allow access to all files</string>
+    <string name="gate_allow_below">Allow what\'s below first, or start Shizuku in Setup (first row).</string>
     <string name="ra_folder_wrong">That isn\'t RetroArch\'s folder.</string>
     <string name="ra_folder_wrong_hint">Pick Android › data › com.retroarch.aarch64 › files, or start Shizuku in Setup (first row).</string>
     <string name="ob_hint">"Ⓐ Select    Ⓑ Back"</string>

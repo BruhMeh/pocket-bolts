@@ -3,6 +3,7 @@ package com.brumeh.pocketbolts.ui
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -721,10 +722,11 @@ fun missing(vararg needs: Need): String? {
 }
 
 /**
- * The gate for an action that needs [needs]: the reason in amber, as [missing] gives it, and when
- * the action only lacks retroarch.cfg (no shell, no folder grant) the offer to allow RetroArch's
- * folder instead of starting Shizuku. True while the action must stay disabled. Allowed through the
- * folder grant alone, an action that [writes] RetroArch's config gets the close-your-game line.
+ * The gate for an action that needs [needs]: the reason in amber, as [missing] gives it, and without a shell the offers
+ * that stand in for Shizuku: RetroArch's folder (a folder grant) and, when it needs [Need.FILES], all-files access
+ * (Android's page for it). Each offer leaves once its access is there; the reason then points at them. True while the
+ * action must stay disabled. Allowed through the folder grant alone, an action that [writes] RetroArch's config gets the
+ * close-your-game line.
  */
 @Composable
 fun gated(vararg needs: Need, writes: Boolean = true): Boolean {
@@ -732,6 +734,39 @@ fun gated(vararg needs: Need, writes: Boolean = true): Boolean {
     val status by app.shell.status.collectAsStateWithLifecycle()
     val granted by app.retroArch.folder.granted.collectAsStateWithLifecycle()
     val reason = missing(*needs)
+    val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
+    val resumed = lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    // Read again on resume: it is given on Android's own page, away from the app.
+    val files = remember(status, resumed) { android.os.Environment.isExternalStorageManager() }
+    val offerFolder = Need.RA_CFG in needs && Need.SHELL !in needs && !status.hasShell && !granted
+    val offerFiles = Need.FILES in needs && Need.SHELL !in needs && !status.hasShell && !files
+    // The last offer leaving while it held focus (its access given on Android's page): the action takes it.
+    // Kept through leaving the app, which drops focus too; only a D-pad move away from an offer clears it.
+    var offerHeld by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    val offers = offerFolder || offerFiles
+    androidx.compose.runtime.SideEffect { if (!offers && offerHeld) { offerHeld = false; GateHandoff.give() } }
+    // One of two left while one held focus: the other takes it.
+    val folderFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val filesFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var both by remember { mutableStateOf(offerFolder && offerFiles) }
+    LaunchedEffect(offerFolder, offerFiles) {
+        val wasBoth = both
+        both = offerFolder && offerFiles
+        if (!wasBoth || both || !offerHeld) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { (if (offerFolder) folderFocus else filesFocus).requestFocus() }
+    }
+    val track = Modifier
+        .onPreviewKeyEvent { e ->
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key in listOf(
+                    androidx.compose.ui.input.key.Key.DirectionUp, androidx.compose.ui.input.key.Key.DirectionDown,
+                    androidx.compose.ui.input.key.Key.DirectionLeft, androidx.compose.ui.input.key.Key.DirectionRight,
+                )
+            ) leaving = true
+            false
+        }
+        .onFocusChanged { if (it.hasFocus) { offerHeld = true; leaving = false } else if (leaving) { offerHeld = false; leaving = false } }
     if (reason == null) {
         // Through the folder grant alone Bolts writes RetroArch's config without seeing whether a game is open.
         // Only once the shell's status is known: drawn and dropped at start, it moved the page under the arrival focus.
@@ -740,15 +775,36 @@ fun gated(vararg needs: Need, writes: Boolean = true): Boolean {
         }
         return false
     }
-    WarnLine(reason, Modifier.textStop())
-    if (Need.RA_CFG in needs && Need.SHELL !in needs && !status.hasShell && !granted) {
+    WarnLine(if (Need.FILES in needs && (offerFolder || offerFiles)) stringResource(com.brumeh.pocketbolts.R.string.gate_allow_below) else reason, Modifier.textStop())
+    if (offerFolder) {
         var wrong by remember { mutableStateOf(false) }
         val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { tree ->
             // Cancelled, or the picker would not allow the folder: the Shizuku reason stays.
             if (tree != null) wrong = !app.retroArch.folder.take(tree)
         }
-        AppButton(stringResource(com.brumeh.pocketbolts.R.string.ra_folder_allow), { pick.launch(com.brumeh.pocketbolts.retroarch.RaFolder.initialUri()) })
+        AppButton(stringResource(com.brumeh.pocketbolts.R.string.ra_folder_allow), { pick.launch(com.brumeh.pocketbolts.retroarch.RaFolder.initialUri()) }, track.focusRequester(folderFocus))
         if (wrong) ErrorNote(com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.ra_folder_wrong, com.brumeh.pocketbolts.R.string.ra_folder_wrong_hint))
     }
+    if (offerFiles) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        AppButton(stringResource(com.brumeh.pocketbolts.R.string.files_access_allow), { openAllFilesAccess(context) }, track.focusRequester(filesFocus))
+    }
     return true
+}
+
+/** Focus handed from a gate's last access button, which left with its access given, to the action it gated ([keepsFocus]). */
+internal object GateHandoff {
+    private var pending = false
+    fun give() { pending = true }
+    fun take() = pending.also { pending = false }
+}
+
+/** Android's all-files access page for this app, or the list of apps where a device has no page per app. */
+private fun openAllFilesAccess(context: android.content.Context) {
+    val own = android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:${context.packageName}"))
+    try {
+        context.startActivity(own)
+    } catch (_: android.content.ActivityNotFoundException) {
+        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+    }
 }

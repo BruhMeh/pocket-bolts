@@ -66,6 +66,121 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         }
     }
 
+    /** Filters without a shell: its gate's reason, which access buttons it offers (top first) and its action. */
+    private fun Handheld.filtersGate(): Triple<Boolean, List<String>, Spot?> {
+        rail(FILTERS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        return gateNow()
+    }
+
+    private fun Handheld.gateNow(): Triple<Boolean, List<String>, Spot?> {
+        val offers = listOf("ra_folder_allow", "files_access_allow").map(::text)
+        val buttons = page().filter { it.clickable && it.label in offers }.sortedBy { it.full.top }.map { it.label }
+        val action = page().firstOrNull { it.clickable && (it.label == text("shaders_apply") || it.label == text("shaders_download")) }
+        return Triple(shows(text("gate_allow_below")), buttons, action)
+    }
+
+    /** All-files access as Android reads it (Robolectric runs the real check, on the app op). */
+    private fun filesAccess(on: Boolean) {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.AppOpsManager::class.java)).setMode(
+            "android:manage_external_storage", android.os.Process.myUid(), app.packageName,
+            if (on) android.app.AppOpsManager.MODE_ALLOWED else android.app.AppOpsManager.MODE_ERRORED,
+        )
+        assertEquals("the check reads it", on, android.os.Environment.isExternalStorageManager())
+    }
+
+    @Test fun noShellOffersBothAccesses() = device(root = false) {
+        filesAccess(false)
+        val (reason, buttons, action) = filtersGate()
+        assertTrue("the reason points at the buttons", reason)
+        assertEquals(listOf(text("ra_folder_allow"), text("files_access_allow")), buttons)
+        assertEquals("the action stays off", false, action?.enabled)
+        // Both reached with the D-pad and seen whole, the page scrolling where it must (Filters' own rows are not this test's).
+        val offers = listOf(text("ra_folder_allow"), text("files_access_allow"))
+        assertEquals(emptyList<String>(), walk().problems(offers).filter { p -> offers.any { it in p } })
+    }
+
+    @Test fun allFilesOpensAndroidsPageForBolts() = device(root = false) {
+        filesAccess(false)
+        filtersGate()
+        goTo("files_access_allow")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        val started = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+        assertEquals(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, started?.action)
+        assertEquals("package:${activity.packageName}", started?.dataString)
+    }
+
+    @Test fun withNoPagePerAppTheListOfAppsOpens() = device(root = false) {
+        filesAccess(false)
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        org.robolectric.Shadows.shadowOf(app).checkActivities(true)
+        val list = android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+        org.robolectric.Shadows.shadowOf(app.packageManager).addResolveInfoForIntent(list, android.content.pm.ResolveInfo().apply {
+            activityInfo = android.content.pm.ActivityInfo().apply { packageName = "com.android.settings"; name = "AllFiles" }
+        })
+        filtersGate()
+        goTo("files_access_allow")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION, org.robolectric.Shadows.shadowOf(activity).nextStartedActivity?.action)
+    }
+
+    @Test fun folderGrantedLeavesOnlyAllFiles() = device(root = false, cfg = AUTO_LOAD) {
+        filesAccess(false)
+        val (reason, buttons, _) = filtersGate()
+        assertTrue(reason)
+        assertEquals(listOf(text("files_access_allow")), buttons)
+    }
+
+    @Test fun allFilesGrantedLeavesOnlyTheFolder() = device(root = false) {
+        filesAccess(true)
+        val (reason, buttons, _) = filtersGate()
+        assertTrue(reason)
+        assertEquals(listOf(text("ra_folder_allow")), buttons)
+    }
+
+    @Test fun bothGrantedWhileAwayTurnsTheActionOnWithFocus() = device(root = false, cfg = AUTO_LOAD) {
+        filesAccess(false)
+        filtersGate()
+        goTo("files_access_allow")
+        filesAccess(true)
+        leaveAndComeBack()
+        val (reason, buttons, action) = gateNow()
+        assertEquals(false, reason)
+        assertEquals(emptyList<String>(), buttons)
+        assertEquals(true, action?.enabled)
+        assertEquals("focus goes on to the action", action?.label, focused()?.label)
+        assertTrue("its ring whole: ${focused()}", focused()!!.whole)
+    }
+
+    /** Backup's Save settings file has the same gate: both offers, then focus follows each access as it is given. */
+    @Test fun backupOffersBothAndFocusFollowsEachAccess() = device(root = false) {
+        filesAccess(false)
+        open(BACKUP)
+        val (reason, buttons, _) = gateNow()
+        assertTrue(reason)
+        assertEquals(listOf(text("ra_folder_allow"), text("files_access_allow")), buttons)
+        assertEquals("Save stays off", false, page().first { it.label == text("backup_save_file") }.enabled)
+        goTo("files_access_allow")
+        filesAccess(true)
+        leaveAndComeBack()
+        assertEquals(listOf(text("ra_folder_allow")), gateNow().second)
+        assertEquals("the remaining offer takes the focus", text("ra_folder_allow"), focused()?.label)
+        grantFolder(AUTO_LOAD)
+        leaveAndComeBack()
+        assertEquals(emptyList<String>(), gateNow().second)
+        assertEquals("then Save takes it", text("backup_save_file"), focused()?.label)
+        assertTrue("its ring whole: ${focused()}", focused()!!.whole && focused()!!.enabled)
+    }
+
+    @Test fun withAShellNothingChanges() = device(root = true) {
+        filesAccess(false)
+        val (reason, buttons, _) = filtersGate()
+        assertEquals(false, reason)
+        assertEquals(emptyList<String>(), buttons)
+    }
+
     @Test fun backupSettingsOnly() = device {
         open(BACKUP)
         arrived()
@@ -384,6 +499,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         const val FOLDERS_DOWN = 5
         const val BIOS_DOWN = 6
         const val BACKUP_DOWN = 8
+        const val FILTERS_DOWN = 3
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} x{2}")
