@@ -275,4 +275,21 @@ class KeepWritesTest {
         looksLine(page = true, kept = kept)
         assertEquals("${line.value}", RetroArchCfg.parse(f.readText())[fit.KEY])
     }
+
+    @Test fun aKeptCropOptionStaysInsideASetupAndUseTheseLooksWritesIt() {
+        val core = com.brumeh.pocketbolts.retroarch.Catalog.systems.flatMap { it.cores(com.brumeh.pocketbolts.retroarch.Tier.MID) }
+            .first { fit.cropOptions(it.lib, true).isNotEmpty() }
+        val target = "${core.configDir}/${core.configDir}.opt"
+        val crop = fit.cropOptions(core.lib, true)
+        val (key, ours) = crop.entries.first()
+        File(conf, target).apply { parentFile.mkdirs(); writeText("$key = \"mine\"\nother_option = \"theirs\"\n") }
+        val kept = mapOf(target to setOf(key))
+        fun looks(page: Boolean) = KeepWrites.writeOptions(conf, mapOf(target to crop), kept, page) { t, v -> records.remember(t, v, 7) }
+        looks(page = false)
+        assertEquals("inside a setup it stays", "mine", RetroArchCfg.parse(File(conf, target).readText())[key])
+        assertEquals(setOf(target), looks(page = true))
+        val now = RetroArchCfg.parse(File(conf, target).readText())
+        assertEquals("Use these looks writes it", ours, now[key])
+        assertEquals("the rest of the file stays", "theirs", now["other_option"])
+    }
 }

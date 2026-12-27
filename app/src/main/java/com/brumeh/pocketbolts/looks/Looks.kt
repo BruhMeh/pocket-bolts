@@ -2,7 +2,6 @@ package com.brumeh.pocketbolts.looks
 
 import androidx.annotation.StringRes
 import com.brumeh.pocketbolts.R
-import com.brumeh.pocketbolts.retroarch.RetroArchCfg
 
 /**
  * How RetroArch fills the screen, for every system. Fit keeps the console's shape at full height,
@@ -70,15 +69,6 @@ enum class GbPalette(
     fun recolor(pixels: IntArray): IntArray = IntArray(pixels.size) { i ->
         val grey = pixels[i] shr 16 and 0xFF
         preview[when { grey < 43 -> 0; grey < 120 -> 1; grey < 204 -> 2; else -> 3 }]
-    }
-
-    companion object {
-        /**
-         * Text of the `<core>/gb.opt` folder options file: RetroArch uses it instead of the core's
-         * global options for games in ROMs/gb, so it starts from the global file to keep the rest.
-         */
-        fun folderOptions(globalOpt: String?, palette: GbPalette, coreLib: String): String =
-            RetroArchCfg.merge(globalOpt.orEmpty(), palette.options(coreLib))
     }
 }
 

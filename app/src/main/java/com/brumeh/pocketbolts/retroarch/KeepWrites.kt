@@ -55,6 +55,22 @@ object KeepWrites {
     fun boltsValues(planned: Map<String, Map<String, String>>, kept: Map<String, Set<String>>): Map<String, Map<String, String>> =
         kept.mapValues { (file, keys) -> planned[file].orEmpty().filterKeys { it in keys } }.filterValues { it.isNotEmpty() }
 
+    /**
+     * Merges each options [files] entry (target under [dir] → options) into its file, the rest of the file as it is, and has
+     * [remember] record what was written. A kept option is written only by the page's own press ([page]); inside a setup
+     * it stays. Returns the targets written.
+     */
+    fun writeOptions(dir: java.io.File, files: Map<String, Map<String, String>>, kept: Map<String, Set<String>>, page: Boolean, remember: (String, Map<String, String>) -> Unit): Set<String> {
+        for ((target, options) in files) {
+            val write = if (page) options else options(options, kept[target].orEmpty())
+            val f = java.io.File(dir, target)
+            f.parentFile?.mkdirs()
+            f.writeText(RetroArchCfg.merge(if (f.exists()) f.readText() else "", write))
+            remember(target, write)
+        }
+        return files.keys
+    }
+
     /** Core options to merge into an options file: without the person's [kept] ones. */
     fun options(options: Map<String, String>, kept: Set<String>) = options - kept
 }
