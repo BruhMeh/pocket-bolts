@@ -150,6 +150,8 @@ class Handheld(
         val pad = org.robolectric.shadows.ShadowInputDevice.makeInputDeviceNamed("Pad")
         org.robolectric.util.ReflectionHelpers.setField(pad, "mId", PAD)
         org.robolectric.util.ReflectionHelpers.setField(pad, "mSources", InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_DPAD)
+        // No sticks, as a pad without them reports: an empty list, not none (reading the axes would throw).
+        org.robolectric.util.ReflectionHelpers.setField(pad, "mMotionRanges", java.util.ArrayList<Any>())
         shadowOf(app.getSystemService(android.hardware.input.InputManager::class.java)).addInputDevice(pad)
         rule.mainClock.autoAdvance = false
         // androidx keeps the first application it saw in a static: the next test's view models would live in the last test's app.
@@ -176,10 +178,14 @@ class Handheld(
         shadowOf(app.contentResolver).registerInputStreamSupplier(DocumentsContract.buildDocumentUriUsingTree(tree, RaFolder.FOLDER + "/retroarch.cfg")) { cfg.byteInputStream() }
     }
 
-    /** The person leaves the app (to Android's settings) and comes back: pages re-read what may have changed meanwhile. */
-    fun leaveAndComeBack() {
+    /**
+     * The person leaves the app (to Android's settings, a system picker) and comes back: pages re-read what may have
+     * changed meanwhile. [whileAway]: what arrives before the app is back (a picker's result).
+     */
+    fun leaveAndComeBack(whileAway: () -> Unit = {}) {
         controller.windowFocusChanged(false).pause().stop()
         frames(200)
+        whileAway()
         controller.start().resume().windowFocusChanged(true)
         settle()
     }

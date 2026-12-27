@@ -51,6 +51,10 @@ fun BackupScreen(vm: BackupViewModel) {
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::open) }
     val idle = ui.busy == null
     val preview = ui.preview
+    // A file opened from the picker replaces Save and Load: the page takes the focus again (Import where it is on screen,
+    // else its first control), so the D-pad never comes back to nothing focused.
+    val refocus = com.brumeh.pocketbolts.ui.LocalRefocusPage.current
+    androidx.compose.runtime.LaunchedEffect(preview != null) { androidx.compose.runtime.withFrameNanos { }; refocus() }
 
     // Save and Load side by side; a loaded file replaces them with what it holds.
     ScreenFrame(
@@ -145,6 +149,11 @@ fun BackupScreen(vm: BackupViewModel) {
                             AppChip(section in ui.chosen, { vm.toggle(section) }, stringResource(section.label))
                             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (section == Section.SIGN_INS) WarnLine(stringResource(R.string.backup_replaces_logins), style = MaterialTheme.typography.bodySmall)
+                            // Only while Saves and states is ticked: unticked, the sorting stays and nothing is hidden.
+                            if (section == Section.SAVES && section in ui.chosen) preview.outOfSight?.let { o ->
+                                val res = if (o.bySystem) R.plurals.backup_hidden_by_system else R.plurals.backup_hidden_flat
+                                WarnLine(androidx.compose.ui.res.pluralStringResource(res, o.count, o.count), style = MaterialTheme.typography.bodySmall)
+                            }
                             if (section == Section.CONTROLS && preview.otherPad != null) {
                                 WarnLine(stringResource(R.string.backup_other_pad, preview.otherPad), style = MaterialTheme.typography.bodySmall)
                             }
@@ -157,8 +166,12 @@ fun BackupScreen(vm: BackupViewModel) {
                 val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL)
                 blocked?.let { WarnLine(it, Modifier.textStop()) }
                 Status(ui)
+                // Back from the picker with a file open, the focus arrives on Import (nothing on the page held it).
+                val importFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                val canImport = idle && ui.chosen.isNotEmpty() && blocked == null
+                com.brumeh.pocketbolts.ui.PageEntry(importFocus, on = canImport)
                 Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                    AppButton(stringResource(R.string.backup_import), vm::import, enabled = idle && ui.chosen.isNotEmpty() && blocked == null, primary = true)
+                    AppButton(stringResource(R.string.backup_import), vm::import, Modifier.focusRequester(importFocus), enabled = canImport, primary = true)
                     AppButton(stringResource(R.string.cancel), vm::closePreview, enabled = idle)
                 }
                 Text(stringResource(R.string.backup_kept_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -172,6 +185,7 @@ fun BackupScreen(vm: BackupViewModel) {
 private fun Status(ui: BackupUi, gated: Boolean = false) {
     Busy(ui.busy, ui.progress, ui.error, gated)
     ui.done?.let { Text(it, color = OkColor) }
+    ui.warn.forEach { WarnLine(it) }
 }
 
 /**

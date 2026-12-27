@@ -127,6 +127,20 @@ data class BackupPreview(
     val sections: Map<Section, String>,
     /** The file's controller profiles fit none of this device's pads; names this device's pad. */
     val otherPad: String? = null,
+    /** This device's saves and states RetroArch would stop seeing if Saves and states is imported. */
+    val outOfSight: Backup.OutOfSight? = null,
+)
+
+/**
+ * What an import did, for its result: [notes] (what was skipped), [copies] files set aside as copies in the folders
+ * [copiedIn], the device's files it put [outOfSight], and whether it brought a [frame] (drawn only by Looks).
+ */
+data class ImportResult(
+    val notes: List<String>,
+    val copies: Int = 0,
+    val copiedIn: List<String> = emptyList(),
+    val outOfSight: Backup.OutOfSight? = null,
+    val frame: Boolean = false,
 )
 
 /** Writes and reads settings files (zip). Needs all-files access, which RetroArch.grantOwnStorage gives. */
@@ -201,25 +215,33 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                 if (count(Backup.SAVES) + count(Backup.STATES) > 0) put(Section.SAVES, context.getString(R.string.backup_saves_states, count(Backup.SAVES), count(Backup.STATES)))
                 if (keys.keys.any { Backup.sectionOf(it) == Section.SIGN_INS }) put(Section.SIGN_INS, context.getString(R.string.backup_signins_detail))
             }
-            BackupPreview(file, manifest, sections, here.firstOrNull()?.name?.takeIf { Backup.padsDiffer(profiles, here) })
+            val cfgNow = runCatching { RetroArchCfg.parse(retroArch.readConfig()) }.getOrNull()
+            val hidden = cfgNow?.let { Backup.outOfSight(keys, Backup.brings(names, saves = true), it) { d -> Folders.countFiles(d) } }
+            BackupPreview(file, manifest, sections, here.firstOrNull()?.name?.takeIf { Backup.padsDiffer(profiles, here) }, hidden)
         }
     }
 
     /**
      * Imports [sections] of [preview]. Files already here are set aside first ([setAside]); one that
      * can't be is skipped and named in the notes. retroarch.cfg keeps its first backup, so the
-     * checklist's Restore still works. Returns notes for the user (what was skipped).
+     * checklist's Restore still works. Returns what it did ([ImportResult]).
      */
-    suspend fun import(preview: BackupPreview, sections: Set<Section>, onProgress: (String, Float?) -> Unit): List<String> {
+    suspend fun import(preview: BackupPreview, sections: Set<Section>, onProgress: (String, Float?) -> Unit): ImportResult {
         val notes = mutableListOf<String>()
+        var copies = 0
+        val copiedIn = linkedSetOf<String>()
+        var hidden: Backup.OutOfSight? = null
+        var frame = false
         retroArch.grantOwnStorage()
         retroArch.snapshotConfig()
         val written = mutableListOf<Written?>()
         val prefsBefore = Backup.exportPrefs(prefs.all)
         val frameBefore = prefs.all["frame_style"]
         val sd = sdCard()
+        // A copy made of a file already here is counted, with the top folder it sits in (saves, states, RetroArch's config).
         fun writeKeeping(dir: File, path: String, bytes: ByteArray): Written? =
-            try { ImportFiles.write(dir, path, bytes) } catch (e: CantKeep) { notes += context.getString(R.string.backup_not_kept, path); null }
+            try { ImportFiles.write(dir, path, bytes)?.also { if (it.madeCopy) { copies++; copiedIn += dir.path } } }
+            catch (e: CantKeep) { notes += context.getString(R.string.backup_not_kept, path); null }
         // Logged even when the import stops half way, so what it did can still be undone.
         try { ZipFile(preview.file).use { zip ->
             val entries = zip.entries().toList().filter { !it.isDirectory }
@@ -248,10 +270,12 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             val cfgNow = RetroArchCfg.parse(retroArch.readConfig())
             // The sorting of saves and states too: a file's value never hides the saves already in the folder the import keeps,
             // unless the import brings saves (or states) itself, laid out by the file's own value.
-            val brings = if (Section.SAVES !in sections) emptySet() else com.brumeh.pocketbolts.retroarch.SortKeys.FOLDER
-                .filterValues { dirKey -> val prefix = if (dirKey == "savefile_directory") Backup.SAVES else Backup.STATES; entries.any { it.name.startsWith(prefix) } }.keys
+            val brings = Backup.brings(entries.map { it.name }, Section.SAVES in sections)
+            val fileCfg = RetroArchCfg.parse(zip.getEntry(Backup.CFG)?.let { zip.text(it) }.orEmpty())
             // Their sorting comes with them even when the file's settings are not chosen.
-            val sorting = RetroArchCfg.parse(zip.getEntry(Backup.CFG)?.let { zip.text(it) }.orEmpty()).filterKeys { it in brings }
+            val sorting = fileCfg.filterKeys { it in brings }
+            // Counted before anything is written: the device's own files that the new sorting hides.
+            hidden = withContext(Dispatchers.IO) { Backup.outOfSight(fileCfg, brings, cfgNow) { Folders.countFiles(it) } }
             val auto = withContext(Dispatchers.IO) {
                 com.brumeh.pocketbolts.retroarch.SortKeys.respect(
                     com.brumeh.pocketbolts.retroarch.AutoLoad.respect(values + sorting, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), cfgNow),
@@ -283,14 +307,16 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                     withContext(Dispatchers.IO) { part.forEach { written += writeKeeping(File(dir), it.name.removePrefix(prefix), zip.bytes(it)) } }
                 }
             }
-            putPrefs(Backup.fitPrefs(Backup.importPrefs(preview.manifest.prefs, sections, sd), model, padsLeft))
+            val chosen = Backup.fitPrefs(Backup.importPrefs(preview.manifest.prefs, sections, sd), model, padsLeft)
+            putPrefs(chosen)
+            frame = Backup.bringsFrame(chosen)
         } } finally {
             withContext(Dispatchers.IO) {
                 logFile.writeText(json.encodeToString(ImportLog.serializer(), ImportLog(written.filterNotNull(), prefsBefore)))
             }
             framesToDraw(frameBefore)
         }
-        return notes
+        return ImportResult(notes, copies, copiedIn.toList(), hidden, frame)
     }
 
     /**

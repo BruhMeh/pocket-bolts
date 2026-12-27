@@ -135,12 +135,12 @@
     <string name="backup_other_pad">Made for another controller: this device has %1$s, so the hotkeys would point at the wrong buttons. On AYANEO and Konkr devices the controller mode in AyaSettings (Xbox or AYANEO) changes this: switch it and load the file again, or map the controls here.</string>
     <string name="backup_import">Import these</string>
     <string name="cancel">Cancel</string>
-    <string name="backup_kept_note">Files already here are kept as .before-pocketbolts copies. RetroArch settings can be restored from the checklist.</string>
+    <string name="backup_kept_note">A file here with the same name is kept beside it as a .before-pocketbolts copy. RetroArch settings can be restored from the checklist.</string>
     <string name="busy_saving_settings">Saving your settings</string>
     <string name="backup_saved_done">Saved. Share the file or keep it to set up another device.</string>
     <string name="busy_reading_file">Reading the file</string>
     <string name="backup_not_kept">Not imported: %1$s. A copy of the file already here could not be kept, so it was left as it was.</string>
-    <string name="backup_imported">Imported. Your own files were kept as .before-pocketbolts copies.</string>
+    <string name="backup_imported">Imported.</string>
     <string name="busy_undoing">Undoing the import</string>
     <string name="backup_undone">The import was undone.</string>
     <string name="backup_undone_left">The import was undone, except for these files, left as they were because a copy could not be made or put back: %1$s. Undo again to try once more.</string>
@@ -1306,5 +1306,22 @@
     <plurals name="settings_values_back">
         <item quantity="one">Bolts\' values are back for %d setting.</item>
         <item quantity="other">Bolts\' values are back for %d settings.</item>
+    </plurals>
+    <string name="backup_frames_to_draw">The frames still need drawing for this screen: open Looks and press Use these looks.</string>
+    <plurals name="backup_hidden_by_system">
+        <item quantity="one">RetroArch stops seeing the file already here: the backup keeps saves in a folder per system. Undo the last import shows it again.</item>
+        <item quantity="other">RetroArch stops seeing the %d files already here: the backup keeps saves in a folder per system. Undo the last import shows them again.</item>
+    </plurals>
+    <plurals name="backup_hidden_flat">
+        <item quantity="one">RetroArch stops seeing the file already here: the backup keeps saves without a folder per system. Undo the last import shows it again.</item>
+        <item quantity="other">RetroArch stops seeing the %d files already here: the backup keeps saves without a folder per system. Undo the last import shows them again.</item>
+    </plurals>
+    <plurals name="backup_copies_kept">
+        <item quantity="one">1 file already here was kept beside the new one as a .before-pocketbolts copy, in %2$s.</item>
+        <item quantity="other">%1$d files already here were kept beside the new ones as .before-pocketbolts copies, in %2$s.</item>
+    </plurals>
+    <plurals name="backup_out_of_sight">
+        <item quantity="one">RetroArch no longer sees the file of this device; it is still in %2$s. Undo the last import shows it again.</item>
+        <item quantity="other">RetroArch no longer sees %1$d files of this device; they are still in %2$s. Undo the last import shows them again.</item>
     </plurals>
 </resources>

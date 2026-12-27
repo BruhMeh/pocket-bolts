@@ -33,6 +33,8 @@ data class BackupUi(
     val undoChanged: Int? = null,
     /** What the last export or import did, in words. */
     val done: String? = null,
+    /** What the last import left to the person (files out of sight, frames to draw), in amber under [done]. */
+    val warn: List<String> = emptyList(),
 )
 
 /**
@@ -96,8 +98,22 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         if (!closeGameFirst()) return@run
         val u = _ui.value
         val preview = u.preview ?: return@run
-        val notes = files.import(preview, u.chosen) { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
-        _ui.update { it.copy(preview = null, done = (listOf(getApplication<Application>().getString(R.string.backup_imported)) + notes).joinToString("\n")) }
+        val r = files.import(preview, u.chosen) { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
+        val app = getApplication<Application>()
+        val copies = r.copies.takeIf { it > 0 }?.let { app.resources.getQuantityString(R.plurals.backup_copies_kept, it, it, places(r.copiedIn)) }
+        val warn = listOfNotNull(
+            r.outOfSight?.let { app.resources.getQuantityString(R.plurals.backup_out_of_sight, it.count, it.count, places(it.folders)) },
+            app.getString(R.string.backup_frames_to_draw).takeIf { r.frame },
+        )
+        _ui.update { it.copy(preview = null, done = (listOfNotNull(app.getString(R.string.backup_imported), copies) + r.notes).joinToString("\n"), warn = warn) }
+    }
+
+    /** Folders as the folders question shows a place ("SD card · Saves"), joined the same way. */
+    private fun places(paths: List<String>): String {
+        val app = getApplication<Application>()
+        val volumes = com.brumeh.pocketbolts.folders.Folders.volumes(app)
+        val names = paths.map { p -> com.brumeh.pocketbolts.folders.questionPlace(p, volumes) { app.getString(R.string.folders_sd, it) } }
+        return if (names.size < 2) names.joinToString() else app.getString(R.string.folders_and, names.dropLast(1).joinToString(", "), names.last())
     }
 
     fun undo() = run(getApplication<Application>().getString(R.string.busy_undoing)) {
@@ -124,7 +140,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun run(label: String, inSave: Boolean = false, block: suspend () -> Unit) {
         if (_ui.value.busy != null) return
-        _ui.update { it.copy(busy = label, progress = null, error = null, done = null, inSave = inSave) }
+        _ui.update { it.copy(busy = label, progress = null, error = null, done = null, warn = emptyList(), inSave = inSave) }
         viewModelScope.launch {
             val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Backup", block)
             _ui.update { it.copy(busy = null, progress = null, canUndo = files.canUndo(), error = failure) }

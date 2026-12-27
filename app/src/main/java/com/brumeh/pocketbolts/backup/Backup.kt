@@ -169,6 +169,10 @@ object Backup {
      * After an import or its undo, from the frame pick [before] and the prefs [after]: Looks is due again when a frame is
      * picked (its pictures are drawn for this panel, never carried) or the pick changed (frames drawn here must go).
      */
+    /** The imported choices [prefs] pick a frame: Looks must draw it for this screen (an import never draws). */
+    fun bringsFrame(prefs: Map<String, JsonPrimitive>) =
+        prefs["frame_style"]?.takeIf { it.isString }?.content.let { v -> com.brumeh.pocketbolts.looks.Frames.Style.entries.any { it.name == v } }
+
     fun framesToDraw(before: Any?, after: Map<String, *>) =
         before != after["frame_style"] || com.brumeh.pocketbolts.looks.Frames.Style.entries.any { it.name == after["frame_style"] }
 
@@ -182,4 +186,28 @@ object Backup {
     /** Files of RetroArch's config folder worth sharing: core options, overrides, remaps, presets. */
     fun isConfigFile(name: String) =
         name.substringAfterLast('.') in setOf("opt", "cfg", "rmp", "slangp", "glslp")
+
+    /** This device's saves and states an import would put out of RetroArch's sight: how many, in which [folders]. */
+    data class OutOfSight(val count: Int, val bySystem: Boolean, val folders: List<String>)
+
+    /** The sort keys whose kind of file the settings file [names] brings (saves, states), when [saves] are imported. */
+    fun brings(names: List<String>, saves: Boolean): Set<String> = if (!saves) emptySet() else
+        com.brumeh.pocketbolts.retroarch.SortKeys.FOLDER.filterValues { dirKey -> names.any { it.startsWith(if (dirKey == "savefile_directory") SAVES else STATES) } }.keys
+
+    /**
+     * Files already in this device's saves and states folders ([cfgNow], RetroArch's config now) that RetroArch stops seeing
+     * when an import brings the file's sorting ([backupCfg], for the sort keys it [brings]) and it differs from this device's:
+     * RetroArch then looks in other subfolders. [count] counts a folder's files (null: cannot be listed, counted as none).
+     * [OutOfSight.bySystem]: the file keeps saves in a folder per system. Null when none would be.
+     */
+    fun outOfSight(backupCfg: Map<String, String>, brings: Set<String>, cfgNow: Map<String, String>, count: (String) -> Int?): OutOfSight? {
+        val hit = com.brumeh.pocketbolts.retroarch.SortKeys.FOLDER.filterKeys { it in brings }.mapNotNull { (k, dirKey) ->
+            val theirs = backupCfg[k]?.trim() ?: return@mapNotNull null
+            if ((cfgNow[k] ?: com.brumeh.pocketbolts.retroarch.RetroArchDefaults.ANDROID[k])?.trim() == theirs) return@mapNotNull null
+            val dir = cfgNow[dirKey]?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() && it != "default" } ?: return@mapNotNull null
+            Triple(dir, count(dir) ?: 0, theirs == "true")
+        }.filter { it.second > 0 }.distinctBy { it.first }
+        if (hit.isEmpty()) return null
+        return OutOfSight(hit.sumOf { it.second }, hit.first().third, hit.map { it.first })
+    }
 }
