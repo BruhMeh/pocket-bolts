@@ -291,6 +291,18 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
      */
     suspend fun ppssppHasMemstick(): Boolean = ppssppConfig() != null
 
+    /**
+     * With root: PPSSPP's memory stick choice names a folder deleted since ([Ppsspp.goneStick]). PPSSPP would open past its
+     * welcome screen and the guide's taps land elsewhere, so it is stopped and that dead choice removed: it asks again.
+     */
+    suspend fun ppssppForgetGoneStick() {
+        if (!shell.status.value.hasRoot) return
+        val choice = shell.exec(Privilege.ROOT, "cat ${sq(Ppsspp.MEMSTICK_FILE)}").takeIf { it.ok }?.output ?: return
+        val gone = Ppsspp.goneStick(choice) { shell.exec(Privilege.ROOT, "[ -d ${sq(it)} ]").ok } ?: return
+        com.brumeh.pocketbolts.automation.trace("ppsspp: memory stick $gone is gone, its choice removed")
+        shell.exec(Privilege.ROOT, "am force-stop ${Standalone.PPSSPP.pkg}; rm -f ${sq(Ppsspp.MEMSTICK_FILE)}")
+    }
+
     /** ARMSX2's achievements.ini: in our prepared Custom folder when it uses it, else its internal one. */
     // shortcut: a folder picked elsewhere is not found.
     private fun armsx2Ra(): String =

@@ -60,6 +60,17 @@ object Ppsspp {
     }.toMap()
 
     /**
+     * The memory stick folder [memstickDir] (memstick_dir.txt's text) names, when it is on shared storage whose volume
+     * [isDir] shows but the folder itself is gone; null when it is there, on a card not mounted now, outside shared storage
+     * or unreadable. PPSSPP then opens past its welcome screen as if it had a stick.
+     */
+    suspend fun goneStick(memstickDir: String, isDir: suspend (String) -> Boolean): String? {
+        val dir = memstickIni(memstickDir)?.removeSuffix(INI) ?: return null
+        val volume = Regex("^/storage/(emulated/0|[^/]+)").find(dir)?.value ?: return null
+        return dir.takeIf { isDir(volume) && !isDir(it) }
+    }
+
+    /**
      * The ppsspp.ini in the memory stick [memstickDir] (memstick_dir.txt's text) names: a path, or a
      * tree URI (`content://…/tree/primary%3APPSSPP` → /storage/emulated/0/PPSSPP). Null when unreadable.
      */
