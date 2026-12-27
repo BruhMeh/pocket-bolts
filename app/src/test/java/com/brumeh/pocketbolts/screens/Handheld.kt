@@ -154,6 +154,13 @@ class Handheld(
         }
     }
 
+    /** RetroArch's folder granted in the system picker, reading [cfg] as its retroarch.cfg; seen when the app comes back. */
+    fun grantFolder(cfg: String) {
+        val tree = DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", RaFolder.FOLDER)
+        app.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        shadowOf(app.contentResolver).registerInputStreamSupplier(DocumentsContract.buildDocumentUriUsingTree(tree, RaFolder.FOLDER + "/retroarch.cfg")) { cfg.byteInputStream() }
+    }
+
     /** The person leaves the app (to Android's settings) and comes back: pages re-read what may have changed meanwhile. */
     fun leaveAndComeBack() {
         controller.windowFocusChanged(false).pause().stop()

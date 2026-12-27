@@ -741,12 +741,32 @@ fun gated(vararg needs: Need, writes: Boolean = true): Boolean {
     val offerFolder = Need.RA_CFG in needs && Need.SHELL !in needs && !status.hasShell && !granted
     val offerFiles = Need.FILES in needs && Need.SHELL !in needs && !status.hasShell && !files
     // The last offer leaving while it held focus (its access given on Android's page): the action takes it.
-    // Kept through leaving the app (the window loses focus first); a D-pad move away clears it.
+    // Kept through leaving the app, which drops focus too; only a D-pad move away from an offer clears it.
     var offerHeld by remember { mutableStateOf(false) }
-    val window = androidx.compose.ui.platform.LocalView.current
+    var leaving by remember { mutableStateOf(false) }
     val offers = offerFolder || offerFiles
     androidx.compose.runtime.SideEffect { if (!offers && offerHeld) { offerHeld = false; GateHandoff.give() } }
-    val track = Modifier.onFocusChanged { if (it.hasFocus) offerHeld = true else if (window.hasWindowFocus()) offerHeld = false }
+    // One of two left while one held focus: the other takes it.
+    val folderFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val filesFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var both by remember { mutableStateOf(offerFolder && offerFiles) }
+    LaunchedEffect(offerFolder, offerFiles) {
+        val wasBoth = both
+        both = offerFolder && offerFiles
+        if (!wasBoth || both || !offerHeld) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { (if (offerFolder) folderFocus else filesFocus).requestFocus() }
+    }
+    val track = Modifier
+        .onPreviewKeyEvent { e ->
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key in listOf(
+                    androidx.compose.ui.input.key.Key.DirectionUp, androidx.compose.ui.input.key.Key.DirectionDown,
+                    androidx.compose.ui.input.key.Key.DirectionLeft, androidx.compose.ui.input.key.Key.DirectionRight,
+                )
+            ) leaving = true
+            false
+        }
+        .onFocusChanged { if (it.hasFocus) { offerHeld = true; leaving = false } else if (leaving) { offerHeld = false; leaving = false } }
     if (reason == null) {
         // Through the folder grant alone Bolts writes RetroArch's config without seeing whether a game is open.
         // Only once the shell's status is known: drawn and dropped at start, it moved the page under the arrival focus.
@@ -755,19 +775,19 @@ fun gated(vararg needs: Need, writes: Boolean = true): Boolean {
         }
         return false
     }
-    WarnLine(if (Need.FILES in needs && (offerFolder || offerFiles)) stringResource(com.brumeh.pocketbolts.R.string.access_allow_below) else reason, Modifier.textStop())
+    WarnLine(if (Need.FILES in needs && (offerFolder || offerFiles)) stringResource(com.brumeh.pocketbolts.R.string.gate_allow_below) else reason, Modifier.textStop())
     if (offerFolder) {
         var wrong by remember { mutableStateOf(false) }
         val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { tree ->
             // Cancelled, or the picker would not allow the folder: the Shizuku reason stays.
             if (tree != null) wrong = !app.retroArch.folder.take(tree)
         }
-        AppButton(stringResource(com.brumeh.pocketbolts.R.string.ra_folder_allow), { pick.launch(com.brumeh.pocketbolts.retroarch.RaFolder.initialUri()) }, track)
+        AppButton(stringResource(com.brumeh.pocketbolts.R.string.ra_folder_allow), { pick.launch(com.brumeh.pocketbolts.retroarch.RaFolder.initialUri()) }, track.focusRequester(folderFocus))
         if (wrong) ErrorNote(com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.ra_folder_wrong, com.brumeh.pocketbolts.R.string.ra_folder_wrong_hint))
     }
     if (offerFiles) {
         val context = androidx.compose.ui.platform.LocalContext.current
-        AppButton(stringResource(com.brumeh.pocketbolts.R.string.files_access_allow), { openAllFilesAccess(context) }, track)
+        AppButton(stringResource(com.brumeh.pocketbolts.R.string.files_access_allow), { openAllFilesAccess(context) }, track.focusRequester(filesFocus))
     }
     return true
 }

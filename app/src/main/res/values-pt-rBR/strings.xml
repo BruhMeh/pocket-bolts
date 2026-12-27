@@ -923,7 +923,7 @@
     <string name="err_other_hint">Tente de novo. Se continuar falhando, compartilhe um relatório em Sobre.</string>
     <string name="ra_folder_allow">Permitir acesso à pasta do RetroArch</string>
     <string name="files_access_allow">Permitir acesso a todos os arquivos</string>
-    <string name="access_allow_below">Permita o que está abaixo primeiro, ou inicie o Shizuku em Configurar (primeira linha).</string>
+    <string name="gate_allow_below">Permita o que está abaixo primeiro, ou inicie o Shizuku em Configurar (primeira linha).</string>
     <string name="ra_folder_wrong">Essa não é a pasta do RetroArch.</string>
     <string name="ra_folder_wrong_hint">Escolha Android › data › com.retroarch.aarch64 › files, ou inicie o Shizuku em Configurar (primeira linha).</string>
     <string name="ob_hint">"Ⓐ Selecionar    Ⓑ Voltar"</string>

@@ -78,7 +78,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         val offers = listOf("ra_folder_allow", "files_access_allow").map(::text)
         val buttons = page().filter { it.clickable && it.label in offers }.sortedBy { it.full.top }.map { it.label }
         val action = page().firstOrNull { it.clickable && (it.label == text("shaders_apply") || it.label == text("shaders_download")) }
-        return Triple(shows(text("access_allow_below")), buttons, action)
+        return Triple(shows(text("gate_allow_below")), buttons, action)
     }
 
     /** All-files access as Android reads it (Robolectric runs the real check, on the app op). */
@@ -97,6 +97,9 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue("the reason points at the buttons", reason)
         assertEquals(listOf(text("ra_folder_allow"), text("files_access_allow")), buttons)
         assertEquals("the action stays off", false, action?.enabled)
+        // Both reached with the D-pad and seen whole, the page scrolling where it must (Filters' own rows are not this test's).
+        val offers = listOf(text("ra_folder_allow"), text("files_access_allow"))
+        assertEquals(emptyList<String>(), walk().problems(offers).filter { p -> offers.any { it in p } })
     }
 
     @Test fun allFilesOpensAndroidsPageForBolts() = device(root = false) {
@@ -149,6 +152,26 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(true, action?.enabled)
         assertEquals("focus goes on to the action", action?.label, focused()?.label)
         assertTrue("its ring whole: ${focused()}", focused()!!.whole)
+    }
+
+    /** Backup's Save settings file has the same gate: both offers, then focus follows each access as it is given. */
+    @Test fun backupOffersBothAndFocusFollowsEachAccess() = device(root = false) {
+        filesAccess(false)
+        open(BACKUP)
+        val (reason, buttons, _) = gateNow()
+        assertTrue(reason)
+        assertEquals(listOf(text("ra_folder_allow"), text("files_access_allow")), buttons)
+        assertEquals("Save stays off", false, page().first { it.label == text("backup_save_file") }.enabled)
+        goTo("files_access_allow")
+        filesAccess(true)
+        leaveAndComeBack()
+        assertEquals(listOf(text("ra_folder_allow")), gateNow().second)
+        assertEquals("the remaining offer takes the focus", text("ra_folder_allow"), focused()?.label)
+        grantFolder(AUTO_LOAD)
+        leaveAndComeBack()
+        assertEquals(emptyList<String>(), gateNow().second)
+        assertEquals("then Save takes it", text("backup_save_file"), focused()?.label)
+        assertTrue("its ring whole: ${focused()}", focused()!!.whole && focused()!!.enabled)
     }
 
     @Test fun withAShellNothingChanges() = device(root = true) {
