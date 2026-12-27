@@ -355,11 +355,16 @@ class SeedlessGuide(private val context: Context, private val screen: Screen, pr
 /**
  * Joey64's first run (Compose, so read by its own texts): Choose ROMs folder and the N64 folder, Use
  * this folder; Choose folder and its data folder, Continue once its data is there; Skip the import
- * from another emulator and RetroAchievements; No thanks to reports. Joey64 adds only a folder that
+ * from another emulator and RetroAchievements; Player 1 for the device's own pad when Joey64 takes it for a new controller;
+ * Later to its own update question (Bolts updates it); No thanks to reports. Joey64 adds only a folder that
  * has N64 games: an empty one stops the run with [noGames].
  */
 class Joey64Guide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
+
+    /** Joey64 did not ask about reports and its Send reports could not be turned off here: still on. */
+    var reportsLeftOn = false
+        private set
 
     /** False when Joey64 opened past its first run: nothing to pick. */
     suspend fun run(games: String, data: String, noGames: () -> Nothing): Boolean {
@@ -384,18 +389,92 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
         if (screen.find(t("datafolder_failed_title")) != null) throw GuidedSetupStopped("Joey64 could not use $data")
         screen.click(next)
         onStep("finish")
-        // The import page, then RetroAchievements, each with Skip; then the reports question over the library.
-        // By text, so the pressable one is taken (its hint row also says Skip).
-        repeat(30) {
+        // The import page, then RetroAchievements, each with Skip; then the reports question over the library, or the library with
+        // no question (0.2.18.1 takes itself for a test build: reports start on and it never asks). By text, so the pressable one
+        // is taken (its hint row also says Skip). A built-in pad that reports external (the Konkr Pocket Advance's) gets the New controller card over
+        // the library: Player 1, since its Not now leaves a new pad with no player, and in a game a seen pad with none is unused.
+        // Once only, and only if that row is there: a second card can be for a controller the person connected, and is left to them.
+        val newPad = t("connecting_card_title_new").substringBefore("%1${'$'}s").trim()
+        val player1 = t("controls_player_n").replace("%1${'$'}d", "1")
+        var quiet = 0
+        var picked = false
+        repeat(40) {
             delay(1_000)
-            if (screen.find(t("reports_no_thanks")) != null && screen.click(t("reports_no_thanks"))) { delay(1_000); return true }
-            if (screen.find(t("import_skip")) != null) screen.click(t("import_skip")) else if (screen.find(t("ra_setup_skip")) != null) screen.click(t("ra_setup_skip"))
+            val pad = newPad.isNotEmpty() && screen.find(newPad, prefix = true) != null
+            val question = screen.find(t("reports_no_thanks")) != null
+            val skip = screen.find(t("import_skip")) != null || screen.find(t("ra_setup_skip")) != null
+            val library = screen.find(t("rail_settings")) != null
+            val update = screen.find(t("update_available")) != null
+            when (afterSkips(question, skip, library, quiet, pad, update)) {
+                After.LATER -> later(::t)
+                After.PLAYER_1 -> if (!picked) picked = screen.click(player1)
+                After.ANSWER -> if (screen.click(t("reports_no_thanks"))) { delay(1_000); return true }
+                After.SKIP -> if (!screen.click(t("import_skip"))) screen.click(t("ra_setup_skip"))
+                After.NO_QUESTION -> { reportsLeftOn = !reportsOff(::t); return true }
+                After.WAIT -> {}
+            }
+            quiet = if (library && !question && !skip && !pad && !update) quiet + 1 else 0
         }
-        throw GuidedSetupStopped("no reports question in Joey64")
+        // Nothing known for the whole wait: its folders are set, so the settings are applied and the person told how to turn reports off.
+        trace("Joey64: no reports question and no library seen")
+        reportsLeftOn = true
+        return true
     }
 
+    /** Send reports off in Settings › About, by Joey64's own texts: its dialog's Off row, then the row reads "Off ›". */
+    private suspend fun reportsOff(t: (String) -> String): Boolean {
+        later(t)
+        if (!screen.click(t("rail_settings"))) return false
+        // The tab row scrolls sideways and About can be past its edge, out of the tree (1280 px wide): the row around a tab
+        // shown first (Appearance, or Saves further right once Appearance has scrolled away) is scrolled until About shows.
+        screen.wait(8_000) {
+            screen.find(t("settings_tab_about")) ?: run { screen.scrollAround(t("settings_tab_appearance")) || screen.scrollAround(t("settings_tab_saves")); null }
+        }?.let(screen::click) ?: return false
+        // Until About is up, the only scrollable is the tab row, already at its end, and a search there gives up at once. Its
+        // tagline at its top says it is; then the row is searched for, scrolling, until 8 s have passed (below the fold at 640 px).
+        screen.wait(8_000) { screen.find(t("about_tagline")) }
+        val reports = t("about_row_send_reports")
+        val until = android.os.SystemClock.uptimeMillis() + 8_000
+        var row = screen.findScrolling(reports)
+        while (row == null && android.os.SystemClock.uptimeMillis() < until) { delay(500); row = screen.findScrolling(reports) }
+        screen.click(row ?: return false)
+        val off = screen.wait(8_000) { screen.find(t("reports_off_detail")) } ?: return false
+        screen.click(off)
+        // The dialog stays open over the row, which keeps its place; read on the Send reports row itself.
+        val shown = t("common_off") + " ›"
+        return screen.wait(5_000) { screen.find(reports)?.let { screen.findInRow(it, shown) } } != null
+    }
+
+    /**
+     * Joey64's update question (it looks over the network, so it can come late, over the library) answered Later: Bolts
+     * updates Joey64 itself. Tied to the question's title, as "Later" alone is also a hint and a restart button.
+     */
+    private fun later(t: (String) -> String) {
+        if (screen.find(t("update_available")) != null) screen.click(t("update_later"))
+    }
+
+    internal enum class After { LATER, PLAYER_1, ANSWER, SKIP, NO_QUESTION, WAIT }
+
     internal companion object {
-        /** Its string names and English texts (strings.xml of 0.2.17). */
+        /** Seconds the library shows with no question before the guide takes it that none comes. */
+        const val QUIET = 4
+
+        /**
+         * What ends the wait after the data folder: Joey64's update question ([update]: Later, the wait goes on; the reports
+         * question waits for it), the New controller card ([pad]: Player 1, the wait goes on), the reports
+         * question (answer it), a Skip (press it), or the library shown [quiet] seconds in a row with none, [QUIET] at least (no
+         * question: turn reports off in Settings). Not by Joey64's version number: the next release may ask again.
+         */
+        fun afterSkips(question: Boolean, skip: Boolean, library: Boolean, quiet: Int, pad: Boolean = false, update: Boolean = false): After = when {
+            update -> After.LATER
+            pad -> After.PLAYER_1
+            question -> After.ANSWER
+            skip -> After.SKIP
+            library && quiet >= QUIET -> After.NO_QUESTION
+            else -> After.WAIT
+        }
+
+        /** Its string names and English texts (strings.xml of 0.2.17, 0.2.18.1 and 0.2.19). */
         val TEXTS = mapOf(
             "firstrun_choose" to "Choose ROMs folder",
             "firstrun_use" to "Use this folder",
@@ -406,6 +485,18 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
             "import_skip" to "Skip",
             "ra_setup_skip" to "Skip",
             "reports_no_thanks" to "No thanks",
+            "connecting_card_title_new" to "New controller: %1${'$'}s",
+            "controls_player_n" to "Player %1${'$'}d",
+            "rail_settings" to "Settings",
+            "settings_tab_appearance" to "Appearance",
+            "settings_tab_saves" to "Saves",
+            "settings_tab_about" to "About",
+            "about_tagline" to "N64 for Android",
+            "about_row_send_reports" to "Send reports",
+            "reports_off_detail" to "Joey64 sends nothing.",
+            "common_off" to "Off",
+            "update_available" to "Update available",
+            "update_later" to "Later",
         )
     }
 }

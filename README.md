@@ -45,6 +45,7 @@ includes games, BIOS files or any copyrighted material.
 - **Filters and looks**: LCD and CRT filters per system (a richer CRT on strong chips, lighter ones where the GPU needs it), Game Boy palettes, screen fit (sharp pixels or full height) and RetroArch's menu.
 - **Emulators**: install, update and guided first setup for ARMSX1, ARMSX2, ARMSX3, Dolphin, WatermelonDS, SeedlessDS, Azahar, Cemu, Eden, PPSSPP, hakuX and XenDroid, plus two optional ones: Joey64 for Nintendo 64 and Azahar RF for Nintendo 3DS (Adreno GPUs only). DuckStation installs from its own page, as its author asks. An Updates view checks for newer versions.
 - **BIOS and games**: finds the BIOS files already on the device and copies them where the cores and emulators look; moves or copies games into the right system folders, with undo.
+- **Move my library**: copies your games, BIOS, saves and states to another card or folder, checks the copy and points RetroArch there; the old copy stays until you delete it.
 - **RetroAchievements**: sign in once for RetroArch and the emulators that can take it; a hardcore switch; the games you have with achievements and your progress.
 - **Backup**: save the setup to a file, or load one from a friend or another device. Games and BIOS files are never in it.
 - Available in English, Brazilian Portuguese and Spanish.

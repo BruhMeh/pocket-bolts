@@ -245,43 +245,25 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         installAutoconfig(mapOf(mapping.fileName() to mapping.autoconfig())) + mapping.hotkeys()
 
     /**
-     * Same, for any set of our own profiles (file name to text). The default folder is inside
-     * RetroArch's private data, which uid shell cannot write. Our profiles already there are kept
-     * unless [ours] replaces them, and official profiles of the same pads are left out so ours win.
+     * Same, for any set of our own profiles (file name to text), in the shared autoconfig folder ([PadProfiles.install]):
+     * the official profiles are added where missing, a person's profile is never deleted (one for the same pad as ours goes
+     * aside), and our older profile for the same pad gives way. RetroArch's default folder is inside its private data,
+     * which uid shell cannot write. Needs all-files access ([grantOwnStorage] throws without it).
      */
     suspend fun installAutoconfig(ours: Map<String, String>): Map<String, String> {
-        val dir = File(staging, "autoconfig/android")
         grantOwnStorage()
         withContext(Dispatchers.IO) {
-            // An older profile of ours for the same pad (under the old file name too) gives way to the new one.
-            val all = ownAutoconfig().filterValues { own -> ours.values.none { com.brumeh.pocketbolts.controls.sameDevice(own, it) } } + ours
-            dir.parentFile!!.deleteRecursively()
-            dir.mkdirs()
             val zip = File(staging, "autoconfig.zip")
             Apk.download(AUTOCONFIG_ZIP, zip) {}
-            ZipInputStream(zip.inputStream()).use { z ->
-                generateSequence { z.nextEntry }
-                    .filter { it.name.startsWith("android/") && it.name.endsWith(".cfg") }
-                    .forEach { e ->
-                        val text = z.readBytes().decodeToString()
-                        if (all.values.none { sameDevice(text, it) }) File(dir, e.name.substringAfter('/')).writeText(text)
-                    }
-            }
-            zip.delete()
-            all.forEach { (name, text) -> File(dir, name).writeText(text) }
+            val official = try {
+                ZipInputStream(zip.inputStream()).use { z ->
+                    generateSequence { z.nextEntry }
+                        .filter { it.name.startsWith("android/") && it.name.endsWith(".cfg") && '/' !in it.name.substringAfter('/') }
+                        .associate { e -> e.name.substringAfter('/') to z.readBytes().decodeToString() }
+                }
+            } finally { zip.delete() }
+            PadProfiles.install(File(AUTOCONFIG_DIR, "android"), official, ours)
         }
-        // Shared storage: with all-files access this app writes it itself, so no shell is needed.
-        val copied = android.os.Environment.isExternalStorageManager() && withContext(Dispatchers.IO) {
-            val target = File(AUTOCONFIG_DIR, "android")
-            target.deleteRecursively()
-            dir.copyRecursively(target, overwrite = true)
-        }
-        val r = if (copied) null else shell.exec(
-            Privilege.SHELL,
-            "rm -rf $AUTOCONFIG_DIR/android && mkdir -p $AUTOCONFIG_DIR && cp -r ${sq(dir.path)} $AUTOCONFIG_DIR/",
-        )
-        dir.parentFile!!.deleteRecursively()
-        check(r == null || r.ok) { r!!.output.takeLast(200) }
         return mapOf("joypad_autoconfig_dir" to AUTOCONFIG_DIR)
     }
 
@@ -306,7 +288,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
 
     /**
      * Writes per-core override files (path under the config folder to text). A user's own file in
-     * the way is kept as `<name>.before-retrosetup`.
+     * the way is set aside first ([setAside]).
      */
     suspend fun writeOverrides(files: Map<String, String>) {
         grantOwnStorage()
@@ -314,17 +296,46 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         withContext(Dispatchers.IO) { files.forEach { (path, text) -> writeOwnFile(File(dir, path), text) } }
     }
 
-    /** Removes our override files at [paths] and puts back the user's own ones they replaced. */
+    /** Removes our override files at [paths] and puts back the user's newest own copy where ours went. */
     suspend fun removeOverrides(paths: Collection<String>) {
         grantOwnStorage()
         val dir = configDir()
         withContext(Dispatchers.IO) {
-            paths.forEach { path ->
-                val f = File(dir, path)
-                writeOwnFile(f, null)
-                val keep = Marks.kept(f)
-                if (!f.exists() && keep.exists()) keep.renameTo(f)
+            paths.forEach { removeOwnFile(File(dir, it)) }
+        }
+    }
+
+    /**
+     * Moves the folder keys of the copies kept of retroarch.cfg (before the first change, before an import) by [roots]
+     * (old to new), so putting one back after a library move keeps RetroArch on folders that exist.
+     */
+    suspend fun moveCopies(roots: Map<String, String>) {
+        // .before-pocketbolts is the only copy of the person's first config: never cut in place. A copy that is not
+        // there is skipped; one there but unreadable, or not written, is an error, and running the step again finishes it.
+        for (name in listOf(BACKUP_NAME, OLD_BACKUP_NAME, SNAPSHOT_NAME)) {
+            if (cfgRoute() == CfgRoute.GRANT) {
+                val text = folder.readIfThere(name) ?: continue
+                val moved = com.brumeh.pocketbolts.folders.LibraryPaths.movedCfg(text, roots) ?: continue
+                // No swap through the grant: a failed write puts the old text back.
+                if (!folder.write(name, moved)) {
+                    folder.write(name, text)
+                    throw NoBackendException(Privilege.SHELL)
+                }
+                continue
             }
+            val path = CFG.removeSuffix(CFG_NAME) + name
+            if (!shell.exec(Privilege.SHELL, "[ -e ${sq(path)} ]").ok) continue
+            val read = shell.exec(Privilege.SHELL, "cat ${sq(path)}")
+            check(read.ok) { "$name could not be read" }
+            val moved = com.brumeh.pocketbolts.folders.LibraryPaths.movedCfg(read.output, roots) ?: continue
+            val tmp = File(staging, name)
+            withContext(Dispatchers.IO) { tmp.writeText(moved) }
+            // Written beside it and checked, then moved over it in one step. Deleted even when that fails: the config may hold the sign-in token.
+            val next = "$path.new"
+            val r = try {
+                shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(next)} && cmp -s ${sq(tmp.path)} ${sq(next)} && mv -f ${sq(next)} ${sq(path)}; r=\$?; rm -f ${sq(next)}; (exit \$r)")
+            } finally { tmp.delete() }
+            check(r.ok) { "$name not written: " + r.output.takeLast(200) }
         }
     }
 
@@ -410,7 +421,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         // from RetroArch's own data dir, never hardcoded.
         val r = shell.exec(
             Privilege.ROOT,
-            "d=/data/data/$PKG; [ -d \$d ] || exit 1; mkdir -p \$d/cores && cp ${sq(so.path)} \$d/cores/ && " +
+            "d=/data/data/$PKG; [ -d \$d ] && mkdir -p \$d/cores && cp ${sq(so.path)} \$d/cores/ && " +
                 "chown -R $(stat -c %u:%g \$d) \$d/cores && chmod 755 \$d/cores/${so.name} && chcon -R $(stat -c %C \$d) \$d/cores",
         )
         check(r.ok) { r.output.takeLast(200) }
@@ -466,6 +477,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         /** The backup an install under the app's old name made: still restored. */
         const val OLD_BACKUP = CFG + Marks.OLD_KEEP
         private const val SNAPSHOT = "$CFG.before-import"
+        private const val SNAPSHOT_NAME = "$CFG_NAME.before-import"
 
         /**
          * Copies [from] (quoted for sh) onto retroarch.cfg. A file there keeps its owner and mode; a

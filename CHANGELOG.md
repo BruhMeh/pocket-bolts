@@ -6,6 +6,66 @@
   for each system, the console itself, or a wood or black TV, drawn for this screen. It is off by default, never
   covers or stretches the picture, and leaves your own overlays alone. With Console, SNES games can have the US
   or the Super Famicom and PAL look.
+- Looks: turning the overscan crop off now also shows the overscan in bsnes, which kept it hidden before.
+
+## 0.9.11
+
+- ARMSX2 3.0.6, without root: Set it up for me no longer stops with "the restore failed". This version only takes back a
+  backup that carries its own description, and asks before restoring it; Pocket Bolts now sends that and answers the question.
+- ARMSX2: its offer of a newer GPU driver, shown over its main screen after an update, no longer stops the setup.
+  Pocket Bolts answers "Not now"; the driver you use stays.
+- ARMSX1 and ARMSX2, without root: when the app doesn't confirm that the settings were restored, the setup stops and says
+  so. Before, it counted as done.
+- Joey64: its "Update available" question no longer stops Set it up for me; Pocket Bolts answers "Later". Update it from
+  Emulators.
+- Hotkeys: Dolphin 2612 and later have their own hotkeys on Android, and the page says where to set them.
+
+## 0.9.10
+
+- Cemu on handhelds with one screen: Pocket Bolts installs Cemu 0.5.2 again. The project it comes from now publishes
+  another app, WatermelonU, as its latest version, so Pocket Bolts installed that one, kept showing Cemu as not installed
+  and offered Cemu 0.5.2 an update that never finished. That update is no longer offered. The Pocket DS keeps Cemu 0.3.1.
+
+## 0.9.9
+
+- Joey64 0.2.18.1: Set it up for me no longer stops waiting for a reports question this version doesn't ask (its reports
+  start on); it turns Send reports off in Joey64's Settings › About and applies its settings, and says so when it can't.
+  Where Joey64 takes the device's own controls for a new controller (the Konkr Pocket Advance), its "New controller"
+  window gets Player 1 and the setup goes on; if Joey64 still shows nothing Pocket Bolts knows, its settings are applied
+  and you are told how to turn its reports off.
+- ARMSX2 3.0.5: when Set it up for me reaches its question about copying your data to the new folder, Pocket Bolts steps
+  aside and leaves the choice to you (its text says what each answer keeps), then finishes the setup.
+- RetroArch no longer resumes a game from its automatic save state at start, and closing a game no longer saves where you
+  stopped; the last automatic state stays on disk. After RetroArch was closed by force, that state could bring back an
+  older point, and your newer save could then be replaced, even without saving again. Games now open at their title screen with your latest save.
+  Where the resume is on (an older setup, or your own RetroArch), an update changes nothing until you answer Setup's
+  card: turn it off, or keep it on (then Pocket Bolts leaves it alone).
+- With system access, Pocket Bolts asks before it closes RetroArch to change it while RetroArch is open (Set up everything,
+  the setup steps, Looks, Filters, Controls, Hotkeys, RetroAchievements, Import and Undo, Move my library and its delete):
+  save and close the game first, or close and continue. When RetroArch is not open nothing changes. Without system access,
+  pages that change RetroArch through its folder say to close your game first.
+- Pocket Bolts no longer freezes for up to a minute when it opens while the SD card is busy: the emulators and folders
+  are read in the background, and the Emulators page shows its progress bar until they are.
+- Importing a settings file a second time no longer writes over the saves and states you played since the first import.
+- Set up everything and Import no longer change whether RetroArch sorts saves and states by game folder where that folder
+  already holds files, or where RetroArch keeps them at its default, so saves made before no longer seem gone after setting
+  up. An import that brings saves or states uses the sorting they were made with.
+- Folders and Set up everything also ask before leaving saves and states that sit beside your games (RetroArch's default
+  when a frontend starts the game), and Move my library keeps RetroArch looking there.
+- A core setting, remap or shader preset you saved yourself is no longer lost when the setup or Looks runs again.
+- Controller profiles: Set up everything, Controls' Save and Import no longer delete RetroArch's shared controller
+  profile folder. A profile you saved yourself stays; one for the same controller as Pocket Bolts' is kept as a copy
+  (.before-pocketbolts), and missing official profiles are added without replacing the ones there.
+- Every file of yours that Pocket Bolts replaces is now kept as a copy (.before-pocketbolts, -2, -3...), and undoing an
+  import keeps what you played since as a copy too.
+- Small screens: choosing Full backup no longer hides Save settings file, Undo the last import is no longer cut off below
+  Load a settings file, and on a rooted device Setup's RetroArch card no longer hides Install nightly. A card's buttons are now
+  always stacked, so none can be cut off, and Include sign-ins no longer sits so close to the two choices that its focus
+  ring touches them.
+- Backup: when Pocket Bolts restarts while the save picker is open (the display size changed, or Android closed it), the
+  settings file is still written when you pick where to save it, instead of being left empty; a file that fails part way
+  is deleted, not left behind looking like a backup, and an older backup you chose to replace stays whole when the save
+  fails before writing anything.
 - PPSSPP: without root, a memory stick two or more folders down (for example Saves/PPSSPP on the SD card) is now found, so
   Set it up for me no longer starts over on a PPSSPP already set up, and its settings and sign-in go to the right place.
 - Controller navigation: a page opens at its top only when the focus ring is whole too; an open confirm keeps the focus
@@ -40,7 +100,6 @@
 - BIOS: without system access the reason shows once, not twice.
 - First start: the line about root under the access steps can be reached with the D-pad when the
   button hints cover it.
-- Looks: turning the overscan crop off now also shows the overscan in bsnes, which kept it hidden before.
 
 ## 0.9.8
 

@@ -63,6 +63,9 @@ class LibraryPathsTest {
         var failKeys = 0
         var failFolders = 0
         val folders = mutableListOf<Pair<Map<String, String>, Boolean>>()
+        /** A copy kept of retroarch.cfg (Restore's, or the one before an import). */
+        var copy: String? = null
+        override suspend fun moveCopies(roots: Map<String, String>) { copy = copy?.let { LibraryPaths.movedCfg(it, roots) ?: it } }
         override suspend fun cfg() = cfg.toMap()
         override suspend fun writeKeys(keys: Map<String, String>) {
             if (failKeys-- > 0) throw java.io.IOException("cfg not written")
@@ -125,6 +128,28 @@ class LibraryPathsTest {
         assertEquals("/storage/emulated/0/Saves", sink.cfg["savefile_directory"])
         assertTrue("/storage/emulated/0/ROMs/snes/Zelda.sfc" in LibraryPaths.strings(f.readText()))
         assertTrue("/storage/1A2B-3C4D/ROMs/snes/Already there.sfc" in LibraryPaths.strings(f.readText()))
+    }
+
+    @Test fun theConfigCopiesMoveWithTheLibrarySoPuttingOneBackFindsTheFolders() = run {
+        // Undo import or Restore my config after the move and the old copy's delete: the copy names the new place.
+        val paths = LibraryPaths(File(tmp.root, "move-paths.json"))
+        val sink = Sink(mutableMapOf("rgui_browser_directory" to "/storage/emulated/0/ROMs"))
+        val copy = "video_driver = \"vulkan\"\nrgui_browser_directory = \"/storage/emulated/0/ROMs\"\nsavefile_directory = \"default\"\n"
+        sink.copy = copy
+        val kept = roots + ("/storage/emulated/0/RetroArch/saves" to "/storage/1A2B-3C4D/Saves")
+        paths.switch(kept, emptyList(), sink)
+        val moved = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(sink.copy!!)
+        assertEquals("/storage/1A2B-3C4D/ROMs", moved["rgui_browser_directory"])
+        // RetroArch's own saves folder, kept and moved: the copy's "default" would point at the emptied one.
+        assertEquals("/storage/1A2B-3C4D/Saves", moved["savefile_directory"])
+        assertEquals("vulkan", moved["video_driver"])
+        // Going back: the copy names the old place again (the same folder "default" named).
+        paths.back(emptyList(), sink)
+        val back = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(sink.copy!!)
+        assertEquals("/storage/emulated/0/ROMs", back["rgui_browser_directory"])
+        assertEquals("/storage/emulated/0/RetroArch/saves", back["savefile_directory"])
+        // Nothing under a moved folder: no rewrite at all.
+        assertEquals(null, LibraryPaths.movedCfg("rgui_browser_directory = \"/storage/emulated/0/Other\"\n", roots))
     }
 
     @Test fun keptDefaultSavesMoveAndGoBackToDefault() = run {

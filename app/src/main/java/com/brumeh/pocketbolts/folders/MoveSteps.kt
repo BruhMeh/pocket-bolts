@@ -142,6 +142,12 @@ class MoveSteps(
 
     companion object {
         /**
+         * PPSSPP's memory stick [stick] against [roots] (old to new): its new place when it is under a folder that moves, ""
+         * when it is elsewhere (it stays), null when its place is unknown.
+         */
+        fun ppssppMoves(stick: String?, roots: Map<String, String>): String? = stick?.let { LibraryPaths.moved(it, roots) ?: "" }
+
+        /**
          * The apps that still use only the old place, which block the delete: RetroArch while one of its
          * four folder keys names an old folder; an app of [apps] that holds a folder grant on an old games
          * folder and none on the new one (from `dumpsys activity permissions`, [dumpsys]; null without a

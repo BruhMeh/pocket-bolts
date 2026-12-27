@@ -109,6 +109,9 @@ class MoveRunner(private val app: PocketBoltsApp) {
         val kept: Int = 0,
         /** The old copy deleted: files and bytes freed. */
         val deleted: Pair<Int, Long>? = null,
+        /** PPSSPP's memory stick (its saves and states) when it is installed and found, and the pairs measured with it. */
+        val ppsspp: String? = null,
+        val pairs: Map<String, String> = emptyMap(),
     ) {
         val working get() = phase in WORKING
         /** From the copy until the paths point at one place again: other actions must not move files under it. */
@@ -157,13 +160,16 @@ class MoveRunner(private val app: PocketBoltsApp) {
                 app.retroArch.grantOwnStorage()
                 val fat32 = fat32(target)
                 val scanner = LibraryMove(File(files, "library-move-scan.json"))
-                val chosen = pairs(folders, target, kinds)
+                val left = beside(folders)
+                val chosen = pairs(folders, target, kinds - left)
                 val scan = scanner.scan(chosen, fat32)
                 val targetHasFiles = chosen.any { p -> File(p.to).walkTopDown().any { it.isFile } }
                 val own = mapOf(Kind.ROMS to folders.roms, Kind.BIOS to folders.bios, Kind.SAVES to folders.saves, Kind.STATES to folders.states)
-                val sizes = own.filterValues { it.isNotEmpty() }.mapValues { (_, f) -> scanner.scan(listOf(MovePair(f, f)), fat32 = false).bytes }
+                // A kind left out of the copy shows no size: its line goes.
+                val sizes = own.filterValues { it.isNotEmpty() }.mapValues { (k, f) -> if (k in left) 0L else scanner.scan(listOf(MovePair(f, f)), fat32 = false).bytes }
                 val free = free(target)
-                _state.update { s -> if (!asked()) s else s.copy(phase = Phase.READY, scan = scan, sizes = sizes, fat32 = fat32, free = free, targetHasFiles = targetHasFiles) }
+                val stick = ppssppStick()
+                _state.update { s -> if (!asked()) s else s.copy(phase = Phase.READY, scan = scan, sizes = sizes, fat32 = fat32, free = free, targetHasFiles = targetHasFiles, ppsspp = stick, pairs = chosen.associate { it.from to it.to }) }
             }
             if (failure != null) _state.update { s -> if (!asked()) s else s.copy(phase = Phase.FAILED, failure = failure) }
         }
@@ -187,11 +193,22 @@ class MoveRunner(private val app: PocketBoltsApp) {
      */
     fun request(context: Context, action: Action) {
         if (!queued.compareAndSet(false, true)) return
-        _state.update { it.copy(phase = action.phase, failure = null, cardOut = false, bad = emptyList()) }
-        // A service Android refused to start must not leave every later step ignored.
-        try { LibraryMoveService.start(context, action) } catch (e: RuntimeException) {
-            queued.set(false)
-            scope.launch { lock.withLock { restore() } }
+        // Copy, Continue, Use the new place, Go back and the delete's steps close RetroArch and ES-DE (by then people may play
+        // from the new place), and Cancel once the paths moved: asked first ([com.brumeh.pocketbolts.ui.CloseGame]); a second
+        // press while it asks is dropped by [queued].
+        val closes = action in setOf(Action.RUN, Action.USE_NEW, Action.BACK, Action.PREPARE_DELETE, Action.DELETE_OLD) ||
+            (action == Action.CANCEL && paths.stage != LibraryPaths.Stage.NONE)
+        scope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            if (closes && !com.brumeh.pocketbolts.ui.CloseGame.pass(app.shell)) {
+                queued.set(false)
+                return@launch
+            }
+            _state.update { it.copy(phase = action.phase, failure = null, cardOut = false, bad = emptyList()) }
+            // A service Android refused to start must not leave every later step ignored.
+            try { LibraryMoveService.start(context, action) } catch (e: RuntimeException) {
+                queued.set(false)
+                scope.launch { lock.withLock { restore() } }
+            }
         }
     }
 
@@ -254,7 +271,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
             val target = s.target ?: return restore()
             // First: killed right after the start, Continue still knows the card and its file system.
             prefs.edit().putString(KEY_TARGET, target).putBoolean(KEY_BACK, false).putBoolean(KEY_FAT32, s.fat32).commit()
-            m.start(pairs(folders, target, s.kinds))
+            m.start(pairs(folders, target, s.kinds - beside(folders)))
         }
         _state.update { it.copy(roots = m.pairs.associate { p -> p.from to p.to }) }
         val outcome = steps(m).copy(fat32(), { stopping }, ::onStep) { done, total, file ->
@@ -353,9 +370,12 @@ class MoveRunner(private val app: PocketBoltsApp) {
             val c = sink.cfg()
             if (LibraryPaths.KEYS.none { k -> c[k]?.let { LibraryPaths.moved(it, roots) } != null }) c else { closeFrontends(); paths.fixKeys(sink); sink.cfg() }
         }.getOrNull()
-        val blockers = MoveSteps.stillOnOld(cfg.orEmpty(), roots, oldRoms, newRoms, dumpsys, checked)
+        // PPSSPP by its memory stick: on the old place it waits for the person; not found, it is one Bolts cannot check.
+        val stickMoves = if (Standalone.PPSSPP in apps) MoveSteps.ppssppMoves(ppssppStick(), roots) else null
+        val blockers = MoveSteps.stillOnOld(cfg.orEmpty(), roots, oldRoms, newRoms, dumpsys, checked) +
+            listOfNotNull(Standalone.PPSSPP.label.takeIf { !stickMoves.isNullOrEmpty() })
         val unseen = listOfNotNull("RetroArch".takeIf { cfg == null }, "ES-DE".takeIf { installed(RenamerViewModel.ESDE_PKG) }) +
-            apps.filter { it !in GRANT_APPS }.map { it.label } + (if (dumpsys == null) checked.map { it.label } else emptyList())
+            apps.filter { it !in GRANT_APPS && (it != Standalone.PPSSPP || stickMoves == null) }.map { it.label } + (if (dumpsys == null) checked.map { it.label } else emptyList())
         return AppCheck(blockers, unseen, dumpsys == null)
     }
 
@@ -377,12 +397,31 @@ class MoveRunner(private val app: PocketBoltsApp) {
         }
     }
 
+    private suspend fun ppssppStick(): String? = if (!installed(Standalone.PPSSPP.pkg)) null
+        else runCatching { com.brumeh.pocketbolts.emulators.EmulatorSetup(app, app.shell, app.retroArch).ppssppStick() }.getOrNull()
+
     fun installed(pkg: String) = runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isSuccess
+
+    /**
+     * Saves (or states) at "default" that sit beside the games go with the games: RetroArch's own folder, kept as Bolts' folder,
+     * is left out of the copy, so its key stays as it is and the folder is never deleted.
+     */
+    private suspend fun beside(folders: Folders): Set<Kind> {
+        val cfg = sink.cfg()
+        if (besideKinds(folders, cfg, mapOf("savefile_directory" to null, "savestate_directory" to null)).isEmpty()) return emptySet()
+        return besideKinds(folders, cfg, kotlinx.coroutines.withContext(Dispatchers.IO) { Folders.besideGames(Folders.gamesFolders(app, cfg, folders.roms)) })
+    }
 
     /** RetroArch's keys and Bolts' saved folders, for [LibraryPaths]. */
     private val sink = object : LibraryPaths.Sink {
         override suspend fun cfg() = RetroArchCfg.parse(app.retroArch.readConfig())
-        override suspend fun writeKeys(keys: Map<String, String>) { if (keys.isNotEmpty()) app.retroArch.applyConfig(keys) }
+        override suspend fun writeKeys(keys: Map<String, String>) {
+            if (keys.isEmpty()) return
+            // RetroArch ignores a folder key whose folder is missing (an empty Saves is not copied) and saves beside the games.
+            keys.values.filter { it.startsWith("/") }.forEach { File(it).mkdirs() }
+            app.retroArch.applyConfig(keys)
+        }
+        override suspend fun moveCopies(roots: Map<String, String>) = app.retroArch.moveCopies(roots)
         override fun moveFolders(roots: Map<String, String>, back: Boolean) {
             val e = prefs.edit()
             for (k in listOf("roms", "bios", "saves", "states")) prefs.getString(k, null)?.let { v -> LibraryPaths.moved(v, roots)?.let { e.putString(k, it) } }
@@ -435,6 +474,9 @@ class MoveRunner(private val app: PocketBoltsApp) {
         private const val KEY_FAT32 = "move_fat32"
         private const val KEY_OLD_ROOTS = "move_old_roots"
 
+        /** After a step that [ran] on the open page: a result to read first (the old copy deleted, files left where they were). */
+        fun resultFirst(ran: Boolean, s: State) = ran && s.phase == Phase.IDLE && (s.deleted != null || s.notCopied.isNotEmpty() || s.bothKept.isNotEmpty())
+
         /** The phase from what is on disk: the paths record's [stage], whether a copy's journal is there, the back flag. */
         fun phaseFor(stage: LibraryPaths.Stage, journal: Boolean, back: Boolean): Phase = when {
             // Going back not finished shows as moved: Go back finishes it.
@@ -465,6 +507,15 @@ class MoveRunner(private val app: PocketBoltsApp) {
 
         /** Whether the card [id] is mounted as vfat in [mounts] (/proc/mounts). */
         fun isFat32(mounts: String, id: String) = mounts.lines().any { l -> l.split(' ').let { it.size > 2 && it[1] == "/mnt/media_rw/$id" && it[2] == "vfat" } }
+
+        /**
+         * The kinds whose saves sit beside the games ([counts]: [Folders.besideGames], null = holds files): Bolts' folder for it is
+         * RetroArch's own and its key is "default" or empty. They are left out of [pairs], so the key stays and that folder is never
+         * deleted; the saves beside the games go with the games.
+         */
+        fun besideKinds(folders: Folders, cfg: Map<String, String>, counts: Map<String, Int?>): Set<Kind> =
+            mapOf(Kind.SAVES to ("savefile_directory" to folders.saves), Kind.STATES to ("savestate_directory" to folders.states))
+                .filterValues { (k, own) -> own == Folders.DEFAULT_PLACES[k] && cfg[k]?.trim().let { it.isNullOrEmpty() || it == "default" } && (counts[k] ?: 1) > 0 }.keys
 
         /**
          * The copy's pairs: each ticked folder goes to its place under [target]; one inside another ticked

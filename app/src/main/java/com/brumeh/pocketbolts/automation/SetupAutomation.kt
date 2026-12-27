@@ -173,6 +173,11 @@ class Screen(private val service: SetupAutomation) {
     /** The apps whose windows are on screen, top first (for traces). */
     fun packages(): List<String> = roots().mapNotNull { it.packageName?.toString() }
 
+    /** The id of [pkg]'s app window, null when none is on screen; a restarted app shows a new one. */
+    fun window(pkg: String): Int? = runCatching {
+        service.windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.root?.packageName == pkg }?.id
+    }.getOrNull()
+
     private fun all(): Sequence<AccessibilityNodeInfo> = roots().asSequence().flatMap { walk(it) }
 
     private fun walk(n: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
@@ -279,10 +284,20 @@ class Screen(private val service: SetupAutomation) {
         return (found.firstNotNullOfOrNull(::clickable) ?: found.firstOrNull())?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
     }
 
-    /** Scrolls the biggest scrollable list on screen forward (the page, not a tab rail beside it); false at its end. */
-    fun scroll(): Boolean = all().filter { it.isScrollable }.maxByOrNull { n ->
+    /** Scrolls forward the nearest scrollable around the node labelled [text] (a tab row past the screen's edge); false when none moves. */
+    fun scrollAround(text: String): Boolean {
+        var n = find(text)
+        while (n != null && !n.isScrollable) n = n.parent
+        return n?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
+    }
+
+    /**
+     * Scrolls the biggest scrollable list on screen forward (the page, not a tab rail beside it), or [back]; false at its end.
+     * Never Bolts' own page, which [roots] falls back to until the app shows: kept scrolling, Bolts is never idle and Android holds the app's start.
+     */
+    fun scroll(back: Boolean = false): Boolean = all().filter { it.isScrollable && it.packageName != service.packageName }.maxByOrNull { n ->
         android.graphics.Rect().also(n::getBoundsInScreen).let { it.width().toLong() * it.height() }
-    }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
+    }?.performAction(if (back) AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) ?: false
 
     /** Waits up to [ms] for [check]; null on timeout. */
     suspend fun <T : Any> wait(ms: Long = 15_000, check: () -> T?): T? = withTimeoutOrNull(ms) {
@@ -311,9 +326,10 @@ class Screen(private val service: SetupAutomation) {
         return packages().let { it.isEmpty() || pkg in it }
     }
 
-    /** Finds [text], scrolling the list when it is not on screen yet. */
-    suspend fun findScrolling(text: String, tries: Int = 8): AccessibilityNodeInfo? {
+    /** Finds [text], scrolling the list when it is not on screen yet; [each] runs before every look (closing what can cover the list). */
+    suspend fun findScrolling(text: String, tries: Int = 8, each: () -> Unit = {}): AccessibilityNodeInfo? {
         repeat(tries) {
+            each()
             find(text)?.let { return it }
             if (!scroll()) { delay(300); return find(text) }
             delay(350)

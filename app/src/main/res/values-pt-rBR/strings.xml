@@ -136,13 +136,15 @@
     <string name="backup_other_pad">Feito para outro controle: este aparelho tem %1$s, então as hotkeys apontariam para os botões errados. Nos aparelhos AYANEO e Konkr, o modo do controle no AyaSettings (Xbox ou AYANEO) muda isso: troque o modo e carregue o arquivo de novo, ou mapeie os controles aqui.</string>
     <string name="backup_import">Importar</string>
     <string name="cancel">Cancelar</string>
-    <string name="backup_kept_note">Os arquivos que já estão aqui ficam guardados como .before-retrosetup. As configurações do RetroArch podem ser restauradas pelo checklist.</string>
+    <string name="backup_kept_note">Os arquivos que já estão aqui ficam guardados como cópias .before-pocketbolts. As configurações do RetroArch podem ser restauradas pelo checklist.</string>
     <string name="busy_saving_settings">Salvando suas configurações</string>
     <string name="backup_saved_done">Salvo. Compartilhe o arquivo ou guarde-o para configurar outro aparelho.</string>
     <string name="busy_reading_file">Lendo o arquivo</string>
-    <string name="backup_imported">Importado. Seus próprios arquivos ficaram guardados como .before-retrosetup.</string>
+    <string name="backup_not_kept">Não importado: %1$s. Não deu para guardar uma cópia do arquivo que já estava aqui, então ele ficou como estava.</string>
+    <string name="backup_imported">Importado. Seus próprios arquivos ficaram guardados como cópias .before-pocketbolts.</string>
     <string name="busy_undoing">Desfazendo a importação</string>
     <string name="backup_undone">A importação foi desfeita.</string>
+    <string name="backup_undone_left">A importação foi desfeita, menos estes arquivos, que ficaram como estavam porque não deu para fazer ou repor uma cópia: %1$s. Desfaça de novo para tentar outra vez.</string>
     <string name="bios_psx">BIOS do PlayStation</string>
     <string name="bios_segacd">BIOS do Sega CD</string>
     <string name="bios_dreamcast">ROM de boot do Dreamcast</string>
@@ -257,7 +259,7 @@
     <string name="hk_menu_needs">O menu do RetroArch sempre precisa de um botão: não tem Nenhum.</string>
     <string name="hk_menu_keep">O Menu não pode ficar sem botão: dê um botão livre para esta.</string>
     <string name="hk_armsx_too">O ARMSX1, o ARMSX2 e o ARMSX3 também usam.</string>
-    <string name="hk_standalones_too">O PPSSPP, o Azahar, o ARMSX1, o ARMSX2 e o ARMSX3 também usam. No Azahar o jogo também recebe o botão de hotkey. O Dolphin não tem hotkeys no Android.</string>
+    <string name="hk_standalones_too">O PPSSPP, o Azahar, o ARMSX1, o ARMSX2 e o ARMSX3 também usam. No Azahar o jogo também recebe o botão de hotkey. O Dolphin 2612 e posteriores têm hotkeys próprias: no Dolphin, Settings &gt; Hotkeys.</string>
     <string name="hk_ra_only">Só no RetroArch: o ARMSX não tem essa hotkey.</string>
     <string name="hk_armsx_axis">Os emuladores mantêm o botão deles para esta (%1$s é um eixo neste controle).</string>
     <string name="hk_gambatte_clash">Game Boy (core Gambatte): R2 sozinho acelera, então esta combinação também acelera um instante lá.</string>
@@ -304,6 +306,7 @@
     <string name="folders_use_new">Usar as pastas novas</string>
     <string name="folders_kept_note">%1$s ficam na pasta do RetroArch. Para mudar, copie os arquivos para o novo lugar e depois mude a pasta aqui.</string>
     <string name="folders_and">%1$s e %2$s</string>
+    <string name="folders_beside_games">ao lado dos jogos</string>
     <string name="folders_left_note">Os saves e states de antes continuam na pasta do RetroArch. Copie para as pastas novas para continuar de onde parou.</string>
     <string name="folders_needs_ra">Instale o RetroArch e abra-o uma vez primeiro.</string>
     <string name="folders_done">Feito. O RetroArch usa estas pastas.</string>
@@ -527,7 +530,7 @@
     <string name="emu_armsx3_rec">controles de toque ocultos; o vídeo fica no padrão do ARMSX3</string>
     <string name="emu_hakux_steps">No hakuX, toque em Choose Games Folder e escolha a pasta do Xbox (%1$s). Não precisa de BIOS nem de imagem de HD; os jogos são seus dumps ISO ou XISO. Os controles de toque somem com o controle conectado.</string>
     <string name="emu_xendroid_steps">No XenDroid, toque em Set game folder e escolha a pasta do Xbox 360 (%1$s). Ele precisa de um Snapdragon 8 Gen 2 ou mais novo. Os controles de toque já começam ocultos com um controle conectado.</string>
-    <string name="emu_joey64_steps">Na primeira abertura do Joey64, toque em Choose ROMs folder e escolha a pasta do N64 (%1$s); o Joey64 só a adiciona quando ela tem jogos de N64. Depois toque em Choose folder e escolha %2$s como pasta de dados: o Bolts grava as configurações do Joey64 na cópia que ele guarda lá. Pule a importação e o RetroAchievements se quiser (os dois continuam nas configurações dele) e responda No thanks aos relatórios. O Joey64 usa o seu controle como ele é.</string>
+    <string name="emu_joey64_steps">Na primeira abertura do Joey64, toque em Choose ROMs folder e escolha a pasta do N64 (%1$s); o Joey64 só a adiciona quando ela tem jogos de N64. Depois toque em Choose folder e escolha %2$s como pasta de dados: o Bolts grava as configurações do Joey64 na cópia que ele guarda lá. Pule a importação e o RetroAchievements se quiser (os dois continuam nas configurações dele) e responda No thanks aos relatórios, ou desligue Send reports em Settings › About se ele não perguntar. O Joey64 usa o seu controle como ele é.</string>
     <string name="emu_joey64_rec">controles na tela nunca aparecem, e nada é perguntado quando um controle se conecta</string>
     <string name="emu_joey64_need_data">O Joey64 ainda não tem pasta de dados: use Configurar para mim, ou escolha uma no Joey64 em Settings › Saves › Data folder.</string>
     <string name="emu_joey64_no_games">O Joey64 só adiciona uma pasta de ROMs que tenha jogos de N64. Coloque seus jogos de N64 em %1$s e use Configurar para mim de novo.</string>
@@ -855,6 +858,7 @@
     <string name="emu_guided_step_games">Escolhendo a pasta de jogos…</string>
     <string name="emu_guided_step_driver">Instalando o driver de GPU…</string>
     <string name="emu_guided_step_controls">Mapeando o seu controle…</string>
+    <string name="emu_guided_your_choice">O ARMSX2 pergunta se copia seus dados para a nova pasta: a escolha é sua. O texto dele diz o que cada botão mantém. O Pocket Bolts continua depois da sua resposta.</string>
     <string name="emu_guided_step_finish">Finalizando…</string>
     <string name="emu_guided_done">O %1$s está configurado.</string>
     <string name="emu_guided_already">O %1$s já estava configurado.</string>
@@ -875,6 +879,7 @@
     <string name="emu_why_missing_in">%2$s não mostrou “%1$s”</string>
     <string name="emu_why_missing">“%1$s” não apareceu na tela</string>
     <string name="emu_why_not_open">%1$s não abriu</string>
+    <string name="emu_why_kept_folder">O %1$s manteve a pasta de dados que usava: a pergunta sobre copiar seus dados foi cancelada ou mostrou um erro. Use Configurar para mim de novo.</string>
     <string name="emu_why_not_taken">%1$s não aceitou “%2$s”</string>
     <string name="emu_why_step">uma etapa não saiu como esperado</string>
     <string name="emu_guided_add_games">%1$s já estava configurado. Para o ES-DE, adicione %2$s como pasta de jogos no %1$s.</string>
@@ -902,6 +907,8 @@
     <string name="err_never_opened_hint">Abra uma vez, passe pelas primeiras telas e tente de novo.</string>
     <string name="err_not_settings">Esse não é um arquivo de configurações do Pocket Bolts.</string>
     <string name="err_not_settings_hint">Escolha um arquivo feito com Salvar arquivo de configurações.</string>
+    <string name="err_cant_keep">Não deu para guardar uma cópia do seu %1$s, então nada foi escrito por cima dele.</string>
+    <string name="err_cant_keep_hint">Libere espaço ou confira se a pasta aceita gravação, depois tente de novo.</string>
     <string name="err_file">Não foi possível abrir esse arquivo.</string>
     <string name="err_file_hint">Escolha de novo, ou escolha outro.</string>
     <string name="err_copy">Um arquivo não foi copiado por inteiro.</string>
@@ -1051,6 +1058,16 @@
         <item quantity="many">%1$d sistemas mudados por você</item>
         <item quantity="other">%1$d sistemas mudados por você</item>
     </plurals>
+    <string name="close_game_ask">O RetroArch está aberto</string>
+    <string name="close_game_detail">O Bolts fecha o RetroArch para mudar as configurações. Se um jogo estiver aberto, o que ele ainda não salvou se perde. Salve e feche o jogo antes; sem jogo aberto, pode continuar.</string>
+    <string name="close_game_go">Fechar e continuar</string>
+    <string name="autoload_title">Um save antigo pode voltar</string>
+    <string name="autoload_why">Se o RetroArch foi fechado à força, um jogo pode continuar de um ponto antigo. Aí o seu save mais novo pode ser apagado, mesmo sem salvar de novo.</string>
+    <string name="autoload_cost">Com a continuação automática desligada, os jogos abrem na tela de título com o seu último save, e fechar o jogo não guarda mais onde você parou.</string>
+    <string name="close_game_no_access">Feche o jogo no RetroArch antes: sem acesso ao sistema, o Bolts não vê se ele está aberto.</string>
+    <string name="autoload_no_access">Sem acesso ao sistema: feche o jogo antes.</string>
+    <string name="autoload_off">Desligar</string>
+    <string name="autoload_keep">Deixar ligado</string>
     <string name="curation_title">As indicações mudaram</string>
     <string name="curation_item">%1$s: %2$s (antes %3$s)</string>
     <string name="curation_app">o app %1$s</string>
@@ -1093,7 +1110,12 @@
     <string name="confirm_restore_ask">Restaurar a config antiga?</string>
     <string name="confirm_restore_detail">Tudo o que mudou no RetroArch se perde.</string>
     <string name="confirm_undo_import_ask">Desfazer a importação?</string>
-    <string name="confirm_undo_import_detail">Os arquivos dela são apagados e os seus voltam. Para refazer, importe de novo.</string>
+    <string name="confirm_undo_import_detail">Seus arquivos voltam; o que mudou desde a importação fica guardado como cópia. Para refazer, importe de novo.</string>
+    <plurals name="confirm_undo_import_changed">
+        <item quantity="one">%1$d arquivo mudou desde a importação.</item>
+        <item quantity="many">%1$d arquivos mudaram desde a importação.</item>
+        <item quantity="other">%1$d arquivos mudaram desde a importação.</item>
+    </plurals>
     <string name="confirm_undo_run_ask">Desfazer a última organização?</string>
     <string name="confirm_undo_run_detail">Os jogos voltam para onde estavam; cópias e playlists criadas são apagadas.</string>
     <string name="confirm_restore">Restaurar</string>
@@ -1230,6 +1252,8 @@
     <string name="move_apps_you">Você escolhe no próprio app em %1$s.</string>
     <string name="move_own_saves">Os saves próprios dos emuladores (%1$s) ficam nas pastas deles.</string>
     <string name="move_own_move">O %1$s pode movê-los sozinho.</string>
+    <string name="move_saves_stick_moves">O memory stick dele (saves e states) está em %1$s, dentro de uma pasta que muda de lugar: no %3$s escolha %2$s antes de apagar a cópia antiga.</string>
+    <string name="move_saves_stick_unknown">O Bolts não achou o memory stick dele (saves e states): veja onde ele está no %1$s antes de apagar a cópia antiga.</string>
     <string name="move_saves_stay">Os saves dele ficam em %1$s.</string>
     <string name="move_saves_private">Os saves dele ficam na pasta do próprio app.</string>
     <string name="move_saves_beside">Os saves dele ficam junto dos jogos e vão com eles.</string>

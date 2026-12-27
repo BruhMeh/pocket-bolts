@@ -82,6 +82,22 @@ To set up only some parts, press **Choose what to set up** instead: each part ha
 **Settings**). **Restore my config** on the **Settings** tile puts back the RetroArch config you had
 before.
 
+**Automatic resume is off.** RetroArch could resume a game where you stopped, but after it was closed
+by force that brought back an older point, and your newer save could be replaced, with some cores even
+if you didn't save again. So games open at their title screen with your latest save, and closing a game no longer saves where you stopped:
+use a save state to keep a point. If RetroArch still has the resume on (set up by an older version,
+or by you), Setup shows **An old save can come back**: **Turn it off**, or **Keep it on** to leave
+RetroArch as it is (Pocket Bolts won't change it later). Updating changes nothing until you answer.
+The last automatic state of each game stays on the device: load it in RetroArch's Quick Menu › Save
+States with **State Slot** set to **Auto**. Do that only in a game with no newer save: loading it can
+replace the game's save within seconds.
+
+**Pocket Bolts asks before it closes RetroArch.** To change RetroArch's settings, Pocket Bolts closes
+it first, and a game that is open loses what it hasn't saved. When RetroArch is open, you see
+**RetroArch is open**: save and close your game (Quick Menu › Close Content), or choose **Close and
+continue** if no game is open. Without system access Pocket Bolts can't see whether RetroArch is
+open, so close your game yourself before you apply a change.
+
 ## 3. Systems and cores
 
 <p align="center"><img src="media/systems-and-cores.gif" width="800" alt="Systems and cores: PlayStation moves from ARMSX1 to RetroArch with the SwanStation core, and shows Changed by you"></p>
@@ -137,7 +153,7 @@ disc and others), on the button you choose. A button another action uses is swap
 menu always keeps a button. Press **Save hotkeys** when done. The ARMSX apps take the first seven,
 and PPSSPP and Azahar take quit, save state and load state, the next time Bolts sets them up
 (**Apply recommended settings** or **Set it up for me**). In Azahar the game also gets the hotkey
-button. Dolphin has no hotkeys on Android.
+button. Dolphin 2612 and later have their own hotkeys. Set them in Dolphin, under Settings > Hotkeys.
 
 ## 5. Organize ROMs and BIOS files
 
@@ -145,6 +161,29 @@ button. Dolphin has no hotkeys on Android.
 
 Pocket Bolts never includes games or BIOS files. It finds the ones you already have and puts them
 where the emulators look.
+
+**Folders:** on **Folders**, choose the storage and press **Create folders and use them in
+RetroArch**. When RetroArch already uses folders you chose, or keeps saves and states in its own
+folder, it asks **Keep the folders RetroArch uses now?** first: **Keep these** leaves RetroArch on them,
+**Use the new folders** switches it to the new ones. Your files stay where they are
+either way. **Set up everything** asks the same.
+
+**Move my library** (on **Folders**) copies your games, BIOS, saves and states to another SD card or
+folder:
+
+1. Under **Where to**, pick the card or **Another folder…**; under **What moves**, untick what stays.
+2. Press **Copy**. RetroArch and ES-DE are closed first. Bolts copies, checks the copy, then points
+   RetroArch at the new place, playlists too. **Stop** finishes the file in hand; **Continue** picks
+   up there.
+3. Under **Apps**, give the other apps the new folder: Bolts changes some, **Set it up for me** adds it
+   to others, and the rest you pick in the app (ES-DE: run its configurator again and pick the new
+   `ROMs` folder). Saves an emulator keeps in its own folder stay there.
+4. The old copy stays until you press **Delete the old copy**, which compares every file with its copy
+   first. Until then, **Go back to the old place** puts everything back as it was. After the delete,
+   going back means moving your library again.
+
+A games folder of your own that you kept with **Keep these** is not included: it stays where it is, and
+RetroArch keeps using it.
 
 **Games:** open **Folders**, then **Organize ROMs**.
 
@@ -271,11 +310,25 @@ friend. Games and BIOS files never go in it.
 1. Press **Load a settings file** and pick it.
 2. Choose what comes in. A file made for another controller says so: switch the controller mode in
    AyaSettings, or map the controls here.
-3. Press **Import these**. Files already there are kept as `.before-retrosetup`.
+3. Press **Import these**. Files of yours it replaces are kept beside them as
+   `.before-pocketbolts` (then `-2`, `-3`...).
 
-**Undo the last import** brings your own files back.
+**Undo the last import** brings your own files back. A save you played since the import is kept as a
+copy too.
 
 ## 9. When something fails
+
+**A game shows an older save.** Whether your newer save is still there depends on the core. In our
+tests, Snes9x (SNES) wrote the older save over the newer one by itself, about 10 seconds after the game
+opened. mGBA and Genesis Plus GX left the newer save in its file.
+
+1. Don't save in the game, and don't open other games yet.
+2. Close it from RetroArch's menu (Quick Menu › Close Content).
+3. In Pocket Bolts, choose **Turn it off** on Setup. This protects your other games too.
+4. Open the game again. Don't load the **Auto** state slot: it brings the older save back.
+
+If the older save still shows, the newer one was replaced. Only a copy you made, such as a full backup,
+can bring it back.
 
 Each error says what failed and what to do. The most common:
 

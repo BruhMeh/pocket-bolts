@@ -1,5 +1,6 @@
 package com.brumeh.pocketbolts.folders
 
+import com.brumeh.pocketbolts.retroarch.RetroArchCfg
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -40,6 +41,9 @@ class LibraryPaths(private val record: File) {
         suspend fun cfg(): Map<String, String>
         suspend fun writeKeys(keys: Map<String, String>)
         fun moveFolders(roots: Map<String, String>, back: Boolean)
+
+        /** The copies kept of RetroArch's config (before the first change, before an import) with their folder keys moved by [roots]. */
+        suspend fun moveCopies(roots: Map<String, String>) {}
     }
 
     fun read(): Record? = runCatching { Json.decodeFromString(Record.serializer(), record.readText()) }.getOrNull()
@@ -65,6 +69,8 @@ class LibraryPaths(private val record: File) {
         write(record, Json.encodeToString(Record.serializer(), rec))
         val skipped = files.filterNot { rewriteFile(it, r, emptySet()) }
         sink.writeKeys(keys.mapValues { it.value[1] })
+        // Putting one back later (Undo import, Restore my config) must not point RetroArch at the old folders, deleted by then.
+        sink.moveCopies(r)
         sink.moveFolders(r, back = false)
         write(record, Json.encodeToString(Record.serializer(), rec.copy(complete = true)))
         return skipped
@@ -82,6 +88,7 @@ class LibraryPaths(private val record: File) {
         val skipped = files.filterNot { rewriteFile(it, back, r.before[it.path].orEmpty().toSet()) }
         val cfg = sink.cfg()
         sink.writeKeys(r.keys.filter { (k, v) -> cfg[k] == v[1] }.mapValues { it.value[0] })
+        sink.moveCopies(back)
         sink.moveFolders(back, back = true)
         record.delete()
         return skipped
@@ -135,6 +142,10 @@ class LibraryPaths(private val record: File) {
             val v = cfg[k]?.trim().orEmpty()
             (if (v.isEmpty() || v == "default") Folders.DEFAULT_PLACES[k] else v)?.let { moved(it, roots) }?.let { k to it }
         }.toMap()
+
+        /** A retroarch.cfg [text] with its four folder keys moved by [roots]; null when none names a moved folder. */
+        fun movedCfg(text: String, roots: Map<String, String>): String? =
+            keys(RetroArchCfg.parse(text), roots).takeIf { it.isNotEmpty() }?.let { RetroArchCfg.merge(text, it) }
 
         /** [text] (JSON) with every string, keys too, that names a moved path moved; [keep] stays. Unchanged text when nothing moved or it is not JSON. */
         fun rewrite(text: String, roots: Map<String, String>, keep: Set<String> = emptySet(), pretty: Boolean = false): String = runCatching {

@@ -62,6 +62,8 @@ data class EmulatorsUi(
     val gpuRenderer: String? = null,
     /** Eden's custom driver ("" the system driver), null when it could not be read. */
     val edenDriver: String? = null,
+    /** The installed apps and folders have been read once: until then the page claims nothing about them. */
+    val loaded: Boolean = false,
 ) {
     /** Without the last action's result: a new action or choice starts clean. */
     fun cleared() = copy(error = null, errorFor = null, done = null, doneFor = null)
@@ -119,6 +121,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     /** The GPU driver picks, assets/gpu_drivers.json. */
     val drivers: GpuDrivers = GpuDrivers.load(app)
 
+    // Above init: its first refresh() runs before the properties below it are set.
+    private val reads = com.brumeh.pocketbolts.LatestOnly()
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             val renderer = Gpu.renderer
@@ -132,13 +137,21 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() {
-        viewModelScope.launch {
-            com.brumeh.pocketbolts.automation.SetupAutomation.cleanUp(getApplication(), bolts.shell)?.let { c -> _ui.update { it.copy(a11yLeft = c) } }
-        }
-        refreshVersions()
+        cleanUpA11y()
+        viewModelScope.launch { reload() }
     }
 
-    private fun refreshVersions() = _ui.update {
+    private fun cleanUpA11y() = viewModelScope.launch {
+        com.brumeh.pocketbolts.automation.SetupAutomation.cleanUp(getApplication(), bolts.shell)?.let { c -> _ui.update { it.copy(a11yLeft = c) } }
+    }
+
+    /**
+     * Reads the versions, picks and folders off the main thread (ES-DE's settings on a slow card held it for up to a minute),
+     * then shows them. A later call wins over an earlier slow one, which is dropped.
+     */
+    private suspend fun reload() = reads.run({ kotlinx.coroutines.withContext(Dispatchers.IO) { readVersions() } }) { apply -> _ui.update(apply) }
+
+    private fun readVersions(): (EmulatorsUi) -> EmulatorsUi {
         val versions = Standalone.entries.associateWith(setup::version)
         val installed = { e: Standalone -> versions[e] != null }
         val picks = picks(installed)
@@ -148,28 +161,34 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             com.brumeh.pocketbolts.retroarch.FrontendCores.esdeRoms(com.brumeh.pocketbolts.folders.Folders.volumes(getApplication()).map { v -> v.path }),
             prefs.getString("roms", null), bolts.mover.oldRoots(),
         )
-        it.copy(
+        val configurable = Standalone.entries.filter(setup::canConfigure).toSet()
+        val restorable = Standalone.entries.mapNotNull { e -> setup.keptFiles(e).takeIf { k -> k.isNotEmpty() }?.let { k -> e to k.any { f -> f.root } } }.toMap()
+        val biosDir = prefs.getString("bios", null) ?: roms?.let(com.brumeh.pocketbolts.retroarch.FrontendCores::biosBeside)
+        val updates = updateRows(versions)
+        val checkedAt = cache.getLong("checked", 0)
+        return { it.copy(
             versions = versions,
             // The user's choice, else what is installed, else the main pick (RetroArch stays set up either way).
             preferred = Standalone.systems.associateWith(picks::emulator),
             ours = Standalone.systems.associateWith(picks::ourEmulator),
-            configurable = Standalone.entries.filter(setup::canConfigure).toSet(),
+            configurable = configurable,
             hasShell = bolts.shell.status.value.hasShell,
             hasRoot = bolts.shell.status.value.hasRoot,
-            restorable = Standalone.entries.mapNotNull { e -> setup.keptFiles(e).takeIf { k -> k.isNotEmpty() }?.let { k -> e to k.any { f -> f.root } } }.toMap(),
+            restorable = restorable,
             // Without Bolts' Folders, a BIOS folder beside the games folder (ES-DE's layout) stands in.
-            biosDir = prefs.getString("bios", null) ?: roms?.let(com.brumeh.pocketbolts.retroarch.FrontendCores::biosBeside),
+            biosDir = biosDir,
             romsDir = roms,
-            updates = updateRows(versions),
-            checkedAt = cache.getLong("checked", 0),
-        )
+            updates = updates,
+            checkedAt = checkedAt,
+            loaded = true,
+        ) }
     }
 
     private fun updateRows(versions: Map<Standalone, String?>): List<UpdateRow> {
         fun row(app: Standalone?, label: String, installed: String, installedAt: Long): UpdateRow {
             val id = app?.name ?: RETROARCH
             val latest = cache.getString("v_$id", null)?.let { Latest(it, cache.getLong("p_$id", 0).takeIf { p -> p > 0 }) }
-            return UpdateRow(app, label, installed, latest?.version, latest != null && Updates.newer(installed, latest, installedAt), store = false)
+            return Updates.row(app, label, installed, latest, installedAt)
         }
         val ra = bolts.retroArch.state()
         val raRow = when {
@@ -240,7 +259,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 if (r.app == null) bolts.retroArch.installStable(onProgress = onProgress) else setup.install(r.app, onProgress)
             }
             if (f == null) done += r.id else failed[r.id] = f
-            refresh()
+            reload()
             _ui.update { it.copy(updated = done.toSet(), rowErrors = failed.toMap()) }
         }
         if (rows.size > 1) _ui.update { it.copy(updateSummary = str(R.string.upd_summary, done.size, failed.size)) }
@@ -425,7 +444,12 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             cover.update(str(R.string.emu_guided_step_start, e.label))
             val screen = com.brumeh.pocketbolts.automation.Screen(service)
             val onStep: (String) -> Unit = { s ->
-                cover.update(str(when (s) {
+                // ARMSX2 asks the person whether to copy their data to its new folder: the cover goes so they can read and answer.
+                if (s == "copy") {
+                    cover.hide()
+                    android.widget.Toast.makeText(app, str(R.string.emu_guided_your_choice), android.widget.Toast.LENGTH_LONG).show()
+                } else cover.show()
+                if (s != "copy") cover.update(str(when (s) {
                     "data" -> R.string.emu_guided_step_data
                     "bios" -> R.string.emu_guided_step_bios
                     "firmware" -> R.string.emu_guided_step_firmware
@@ -439,6 +463,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             // The emulator was already as the guide would leave it: said in green, not as a stop.
             var already = false
             var firmwareRefused = false
+            var joeyReports = false
             when (e) {
                 Standalone.AZAHAR, Standalone.AZAHAR_RF -> com.brumeh.pocketbolts.automation.AzaharGuide(app, screen, onStep, e.pkg)
                     .run(azaharUser(e), "$roms/n3ds".takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } }) {
@@ -467,8 +492,11 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 Standalone.SEEDLESSDS -> com.brumeh.pocketbolts.automation.SeedlessGuide(app, screen, onStep).run(games)
                 Standalone.HAKUX -> com.brumeh.pocketbolts.automation.HakuxGuide(app, screen, onStep).run(games)
                 Standalone.XENDROID -> already = !com.brumeh.pocketbolts.automation.XenDroidGuide(app, screen, onStep).run(games)
-                Standalone.JOEY64 -> already = !com.brumeh.pocketbolts.automation.Joey64Guide(app, screen, onStep)
-                    .run(games, Joey64.DATA) { throw com.brumeh.pocketbolts.Told(str(R.string.emu_joey64_no_games, games)) }
+                Standalone.JOEY64 -> {
+                    val guide = com.brumeh.pocketbolts.automation.Joey64Guide(app, screen, onStep)
+                    already = !guide.run(games, Joey64.DATA) { throw com.brumeh.pocketbolts.Told(str(R.string.emu_joey64_no_games, games)) }
+                    joeyReports = guide.reportsLeftOn
+                }
                 Standalone.EDEN -> firmwareRefused = !com.brumeh.pocketbolts.automation.EdenGuide(app, screen, onStep)
                     .run(keys!!, switchFiles[com.brumeh.pocketbolts.bios.EmuFileKind.SWITCH_FIRMWARE], games.takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } })
                 Standalone.DOLPHIN -> com.brumeh.pocketbolts.automation.DolphinGuide(app, screen, onStep)
@@ -511,6 +539,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 store.load()?.let { login -> runCatching { setup.setAchievements(e, login, store.hardcore) } }
             }
             setUpDone(e)
+            // Its settings are in; reports are not off, which the person has to know (the steps say where).
+            if (joeyReports) throw com.brumeh.pocketbolts.automation.GuidedSetupStopped("no 'Send reports' in Joey64")
             if (firmwareRefused) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_firmware_refused, e.label))
             _ui.update { it.copy(done = when {
                 already -> str(R.string.emu_guided_already, e.label)
@@ -543,8 +573,10 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.cleared().copy(busy = label, progress = null) }
         viewModelScope.launch {
             val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Emulators", block)
+            // Busy until the versions are read again: the card never shows the ones from before the action as its result.
+            reload()
             _ui.update { it.copy(busy = null, progress = null, error = failure, errorFor = on.takeIf { failure != null }) }
-            refresh()
+            cleanUpA11y()
         }
     }
 

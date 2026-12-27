@@ -5,6 +5,12 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
@@ -34,6 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -107,10 +114,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
         val profileActions: @Composable () -> Unit = {
             // Setup cards hold two lines of detail.
             if (restore.open) ConfirmBlock(restore, stringResource(R.string.confirm_restore_ask), stringResource(R.string.confirm_restore_detail), stringResource(R.string.confirm_restore), vm::restoreConfig)
-            // Stacked, not side by side: the card row sizes itself by intrinsic heights, which count two
-            // buttons that wrap in the card's FlowRow as one line, so the second one was clipped out of the
-            // card (not drawn, not reachable by the D-pad) on narrower cards (PAM).
-            else Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+            else {
                 if (!ui.profileApplied) Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
                 if (ra.hasBackup) ConfirmTrigger(restore, stringResource(R.string.profile_restore), enabled = idle)
             }
@@ -282,6 +286,22 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                 // A press meanwhile: the user moved on from the tile, so the page stays where it is.
                 if (!tiles.of(id).focused && steps > 0 && com.brumeh.pocketbolts.ui.KeyPresses.count == presses) listState.scrollToItem(0)
             }
+            // The page opens on the state it had before its reads (access unknown: Set up everything disabled, the Access step
+            // open lower down) and arrival puts focus there; the reads finish later, slower on a busy device. Until the first
+            // key press, the first read, and the older-save card coming in, put the page back at its top with focus on its
+            // entry, as arrival would have; a press since leaves the page where the person took it.
+            val entry = com.brumeh.pocketbolts.ui.LocalPageEntry.current
+            val refocus = com.brumeh.pocketbolts.ui.LocalRefocusPage.current
+            val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+            val opened = androidx.compose.runtime.remember { com.brumeh.pocketbolts.ui.KeyPresses.count }
+            androidx.compose.runtime.LaunchedEffect(ui.loaded, ui.autoLoadOn, ui.coresChecked) {
+                if (!ui.loaded || backToTile != null || com.brumeh.pocketbolts.ui.KeyPresses.count != opened) return@LaunchedEffect
+                androidx.compose.runtime.withFrameNanos { }
+                listState.scrollToItem(0)
+                androidx.compose.runtime.withFrameNanos { }
+                if (com.brumeh.pocketbolts.ui.KeyPresses.count != opened) return@LaunchedEffect
+                entry.value?.let { runCatching { it.requestFocus() } } ?: run { focusManager.clearFocus(); androidx.compose.runtime.withFrameNanos { }; refocus() }
+            }
             // The check asks for presses: its card is first and in view, whatever was scrolled to.
             androidx.compose.runtime.LaunchedEffect(ui.padCheck != null) { if (ui.padCheck != null) listState.animateScrollToItem(0) }
             androidx.compose.foundation.lazy.LazyColumn(
@@ -299,6 +319,11 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     val news = androidx.compose.runtime.remember(ui) { vm.noticeChanges() }
                     if (news.isNotEmpty()) {
                         CurationNotice(news, vm.systemPicks().changedCount(), idle, onApplyNew) { onSystems((news.firstOrNull { it.added } ?: news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
+                        Spacer(Modifier.size(8.dp))
+                    }
+                    // An older setup left RetroArch loading the automatic state: an older save can come back after a forced close.
+                    if (ui.autoLoadOn) {
+                        AutoLoadNotice(idle, !ui.access.hasShell, vm::autoLoadOff, vm::keepAutoLoad)
                         Spacer(Modifier.size(8.dp))
                     }
                     // Earlier saves or states left in RetroArch's own folder after "Use the new folders": said here once.
@@ -356,7 +381,11 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
                 com.brumeh.pocketbolts.folders.KeepFoldersBlock(keep, ask, ui.volumes, vm)
             } else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 AppButton(stringResource(R.string.recommended_go), onRecommended, Modifier.focusRequester(go), enabled = idle && access && moving == null, primary = true)
+                // Setup's primary control: where arrival, and the page taking focus back, put it (the older-save card's, while it shows).
+                com.brumeh.pocketbolts.ui.PageEntry(go, on = idle && access && moving == null && !ui.autoLoadOn)
                 AppButton(stringResource(R.string.recommended_choose), onChoose, Modifier.focusRequester(chooseFocus), enabled = idle)
+                // Before the first read (access unknown, Set up everything disabled) arrival stays at the top, here, not on a step below.
+                com.brumeh.pocketbolts.ui.PageEntry(chooseFocus, on = !ui.loaded)
                 // B on the question: focus back on Set up everything.
                 androidx.compose.runtime.LaunchedEffect(Unit) { if (keep.refocus) { keep.refocus = false; runCatching { go.requestFocus() } } }
             }
@@ -401,6 +430,86 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
             }
         }
     }
+}
+
+/**
+ * Same look as [CurationNotice]: why an older save can come back, and the choice. [noShell]: Bolts can't see whether a game is open.
+ * Turn it off is the page's first focus while it shows, and nobody lands on it without the card's title: focused, the whole card comes
+ * into view (from its first line when it is taller than the list). Down from the card's last text brings the buttons in instead, the
+ * title read already. An A on either button while it is below the list's edge only brings it in.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, onKeep: () -> Unit) {
+    val off = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val whole = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val buttons = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    // When one of the card's texts last lost the focus (a text holds it now: MAX): focus reaching the buttons in the same move came from it.
+    val textLeft = androidx.compose.runtime.remember { longArrayOf(Long.MIN_VALUE / 2) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Either button holds the focus: the card is then kept in view from its first line.
+    val held = androidx.compose.runtime.remember { booleanArrayOf(false) }
+    val list = com.brumeh.pocketbolts.ui.LocalPageList.current
+    // Taller than the list (a large font on a small screen): its texts are D-pad stops, so Up and Down walk it a line at a time.
+    var tall by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    com.brumeh.pocketbolts.ui.PageEntry(off, on = idle)
+    Card(
+        modifier = Modifier.bringIntoViewRequester(whole)
+            // A later layout change (a read landing, the list resized) has the list show the focused button again with its
+            // margin, which can push the title out: while a button holds the focus, a card that fits the list and is cut at its top
+            // comes back whole. Taller than the list it is left where the person's A put it.
+            .onGloballyPositioned { c ->
+                val fits = c.size.height <= (list.value?.layoutInfo?.viewportSize?.height ?: 0)
+                tall = !fits
+                if (held[0] && fits && c.boundsInWindow().top > c.positionInWindow().y + 1) scope.launch { androidx.compose.runtime.withFrameNanos { }; whole.bringIntoView() }
+            },
+        shape = MaterialTheme.shapes.large,
+        border = androidx.compose.foundation.BorderStroke(2.dp, OkColor),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        // Before textStop: onFocusChanged sees only the focus targets after it. A text also reports "not focused" when it first comes.
+        val stop = Modifier.onFocusChanged {
+            if (it.isFocused) textLeft[0] = Long.MAX_VALUE else if (textLeft[0] == Long.MAX_VALUE) textLeft[0] = android.os.SystemClock.uptimeMillis()
+        }.textStop(tall)
+        Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.tight)) {
+            Text(stringResource(R.string.autoload_title), stop, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.autoload_why), stop)
+            Text(stringResource(R.string.autoload_cost), stop, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.autoload_no_access), stop)
+            Row(
+                // Focus coming to either button: after the focus move's own scroll, the card from its top, whole where it fits
+                // (arrival, Up from below); from the card's own texts, the buttons.
+                Modifier.padding(top = 8.dp).bringIntoViewRequester(buttons).onFocusChanged { f ->
+                    // The loss and this gain come in one pass of focus events: 200 ms is far more than one move takes, far less than two.
+                    val down = f.hasFocus && !held[0] && tall && android.os.SystemClock.uptimeMillis() - textLeft[0] < 200
+                    held[0] = f.hasFocus
+                    if (f.hasFocus) scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; (if (down) buttons else whole).bringIntoView() }
+                },
+                horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
+            ) {
+                AppButton(stringResource(R.string.autoload_off), onOff, Modifier.focusRequester(off).cutGuard(), enabled = idle, primary = true)
+                AppButton(stringResource(R.string.autoload_keep), onKeep, Modifier.cutGuard(), enabled = idle)
+            }
+        }
+    }
+}
+
+/** While the list cuts this button, an A only brings it in; the next one presses it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.cutGuard(): Modifier {
+    val me = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val placed = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    return bringIntoViewRequester(me)
+        .onGloballyPositioned { placed[0] = it }
+        .onPreviewKeyEvent { e ->
+            val c = placed[0]?.takeIf { it.isAttached }
+            val hidden = c != null && c.boundsInWindow().height < c.size.height - 1
+            if (!hidden || (e.key != androidx.compose.ui.input.key.Key.ButtonA && e.key != androidx.compose.ui.input.key.Key.DirectionCenter && e.key != androidx.compose.ui.input.key.Key.Enter)) return@onPreviewKeyEvent false
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) scope.launch { me.bringIntoView() }
+            true
+        }
 }
 
 /** After the setup: what was picked, a way to change each part, and what still needs the user. */

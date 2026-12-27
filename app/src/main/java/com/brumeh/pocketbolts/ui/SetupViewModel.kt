@@ -26,6 +26,10 @@ import kotlinx.coroutines.launch
 
 data class SetupUi(
     val access: BackendsStatus = BackendsStatus(),
+    /** RetroArch loads the automatic state, left on by an older setup: Setup's notice asks to turn it off. */
+    val autoLoadOn: Boolean = false,
+    /** [coresDone] has been worked out (ES-DE's game lists read, which takes long on big libraries). */
+    val coresChecked: Boolean = false,
     val retroArch: RetroArchState = RetroArchState(),
     /** What is running now ("Installing SameBoy (3/19)"), null when idle. */
     val busy: String? = null,
@@ -40,6 +44,8 @@ data class SetupUi(
     /** Earlier saves or states are still in RetroArch's own folder after "Use the new folders": said in Folders while there, in Setup once. */
     val leftNote: Boolean = false,
     val leftNoteSetup: Boolean = false,
+    /** RetroArch's own saves and states folders (keys) that hold files or cannot be listed: the kept note speaks only of those. */
+    val ownHolds: Set<String> = emptySet(),
     val controlsSaved: Boolean = false,
     val profileApplied: Boolean = false,
     val shadersApplied: Boolean = false,
@@ -141,7 +147,6 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                     retroArch = retroArch.probe(),
                     // shortcut: without root we cannot list RetroArch's private cores folder, so we
                     // remember our own installs; switch to QUERY_INSTALLED_CORES when stable has it.
-                    coresDone = missingCores().isEmpty(),
                     volumes = Folders.volumes(getApplication()),
                     folders = it.folders ?: savedFolders() ?: Folders.volumes(getApplication()).lastOrNull()?.let { v -> Folders.under(v.path) },
                     foldersApplied = prefs.getBoolean(KEY_FOLDERS, false),
@@ -161,7 +166,30 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Needs the access just read: at a cold start the shell status is still empty before this.
             getApplication<PocketBoltsApp>().updater.removeLeftover()
+            // After the page has its state: the whole config is a slow read through some shells. Through the shell or the folder
+            // grant; a config that cannot be read shows no notice.
+            val cfg = runCatching { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()) }.getOrNull()
+            val autoLoadOn = com.brumeh.pocketbolts.retroarch.AutoLoad.notice(
+                prefs.getBoolean(KEY_PROFILE, false), cfg, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false),
+            )
+            // Shown before the next read, which can take a minute.
+            _ui.update { it.copy(autoLoadOn = autoLoadOn) }
+            // ES-DE's game lists, off the main thread: on a big library they take a minute and more.
+            val coresDone = missingCores().isEmpty()
+            _ui.update { it.copy(coresDone = coresDone, coresChecked = true) }
         }
+    }
+
+    /** Turns RetroArch's automatic state off, load and save: those two keys alone. */
+    fun autoLoadOff() = run(str(R.string.busy_applying_profile)) {
+        if (!closeGameFirst()) return@run
+        retroArch.applyConfig(com.brumeh.pocketbolts.retroarch.AutoLoad.KEYS.associateWith { "false" })
+    }
+
+    /** Keeps the automatic state on: remembered, and later writes of the profile and imports leave both keys alone. */
+    fun keepAutoLoad() {
+        prefs.edit().putBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, true).apply()
+        _ui.update { it.copy(autoLoadOn = false) }
     }
 
     fun installRetroArch(nightly: Boolean = false) = run(getApplication<Application>().getString(R.string.busy_dl_retroarch)) {
@@ -172,7 +200,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun firstRun() = run(str(R.string.busy_first_run)) { retroArch.firstRun() }
 
-    fun installCores() = run(str(R.string.busy_installing_cores)) { installCoresNow() }
+    // A copy with root leaves RetroArch alone, but one that fails falls back to the sideload, which closes it: asked either way.
+    fun installCores() = run(str(R.string.busy_installing_cores)) { if (closeGameFirst()) installCoresNow() }
 
     private suspend fun installCoresNow() {
         val app = getApplication<PocketBoltsApp>()
@@ -210,14 +239,28 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun missingCores(): List<Core> = installedCores().let { done -> coresToInstall().filter { it.lib !in done } }
+    /** Reads ES-DE's game lists ([coresToInstall]): off the main thread. */
+    private suspend fun missingCores(): List<Core> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        installedCores().let { done -> coresToInstall().filter { it.lib !in done } }
+    }
 
-    fun applyProfile() = run(str(R.string.busy_applying_profile)) { applyProfileNow() }
+    fun applyProfile() = run(str(R.string.busy_applying_profile)) { if (closeGameFirst()) applyProfileNow() }
+
+    /** [com.brumeh.pocketbolts.ui.CloseGame]: last before a job that closes RetroArch, after its own questions. */
+    private suspend fun closeGameFirst() = com.brumeh.pocketbolts.ui.CloseGame.pass(shell)
 
     private suspend fun applyProfileNow() {
-        retroArch.applyConfig(BaseProfile.forTier(tier) + com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication()))
+        retroArch.grantOwnStorage() // counting the saves below needs it
+        val cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())
+        val profile = com.brumeh.pocketbolts.retroarch.AutoLoad.respect(
+            BaseProfile.forTier(tier) + com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication()),
+            prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), cfg,
+        )
+        // Saves already in a folder keep the sorting RetroArch files them by (read after the folders step, so the folder chosen).
+        retroArch.applyConfig(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.brumeh.pocketbolts.retroarch.SortKeys.respect(profile, cfg) { Folders.countFiles(it) }
+        })
         // The core files also carry Looks' screen line: it stays when the tuning is rewritten.
-        retroArch.grantOwnStorage()
         val dir = retroArch.configDir()
         retroArch.writeOverrides(com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, tier).mapValues { (path, text) ->
             val old = java.io.File(dir, path).takeIf { it.isFile }?.readText()?.takeIf(com.brumeh.pocketbolts.retroarch.Marks::ours)
@@ -250,7 +293,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Creates the folders and points RetroArch at them, after asking about folders it would replace ([askFirst]). */
     fun applyFolders() = run(str(R.string.busy_creating_folders)) {
-        if (!askFirst(setup = false) { kept -> applyFoldersNow(kept) }) applyFoldersNow(emptyMap())
+        if (!askFirst(setup = false) { kept -> if (closeGameFirst()) applyFoldersNow(kept) }) { if (closeGameFirst()) applyFoldersNow(emptyMap()) }
     }
 
     private var afterAnswer: (suspend (Map<String, String>) -> Unit)? = null
@@ -282,8 +325,13 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             return emptyList()
         }
+        // Counting files needs it: on a first setup nothing has asked for it yet, and an empty folder would be asked about.
+        runCatching { retroArch.grantOwnStorage() }
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            f.keepRows(cfg, savedFolders(), prefs.getString(KEY_ROMS_KEPT, null)) { Folders.countFiles(it) }
+            // Saves at "default" from a frontend sit beside the games: the games folders RetroArch, Bolts and this page name.
+            val games = Folders.gamesFolders(getApplication(), cfg, f.roms)
+            val defaults = Folders.DEFAULT_PLACES.keys.any { cfg[it]?.trim().let { v -> v.isNullOrEmpty() || v == "default" } }
+            f.keepRows(cfg, savedFolders(), prefs.getString(KEY_ROMS_KEPT, null), if (defaults) Folders.besideGames(games) else emptyMap()) { Folders.countFiles(it) }
         }
     }
 
@@ -293,6 +341,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         val then = afterAnswer ?: return
         clearKeepAsk()
         val kept = if (keep) ask.rows.associate { it.key to it.now } else emptyMap()
+        // Use the new folders: a ROMs folder kept at an earlier question goes too.
+        if (!keep) prefs.edit().remove(KEY_ROMS_KEPT).apply()
         if (!keep && ask.rows.any { it.key in Folders.DEFAULT_PLACES && it.now == Folders.DEFAULT_PLACES[it.key] && it.files != 0 })
             prefs.edit().putBoolean(KEY_LEFT, true).putBoolean(KEY_LEFT_SETUP, true).apply()
         run(str(if (ask.setup) R.string.busy_setting_up else R.string.busy_creating_folders)) { then(kept) }
@@ -308,18 +358,26 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * Writes the folders: [kept] keys stay in retroarch.cfg as they are, and kept BIOS, saves and states become Bolts'
      * folders too (Backup, BIOS copy and Move follow them); a kept ROMs value is remembered, Bolts' games folder stays new.
      */
-    private suspend fun applyFoldersNow(kept: Map<String, String>) {
+    private suspend fun applyFoldersNow(answered: Map<String, String>) {
+        // A ROMs folder kept before stays kept on every apply (Create folders, Set up everything, new picks) until Use the new folders.
+        val cfgRoms = try {
+            com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())[Folders.ROMS_KEY]
+        } catch (e: com.brumeh.pocketbolts.RetroArchNotOpened) { null }
+        val kept = Folders.withKeptRoms(answered, prefs.getString(KEY_ROMS_KEPT, null), cfgRoms)
         val f = _ui.value.folders?.keeping(kept) ?: return
         val p = systemPicks()
         retroArch.createFolders(f.toCreate(p.systems().filter(p::enabled)))
         retroArch.applyConfig(f.retroArchKeys() - kept.keys)
         prefs.edit().putString("roms", f.roms).putString("bios", f.bios).putString("saves", f.saves)
             .putString("states", f.states).putBoolean(KEY_FOLDERS, true)
-            .apply { kept[Folders.ROMS_KEY]?.let { putString(KEY_ROMS_KEPT, it) } }.apply()
+            .apply { kept[Folders.ROMS_KEY]?.let { putString(KEY_ROMS_KEPT, it) } ?: remove(KEY_ROMS_KEPT) }.apply()
+        // Kept saves may sit only beside the games: the kept note follows what RetroArch's folder holds.
+        checkOwn()
     }
 
     /** Folders: whether RetroArch's own folder still holds the earlier saves or states the left note speaks of (a listing, off the main thread). */
     fun checkLeft() = viewModelScope.launch {
+        checkOwn()
         if (!prefs.getBoolean(KEY_LEFT, false)) return@launch
         val left = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Folders.DEFAULT_PLACES.values.any { (Folders.countFiles(it) ?: 1) > 0 } }
         if (!left) prefs.edit().remove(KEY_LEFT).remove(KEY_LEFT_SETUP).apply()
@@ -328,6 +386,12 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Setup said the left note once. */
     fun leftNoteSeen() = prefs.edit().remove(KEY_LEFT_SETUP).apply()
+
+    /** Which of RetroArch's own saves and states folders hold files ([SetupUi.ownHolds]), a listing off the main thread. */
+    private suspend fun checkOwn() {
+        val holds = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Folders.DEFAULT_PLACES.filterValues { (Folders.countFiles(it) ?: 1) > 0 }.keys }
+        _ui.update { it.copy(ownHolds = holds) }
+    }
 
     private fun savedFolders(): Folders? {
         val roms = prefs.getString("roms", null) ?: return null
@@ -346,7 +410,9 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * screen, which owns those choices.
      */
     fun recommended(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
-        val go: suspend (Map<String, String>) -> Unit = { kept ->
+        val go: suspend (Map<String, String>) -> Unit = go@{ kept ->
+            // Once for the whole run, after the folders question.
+            if (!closeGameFirst()) return@go
             // After an update or a Systems change its steps are marked done, but what moved is written again.
             redo(prefs.getString(KEY_PICKS, null) != null && (picksPending() || curationChanges().isNotEmpty()))
             setUp(shaders, looks, kept)
@@ -423,6 +489,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * tuning rewritten and, when the power changed, the filters and looks too.
      */
     fun applyPicks(shaders: suspend ((String, Float?) -> Unit) -> Unit, looks: suspend () -> Unit) = run(str(R.string.busy_setting_up)) {
+        if (!closeGameFirst()) return@run
         // No place for the folders question here: a folder step that would ask is left undone, for Setup's own button.
         val asks = applyLeavesFolders(prefs.getBoolean(KEY_FOLDERS, false), keepRowsNow())
         redo(true)
@@ -542,6 +609,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private fun str(id: Int, vararg args: Any): String = getApplication<PocketBoltsApp>().getString(id, *args)
 
     fun restoreConfig() = run(str(R.string.busy_restoring)) {
+        if (!closeGameFirst()) return@run
         // Before the old retroarch.cfg comes back: the override folder is read from the one Bolts wrote,
         // where its files are (the user's old cfg may name another folder, or none).
         val dir = java.io.File(retroArch.configDir())
@@ -709,7 +777,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         )
         const val KEY_FOLDERS = "folders_applied"
         /** RetroArch's ROMs folder value kept at the folders question: not asked again while RetroArch has it. */
-        const val KEY_ROMS_KEPT = "folders_roms_kept"
+        const val KEY_ROMS_KEPT = Folders.ROMS_KEPT
         const val KEY_LEFT = "folders_left"
         const val KEY_LEFT_SETUP = "folders_left_setup"
         const val KEY_PROFILE = "profile_applied"
