@@ -31,6 +31,11 @@ data class DeviceProfile(
      * Enforcing firmwares (MT6785: Air Mini, Konkr Pocket Advance), where its starter is denied.
      */
     val rootScript: Boolean = false,
+    /**
+     * The main screen's panel (display 0), "oled" or "lcd". Missing or any other value counts as OLED, so
+     * frames draw their discreet strength. Pocket DS: its top screen; this says nothing about the bottom one.
+     */
+    val panel: String? = null,
 ) {
     /** Held sideways: every body but the upright ones. Its panel may still be portrait-native (MICRO 2). */
     val landscape: Boolean get() = form != null && form != "vertical"

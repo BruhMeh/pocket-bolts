@@ -393,13 +393,16 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val biosDir = u.biosDir ?: if (e in NEEDS_BIOS) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders)) else ""
         val roms = romsDir ?: u.romsDir ?: throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_folders))
         val games = roms + "/" + e.systems.first()
+        // Before any look at the person's files: without all-files access (a fresh install) a full folder lists as empty,
+        // and the BIOS, keys or firmware would be asked for although they are there.
+        bolts.retroArch.grantOwnStorage()
         // The system picker can only pick a folder that exists.
         if (e !in OPTIONAL_GAMES) withContext(Dispatchers.IO) { java.io.File(games).mkdirs() }
         // ARMSX3 gets a plain path from ES-DE (all-files access), ARMSX1/2 a content URI.
         val gamesListed = (e == Standalone.ARMSX1 || e == Standalone.ARMSX2) && setup.armsxHasGames(e, games)
         val addGames = (e == Standalone.ARMSX1 || e == Standalone.ARMSX2) && !gamesListed
         // ARMSX2's setup scans BIOS/ps2, which the BIOS screen fills.
-        if (e == Standalone.ARMSX2 && withContext(Dispatchers.IO) { java.io.File(biosDir, com.brumeh.pocketbolts.bios.Bios.PS2_BIOS_DIR).listFiles().isNullOrEmpty() }) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_ps2_bios))
+        if (e == Standalone.ARMSX2 && withContext(Dispatchers.IO) { noFiles(java.io.File(biosDir, com.brumeh.pocketbolts.bios.Bios.PS2_BIOS_DIR)) }) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_need_ps2_bios))
         // ARMSX3 reads PS3UPDAT.PUP through its own file browser, from wherever it is on the device;
         // with the download switched on, a missing one comes from Sony first.
         val firmware = if (e != Standalone.ARMSX3) null else {
@@ -588,6 +591,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val NEEDS_BIOS = setOf(Standalone.ARMSX1, Standalone.ARMSX2)
         /** Guides that skip a missing games folder; the others pick it, so it is created first. */
         private val OPTIONAL_GAMES = setOf(Standalone.EDEN, Standalone.DOLPHIN, Standalone.AZAHAR, Standalone.AZAHAR_RF)
+
+        /** Nothing in [dir], or no [dir]: what the BIOS check stops on. */
+        internal fun noFiles(dir: java.io.File) = dir.listFiles().isNullOrEmpty()
 
         /** Emulators whose first setup [guidedSetup] can do. */
         val GUIDED = ARMSX + Standalone.DOLPHIN + Standalone.AZAHAR + Standalone.AZAHAR_RF + Standalone.CEMU + Standalone.EDEN +

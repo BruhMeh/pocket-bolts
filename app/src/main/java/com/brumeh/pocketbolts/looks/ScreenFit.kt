@@ -65,6 +65,8 @@ object ScreenFit {
         return when (lib) {
             "mesen", "fceumm", "nestopia" -> par(256, if (crop) 224 else 240, nes)
             "snes9x" -> if (crop) null else Frame(239, TV)
+            // bsnes: 8:7 pixels; its overscan option shows 240 lines (crop off) or hides them to 224.
+            "bsnes" -> par(256, if (crop) 224 else 240, nes)
             "genesis_plus_gx" -> when (system) {
                 "megadrive", "segacd" -> if (crop) par(320, 224, h40) else par(348, 240, h40)
                 "mastersystem" -> if (crop) par(256, 192, nes) else par(284, 240, nes)
@@ -179,6 +181,7 @@ object ScreenFit {
         "fceumm" to (mapOf("fceumm_overscan_v_top" to "8", "fceumm_overscan_v_bottom" to "8") to mapOf("fceumm_overscan_v_top" to "0", "fceumm_overscan_v_bottom" to "0")),
         "nestopia" to (mapOf("nestopia_overscan_v_top" to "8", "nestopia_overscan_v_bottom" to "8") to mapOf("nestopia_overscan_v_top" to "0", "nestopia_overscan_v_bottom" to "0")),
         "snes9x" to (mapOf("snes9x_overscan" to "enabled") to mapOf("snes9x_overscan" to "disabled")),
+        "bsnes" to (mapOf("bsnes_ppu_show_overscan" to "OFF") to mapOf("bsnes_ppu_show_overscan" to "ON")),
         "genesis_plus_gx" to (mapOf("genesis_plus_gx_overscan" to "disabled") to mapOf("genesis_plus_gx_overscan" to "full")),
         "pcsx_rearmed" to (mapOf("pcsx_rearmed_show_overscan" to "disabled") to mapOf("pcsx_rearmed_show_overscan" to "auto")),
         "mednafen_psx_hw" to (mapOf("beetle_psx_hw_crop_overscan" to "smart") to mapOf("beetle_psx_hw_crop_overscan" to "disabled")),
