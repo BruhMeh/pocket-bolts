@@ -19,8 +19,8 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
     @get:Rule val rule = createEmptyComposeRule()
     @get:Rule val name = org.junit.rules.TestName()
 
-    private fun device(root: Boolean = true, retroArch: Boolean = true, cfgBackup: Boolean = false, undoImport: Boolean = false, cfg: String = "", settingsDone: Boolean = false, slow: String = "", test: Handheld.() -> Unit) =
-        Handheld(rule, size, lang, scale, root, retroArch, cfgBackup, undoImport, cfg, settingsDone, slow).use {
+    private fun device(root: Boolean = true, retroArch: Boolean = true, cfgBackup: Boolean = false, undoImport: Boolean = false, cfg: String = "", settingsDone: Boolean = false, slow: String = "", setupPrefs: Map<String, Any> = emptyMap(), test: Handheld.() -> Unit) =
+        Handheld(rule, size, lang, scale, root, retroArch, cfgBackup, undoImport, cfg, settingsDone, slow, setupPrefs).use {
             try {
                 it.test()
             } catch (e: Throwable) {
@@ -65,6 +65,35 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
             assertTrue("a direction leaves the confirm: ${focused()}", focused()?.label in inside)
         }
     }
+
+    /** Bolts' folders set, and a games folder of the person's kept at the folders question ([cfgRoms]: what retroarch.cfg names). */
+    private fun keptGames(cfgRoms: String?, kept: String? = KEPT) = mapOf<String, Any>(
+        "roms" to "/storage/emulated/0/ROMs", "bios" to "/storage/emulated/0/BIOS", "saves" to "/storage/emulated/0/Saves",
+        "states" to "/storage/emulated/0/States", "folders_applied" to true,
+    ) + (kept?.let { mapOf("folders_roms_kept" to it) } ?: emptyMap()) to (cfgRoms?.let { "rgui_browser_directory = \"$it\"\n" } ?: "")
+
+    private fun Handheld.foldersSay(): Pair<Boolean, Boolean> {
+        open(FOLDERS)
+        return shows(text("folders_roms_kept").replace("%1\$s", "SD card · Games").substringBefore("SD card") ) to shows(text("folders_done_kept"))
+    }
+
+    @Test fun foldersSayTheKeptGamesFolder() = keptGames(KEPT).let { (prefs, cfg) -> device(cfg = cfg, setupPrefs = prefs) {
+        val (line, done) = foldersSay()
+        // The place's own form is KeptGamesFolderTest's: on the PC the harness's volume paths have Windows separators.
+        assertTrue("the ROMs row says RetroArch's own folder", line && shows("Games"))
+        assertTrue("the done line says it", done)
+        // The longer row still leaves every control reachable and whole.
+        check("folders_apply", "change")
+    } }
+
+    @Test fun aKeptFolderRetroArchNoLongerNamesIsNotSaid() = keptGames("/storage/emulated/0/Other").let { (prefs, cfg) -> device(cfg = cfg, setupPrefs = prefs) {
+        assertEquals(false to false, foldersSay())
+        assertTrue(shows(text("folders_done")))
+    } }
+
+    @Test fun nothingKeptLeavesFoldersAsBefore() = keptGames("/storage/emulated/0/ROMs", kept = null).let { (prefs, cfg) -> device(cfg = cfg, setupPrefs = prefs) {
+        assertEquals(false to false, foldersSay())
+    } }
 
     /** Filters without a shell: its gate's reason, which access buttons it offers (top first) and its action. */
     private fun Handheld.filtersGate(): Triple<Boolean, List<String>, Spot?> {
@@ -494,6 +523,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         /** Sections before Setup with L1. */
         const val BACKUP = 2
         const val FOLDERS = 5
+        const val KEPT = "/storage/1A2B-3C4D/Games"
         /** Places under Setup in the rail. */
         const val EMULATORS_DOWN = 1
         const val FOLDERS_DOWN = 5

@@ -133,7 +133,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
     androidx.compose.runtime.LaunchedEffect(backToMove) { if (backToMove) backTo(moveComposed) { 4 } }
     val saved = mover.current()
     if (moveOpen && saved != null) {
-        MovePage(mover, move, saved, ui.volumes, emulators) { moveOpen = false; backToMove = true }
+        MovePage(mover, move, saved, ui.volumes, emulators, ui.romsKept) { moveOpen = false; backToMove = true }
         return
     }
 
@@ -161,7 +161,9 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
               // One column on narrow pages (DMG, VERT), so each path gets the row's width.
               androidx.compose.foundation.layout.BoxWithConstraints {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (maxWidth < 520.dp) 1 else 2) {
-                    FolderRow("ROMs", folders.roms, Modifier.weight(1f)) { editing = { p -> folders.copy(roms = p) }; picker.launch(null) }
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    val keptPlace = ui.romsKept?.let { questionPlace(it, ui.volumes) { rel -> ctx.getString(R.string.folders_sd, rel) } }
+                    FolderRow("ROMs", folders.roms, Modifier.weight(1f), keptPlace?.let { stringResource(R.string.folders_roms_kept, it) }) { editing = { p -> folders.copy(roms = p) }; picker.launch(null) }
                     FolderRow("BIOS", folders.bios, Modifier.weight(1f)) { editing = { p -> folders.copy(bios = p) }; picker.launch(null) }
                     FolderRow(stringResource(R.string.label_saves), folders.saves, Modifier.weight(1f)) { editing = { p -> folders.copy(saves = p) }; picker.launch(null) }
                     FolderRow(stringResource(R.string.label_states), folders.states, Modifier.weight(1f)) { editing = { p -> folders.copy(states = p) }; picker.launch(null) }
@@ -194,7 +196,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                     }
                     // Back from the question without an answer: focus returns to Create folders.
                     if (ask == null) androidx.compose.runtime.LaunchedEffect(Unit) { if (keep.refocus) { keep.refocus = false; runCatching { apply.requestFocus() } } }
-                    if (ui.foldersApplied) com.brumeh.pocketbolts.ui.ResultLine(stringResource(R.string.folders_done), ui.busy, ui.error)
+                    if (ui.foldersApplied) com.brumeh.pocketbolts.ui.ResultLine(stringResource(if (ui.romsKept != null) R.string.folders_done_kept else R.string.folders_done), ui.busy, ui.error)
                     // Kept in RetroArch's own folder, or left there: where the files are and how to move them, nothing promised.
                     val inRetroArch = listOfNotNull(stringResource(R.string.label_saves).takeIf { folders.saves == Folders.DEFAULT_PLACES["savefile_directory"] },
                         stringResource(R.string.label_states).takeIf { folders.states == Folders.DEFAULT_PLACES["savestate_directory"] })
@@ -219,7 +221,7 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
 }
 
 @Composable
-private fun FolderRow(name: String, path: String, modifier: Modifier, onChange: () -> Unit) {
+private fun FolderRow(name: String, path: String, modifier: Modifier, note: String? = null, onChange: () -> Unit) {
     Row(
         modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainer).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -227,9 +229,18 @@ private fun FolderRow(name: String, path: String, modifier: Modifier, onChange: 
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.titleMedium)
             Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Wraps: what RetroArch really uses must be read whole.
+            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         AppButton(stringResource(R.string.change), onChange)
     }
+}
+
+/** A place as the folders question says it: from its storage root ("RetroArch/saves"); on an SD card behind [sd]'s word ("SD card · Saves"). */
+internal fun questionPlace(p: String, volumes: List<Volume>, sd: (String) -> String): String {
+    val v = volumes.filter { p == it.path || p.startsWith(it.path + "/") }.maxByOrNull { it.path.length } ?: return p
+    val rel = p.removePrefix(v.path).trim('/')
+    return if (v.removable) sd(rel) else rel.ifEmpty { p }
 }
 
 /**
@@ -241,12 +252,7 @@ fun KeepFoldersBlock(c: com.brumeh.pocketbolts.ui.Confirm, ask: com.brumeh.pocke
     val context = androidx.compose.ui.platform.LocalContext.current
     val names = mapOf(Folders.ROMS_KEY to "ROMs", "system_directory" to "BIOS",
         "savefile_directory" to stringResource(R.string.label_saves), "savestate_directory" to stringResource(R.string.label_states))
-    // A place from its storage root ("RetroArch/saves"); on an SD card behind its word ("SD card · Saves").
-    fun place(p: String): String {
-        val v = volumes.filter { p == it.path || p.startsWith(it.path + "/") }.maxByOrNull { it.path.length } ?: return p
-        val rel = p.removePrefix(v.path).trim('/')
-        return if (v.removable) context.getString(R.string.folders_sd, rel) else rel.ifEmpty { p }
-    }
+    fun place(p: String) = questionPlace(p, volumes) { context.getString(R.string.folders_sd, it) }
     val besideGames = stringResource(R.string.folders_beside_games)
     val lines = ask.rows.map { r ->
         val name = names[r.key] ?: r.key

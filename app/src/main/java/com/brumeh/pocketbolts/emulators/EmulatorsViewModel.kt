@@ -450,7 +450,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 // ARMSX2 asks the person whether to copy their data to its new folder: the cover goes so they can read and answer.
                 if (s == "copy") {
                     cover.hide()
-                    android.widget.Toast.makeText(app, str(R.string.emu_guided_your_choice), android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(app, str(R.string.emu_guided_your_choice), android.widget.Toast.LENGTH_SHORT).show()
                 } else cover.show()
                 if (s != "copy") cover.update(str(when (s) {
                     "data" -> R.string.emu_guided_step_data
@@ -554,7 +554,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         } catch (stop: com.brumeh.pocketbolts.automation.AlreadySetUp) {
             throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_add_games, e.label, if (e == Standalone.AZAHAR || e == Standalone.AZAHAR_RF) "$roms/n3ds" else games))
         } catch (stop: com.brumeh.pocketbolts.automation.GuidedSetupStopped) {
-            throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_stopped, stopReason(stop.message.orEmpty())))
+            throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_stopped, inBrackets(stopReason(stop.message.orEmpty()))))
         } finally {
             cover.hide()
             // Also when the run is cancelled: a suspend call in a cancelled finally would throw before writing.
@@ -591,6 +591,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
         val NEEDS_BIOS = setOf(Standalone.ARMSX1, Standalone.ARMSX2)
         /** Guides that skip a missing games folder; the others pick it, so it is created first. */
         private val OPTIONAL_GAMES = setOf(Standalone.EDEN, Standalone.DOLPHIN, Standalone.AZAHAR, Standalone.AZAHAR_RF)
+
+        /** A stop reason put in brackets in a sentence: without its own final full stop, so it does not read "it.). Finish". */
+        internal fun inBrackets(reason: String) = reason.trimEnd().removeSuffix(".")
 
         /** Nothing in [dir], or no [dir]: what the BIOS check stops on. */
         internal fun noFiles(dir: java.io.File) = dir.listFiles().isNullOrEmpty()
