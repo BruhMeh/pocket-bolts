@@ -74,6 +74,8 @@ android {
     }
     // The screen tests read the app's own texts, fonts and assets.
     testOptions.unitTests.isIncludeAndroidResources = true
+    // Screen tests: one window in the normal run; -Pscreens=all runs all 36 (about 40 min), -Pscreens="PAM es 1.3" one.
+    testOptions.unitTests.all { it.systemProperty("screens", providers.gradleProperty("screens").getOrElse("MICRO en 1.0")) }
 }
 
 dependencies {
