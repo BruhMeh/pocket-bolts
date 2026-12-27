@@ -74,6 +74,9 @@ data class Folders(val roms: String, val bios: String, val saves: String, val st
      */
     data class KeepRow(val key: String, val now: String, val new: String, val files: Int?, val beside: Boolean = false, val there: Boolean = true)
 
+    /** Move my library leaves [path] where it is: it is not one of these folders, nor inside one. */
+    fun leaves(path: String) = listOf(roms, bios, saves, states).none { path.trimEnd('/').let { p -> p == it || p.startsWith("$it/") } }
+
     companion object {
         fun under(root: String) = Folders("$root/ROMs", "$root/BIOS", "$root/Saves", "$root/States")
 

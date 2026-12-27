@@ -24,7 +24,7 @@ class KeptGamesFolderTest {
         assertEquals("v1.2", EmulatorsViewModel.inBrackets("v1.2. "))
     }
 
-    @Test fun theArmsx2NoticeIsTheApprovedText() {
+    @Test fun theArmsx2NoticeIsShort() {
         val want = mapOf(
             "values" to "Your choice in ARMSX2. Bolts goes on after you answer.",
             "values-pt-rBR" to "A escolha no ARMSX2 é sua. O Bolts continua depois da resposta.",
@@ -34,5 +34,13 @@ class KeptGamesFolderTest {
             val xml = File("src/main/res/$dir/strings.xml").readText()
             assertEquals(dir, text, Regex("""<string name="emu_guided_your_choice">(.*?)</string>""").find(xml)!!.groupValues[1])
         }
+    }
+
+    @Test fun aKeptFolderInsideTheLibraryMovesWithIt() {
+        val f = com.brumeh.pocketbolts.folders.Folders.under("/storage/emulated/0")
+        assertEquals(true, f.leaves("/storage/emulated/0/Games"))
+        assertEquals(true, f.leaves("/storage/emulated/0/ROMs2"))
+        assertEquals(false, f.leaves("/storage/emulated/0/ROMs"))
+        assertEquals(false, f.leaves("/storage/emulated/0/ROMs/gba/"))
     }
 }
