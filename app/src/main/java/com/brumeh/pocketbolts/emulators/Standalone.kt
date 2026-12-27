@@ -515,20 +515,40 @@ class EsdeCustom(
     </emulator>
 """
 
-    /** ES-DE's custom es_find_rules.xml ([old], null when there is none) with this rule; null when it has one. */
+    /** No file, a blank one, or one holding only an empty `<list />`: nothing of the person's to add into. */
+    private fun empty(old: String?, list: String) =
+        old == null || old.isBlank() || old.replace(Regex("""<\?xml[^>]*\?>|<$list\s*/>"""), "").isBlank()
+
+    /**
+     * This entry in the custom_systems folder [dir]. A file that changes is the person's: it is kept as a copy first
+     * (`.before-pocketbolts`, numbered after the first), then written whole; a file already holding the entry stays as it is.
+     */
+    fun addTo(dir: java.io.File) {
+        dir.mkdirs()
+        for ((name, change) in listOf("es_find_rules.xml" to ::rules, "es_systems.xml" to ::systems)) {
+            val f = java.io.File(dir, name)
+            change(f.takeIf { it.isFile }?.readText())?.let { com.brumeh.pocketbolts.retroarch.writeSafely(f, it.toByteArray(), theirs = f.isFile) }
+        }
+    }
+
+    /**
+     * ES-DE's custom es_find_rules.xml ([old], null when there is none) with this rule; null when it has one, or when [old]
+     * has content but no list to add to (cut or commented out): a file that can't be read is left as it is.
+     */
     fun rules(old: String?): String? = when {
-        old == null || "</ruleList>" !in old -> "<?xml version=\"1.0\"?>\n<ruleList>\n$rule</ruleList>\n"
-        "name=\"$emulator\"" in old -> null
+        empty(old, "ruleList") -> "<?xml version=\"1.0\"?>\n<ruleList>\n$rule</ruleList>\n"
+        "</ruleList>" !in old!! || "name=\"$emulator\"" in old -> null
         else -> old.replaceFirst("</ruleList>", "$rule</ruleList>")
     }
 
     /**
      * ES-DE's custom es_systems.xml ([old], null when there is none) with the command in its [system]:
-     * the user's own system of that name gets the command, else ours is added. Null when it is there already.
+     * the user's own system of that name gets the command, else ours is added. Null when it is there already, or when
+     * [old] has content but no list to add to (cut or commented out): a file that can't be read is left as it is.
      */
     fun systems(old: String?): String? {
-        if (old == null || "</systemList>" !in old) return "<?xml version=\"1.0\"?>\n<systemList>\n$defaultSystem</systemList>\n"
-        if ("%EMULATOR_$emulator%" in old) return null
+        if (empty(old, "systemList")) return "<?xml version=\"1.0\"?>\n<systemList>\n$defaultSystem</systemList>\n"
+        if ("</systemList>" !in old!! || "%EMULATOR_$emulator%" in old) return null
         val own = Regex("""<system>(?:(?!</system>).)*?<name>\s*${Regex.escape(system)}\s*</name>.*?</system>""", RegexOption.DOT_MATCHES_ALL).find(old)
             ?: return old.replaceFirst("</systemList>", "$defaultSystem</systemList>")
         val block = own.value
