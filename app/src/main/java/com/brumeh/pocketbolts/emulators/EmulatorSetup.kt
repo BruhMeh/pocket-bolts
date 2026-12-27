@@ -90,13 +90,7 @@ class EmulatorSetup(private val context: Context, private val shell: ShellManage
         retroArch.grantOwnStorage()
         withContext(Dispatchers.IO) {
             val volumes = com.brumeh.pocketbolts.folders.Folders.volumes(context).map { it.path }
-            for (dir in com.brumeh.pocketbolts.retroarch.FrontendCores.esdeFolders(volumes)) {
-                val custom = java.io.File(dir, "custom_systems").apply { mkdirs() }
-                for ((name, change) in listOf("es_find_rules.xml" to entry::rules, "es_systems.xml" to entry::systems)) {
-                    val f = java.io.File(custom, name)
-                    change(f.takeIf { it.isFile }?.readText())?.let { f.writeText(it) }
-                }
-            }
+            for (dir in com.brumeh.pocketbolts.retroarch.FrontendCores.esdeFolders(volumes)) entry.addTo(java.io.File(dir, "custom_systems"))
         }
     }
 
