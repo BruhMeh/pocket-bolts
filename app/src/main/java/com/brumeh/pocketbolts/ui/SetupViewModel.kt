@@ -457,11 +457,13 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                     )
                     val f = java.io.File(dir, "gamelists/${s.id}/gamelist.xml")
                     runCatching {
-                        when (step.label) {
-                            null -> {}
-                            "" -> if (f.isFile) f.writeText(fc.withoutLabel(f.readText()))
-                            else -> { f.parentFile!!.mkdirs(); f.writeText(fc.withLabel(f.takeIf { it.isFile }?.readText(), step.label)) }
+                        val done = when (step.label) {
+                            null -> true
+                            "" -> fc.writeGamelist(f) { it?.let(fc::withoutLabel) }
+                            else -> { f.parentFile!!.mkdirs(); fc.writeGamelist(f) { fc.withLabel(it, step.label) } }
                         }
+                        // A file ES-DE could not read is left as it is: nothing to remember either.
+                        if (!done) return@runCatching
                         prefs.edit().apply {
                             if (step.written == null) remove(KEY_ESDE + s.id) else putString(KEY_ESDE + s.id, step.written)
                             if (step.before == null) remove(KEY_ESDE_BEFORE + s.id) else putString(KEY_ESDE_BEFORE + s.id, step.before)
