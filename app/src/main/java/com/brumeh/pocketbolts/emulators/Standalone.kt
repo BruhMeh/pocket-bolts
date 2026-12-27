@@ -515,6 +515,18 @@ class EsdeCustom(
     </emulator>
 """
 
+    /**
+     * This entry in the custom_systems folder [dir]. A file that changes is the person's: it is kept as a copy first
+     * (`.before-pocketbolts`, numbered after the first), then written whole; a file already holding the entry stays as it is.
+     */
+    fun addTo(dir: java.io.File) {
+        dir.mkdirs()
+        for ((name, change) in listOf("es_find_rules.xml" to ::rules, "es_systems.xml" to ::systems)) {
+            val f = java.io.File(dir, name)
+            change(f.takeIf { it.isFile }?.readText())?.let { com.brumeh.pocketbolts.retroarch.writeSafely(f, it.toByteArray(), theirs = f.isFile) }
+        }
+    }
+
     /** ES-DE's custom es_find_rules.xml ([old], null when there is none) with this rule; null when it has one. */
     fun rules(old: String?): String? = when {
         old == null || "</ruleList>" !in old -> "<?xml version=\"1.0\"?>\n<ruleList>\n$rule</ruleList>\n"
