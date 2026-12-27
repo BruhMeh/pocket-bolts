@@ -194,7 +194,7 @@ class App:
             raw = adb("exec-out", "uiautomator dump /dev/tty 2>/dev/null").stdout.decode("utf8", "replace")
             if "</hierarchy>" in raw:
                 return parse(raw)
-            time.sleep(1)
+            time.sleep(2)  # uiautomator gives up while a page still animates
         raise NotRun("the screen could not be read")
 
     def install(self, apk):
@@ -509,7 +509,7 @@ class Run:
     def pick(self, name):
         """In the system's file picker, by keys (some screens miss taps): the file [name], or its Save button when None."""
         app = self.app
-        for _ in range(8):
+        for _ in range(14):
             nodes = app.ui()
             if any("documentsui" in (n.pkg or "") for n in nodes):
                 target = next((n for n in nodes if (n.text.lower() in ("save", "salvar", "guardar") and "Button" in n.cls) if name is None), None) if name is None else find(nodes, name)
@@ -517,6 +517,10 @@ class Run:
                     key("ENTER", wait=2.5)
                     if not any("documentsui" in (n.pkg or "") for n in app.ui()):
                         return
+                if target is None and name is not None:
+                    sh("input swipe 480 500 480 200 300")  # the file can be below the list's visible end
+                    time.sleep(1)
+                    continue
                 if target:
                     # Some pickers report no D-pad focus on their rows and buttons (MICRO 2): a tap on the control
                     # itself, inside the system's picker only, never on the app's own page.
