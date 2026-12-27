@@ -100,9 +100,21 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setHardcore(on: Boolean) {
+        val was = store.hardcore
         store.hardcore = on
         _ui.update { it.copy(hardcore = on) }
-        _ui.value.login?.let { l -> work(R.string.ach_applying) { applyAll(l) } }
+        _ui.value.login?.let { l ->
+            work(R.string.ach_applying) {
+                try {
+                    applyAll(l)
+                } catch (e: CloseGameCancelled) {
+                    // Not written to RetroArch: the switch must not say otherwise.
+                    store.hardcore = was
+                    _ui.update { it.copy(hardcore = was) }
+                    throw e
+                }
+            }
+        }
     }
 
     fun applyAgain() = _ui.value.login?.let { l -> work(R.string.ach_applying) { applyAll(l) } }
@@ -217,6 +229,8 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Writes [login] (or signs out) everywhere; each app's result shows on its row. */
     private suspend fun applyAll(login: RaLogin?) {
+        // Cancel: the sign-in is kept and Apply again writes it later; a sign-out stops before clearing anything.
+        if (!com.brumeh.pocketbolts.ui.CloseGame.pass(getApplication<com.brumeh.pocketbolts.PocketBoltsApp>().shell)) throw CloseGameCancelled()
         val hardcore = store.hardcore
         val results = installed().map { e ->
             var inside = false
@@ -270,7 +284,7 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
         if (_ui.value.busy != null) return
         _ui.update { it.copy(busy = getApplication<Application>().getString(label), error = null, inGames = inGames) }
         viewModelScope.launch {
-            val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Achievements", block)
+            val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Achievements") { try { block() } catch (_: CloseGameCancelled) {} }
             _ui.update { it.copy(busy = null, scan = null, error = failure) }
         }
     }
@@ -285,3 +299,6 @@ class AchievementsViewModel(app: Application) : AndroidViewModel(app) {
         val INSIDE_APPS = listOf(Standalone.DUCKSTATION, Standalone.ARMSX1, Standalone.SEEDLESSDS, Standalone.WATERMELONDS)
     }
 }
+
+/** The close-the-game question was cancelled: the job ends with nothing written, and no error. */
+private class CloseGameCancelled : Exception()

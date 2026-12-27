@@ -25,7 +25,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.pocketbolts.ui.Busy
@@ -40,7 +43,11 @@ import java.time.LocalDate
 fun BackupScreen(vm: BackupViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> uri?.let(vm::export) }
+    // The kind chosen when the picker opened (bit 1 full, bit 2 sign-ins): kept if Bolts restarts behind the picker.
+    var asked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let { vm.export(it, full = asked and 1 != 0, signIns = asked and 2 != 0) }
+    }
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::open) }
     val idle = ui.busy == null
     val preview = ui.preview
@@ -55,26 +62,48 @@ fun BackupScreen(vm: BackupViewModel) {
             item {
                 // Save and Load side by side when the pane is wide enough, equal heights, buttons on the bottom line.
                 androidx.compose.foundation.layout.BoxWithConstraints {
-                    val columns = if (maxWidth >= 576.dp) 2 else 1
+                    val two = maxWidth >= 576.dp
+                    // Right from Save goes to Load beside it, not up to the nearest chip; Left from Load back to Save.
+                    val saveFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                    val loadFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                    val loadBlocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH, com.brumeh.pocketbolts.ui.Need.MOVE)
+                    val undoImport = com.brumeh.pocketbolts.ui.rememberConfirm()
+                    val saveNeeds = arrayOf(com.brumeh.pocketbolts.ui.Need.RA_CFG, com.brumeh.pocketbolts.ui.Need.FILES, com.brumeh.pocketbolts.ui.Need.RETROARCH)
+                    val saveBlocked = com.brumeh.pocketbolts.ui.missing(*saveNeeds) != null
+                    val beside = { usable: Boolean, to: androidx.compose.ui.focus.FocusRequester ->
+                        if (two && usable && !undoImport.open) to else androidx.compose.ui.focus.FocusRequester.Default
+                    }
+                    val columns = if (two) 2 else 1
                     // Nothing in these cards may wrap in a row: the card row sizes them by intrinsic height, which counts a
-                    // wrapping FlowRow (Panel's actions included) as one line and clips the last control out of the card.
-                    // So the actions are stacked in a column, and the two kinds sit side by side only when both labels fit.
+                    // wrapping row as one line and clips the last control out of the card. The two kinds sit side by side
+                    // only when both labels fit; Panel stacks the actions.
                     val chipWidth = (maxWidth - com.brumeh.pocketbolts.ui.theme.Dimens.focusGap * (columns - 1)) / columns -
                         com.brumeh.pocketbolts.ui.theme.Dimens.group * 2
                     val chipsSide = chipsSideBySide(chipWidth, stringResource(R.string.backup_settings_only), stringResource(R.string.backup_full))
                     com.brumeh.pocketbolts.ui.CardGrid(listOf(true, false), columns) { isSave, m ->
                         if (isSave) {
-                            val saveNeeds = arrayOf(com.brumeh.pocketbolts.ui.Need.RA_CFG, com.brumeh.pocketbolts.ui.Need.FILES, com.brumeh.pocketbolts.ui.Need.RETROARCH)
-                            val saveBlocked = com.brumeh.pocketbolts.ui.missing(*saveNeeds) != null
-                            Panel(m) {
+                            Panel(m, actions = {
+                                Button(
+                                    onClick = {
+                                        asked = (if (ui.full) 1 else 0) or (if (ui.signIns) 2 else 0)
+                                        save.launch("PocketBolts-${Backup.thisDeviceName(context).replace(' ', '-')}-${LocalDate.now()}.zip")
+                                    },
+                                    enabled = idle && !saveBlocked,
+                                    modifier = Modifier.focusRing().keepsFocus(idle && !saveBlocked).focusRequester(saveFocus)
+                                        .focusProperties { right = beside(idle && loadBlocked == null, loadFocus) },
+                                ) { Text(stringResource(R.string.backup_save_file)) }
+                            }) {
                                 Text(stringResource(R.string.backup_save), style = MaterialTheme.typography.titleMedium)
                                 val kinds: @Composable (Modifier) -> Unit = { cm ->
                                     AppChip(!ui.full, { vm.setFull(false) }, stringResource(R.string.backup_settings_only), cm)
                                     AppChip(ui.full, { vm.setFull(true) }, stringResource(R.string.backup_full), cm)
                                 }
-                                if (chipsSide) Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) { kinds(Modifier.weight(1f)) }
-                                else Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) { kinds(Modifier.fillMaxWidth()) }
-                                if (ui.full) AppChip(ui.signIns, { vm.setSignIns(!ui.signIns) }, stringResource(R.string.backup_include_signins))
+                                // Focusable chips keep focusGap between them, the sign-ins one included, so no ring touches a neighbour.
+                                Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                                    if (chipsSide) Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) { kinds(Modifier.weight(1f)) }
+                                    else kinds(Modifier.fillMaxWidth())
+                                    if (ui.full) AppChip(ui.signIns, { vm.setSignIns(!ui.signIns) }, stringResource(R.string.backup_include_signins))
+                                }
                                 Text(
                                     if (ui.full) stringResource(R.string.backup_full_detail) else stringResource(R.string.backup_settings_detail),
                                     style = MaterialTheme.typography.bodyMedium,
@@ -82,34 +111,27 @@ fun BackupScreen(vm: BackupViewModel) {
                                 )
                                 if (ui.signIns) WarnLine(stringResource(R.string.backup_signins_warning))
                                 // The reason, and the folder grant where it can stand in for the shell.
-                                com.brumeh.pocketbolts.ui.gated(*saveNeeds)
+                                com.brumeh.pocketbolts.ui.gated(*saveNeeds, writes = false)
                                 if (ui.inSave) Status(ui, gated = saveBlocked)
-                                Spacer(Modifier.weight(1f))
-                                Button(
-                                    onClick = { save.launch("PocketBolts-${Backup.thisDeviceName(context).replace(' ', '-')}-${LocalDate.now()}.zip") },
-                                    enabled = idle && !saveBlocked,
-                                    modifier = Modifier.focusRing().keepsFocus(idle && !saveBlocked),
-                                ) { Text(stringResource(R.string.backup_save_file)) }
                             }
                         } else {
-                            val loadBlocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL, com.brumeh.pocketbolts.ui.Need.RETROARCH)
-                            val undoImport = com.brumeh.pocketbolts.ui.rememberConfirm()
                             androidx.compose.runtime.LaunchedEffect(undoImport.open) { if (undoImport.open) vm.countChanged() }
                             val undoDetail = stringResource(R.string.confirm_undo_import_detail) +
                                 ui.undoChanged?.takeIf { it > 0 }?.let { " " + androidx.compose.ui.res.pluralStringResource(R.plurals.confirm_undo_import_changed, it, it) }.orEmpty()
-                            Panel(m) {
-                                Text(stringResource(R.string.ui_backup_load), style = MaterialTheme.typography.titleMedium)
-                                Text(stringResource(R.string.ui_backup_load_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                loadBlocked?.let { WarnLine(it, Modifier.textStop()) }
-                                if (!ui.inSave) Status(ui, gated = loadBlocked != null)
-                                Spacer(Modifier.weight(1f))
+                            Panel(m, actions = {
                                 if (undoImport.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoImport, stringResource(R.string.confirm_undo_import_ask), undoDetail, stringResource(R.string.confirm_undo), vm::undo)
-                                else Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                                    OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null)) {
+                                else {
+                                    OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null).focusRequester(loadFocus)
+                                        .focusProperties { left = beside(idle && !saveBlocked, saveFocus) }) {
                                         Text(stringResource(R.string.backup_load_file))
                                     }
                                     if (ui.canUndo) com.brumeh.pocketbolts.ui.ConfirmTrigger(undoImport, stringResource(R.string.backup_undo), enabled = idle && loadBlocked == null)
                                 }
+                            }) {
+                                Text(stringResource(R.string.ui_backup_load), style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.ui_backup_load_detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                loadBlocked?.let { WarnLine(it, Modifier.textStop()) }
+                                if (!ui.inSave) Status(ui, gated = loadBlocked != null)
                             }
                         }
                     }
@@ -153,14 +175,15 @@ private fun Status(ui: BackupUi, gated: Boolean = false) {
 }
 
 /**
- * Whether the two backup kinds fit side by side in [width]: each half holds the wider label on one line with a chip's
- * check mark and padding (8 + 18 + 8 + 8 dp) and a little for rounding. Otherwise they stack, never cut short.
+ * Whether the two backup kinds fit side by side in [width]: each half holds the wider label on one line with a selected
+ * chip's frame (Material 3's filter chip: 8 dp, the 18 dp check, the label padded 8 dp on each side, 8 dp: 50 dp) and
+ * 6 dp for rounding. Otherwise they stack, never cut short.
  */
 @Composable
 private fun chipsSideBySide(width: androidx.compose.ui.unit.Dp, vararg labels: String): Boolean {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val style = MaterialTheme.typography.labelLarge
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val need = with(density) { labels.maxOf { measurer.measure(it, style, softWrap = false).size.width }.toDp() } + 46.dp
+    val need = with(density) { labels.maxOf { measurer.measure(it, style, softWrap = false).size.width }.toDp() } + 56.dp
     return (width - com.brumeh.pocketbolts.ui.theme.Dimens.focusGap) / 2 >= need
 }

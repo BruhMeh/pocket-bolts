@@ -45,6 +45,7 @@ includes games, BIOS files or any copyrighted material.
 - **Filters and looks**: LCD and CRT filters per system (a richer CRT on strong chips, lighter ones where the GPU needs it), Game Boy palettes, screen fit (sharp pixels or full height) and RetroArch's menu.
 - **Emulators**: install, update and guided first setup for ARMSX1, ARMSX2, ARMSX3, Dolphin, WatermelonDS, SeedlessDS, Azahar, Cemu, Eden, PPSSPP, hakuX and XenDroid, plus two optional ones: Joey64 for Nintendo 64 and Azahar RF for Nintendo 3DS (Adreno GPUs only). DuckStation installs from its own page, as its author asks. An Updates view checks for newer versions.
 - **BIOS and games**: finds the BIOS files already on the device and copies them where the cores and emulators look; moves or copies games into the right system folders, with undo.
+- **Move my library**: copies your games, BIOS, saves and states to another card or folder, checks the copy and points RetroArch there; the old copy stays until you delete it.
 - **RetroAchievements**: sign in once for RetroArch and the emulators that can take it; a hardcore switch; the games you have with achievements and your progress.
 - **Backup**: save the setup to a file, or load one from a friend or another device. Games and BIOS files are never in it.
 - Available in English, Brazilian Portuguese and Spanish.
@@ -170,7 +171,7 @@ Optional "Unlock more" step on models that offer it (Pocket Micro Classic, Konkr
 
 ## FAQ
 
-**Play Protect says "Unsafe app blocked" or asks about an unknown app.** Tap *More details*, then *Install anyway*. RetroArch's stable build and some emulators target an older Android version than Play Protect likes, and Pocket Bolts is not on Google Play. Pocket Bolts tells you when this may happen.
+**Play Protect says "Unsafe app blocked" or asks about an unknown app.** Tap *More details*, then *Install anyway*. RetroArch's stable build and some emulators target an older Android version than Play Protect likes, and Pocket Bolts is not on Google Play. Pocket Bolts tells you when this may happen. If it says "App scan recommended", as it can when Pocket Bolts updates itself, tap *Scan app*, then *Install*.
 
 **Why does it ask for "All files access"?** To create the `ROMs`, `BIOS`, `Saves` and `States` folders anywhere you choose (the SD card or internal storage), to read and write the config files of RetroArch and the emulators, and to scan for games and BIOS files. It does nothing else with it. If a step says it needs it, open Android's settings, search for *Pocket Bolts* and allow *All files access*.
 

@@ -1,9 +1,16 @@
 package com.brumeh.pocketbolts.ui
 
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
@@ -33,6 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -47,8 +55,10 @@ import com.brumeh.pocketbolts.ui.theme.WarnColor
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 /** [onSystems] opens the Systems page, on a system or null; [backFromSystems]: B just closed it, its button takes focus. */
-fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: (String?) -> Unit, onApplyNew: () -> Unit, backFromSystems: Boolean = false, onBackHandled: () -> Unit = {}) {
+fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone, String) -> Unit, onRecommended: () -> Unit, onAccess: () -> Unit, onSystems: (String?) -> Unit, onApplyNew: () -> Unit, backFromSystems: Boolean = false, onBackHandled: () -> Unit = {}, backToTile: String? = null) {
     val systemsButton = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    // Each button that opens a section, by its own id ("step:BIOS" and "picked:BIOS" are two): B there brings focus back to it.
+    val tiles = androidx.compose.runtime.remember { Tiles() }
     androidx.compose.runtime.LaunchedEffect(backFromSystems) {
         if (!backFromSystems) return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
@@ -104,10 +114,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
         val profileActions: @Composable () -> Unit = {
             // Setup cards hold two lines of detail.
             if (restore.open) ConfirmBlock(restore, stringResource(R.string.confirm_restore_ask), stringResource(R.string.confirm_restore_detail), stringResource(R.string.confirm_restore), vm::restoreConfig)
-            // Stacked, not side by side: the card row sizes itself by intrinsic heights, which count two
-            // buttons that wrap in the card's FlowRow as one line, so the second one was clipped out of the
-            // card (not drawn, not reachable by the D-pad) on narrower cards (PAM).
-            else Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+            else {
                 if (!ui.profileApplied) Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
                 if (ra.hasBackup) ConfirmTrigger(restore, stringResource(R.string.profile_restore), enabled = idle)
             }
@@ -148,14 +155,11 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     first = if (ra.version == null) first(access to accessName) else null,
                     warn = ra.version == null,
                     actions = if (ra.version != null) null else ({
-                        // Stacked, as the Settings card's: two buttons wrapping in the card's FlowRow count as one line there.
-                        Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                            Action(R.string.retroarch_install, idle && access) { vm.installRetroArch() }
-                            // The nightly takes cores only through root.
-                            if (ui.access.hasRoot) {
-                                OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
-                                    Text(stringResource(R.string.retroarch_nightly))
-                                }
+                        Action(R.string.retroarch_install, idle && access, { vm.installRetroArch() })
+                        // The nightly takes cores only through root.
+                        if (ui.access.hasRoot) {
+                            OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
+                                Text(stringResource(R.string.retroarch_nightly))
                             }
                         }
                     }),
@@ -194,7 +198,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     done = ui.foldersApplied,
                     first = first(access to accessName),
                     // A done step loses its Open: the rail reaches the section.
-                    actions = if (ui.foldersApplied) null else ({ Action(R.string.open, idle && access, { onOpen(Screen.FOLDERS) }) }),
+                    actions = if (ui.foldersApplied) null else ({ Action(R.string.open, idle && access, { onOpen(Screen.FOLDERS, "step:FOLDERS") }, tiles, "step:FOLDERS") }),
                 )
             },
             padSet to { m ->
@@ -204,7 +208,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     stringResource(when { ui.controlsSaved -> R.string.controls_done; ui.padAuto -> R.string.controls_done_auto; else -> R.string.controls_todo }),
                     done = padSet,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                    actions = if (padSet) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.CONTROLS) }) }),
+                    actions = if (padSet) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.CONTROLS, "step:CONTROLS") }, tiles, "step:CONTROLS") }),
                 )
             },
             ui.shadersApplied to { m ->
@@ -214,7 +218,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     stringResource(R.string.shaders_detail),
                     done = ui.shadersApplied,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                    actions = if (ui.shadersApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.SHADERS) }) }),
+                    actions = if (ui.shadersApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.SHADERS, "step:SHADERS") }, tiles, "step:SHADERS") }),
                 )
             },
             ui.looksApplied to { m ->
@@ -224,7 +228,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     stringResource(R.string.looks_detail),
                     done = ui.looksApplied,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                    actions = if (ui.looksApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.LOOKS) }) }),
+                    actions = if (ui.looksApplied) null else ({ Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.LOOKS, "step:LOOKS") }, tiles, "step:LOOKS") }),
                 )
             },
             null to { m ->
@@ -235,7 +239,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                     done = null,
                     first = first(access to accessName),
                 ) {
-                    Action(R.string.open, idle && access, { onOpen(Screen.BIOS) })
+                    Action(R.string.open, idle && access, { onOpen(Screen.BIOS, "step:BIOS") }, tiles, "step:BIOS")
                 }
             },
             ui.profileApplied to { m ->
@@ -251,7 +255,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
             },
             null to { m ->
                 Step(m, stringResource(R.string.step_backup), stringResource(R.string.backup_detail), done = null, first = first(access to accessName, ra.firstRunDone to firstRunName)) {
-                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.BACKUP) })
+                    Action(R.string.open, idle && access && ra.firstRunDone, { onOpen(Screen.BACKUP, "step:BACKUP") }, tiles, "step:BACKUP")
                 }
             },
         )
@@ -262,6 +266,42 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
             val open = rest.sortedBy { it.first == null }
             val listState = androidx.compose.foundation.lazy.rememberLazyListState()
             PageList(listState)
+            // B from a section opened on a tile: Setup came back at its top, where a step row below the fold is not composed and its
+            // button cannot take focus. Scroll until it is, then hold focus there. No such button (its step done since, or disabled):
+            // back to the top, where arrival put focus on Setup's primary control.
+            androidx.compose.runtime.LaunchedEffect(backToTile) {
+                val id = backToTile ?: return@LaunchedEffect
+                // Known to be gone (its step done, or the "We picked" card not shown): focus stays where arrival put it, no scrolling.
+                val done = mapOf("step:FOLDERS" to ui.foldersApplied, "step:CONTROLS" to padSet, "step:SHADERS" to ui.shadersApplied, "step:LOOKS" to ui.looksApplied)
+                if (done[id] == true || (id.startsWith("picked:") && !ui.autoDone)) return@LaunchedEffect
+                androidx.compose.runtime.withFrameNanos { }
+                val presses = com.brumeh.pocketbolts.ui.KeyPresses.count
+                var steps = 0
+                while (id !in tiles.shown && steps < 8) {
+                    steps++
+                    if (listState.scrollBy(listState.layoutInfo.viewportSize.height * 0.8f) == 0f) break
+                    androidx.compose.runtime.withFrameNanos { }
+                }
+                if (id in tiles.shown) tiles.of(id).take()
+                // A press meanwhile: the user moved on from the tile, so the page stays where it is.
+                if (!tiles.of(id).focused && steps > 0 && com.brumeh.pocketbolts.ui.KeyPresses.count == presses) listState.scrollToItem(0)
+            }
+            // The page opens on the state it had before its reads (access unknown: Set up everything disabled, the Access step
+            // open lower down) and arrival puts focus there; the reads finish later, slower on a busy device. Until the first
+            // key press, the first read, and the older-save card coming in, put the page back at its top with focus on its
+            // entry, as arrival would have; a press since leaves the page where the person took it.
+            val entry = com.brumeh.pocketbolts.ui.LocalPageEntry.current
+            val refocus = com.brumeh.pocketbolts.ui.LocalRefocusPage.current
+            val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+            val opened = androidx.compose.runtime.remember { com.brumeh.pocketbolts.ui.KeyPresses.count }
+            androidx.compose.runtime.LaunchedEffect(ui.loaded, ui.autoLoadOn, ui.coresChecked) {
+                if (!ui.loaded || backToTile != null || com.brumeh.pocketbolts.ui.KeyPresses.count != opened) return@LaunchedEffect
+                androidx.compose.runtime.withFrameNanos { }
+                listState.scrollToItem(0)
+                androidx.compose.runtime.withFrameNanos { }
+                if (com.brumeh.pocketbolts.ui.KeyPresses.count != opened) return@LaunchedEffect
+                entry.value?.let { runCatching { it.requestFocus() } } ?: run { focusManager.clearFocus(); androidx.compose.runtime.withFrameNanos { }; refocus() }
+            }
             // The check asks for presses: its card is first and in view, whatever was scrolled to.
             androidx.compose.runtime.LaunchedEffect(ui.padCheck != null) { if (ui.padCheck != null) listState.animateScrollToItem(0) }
             androidx.compose.foundation.lazy.LazyColumn(
@@ -281,11 +321,24 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
                         CurationNotice(news, vm.systemPicks().changedCount(), idle, onApplyNew) { onSystems((news.firstOrNull { it.added } ?: news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
                         Spacer(Modifier.size(8.dp))
                     }
+                    // An older setup left RetroArch loading the automatic state: an older save can come back after a forced close.
+                    if (ui.autoLoadOn) {
+                        AutoLoadNotice(idle, !ui.access.hasShell, vm::autoLoadOff, vm::keepAutoLoad)
+                        Spacer(Modifier.size(8.dp))
+                    }
+                    // Earlier saves or states left in RetroArch's own folder after "Use the new folders": said here once.
+                    if (ui.leftNoteSetup) {
+                        // At the page's top, above the card that takes first focus: seen whole on arrival, so no stop.
+                        Text(stringResource(R.string.folders_left_note), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+                        androidx.compose.runtime.LaunchedEffect(Unit) { vm.leftNoteSeen() }
+                    }
                     when {
                         // The run's two-press check (above) takes the place of this card while the run lasts.
                         ui.padCheck != null -> Unit
-                        ui.autoDone -> Picked(ui, idle, onOpen, onEmulator, { onSystems(null) }, systemsButton)
-                        !ui.manual -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton)
+                        // Set up everything's folders question, in its card whichever card showed before.
+                        ui.keepAsk?.setup == true -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
+                        ui.autoDone -> Picked(ui, idle, onOpen, onEmulator, { onSystems(null) }, systemsButton, tiles)
+                        !ui.manual -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
                         done == total -> AllSet()
                     }
                 }
@@ -307,7 +360,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen) -> Unit, onEmulator: (com.b
 }
 
 @Composable
-private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onChoose: () -> Unit, changed: Int, chooseFocus: androidx.compose.ui.focus.FocusRequester) {
+private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onChoose: () -> Unit, changed: Int, chooseFocus: androidx.compose.ui.focus.FocusRequester, ui: SetupUi, vm: SetupViewModel) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.recommended_title), style = MaterialTheme.typography.titleMedium)
@@ -317,9 +370,24 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
             // The user's own picks go into "Set up everything" too.
             if (changed > 0) StateTag(androidx.compose.ui.res.pluralStringResource(R.plurals.recommended_yours, changed, changed), StateKind.CHANGED, MaterialTheme.typography.bodyMedium)
             if (!access) WarnLine(stringResource(R.string.recommended_needs_access))
-            Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                AppButton(stringResource(R.string.recommended_go), onRecommended, enabled = idle && access, primary = true)
+            val moving = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.MOVE)
+            moving?.let { WarnLine(it) }
+            val keep = rememberConfirm()
+            val go = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+            val ask = ui.keepAsk?.takeIf { it.setup }
+            if (ask != null) {
+                // Leaving Setup: the question goes and nothing runs.
+                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (vm.ui.value.keepAsk?.setup == true) vm.clearKeepAsk() } }
+                com.brumeh.pocketbolts.folders.KeepFoldersBlock(keep, ask, ui.volumes, vm)
+            } else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                AppButton(stringResource(R.string.recommended_go), onRecommended, Modifier.focusRequester(go), enabled = idle && access && moving == null, primary = true)
+                // Setup's primary control: where arrival, and the page taking focus back, put it (the older-save card's, while it shows).
+                com.brumeh.pocketbolts.ui.PageEntry(go, on = idle && access && moving == null && !ui.autoLoadOn)
                 AppButton(stringResource(R.string.recommended_choose), onChoose, Modifier.focusRequester(chooseFocus), enabled = idle)
+                // Before the first read (access unknown, Set up everything disabled) arrival stays at the top, here, not on a step below.
+                com.brumeh.pocketbolts.ui.PageEntry(chooseFocus, on = !ui.loaded)
+                // B on the question: focus back on Set up everything.
+                androidx.compose.runtime.LaunchedEffect(Unit) { if (keep.refocus) { keep.refocus = false; runCatching { go.requestFocus() } } }
             }
         }
     }
@@ -364,10 +432,90 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
     }
 }
 
+/**
+ * Same look as [CurationNotice]: why an older save can come back, and the choice. [noShell]: Bolts can't see whether a game is open.
+ * Turn it off is the page's first focus while it shows, and nobody lands on it without the card's title: focused, the whole card comes
+ * into view (from its first line when it is taller than the list). Down from the card's last text brings the buttons in instead, the
+ * title read already. An A on either button while it is below the list's edge only brings it in.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, onKeep: () -> Unit) {
+    val off = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val whole = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val buttons = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    // When one of the card's texts last lost the focus (a text holds it now: MAX): focus reaching the buttons in the same move came from it.
+    val textLeft = androidx.compose.runtime.remember { longArrayOf(Long.MIN_VALUE / 2) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Either button holds the focus: the card is then kept in view from its first line.
+    val held = androidx.compose.runtime.remember { booleanArrayOf(false) }
+    val list = com.brumeh.pocketbolts.ui.LocalPageList.current
+    // Taller than the list (a large font on a small screen): its texts are D-pad stops, so Up and Down walk it a line at a time.
+    var tall by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    com.brumeh.pocketbolts.ui.PageEntry(off, on = idle)
+    Card(
+        modifier = Modifier.bringIntoViewRequester(whole)
+            // A later layout change (a read landing, the list resized) has the list show the focused button again with its
+            // margin, which can push the title out: while a button holds the focus, a card that fits the list and is cut at its top
+            // comes back whole. Taller than the list it is left where the person's A put it.
+            .onGloballyPositioned { c ->
+                val fits = c.size.height <= (list.value?.layoutInfo?.viewportSize?.height ?: 0)
+                tall = !fits
+                if (held[0] && fits && c.boundsInWindow().top > c.positionInWindow().y + 1) scope.launch { androidx.compose.runtime.withFrameNanos { }; whole.bringIntoView() }
+            },
+        shape = MaterialTheme.shapes.large,
+        border = androidx.compose.foundation.BorderStroke(2.dp, OkColor),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        // Before textStop: onFocusChanged sees only the focus targets after it. A text also reports "not focused" when it first comes.
+        val stop = Modifier.onFocusChanged {
+            if (it.isFocused) textLeft[0] = Long.MAX_VALUE else if (textLeft[0] == Long.MAX_VALUE) textLeft[0] = android.os.SystemClock.uptimeMillis()
+        }.textStop(tall)
+        Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.tight)) {
+            Text(stringResource(R.string.autoload_title), stop, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.autoload_why), stop)
+            Text(stringResource(R.string.autoload_cost), stop, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.autoload_no_access), stop)
+            Row(
+                // Focus coming to either button: after the focus move's own scroll, the card from its top, whole where it fits
+                // (arrival, Up from below); from the card's own texts, the buttons.
+                Modifier.padding(top = 8.dp).bringIntoViewRequester(buttons).onFocusChanged { f ->
+                    // The loss and this gain come in one pass of focus events: 200 ms is far more than one move takes, far less than two.
+                    val down = f.hasFocus && !held[0] && tall && android.os.SystemClock.uptimeMillis() - textLeft[0] < 200
+                    held[0] = f.hasFocus
+                    if (f.hasFocus) scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; (if (down) buttons else whole).bringIntoView() }
+                },
+                horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
+            ) {
+                AppButton(stringResource(R.string.autoload_off), onOff, Modifier.focusRequester(off).cutGuard(), enabled = idle, primary = true)
+                AppButton(stringResource(R.string.autoload_keep), onKeep, Modifier.cutGuard(), enabled = idle)
+            }
+        }
+    }
+}
+
+/** While the list cuts this button, an A only brings it in; the next one presses it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.cutGuard(): Modifier {
+    val me = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val placed = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    return bringIntoViewRequester(me)
+        .onGloballyPositioned { placed[0] = it }
+        .onPreviewKeyEvent { e ->
+            val c = placed[0]?.takeIf { it.isAttached }
+            val hidden = c != null && c.boundsInWindow().height < c.size.height - 1
+            if (!hidden || (e.key != androidx.compose.ui.input.key.Key.ButtonA && e.key != androidx.compose.ui.input.key.Key.DirectionCenter && e.key != androidx.compose.ui.input.key.Key.Enter)) return@onPreviewKeyEvent false
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) scope.launch { me.bringIntoView() }
+            true
+        }
+}
+
 /** After the setup: what was picked, a way to change each part, and what still needs the user. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester) {
+private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen, String) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone, String) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester, tiles: Tiles) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
             Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
@@ -393,10 +541,10 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen) -> Unit, onEmula
                     AppButton(label, {
                         when (to) {
                             null -> onSystems()
-                            Screen.EMULATORS -> ui.standaloneTodo?.let(onEmulator)
-                            else -> onOpen(to)
+                            Screen.EMULATORS -> ui.standaloneTodo?.let { onEmulator(it, "picked:${to.name}") }
+                            else -> onOpen(to, "picked:${to.name}")
                         }
-                    }, Modifier.weight(1f).then(if (to == null) Modifier.focusRequester(systemsFocus) else Modifier), enabled = idle, primary = to in next)
+                    }, Modifier.weight(1f).then(if (to == null) Modifier.focusRequester(systemsFocus) else Modifier.tile(tiles, "picked:${to.name}")), enabled = idle, primary = to in next)
                 }
             }
         }
@@ -453,6 +601,20 @@ private fun DoneHeading(count: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Action(label: Int, enabled: Boolean, onClick: () -> Unit) {
-    AppButton(stringResource(label), onClick, enabled = enabled, primary = true)
+private fun Action(label: Int, enabled: Boolean, onClick: () -> Unit, tiles: Tiles? = null, tile: String? = null) {
+    AppButton(stringResource(label), onClick, if (tiles != null && tile != null) Modifier.tile(tiles, tile) else Modifier, enabled = enabled, primary = true)
+}
+
+/** Setup's buttons that open a section, by id: each one's held focus, and which are composed now (the step rows are lazy). */
+private class Tiles {
+    private val held = mutableMapOf<String, com.brumeh.pocketbolts.ui.HeldFocus>()
+    val shown = mutableSetOf<String>()
+    fun of(id: String) = held.getOrPut(id) { com.brumeh.pocketbolts.ui.HeldFocus() }
+}
+
+/** This button is Setup tile [id]: B in the section it opens brings focus back here. */
+@Composable
+private fun Modifier.tile(tiles: Tiles, id: String): Modifier {
+    androidx.compose.runtime.DisposableEffect(id) { tiles.shown += id; onDispose { tiles.shown -= id } }
+    return then(tiles.of(id).modifier)
 }

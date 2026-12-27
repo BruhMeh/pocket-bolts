@@ -123,12 +123,16 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             savedLooks(it, prefs.all).copy(
                 style = style,
                 choice = saved,
-                packsInstalled = installer.packsInstalled(),
                 shadersApplied = prefs.getBoolean(KEY_SHADERS, false),
                 biosDir = biosDir(),
                 panel = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication()),
                 looksApplied = prefs.getBoolean(KEY_LOOKS, false),
             )
+        }
+        // On shared storage, which can stall the main thread at a cold start: read in the background.
+        viewModelScope.launch {
+            val packs = withContext(kotlinx.coroutines.Dispatchers.IO) { installer.packsInstalled() }
+            _ui.update { it.copy(packsInstalled = packs) }
         }
     }
 
@@ -151,6 +155,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun applyShaders() = run(getApplication<Application>().getString(R.string.busy_installing_shaders), FILTERS) {
+        if (!com.brumeh.pocketbolts.ui.CloseGame.pass(getApplication<com.brumeh.pocketbolts.PocketBoltsApp>().shell)) return@run
         applyShadersNow { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
     }
 
@@ -179,7 +184,9 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     fun nextMenuTheme() = _ui.update { it.copy(menuTheme = it.menu.nextTheme(it.menuTheme), looksApplied = false) }
 
     /** Aspect and menu go to retroarch.cfg; the palette to the Game Boy folder's core options. */
-    fun applyLooks() = run(getApplication<Application>().getString(R.string.busy_applying), LOOKS) { applyLooksNow() }
+    fun applyLooks() = run(getApplication<Application>().getString(R.string.busy_applying), LOOKS) {
+        if (com.brumeh.pocketbolts.ui.CloseGame.pass(getApplication<com.brumeh.pocketbolts.PocketBoltsApp>().shell)) applyLooksNow()
+    }
 
     /**
      * [saved]: the choices last applied, once there are any, not unapplied edits on screen. The setup

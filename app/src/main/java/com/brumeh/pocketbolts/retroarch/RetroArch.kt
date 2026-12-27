@@ -92,7 +92,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     suspend fun installApk(url: String, name: String, onProgress: (Float?) -> Unit = {}, sha256: String? = null, installed: () -> Boolean) = withContext(Dispatchers.IO) {
         val apk = File(staging, name)
         val fetch = {
-            Apk.download(url, apk, onProgress)
+            Apk.download(url, apk, APK_TIMES, onProgress)
             // A file that is not the one the release published is never installed.
             if (sha256 != null && !Apk.sha256(apk).equals(sha256, ignoreCase = true)) throw com.brumeh.pocketbolts.InstallFailed("the download does not match the release's SHA-256")
         }
@@ -245,43 +245,25 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         installAutoconfig(mapOf(mapping.fileName() to mapping.autoconfig())) + mapping.hotkeys()
 
     /**
-     * Same, for any set of our own profiles (file name to text). The default folder is inside
-     * RetroArch's private data, which uid shell cannot write. Our profiles already there are kept
-     * unless [ours] replaces them, and official profiles of the same pads are left out so ours win.
+     * Same, for any set of our own profiles (file name to text), in the shared autoconfig folder ([PadProfiles.install]):
+     * the official profiles are added where missing, a person's profile is never deleted (one for the same pad as ours goes
+     * aside), and our older profile for the same pad gives way. RetroArch's default folder is inside its private data,
+     * which uid shell cannot write. Needs all-files access ([grantOwnStorage] throws without it).
      */
     suspend fun installAutoconfig(ours: Map<String, String>): Map<String, String> {
-        val dir = File(staging, "autoconfig/android")
         grantOwnStorage()
         withContext(Dispatchers.IO) {
-            // An older profile of ours for the same pad (under the old file name too) gives way to the new one.
-            val all = ownAutoconfig().filterValues { own -> ours.values.none { com.brumeh.pocketbolts.controls.sameDevice(own, it) } } + ours
-            dir.parentFile!!.deleteRecursively()
-            dir.mkdirs()
             val zip = File(staging, "autoconfig.zip")
             Apk.download(AUTOCONFIG_ZIP, zip) {}
-            ZipInputStream(zip.inputStream()).use { z ->
-                generateSequence { z.nextEntry }
-                    .filter { it.name.startsWith("android/") && it.name.endsWith(".cfg") }
-                    .forEach { e ->
-                        val text = z.readBytes().decodeToString()
-                        if (all.values.none { sameDevice(text, it) }) File(dir, e.name.substringAfter('/')).writeText(text)
-                    }
-            }
-            zip.delete()
-            all.forEach { (name, text) -> File(dir, name).writeText(text) }
+            val official = try {
+                ZipInputStream(zip.inputStream()).use { z ->
+                    generateSequence { z.nextEntry }
+                        .filter { it.name.startsWith("android/") && it.name.endsWith(".cfg") && '/' !in it.name.substringAfter('/') }
+                        .associate { e -> e.name.substringAfter('/') to z.readBytes().decodeToString() }
+                }
+            } finally { zip.delete() }
+            PadProfiles.install(File(AUTOCONFIG_DIR, "android"), official, ours)
         }
-        // Shared storage: with all-files access this app writes it itself, so no shell is needed.
-        val copied = android.os.Environment.isExternalStorageManager() && withContext(Dispatchers.IO) {
-            val target = File(AUTOCONFIG_DIR, "android")
-            target.deleteRecursively()
-            dir.copyRecursively(target, overwrite = true)
-        }
-        val r = if (copied) null else shell.exec(
-            Privilege.SHELL,
-            "rm -rf $AUTOCONFIG_DIR/android && mkdir -p $AUTOCONFIG_DIR && cp -r ${sq(dir.path)} $AUTOCONFIG_DIR/",
-        )
-        dir.parentFile!!.deleteRecursively()
-        check(r == null || r.ok) { r!!.output.takeLast(200) }
         return mapOf("joypad_autoconfig_dir" to AUTOCONFIG_DIR)
     }
 
@@ -320,6 +302,40 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         val dir = configDir()
         withContext(Dispatchers.IO) {
             paths.forEach { removeOwnFile(File(dir, it)) }
+        }
+    }
+
+    /**
+     * Moves the folder keys of the copies kept of retroarch.cfg (before the first change, before an import) by [roots]
+     * (old to new), so putting one back after a library move keeps RetroArch on folders that exist.
+     */
+    suspend fun moveCopies(roots: Map<String, String>) {
+        // .before-pocketbolts is the only copy of the person's first config: never cut in place. A copy that is not
+        // there is skipped; one there but unreadable, or not written, is an error, and running the step again finishes it.
+        for (name in listOf(BACKUP_NAME, OLD_BACKUP_NAME, SNAPSHOT_NAME)) {
+            if (cfgRoute() == CfgRoute.GRANT) {
+                val text = folder.readIfThere(name) ?: continue
+                val moved = com.brumeh.pocketbolts.folders.LibraryPaths.movedCfg(text, roots) ?: continue
+                // No swap through the grant: a failed write puts the old text back.
+                if (!folder.write(name, moved)) {
+                    folder.write(name, text)
+                    throw NoBackendException(Privilege.SHELL)
+                }
+                continue
+            }
+            val path = CFG.removeSuffix(CFG_NAME) + name
+            if (!shell.exec(Privilege.SHELL, "[ -e ${sq(path)} ]").ok) continue
+            val read = shell.exec(Privilege.SHELL, "cat ${sq(path)}")
+            check(read.ok) { "$name could not be read" }
+            val moved = com.brumeh.pocketbolts.folders.LibraryPaths.movedCfg(read.output, roots) ?: continue
+            val tmp = File(staging, name)
+            withContext(Dispatchers.IO) { tmp.writeText(moved) }
+            // Written beside it and checked, then moved over it in one step. Deleted even when that fails: the config may hold the sign-in token.
+            val next = "$path.new"
+            val r = try {
+                shell.exec(Privilege.SHELL, "cat ${sq(tmp.path)} > ${sq(next)} && cmp -s ${sq(tmp.path)} ${sq(next)} && mv -f ${sq(next)} ${sq(path)}; r=\$?; rm -f ${sq(next)}; (exit \$r)")
+            } finally { tmp.delete() }
+            check(r.ok) { "$name not written: " + r.output.takeLast(200) }
         }
     }
 
@@ -363,8 +379,9 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
             val file = File(staging, zip)
             val part = File(systemDir, ".$folder.part")
             try {
-                Apk.download(Catalog.systemFilesUrl(zip), file, onProgress)
+                Apk.download(Catalog.systemFilesUrl(zip), file, onProgress = onProgress)
                 part.deleteRecursively()
+                com.brumeh.pocketbolts.Space.ensure(systemDir, com.brumeh.pocketbolts.Space.unzipped(file) { File(part, it) })
                 val base = part.apply { mkdirs() }.canonicalPath + File.separator
                 ZipInputStream(file.inputStream().buffered()).use { z ->
                     generateSequence { z.nextEntry }.forEach { e ->
@@ -384,13 +401,18 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
 
     private fun downloadCore(lib: String): File {
         val zip = File(staging, "$lib.zip")
-        Apk.download(Catalog.coreUrl(lib), zip) {}
         val so = File(staging, "${lib}_libretro_android.so")
-        ZipInputStream(zip.inputStream()).use { z ->
-            generateSequence { z.nextEntry }.firstOrNull { it.name == so.name } ?: error("${so.name} not in the zip")
-            so.outputStream().use { z.copyTo(it) }
+        try {
+            Apk.download(Catalog.coreUrl(lib), zip) {}
+            // Three copies at once on the same storage: unpacked here, the sideload's copy in /data/local/tmp, RetroArch's cores folder.
+            com.brumeh.pocketbolts.Space.ensure(staging, 3 * com.brumeh.pocketbolts.Space.unzipped(zip) { if (it == so.name) so else null }, reserve = true)
+            ZipInputStream(zip.inputStream()).use { z ->
+                generateSequence { z.nextEntry }.firstOrNull { it.name == so.name } ?: error("${so.name} not in the zip")
+                so.outputStream().use { z.copyTo(it) }
+            }
+        } finally {
+            zip.delete()
         }
-        zip.delete()
         return so
     }
 
@@ -399,7 +421,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         // from RetroArch's own data dir, never hardcoded.
         val r = shell.exec(
             Privilege.ROOT,
-            "d=/data/data/$PKG; [ -d \$d ] || exit 1; mkdir -p \$d/cores && cp ${sq(so.path)} \$d/cores/ && " +
+            "d=/data/data/$PKG; [ -d \$d ] && mkdir -p \$d/cores && cp ${sq(so.path)} \$d/cores/ && " +
                 "chown -R $(stat -c %u:%g \$d) \$d/cores && chmod 755 \$d/cores/${so.name} && chcon -R $(stat -c %C \$d) \$d/cores",
         )
         check(r.ok) { r.output.takeLast(200) }
@@ -431,6 +453,8 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     }
 
     companion object {
+        /** An APK needs its size three times: the download, pm's copy in /data/local/tmp, the installed app. */
+        const val APK_TIMES = 3
         const val PKG = "com.retroarch.aarch64"
         const val PLAY_PKG = "com.retroarch"
         const val SIDELOAD_ACTIVITY = "com.retroarch.browser.debug.CoreSideloadActivity"
@@ -453,6 +477,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         /** The backup an install under the app's old name made: still restored. */
         const val OLD_BACKUP = CFG + Marks.OLD_KEEP
         private const val SNAPSHOT = "$CFG.before-import"
+        private const val SNAPSHOT_NAME = "$CFG_NAME.before-import"
 
         /**
          * Copies [from] (quoted for sh) onto retroarch.cfg. A file there keeps its owner and mode; a

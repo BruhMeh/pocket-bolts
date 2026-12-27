@@ -34,6 +34,8 @@ sealed interface UpdateState {
         val reason: String,
         val offline: Boolean = false,
         val rejected: Boolean = false,
+        /** Bytes of free space missing: nothing was downloaded. */
+        val missing: Long? = null,
     ) : UpdateState
 }
 
@@ -67,13 +69,21 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
     suspend fun check(force: Boolean = false): CheckResult {
         if (BuildConfig.DEBUG && !force) return CheckResult.SKIPPED
         if (_state.value !is UpdateState.None && _state.value !is UpdateState.Available) return CheckResult.SKIPPED
-        val last = prefs.getLong(KEY_CHECKED_AT, 0)
-        if (!force && System.currentTimeMillis() - last < CHECK_EVERY_MS) return CheckResult.SKIPPED
-        val release = runCatching { withContext(Dispatchers.IO) { parseLatest(latest()) } }
-            .getOrElse { if (force) throw it else return CheckResult.SKIPPED }
+        val now = System.currentTimeMillis()
+        // Automatic checks: every CHECK_EVERY_MS (6 hours) after an answer; after a failure not at every opening (Checks.retryAt).
+        if (!force && !com.brumeh.pocketbolts.Checks.mayAsk(now, prefs.getLong(KEY_CHECKED_AT, 0), CHECK_EVERY_MS, prefs.getLong(KEY_RETRY_AT, 0))) return CheckResult.SKIPPED
+        val release = try {
+            withContext(Dispatchers.IO) { parseLatest(latest()) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            prefs.edit { putLong(KEY_RETRY_AT, com.brumeh.pocketbolts.Checks.retryAt(now, e)) }
+            if (force) throw e else return CheckResult.SKIPPED
+        }
         val newer = release?.takeIf { outcome(it, BuildConfig.VERSION_NAME) == CheckResult.NEWER }
         prefs.edit {
             putLong(KEY_CHECKED_AT, System.currentTimeMillis())
+            remove(KEY_RETRY_AT)
             if (newer != null) putString(KEY_RELEASE, json.encodeToString(Release.serializer(), newer)) else remove(KEY_RELEASE)
         }
         _state.value = cached()?.let { UpdateState.Available(it) } ?: UpdateState.None
@@ -98,7 +108,7 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
             _state.value = UpdateState.Downloading(release, null)
             withContext(Dispatchers.IO) {
                 apkFile.delete()
-                Apk.download(release.apk, apkFile) { _state.value = UpdateState.Downloading(release, it) }
+                Apk.download(release.apk, apkFile, com.brumeh.pocketbolts.retroarch.RetroArch.APK_TIMES) { _state.value = UpdateState.Downloading(release, it) }
             }
             if (!verify(apkFile)) {
                 apkFile.delete()
@@ -111,6 +121,8 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
             prefs.edit(commit = true) { putBoolean(KEY_REOPEN, true) }
             if (shell.status.value.hasShell) installWithShell()
             else withContext(Dispatchers.IO) { Apk.installWithSession(context, apkFile, TARGET, quiet = true) }
+        } catch (e: com.brumeh.pocketbolts.NotEnoughSpace) {
+            _state.value = UpdateState.Failed(release, "", missing = e.missing)
         } catch (e: java.io.IOException) {
             _state.value = UpdateState.Failed(release, e.message ?: e.toString(), offline = true)
         } catch (e: Exception) {
@@ -186,6 +198,7 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         const val REPO = "BruhMeh/pocket-bolts"
         private const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
         private const val KEY_CHECKED_AT = "checked_at"
+        private const val KEY_RETRY_AT = "retry_at"
         private const val KEY_RELEASE = "release"
         private const val KEY_REOPEN = "reopen"
         private const val INSTALL_TIMEOUT_MS = 600_000L
@@ -194,7 +207,7 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
 
         /** pm reads the APK as system_server, which cannot open our folder: it goes through /data/local/tmp. */
         internal fun pmInstall(apk: String) =
-            "cp ${com.brumeh.pocketbolts.shell.sq(apk)} $TMP_APK && pm install -r $TMP_APK; r=$?; rm -f $TMP_APK; exit ${'$'}r"
+            "cp ${com.brumeh.pocketbolts.shell.sq(apk)} $TMP_APK && pm install -r $TMP_APK; r=$?; rm -f $TMP_APK; (exit ${'$'}r)"
 
         /** Whether an install result leaves the reopen mark for the package-replaced broadcast: only success. */
         fun keepsReopen(status: Int) = status == PackageInstaller.STATUS_SUCCESS

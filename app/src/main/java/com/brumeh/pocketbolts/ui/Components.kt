@@ -102,10 +102,11 @@ fun ProgressRing(done: Int, total: Int, description: String, size: Dp = 52.dp, c
 }
 
 /**
- * The span [offset]..[offset]+[size] lies whole in a [container]-long view. The page list ends above the
- * hint bar and draws no fade, so the list's own height is the visible area.
+ * The span [offset]..[offset]+[size] lies whole in a [container]-long view, with [reach] to spare on both ends: the
+ * focus ring is drawn outside the control. The page list ends above the hint bar and draws no fade, so the list's own
+ * height is the visible area.
  */
-fun wholeInView(offset: Float, size: Float, container: Float): Boolean = offset >= 0f && offset + size <= container
+fun wholeInView(offset: Float, size: Float, container: Float, reach: Float = 0f): Boolean = offset - reach >= 0f && offset + size + reach <= container
 
 /**
  * A section's page: title and intro on top, the hint bar at the foot. On landscape screens [side]
@@ -135,11 +136,13 @@ fun ScreenFrame(
     val presses = remember { KeyPresses.count }
     PageList(listState)
     val margins = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
-    val spec = remember(margins, arrival) {
+    // Whole includes the ring around the control.
+    val ring = with(LocalDensity.current) { FocusLook.REACH.dp.toPx() }
+    val spec = remember(margins, arrival, ring) {
         @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
         object : androidx.compose.foundation.gestures.BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-                return if (arrival && KeyPresses.count == presses && wholeInView(offset, size, containerSize)) 0f
+                return if (arrival && KeyPresses.count == presses && wholeInView(offset, size, containerSize, ring)) 0f
                 else margins.calculateScrollDistance(offset, size, containerSize)
             }
         }
@@ -251,13 +254,9 @@ fun Modifier.dpadScroll(state: ScrollableState): Modifier = composed {
             scope.launch {
                 withFrameNanos { }
                 if (seen.focused !== before) return@launch
-                // At most until the focused control reaches the edge: scrolled out of view, it looks as
-                // if focus were gone (no ring). Text further on needs a focus stop of its own.
-                val f = before?.takeIf { it.isAttached }
-                val room = f?.let { pane.localBoundingBoxOf(it, clipBounds = false) }
-                    ?.let { r -> if (down) r.top - margin else pane.size.height - r.bottom - margin } ?: Float.MAX_VALUE
-                val by = minOf(pane.size.height * 2f / 3f, room)
-                if (by > 0f) state.animateScrollBy((if (down) 1f else -1f) * by)
+                // Two thirds of the pane, also past the focused control (the family rule): what lies further on, such as
+                // Setup's done cards without a button, comes into view. A on the control scrolled away brings it back.
+                state.animateScrollBy((if (down) 1f else -1f) * pane.size.height * 2f / 3f)
             }
             false
         }
@@ -381,10 +380,17 @@ fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifie
  * It sits in Setup's card rows, which measure intrinsic heights ([CardRow]): no subcomposition
  * here (BoxWithConstraints, [ButtonGroup]), or opening it crashes the app.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit, danger: Boolean = true) {
-    androidx.activity.compose.BackHandler { c.cancel() }
+fun ConfirmBlock(
+    c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit, danger: Boolean = true,
+    /** In Cancel's place (label, action), with its focus: an answer that loses nothing. B still cancels. */
+    first: Pair<String, () -> Unit>? = null,
+    onCancel: () -> Unit = {},
+) {
+    androidx.activity.compose.BackHandler { c.cancel(); onCancel() }
     val cancel = remember { androidx.compose.ui.focus.FocusRequester() }
+    val whole = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     // Opened by a tap, the focus request below is dropped (touch mode): the first pad press then
     // gives the page focus, and it must land on Cancel, not on the page's first control.
     val entry = LocalPageEntry.current
@@ -402,19 +408,26 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
             PageGuard.changed()
         }
     }
-    val cancelText = stringResource(R.string.cancel)
+    val cancelText = first?.first ?: stringResource(R.string.cancel)
     // The wider label on one line, with AppButton's 16 dp padding each side and a little for rounding.
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val style = MaterialTheme.typography.labelLarge
     val need = listOf(cancelText, action).maxOf { measurer.measure(it, style, softWrap = false).size.width } +
         with(LocalDensity.current) { 34.dp.roundToPx() }
-    // The band: focus on either button keeps the question in view too.
-    Column(Modifier.fillMaxWidth().focusBand(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The band: focus on either button keeps the question in view too. No D-pad move leaves an open confirm (to the rail and
+    // the tabs neither); Up and Down at its ends scroll the page instead (dpadScroll), so a long question can be read. B cancels.
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    Column(
+        Modifier.fillMaxWidth().bringIntoViewRequester(whole).focusBand()
+            .focusProperties { exit = { d -> if (d in CONFIRM_HELD) androidx.compose.ui.focus.FocusRequester.Cancel else androidx.compose.ui.focus.FocusRequester.Default } }
+            .focusGroup(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         WarnLine(ask, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         // Whole: what the user is about to lose is never cut short.
         Text(detail, style = MaterialTheme.typography.bodyMedium)
         androidx.compose.ui.layout.Layout({
-            AppButton(cancelText, c::cancel, Modifier.focusRequester(cancel))
+            AppButton(cancelText, first?.second ?: { c.cancel(); onCancel() }, Modifier.focusRequester(cancel))
             AppButton(action, { c.confirm(onConfirm) }, danger = danger)
         }, Modifier.fillMaxWidth().padding(top = Dimens.focusGap - 8.dp)) { buttons, constraints ->
             val gap = Dimens.focusGap.roundToPx()
@@ -430,8 +443,21 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
+    LaunchedEffect(Unit) {
+        runCatching { cancel.requestFocus() }
+        // After the focus move's own scroll and the band's (which stops at its reach): the whole question and its buttons, or,
+        // taller than the page, its first line at the top (marginScroll), with Up and Down to scroll the rest.
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        whole.bringIntoView()
+    }
 }
+
+/** The D-pad's moves an open confirm keeps inside it; any other exit (a focus request from code, a tap elsewhere) goes as usual. */
+private val CONFIRM_HELD = setOf(
+    androidx.compose.ui.focus.FocusDirection.Up, androidx.compose.ui.focus.FocusDirection.Down,
+    androidx.compose.ui.focus.FocusDirection.Left, androidx.compose.ui.focus.FocusDirection.Right,
+    androidx.compose.ui.focus.FocusDirection.Next, androidx.compose.ui.focus.FocusDirection.Previous,
+)
 
 /** Cancel and the action side by side when each half of [width] holds the wider label ([need]). */
 fun confirmSideBySide(width: Int, need: Int, gap: Int) = (width - gap) / 2 >= need
@@ -534,10 +560,9 @@ fun Panel(
             // free space above them. With the gaps around it this spacer leaves 16 dp at least, as
             // a focused button's ring and growth reach 12 dp out.
             Spacer(Modifier.weight(1f))
-            androidx.compose.foundation.layout.FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Dimens.focusGap),
-                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
-            ) { actions() }
+            // Stacked, never wrapping: a card row sizes its cards by intrinsic height, which counts a wrapping
+            // row as one line, so a second button was clipped out of the card (not drawn, not reachable).
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.focusGap)) { actions() }
         }
     }
 }
@@ -651,9 +676,10 @@ fun WarnLine(
 
 /**
  * What an action needs at the moment it runs. FILES: all-files access, or a shell to grant it.
- * RA_CFG: RetroArch's retroarch.cfg, through the shell or the folder grant.
+ * RA_CFG: RetroArch's retroarch.cfg, through the shell or the folder grant. MOVE: no Move my library
+ * under way (it moves files and paths under Bolts' folders).
  */
-enum class Need { SHELL, FILES, RA_CFG, RETROARCH }
+enum class Need { SHELL, FILES, RA_CFG, RETROARCH, MOVE }
 
 /**
  * Why an action that needs [needs] cannot run now, or null: the first missing one in the order
@@ -683,11 +709,13 @@ fun missing(vararg needs: Need): String? {
         }
     }
     val files = remember(status, resumed) { android.os.Environment.isExternalStorageManager() }
+    val move by app.mover.state.collectAsStateWithLifecycle()
     return when {
         Need.SHELL in needs && !status.hasShell -> stringResource(com.brumeh.pocketbolts.R.string.emu_needs_access)
         Need.RA_CFG in needs && !status.hasShell && !granted -> stringResource(com.brumeh.pocketbolts.R.string.emu_needs_access)
         Need.FILES in needs && !files && !status.hasShell -> stringResource(com.brumeh.pocketbolts.R.string.emu_needs_access)
         wantsRa && raOpened == false -> stringResource(com.brumeh.pocketbolts.R.string.folders_needs_ra)
+        Need.MOVE in needs && move.underWay -> stringResource(com.brumeh.pocketbolts.R.string.move_busy_reason)
         else -> null
     }
 }
@@ -695,15 +723,24 @@ fun missing(vararg needs: Need): String? {
 /**
  * The gate for an action that needs [needs]: the reason in amber, as [missing] gives it, and when
  * the action only lacks retroarch.cfg (no shell, no folder grant) the offer to allow RetroArch's
- * folder instead of starting Shizuku. True while the action must stay disabled.
+ * folder instead of starting Shizuku. True while the action must stay disabled. Allowed through the
+ * folder grant alone, an action that [writes] RetroArch's config gets the close-your-game line.
  */
 @Composable
-fun gated(vararg needs: Need): Boolean {
-    val reason = missing(*needs) ?: return false
-    WarnLine(reason, Modifier.textStop())
+fun gated(vararg needs: Need, writes: Boolean = true): Boolean {
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.brumeh.pocketbolts.PocketBoltsApp
     val status by app.shell.status.collectAsStateWithLifecycle()
     val granted by app.retroArch.folder.granted.collectAsStateWithLifecycle()
+    val reason = missing(*needs)
+    if (reason == null) {
+        // Through the folder grant alone Bolts writes RetroArch's config without seeing whether a game is open.
+        // Only once the shell's status is known: drawn and dropped at start, it moved the page under the arrival focus.
+        if (writes && Need.RA_CFG in needs && Need.SHELL !in needs && status.checked && !status.hasShell) {
+            Text(stringResource(com.brumeh.pocketbolts.R.string.close_game_no_access), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return false
+    }
+    WarnLine(reason, Modifier.textStop())
     if (Need.RA_CFG in needs && Need.SHELL !in needs && !status.hasShell && !granted) {
         var wrong by remember { mutableStateOf(false) }
         val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { tree ->

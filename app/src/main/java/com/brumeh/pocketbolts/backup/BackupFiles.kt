@@ -139,14 +139,18 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
     /** Files the last import wrote that changed since; null when its log has no hashes. */
     fun changedSinceImport(): Int? = json.decodeFromString(ImportLog.serializer(), logFile.readText()).files.let(ImportFiles::changed)
 
-    suspend fun export(out: OutputStream, full: Boolean, signIns: Boolean) {
+    /**
+     * Writes the settings file to the stream [open] gives. Everything that can fail without writing runs first; the
+     * stream (which empties a file the person chose to replace) is opened only just before the first entry.
+     */
+    suspend fun export(open: () -> OutputStream, full: Boolean, signIns: Boolean) {
         retroArch.grantOwnStorage()
         val cfg = retroArch.readConfig()
         val values = RetroArchCfg.parse(cfg)
         val configDir = File(retroArch.configDir())
         val autoconfig = retroArch.ownAutoconfig()
         withContext(Dispatchers.IO) {
-            ZipOutputStream(out.buffered()).use { z ->
+            ZipOutputStream(open().buffered()).use { z ->
                 fun put(name: String, bytes: ByteArray) {
                     z.putNextEntry(ZipEntry(name)); z.write(bytes); z.closeEntry()
                 }
@@ -166,8 +170,9 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                 autoconfig.forEach { (name, text) -> put(Backup.AUTOCONFIG + name, text.toByteArray()) }
                 if (full) {
                     // "default" (unset) saves live next to the games: nothing of ours to take.
-                    values["savefile_directory"]?.takeIf { it.startsWith("/") }?.let { putTree(Backup.SAVES, File(it)) { true } }
-                    values["savestate_directory"]?.takeIf { it.startsWith("/") }?.let { putTree(Backup.STATES, File(it)) { true } }
+                    // RetroArch's own folder kept at the folders question stays "default" in its cfg: Bolts' saved folder names it.
+                    Backup.saveFolder("savefile_directory", values["savefile_directory"], prefs.getString("saves", null))?.let { putTree(Backup.SAVES, File(it)) { true } }
+                    Backup.saveFolder("savestate_directory", values["savestate_directory"], prefs.getString("states", null))?.let { putTree(Backup.STATES, File(it)) { true } }
                 }
             }
         }
@@ -237,7 +242,22 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                     values += retroArch.installAutoconfig(pads)
                 }
             }
-            if (values.isNotEmpty()) retroArch.applyConfig(values)
+            // A file from an older Bolts turns the automatic load on again where it is off (Setup asks then); where it is on now
+            // or kept on, the file's value never turns it off unasked.
+            val cfgNow = RetroArchCfg.parse(retroArch.readConfig())
+            // The sorting of saves and states too: a file's value never hides the saves already in the folder the import keeps,
+            // unless the import brings saves (or states) itself, laid out by the file's own value.
+            val brings = if (Section.SAVES !in sections) emptySet() else com.brumeh.pocketbolts.retroarch.SortKeys.FOLDER
+                .filterValues { dirKey -> val prefix = if (dirKey == "savefile_directory") Backup.SAVES else Backup.STATES; entries.any { it.name.startsWith(prefix) } }.keys
+            // Their sorting comes with them even when the file's settings are not chosen.
+            val sorting = RetroArchCfg.parse(zip.getEntry(Backup.CFG)?.let { zip.text(it) }.orEmpty()).filterKeys { it in brings }
+            val auto = withContext(Dispatchers.IO) {
+                com.brumeh.pocketbolts.retroarch.SortKeys.respect(
+                    com.brumeh.pocketbolts.retroarch.AutoLoad.respect(values + sorting, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), cfgNow),
+                    cfgNow + values.filterKeys { it in com.brumeh.pocketbolts.retroarch.SortKeys.FOLDER.values }, brings,
+                ) { Folders.countFiles(it) }
+            }
+            if (auto.isNotEmpty()) retroArch.applyConfig(auto)
 
             if (Section.FILES in sections) {
                 val configDir = File(retroArch.configDir())
@@ -253,7 +273,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                 for ((prefix, key) in listOf(Backup.SAVES to "savefile_directory", Backup.STATES to "savestate_directory")) {
                     val part = entries.filter { it.name.startsWith(prefix) }
                     if (part.isEmpty()) continue
-                    val dir = retroArch.cfgPath(key)
+                    val dir = Backup.saveFolder(key, retroArch.cfgPath(key), prefs.getString(if (key == "savefile_directory") "saves" else "states", null))
                     if (dir == null) {
                         notes += context.getString(R.string.backup_skipped, label(key))
                         continue

@@ -14,6 +14,10 @@
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
+    <!-- Move my library: the copy runs as a foreground service with its progress in a notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
@@ -35,6 +39,7 @@
         <package android:name="xendroid.compose" />
         <package android:name="com.joeysretro.joey64" />
         <package android:name="com.raofflineproxy" />
+        <package android:name="org.es_de.frontend" />
         <!-- The system file picker: guided setups read its button texts in the device language. -->
         <package android:name="com.android.documentsui" />
         <package android:name="com.google.android.documentsui" />
@@ -108,5 +113,9 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/automation_service" />
         </service>
+        <service
+            android:name=".folders.LibraryMoveService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

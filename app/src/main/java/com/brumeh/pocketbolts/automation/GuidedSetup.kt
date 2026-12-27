@@ -9,6 +9,42 @@ import kotlinx.coroutines.delay
 /** A step of a guided setup failed: the user finishes it by hand with the written steps. */
 open class GuidedSetupStopped(step: String) : Exception(step)
 
+/**
+ * A stop reason ([GuidedSetupStopped]'s English text, also for the log) as a sentence in the person's language: its string
+ * and the names it carries (app names, and button labels as that app writes them); null when no shape fits.
+ */
+object StopReasons {
+    private val shapes: List<Pair<Regex, Int>> = listOf(
+        Regex("^(.+) closed or left the screen$") to com.brumeh.pocketbolts.R.string.emu_why_closed,
+        Regex("^(.+) is not installed$") to com.brumeh.pocketbolts.R.string.emu_why_not_installed,
+        Regex("^(?:file|folder|save) picker did not open$") to com.brumeh.pocketbolts.R.string.emu_why_picker,
+        Regex("^the firmware did not install$") to com.brumeh.pocketbolts.R.string.emu_why_firmware,
+        Regex("^(\\S+)'s setup did not finish$") to com.brumeh.pocketbolts.R.string.emu_why_setup_app,
+        Regex("^(?:the )?setup did not finish$") to com.brumeh.pocketbolts.R.string.emu_why_setup,
+        // Did not show: the useful part is that it may be set up already.
+        Regex("^(\\S+)'s (?:setup|welcome) did not show.*$") to com.brumeh.pocketbolts.R.string.emu_why_not_shown_app,
+        Regex("^(?:the )?setup did not show.*$") to com.brumeh.pocketbolts.R.string.emu_why_not_shown,
+        // What the person can act on keeps its folder, file or path.
+        Regex("^no folder '(.+)'(?: in XenDroid)?$") to com.brumeh.pocketbolts.R.string.emu_why_folder_missing,
+        Regex("^no '(.+)' in (?:the folder picker|ARMSX3's file browser)$") to com.brumeh.pocketbolts.R.string.emu_why_folder_missing,
+        Regex("^could not reach (.+?)(?: in XenDroid)?$") to com.brumeh.pocketbolts.R.string.emu_why_folder_missing,
+        Regex("^no volume for (.+)$") to com.brumeh.pocketbolts.R.string.emu_why_folder_missing,
+        Regex("^no file '(.+)'$") to com.brumeh.pocketbolts.R.string.emu_why_file_missing,
+        Regex("^no usable BIOS in (.+)$") to com.brumeh.pocketbolts.R.string.emu_why_bios_unusable,
+        Regex("^(\\S+) could not use (.+)$") to com.brumeh.pocketbolts.R.string.emu_why_could_not_use,
+        Regex("^no '(.+)' in (\\S+)$") to com.brumeh.pocketbolts.R.string.emu_why_missing_in,
+        // The app's own label without quotes: "no Settings in SeedlessDS", "no + in Cemu".
+        Regex("^no ([A-Z+]\\S*) in (\\S+)$") to com.brumeh.pocketbolts.R.string.emu_why_missing_in,
+        Regex("^no '(.+)'$") to com.brumeh.pocketbolts.R.string.emu_why_missing,
+        Regex("^(\\S+) did not open$") to com.brumeh.pocketbolts.R.string.emu_why_not_open,
+        Regex("^(\\S+) did not take '(.+)'$") to com.brumeh.pocketbolts.R.string.emu_why_not_taken,
+        Regex("^(\\S+) kept its data folder$") to com.brumeh.pocketbolts.R.string.emu_why_kept_folder,
+    )
+
+    fun of(reason: String): Pair<Int, List<String>>? =
+        shapes.firstNotNullOfOrNull { (re, id) -> re.matchEntire(reason)?.let { id to it.groupValues.drop(1) } }
+}
+
 /** The emulator was set up before, so its first-run pages (and their games folder step) did not show. */
 class AlreadySetUp(step: String) : GuidedSetupStopped(step)
 
@@ -128,10 +164,41 @@ class FolderPicker(private val context: Context, private val screen: Screen) {
 }
 
 /**
+ * ARMSX2's GPU driver offer, shown once per app version after an update over its library (it waits on the network, so
+ * it comes late, and hides what is under it). "Not now": the driver in use is the person's to change. True when it was
+ * up. Only that offer has the "In use now" line; the first setup's own driver page does not.
+ */
+internal fun Screen.declineDriverOffer(tx: AppTexts): Boolean {
+    val current = tx.pattern(ArmsxPrefsRoute.OFFER_CURRENT.first, ArmsxPrefsRoute.OFFER_CURRENT.second)
+    if (findWhere(current::matches) == null) return false
+    click(tx.t(ArmsxPrefsRoute.OFFER_NOT_NOW.first, ArmsxPrefsRoute.OFFER_NOT_NOW.second))
+    return true
+}
+
+/** An ARMSX library's menu button (☰). A library left scrolled down is scrolled back one step toward it per call. */
+internal fun Screen.armsxMenu(tx: AppTexts): android.view.accessibility.AccessibilityNodeInfo? =
+    find(tx.t("games.overflow.openNavigation", "Open navigation")) ?: run { scroll(back = true); null }
+
+/**
+ * Opens an ARMSX library's drawer and returns its Settings entry ("App Settings" on ARMSX3), null when it never shows.
+ * Nothing is scrolled while the drawer is shut (but back up to the menu button): a list scrolled then is the library,
+ * and its menu button goes off screen. The driver offer is declined while waiting, as it can take a press.
+ */
+internal suspend fun Screen.openArmsxDrawer(tx: AppTexts): android.view.accessibility.AccessibilityNodeInfo? {
+    val names = listOf(tx.t("action.settings", "Settings"), tx.t("action.appSettings", "App Settings"))
+    fun entry() = names.firstNotNullOfOrNull { find(it) }
+    return ArmsxGuide.drawerEntry(
+        shown = ::entry,
+        press = { wait(5_000) { declineDriverOffer(tx); armsxMenu(tx) }?.let(::click) },
+        await = { wait(5_000) { declineDriverOffer(tx); entry() } },
+    )
+}
+
+/**
  * Changes an ARMSX app's private prefs (shared_prefs/ARMSX2.xml) without root, through its own
  * Settings › App backup: "Back up app data" into [folder], [edit] the prefs inside the zip, then
- * "Restore app data" from a zip holding just those prefs (restore replaces only the files it
- * carries, then restarts the app). Both zips are deleted afterwards.
+ * "Restore app data" from a zip holding just those prefs and the backup's manifest (restore
+ * replaces only the files it carries, then restarts the app). Both zips are deleted afterwards.
  */
 class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) {
     private val picker = FolderPicker(context, screen)
@@ -144,7 +211,7 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
         val dir = java.io.File(folder)
         val before = dir.listFiles().orEmpty().map { it.name }.toSet()
         settings(pkg, tx)
-        val export = screen.findScrolling(tx.t("app.backup.export", "Back up app data"), tries = 15) ?: throw GuidedSetupStopped("no 'Back up app data'")
+        val export = screen.findScrolling(tx.t("app.backup.export", "Back up app data"), tries = 15) { screen.declineDriverOffer(tx) } ?: throw GuidedSetupStopped("no 'Back up app data'")
         screen.click(export)
         picker.save(folder)
         // The zip is written in the background: wait for its "Backup saved" status.
@@ -153,19 +220,30 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
             ?: throw GuidedSetupStopped("the backup was not saved")
         val ours = java.io.File(dir, "Bolts-$pkg.zip")
         try {
-            val prefs = java.util.zip.ZipFile(backup).use { z -> z.getEntry(PREFS)?.let { e -> z.getInputStream(e).reader().readText() } }
-                ?: throw GuidedSetupStopped("no prefs in the backup")
-            java.util.zip.ZipOutputStream(ours.outputStream()).use { z ->
-                z.putNextEntry(java.util.zip.ZipEntry(PREFS))
-                z.write(edit(prefs).toByteArray())
-                z.closeEntry()
-            }
-            val restore = screen.findScrolling(tx.t("app.backup.import", "Restore app data"), tries = 15) ?: throw GuidedSetupStopped("no 'Restore app data'")
+            restoreZip(backup, ours, edit)
+            val restore = screen.findScrolling(tx.t("app.backup.import", "Restore app data"), tries = 15) { screen.declineDriverOffer(tx) } ?: throw GuidedSetupStopped("no 'Restore app data'")
+            val window = screen.window(pkg)
             screen.click(restore)
             picker.open(ours.path)
-            // "Restored … Restarting": the app comes back with the new prefs.
-            screen.wait(30_000) { screen.findWhere(restored::matches) ?: screen.findWhere(failed::matches) }
-            if (screen.findWhere(failed::matches) != null) throw GuidedSetupStopped("the restore failed")
+            // The app sets "Restored … Restarting" and quits in the same step, so the text is seldom drawn:
+            // a new window of the app (its restart) is the sign the restore went through.
+            fun outcome() = when {
+                screen.findWhere(failed::matches) != null -> FAILED
+                screen.findWhere(restored::matches) != null -> RESTORED
+                window != null && screen.window(pkg).let { it != null && it != window } -> RESTORED
+                else -> null
+            }
+            // ARMSX2 3.0.6 and later ask first, with a title the same as the Restore row: press the confirm button.
+            val asks = tx.pattern(ASKS.first, ASKS.second)
+            var end = screen.wait(30_000) { outcome() ?: ASKED.takeIf { screen.findWhere(asks::matches) != null } }
+            if (end == ASKED) {
+                val confirm = tx.t(CONFIRM.first, CONFIRM.second)
+                if (!screen.click(confirm)) throw GuidedSetupStopped("no '$confirm'")
+                end = screen.wait(30_000) { outcome() }
+            }
+            if (end == FAILED) throw GuidedSetupStopped("the restore failed")
+            // ARMSX1 can quit after a good restore without coming back up: only an app still on screen has not finished.
+            if (end == null && screen.window(pkg) != null) throw GuidedSetupStopped("the restore did not finish")
             delay(4_000)
         } finally {
             com.brumeh.pocketbolts.retroarch.deleteShared(context, backup, ours)
@@ -194,22 +272,48 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
     private suspend fun settings(pkg: String, tx: AppTexts) {
         val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: throw GuidedSetupStopped("$pkg is not installed")
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        val navLabel = tx.t("games.overflow.openNavigation", "Open navigation")
-        // ARMSX1/2 call it "Settings", ARMSX3 "App Settings".
-        val names = listOf(tx.t("action.settings", "Settings"), tx.t("action.appSettings", "App Settings"))
-        fun entry() = names.firstNotNullOfOrNull { screen.find(it) }
-        screen.wait(20_000) { screen.find(navLabel) } ?: throw GuidedSetupStopped("no navigation menu")
-        // Right after its first setup the app may still be busy (library scan) and miss the first tap.
-        for (attempt in 1..3) {
-            screen.find(navLabel)?.let(screen::click)
-            if (screen.wait(5_000) { entry() } != null) break
-        }
-        if (!(entry()?.let(screen::click) ?: false)) throw GuidedSetupStopped("no 'Settings'")
+        screen.wait(20_000) { screen.declineDriverOffer(tx); screen.armsxMenu(tx) } ?: throw GuidedSetupStopped("no navigation menu")
+        // Right after its first setup the app may still be busy (library scan) and miss the first tap: three tries.
+        screen.click(screen.openArmsxDrawer(tx) ?: throw GuidedSetupStopped("no 'Settings'"))
         delay(1_200)
     }
 
-    private companion object {
-        const val PREFS = "prefs/ARMSX2.xml"
+    companion object {
+        private const val PREFS = "prefs/ARMSX2.xml"
+        private const val MANIFEST = "armsx2-backup.json"
+        private const val FAILED = "failed"
+        private const val RESTORED = "restored"
+        private const val ASKED = "asked"
+
+        /** ARMSX2's restore question and its confirm button (keys and English texts from its I18n.kt; the question's first sentence). */
+        val ASKS = "library.restoreConfirmLocalBody" to "The archive contains %d validated files."
+        val CONFIRM = "action.import" to "Import"
+
+        /** The driver offer's "In use now: <driver>" line (only that offer has it) and its decline button. */
+        val OFFER_CURRENT = "driverOffer.current" to "In use now: %s"
+        val OFFER_NOT_NOW = "driverOffer.notNow" to "Not now"
+
+        /**
+         * Writes to [to] a restore zip with [backup]'s prefs after [edit], and its manifest: ARMSX2 3.0.6
+         * refuses a zip without one. ARMSX1 and ARMSX2 3.0.5 write it too; a backup with none (older builds)
+         * gives a zip without it.
+         */
+        internal fun restoreZip(backup: java.io.File, to: java.io.File, edit: (String) -> String) {
+            java.util.zip.ZipFile(backup).use { z ->
+                val prefs = z.getEntry(PREFS)?.let { e -> z.getInputStream(e).reader().readText() } ?: throw GuidedSetupStopped("no prefs in the backup")
+                val manifest = z.getEntry(MANIFEST)?.let { e -> z.getInputStream(e).readBytes() }
+                java.util.zip.ZipOutputStream(to.outputStream()).use { out ->
+                    if (manifest != null) {
+                        out.putNextEntry(java.util.zip.ZipEntry(MANIFEST))
+                        out.write(manifest)
+                        out.closeEntry()
+                    }
+                    out.putNextEntry(java.util.zip.ZipEntry(PREFS))
+                    out.write(edit(prefs).toByteArray())
+                    out.closeEntry()
+                }
+            }
+        }
     }
 }
 
@@ -247,8 +351,10 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
         val driverPage = tx.t("setup.page.driver.title", "GPU driver")
         val driverDone = listOf(tx.t("setup.driver.installed", "Installed."), tx.t("setup.driver.failed", "The download didn't"), "Couldn't")
         val biosErrors = BIOS_ERRORS + tx.t("setup.bios.error.noneFound", "No valid PS2 BIOS")
-        val library = tx.t("games.overflow.openNavigation", "Open navigation")
-        screen.wait(20_000) { screen.find(next) ?: screen.find(letsGo) ?: screen.find(library) } ?: throw GuidedSetupStopped("the setup did not show")
+        fun shown() = screen.find(next) ?: screen.find(letsGo) ?: screen.armsxMenu(tx)
+        screen.wait(20_000) { screen.declineDriverOffer(tx); shown() } ?: throw GuidedSetupStopped("the setup did not show")
+        // The library's texts are read below: not while the driver offer hides them.
+        if (screen.declineDriverOffer(tx)) screen.wait(5_000) { shown() }
         var again = false
         if (screen.find(next) == null && screen.find(letsGo) == null) {
             // Set up before but with no games folder: its "Setup" button opens the same pages again.
@@ -258,9 +364,16 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
             // "No ROMs folders configured" also shows while its games cache is empty (right after a setup,
             // until its own refresh): the folder is in its prefs, so the pages would change nothing.
             if (gamesListed) { trace("$pkg already set up, games cache empty"); return false }
+            val setupRow = tx.t("games.overflow.setup", "Setup / Change Folders")
+            suspend fun pages() = screen.wait(10_000) { screen.declineDriverOffer(tx); screen.find(next) ?: screen.find(letsGo) } != null
             if (again) reopenSetup(tx) else screen.click(tx.t("games.toolbar.setup", "Setup"))
-            // The pages could not be reached: the user adds the folder by hand.
-            screen.wait(10_000) { screen.find(next) ?: screen.find(letsGo) } ?: throw AlreadySetUp("the setup did not show")
+            // A press the driver offer took is made once more: the row again where it still shows, else from the drawer.
+            if (!pages()) {
+                if (!again) screen.click(tx.t("games.toolbar.setup", "Setup"))
+                else screen.findWhere { setupRow in it }?.let(screen::click) ?: reopenSetup(tx)
+                // The pages could not be reached: the user adds the folder by hand.
+                if (!pages()) throw AlreadySetUp("the setup did not show")
+            }
         }
         // Pages opened again keep their data folder and driver: only the games folder is added.
         var dataDone = again
@@ -275,13 +388,27 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
             // An error dialog (a folder or file it could not use): stop, the user takes over.
             screen.findWhere { l -> biosErrors.any { l.startsWith(it) } }?.let { screen.click(ok); throw GuidedSetupStopped("no usable BIOS in $bios") }
             when {
+                // Over the library, before the pages show or after they close: not a page gone.
+                screen.declineDriverOffer(tx) -> {}
                 screen.has(tx.t("setup.restart.now", "Restart now")) -> screen.click(tx.t("setup.restart.now", "Restart now"))
                 // The welcome page lists the steps by name ("App Data Folder"...): just go on.
                 screen.findWhere { it.startsWith(welcome) } != null -> screen.click(next)
                 screen.has(letsGo) -> {
                     onStep("finish")
                     screen.click(letsGo)
-                    screen.wait(20_000) { if (screen.has(letsGo) || screen.has(next)) null else Unit }
+                    // ARMSX2 (3.0.5 and later) asks first when the folder picked is not the one in use and that one holds
+                    // data. Its copy keeps the old folder but moves files that differ in the new one aside; skipping leaves
+                    // the old data out of sight. Neither is the guide's to choose: the person answers, then it goes on.
+                    val copyAsk = tx.t(COPY_ASK.first, COPY_ASK.second)
+                    val working = tx.t(COPY_WORKING.first, COPY_WORKING.second)
+                    screen.wait(20_000) { if (screen.has(copyAsk)) Unit else if (screen.has(letsGo) || screen.has(next)) null else Unit }
+                    if (screen.has(copyAsk)) {
+                        onStep("copy")
+                        screen.wait(30 * 60_000L) { if (screen.has(copyAsk) || screen.has(working)) null else Unit }
+                        // Cancelled, unanswered, or an error it shows (no space, a conflict): the folder stays as it was.
+                        if (screen.has(letsGo) || screen.has(copyAsk)) throw GuidedSetupStopped("ARMSX2 kept its data folder")
+                        onStep("finish")
+                    }
                     return true
                 }
                 screen.has(appData) && !dataDone -> {
@@ -358,13 +485,17 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
     /** With games folders set, the toolbar has no "Setup": the drawer (☰) has it, or Settings › App. */
     private suspend fun reopenSetup(tx: AppTexts) {
         val setup = tx.t("games.overflow.setup", "Setup / Change Folders")
-        suspend fun row() = screen.findScrolling(setup) ?: screen.findWhere { setup in it }
-        screen.click(tx.t("games.overflow.openNavigation", "Open navigation"))
-        delay(800)
-        val inDrawer = row()
-        if (inDrawer != null) { screen.click(inDrawer); return }
-        screen.click(tx.t("action.settings", "Settings"))
-        screen.wait(8_000) { screen.find(tx.t("tab.app", "App")) }?.let(screen::click) ?: throw AlreadySetUp("no '$setup' in the menu")
+        val offer = { screen.declineDriverOffer(tx); Unit }
+        suspend fun row() = screen.findScrolling(setup, each = offer) ?: screen.findWhere { setup in it }
+        // Scrolled only once the drawer shows its entry: the list is then the drawer, not the library behind.
+        screen.openArmsxDrawer(tx) ?: throw AlreadySetUp("no '$setup' in the menu")
+        row()?.let { screen.click(it); return }
+        // From the open drawer to Settings › App; a press the offer took is made once more.
+        val app = (1..2).firstNotNullOfOrNull {
+            screen.openArmsxDrawer(tx)?.let(screen::click)
+            screen.wait(8_000) { offer(); screen.find(tx.t("tab.app", "App")) }
+        } ?: throw AlreadySetUp("no '$setup' in the menu")
+        screen.click(app)
         delay(800)
         screen.click(row() ?: throw AlreadySetUp("no '$setup' in Settings"))
     }
@@ -393,8 +524,26 @@ class ArmsxGuide(private val context: Context, private val screen: Screen, priva
         throw GuidedSetupStopped("could not reach $path")
     }
 
-    private companion object {
-        const val INTERNAL = "/storage/emulated/0"
-        val BIOS_ERRORS = listOf("No PlayStation 2 BIOS files", "No valid PS2 BIOS", "No recognized PS1 BIOS", "The selected file is not a valid PlayStation")
+    companion object {
+        private const val INTERNAL = "/storage/emulated/0"
+
+        /**
+         * A drawer's entry: [shown] when the drawer is open already, else up to three times [press] its menu button and
+         * [await] the entry (a busy library or the driver offer can take a press).
+         */
+        internal suspend fun <T : Any> drawerEntry(shown: () -> T?, press: suspend () -> Unit, await: suspend () -> T?): T? {
+            repeat(3) {
+                shown()?.let { return it }
+                press()
+                await()?.let { return it }
+            }
+            return null
+        }
+
+        private val BIOS_ERRORS = listOf("No PlayStation 2 BIOS files", "No valid PS2 BIOS", "No recognized PS1 BIOS", "The selected file is not a valid PlayStation")
+
+        /** ARMSX2's question before it changes its data folder (key and English text from its I18n.kt). */
+        internal val COPY_ASK = "setup.copy.title" to "Copy your data to the new folder?"
+        internal val COPY_WORKING = "setup.copy.working" to "Preparing the new data folder…"
     }
 }

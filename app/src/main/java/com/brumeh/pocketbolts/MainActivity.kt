@@ -58,6 +58,10 @@ class MainActivity : ComponentActivity() {
     private var systemsStart by mutableStateOf<String?>(null)
     /** B just closed the Systems page opened from Setup: its button there takes focus. */
     private var backFromSystems by mutableStateOf(false)
+    /** The section opened from a Setup tile (its Open or a "We picked" button); B there returns to that tile. */
+    private var fromTile by mutableStateOf<Pair<Screen, String>?>(null)
+    /** B just closed [fromTile]'s section: Setup's focus goes back to that tile (its id). */
+    private var backToTile by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +71,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         hideBars()
         onboarding = !com.brumeh.pocketbolts.ui.onboardingDone(this)
+        // Recreated (a new display density) or restarted after Android closed it: back on the page that was open, so a
+        // picker it had opened (Backup's save, a folder) delivers its answer there instead of to no one.
+        savedInstanceState?.getString(KEY_SCREEN)?.let { s -> Screen.entries.firstOrNull { it.name == s } }?.let { screen = it }
         setContent {
             PocketBoltsTheme {
                 // Sections, Systems in and back, onboarding and back: a new page.
@@ -85,7 +92,12 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     if (onboarding) return@Surface
-                    BackHandler(screen != Screen.SETUP) { go(Screen.SETUP) }
+                    BackHandler(screen != Screen.SETUP) {
+                        // Opened from a Setup tile: back to that tile. From the rail or L1/R1: Setup's primary control, as before.
+                        val tile = backTile(fromTile, screen)
+                        go(Screen.SETUP)
+                        backToTile = tile
+                    }
                     BackHandler(systemsFrom != null) {
                         backFromSystems = systemsFrom == Screen.SETUP
                         systemsFrom = null
@@ -214,6 +226,13 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Section() {
+        Page()
+        // The close-the-game question, over whichever page asked: nothing is drawn while there is none.
+        com.brumeh.pocketbolts.ui.CloseGameBlock()
+    }
+
+    @Composable
+    private fun Page() {
         if (systemsFrom != null) {
             com.brumeh.pocketbolts.ui.SystemsScreen(setup, onSetUp = {
                 systemsFrom = null
@@ -223,7 +242,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         when (screen) {
-            Screen.SETUP -> SetupScreen(setup, onOpen = ::go, onEmulator = { emulators.showNext(it); go(Screen.EMULATORS) }, onRecommended = {
+            Screen.SETUP -> SetupScreen(setup, onOpen = { s, tile -> go(s, tile) }, onEmulator = { e, tile -> emulators.showNext(e); go(Screen.EMULATORS, tile) }, backToTile = backToTile, onRecommended = {
                 setup.recommended(extras::applyShadersNow) { extras.applyLooksNow(saved = true) }
             }, onAccess = {
                 accessOnly = true
@@ -237,7 +256,7 @@ class MainActivity : ComponentActivity() {
                 systemsStart = null
                 systemsFrom = Screen.EMULATORS
             }
-            Screen.FOLDERS -> FoldersScreen(setup, organizer, duplicates, renamer)
+            Screen.FOLDERS -> FoldersScreen(setup, organizer, duplicates, renamer, emulators)
             Screen.CONTROLS -> ControlsScreen(controls)
             Screen.SHADERS -> com.brumeh.pocketbolts.ui.ShadersScreen(extras)
             Screen.BIOS -> com.brumeh.pocketbolts.ui.BiosScreen(extras)
@@ -249,8 +268,10 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Leaving a section: a capture stops, an import's choices are read again, the checklist re-reads the device. */
-    private fun go(to: Screen) {
+    private fun go(to: Screen, tile: String? = null) {
         systemsFrom = null
+        fromTile = tile?.let { to to it }
+        backToTile = null
         if (to == screen) return
         controls.cancel()
         if (screen == Screen.BACKUP) extras.reload()
@@ -417,12 +438,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val KEY_SCREEN = "screen"
         val FOCUS_KEYS = setOf(
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_ENTER,
         )
         val DPAD_MOVES = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
         val CLICK_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_SCREEN, screen.name)
     }
 
     // Back from Shizuku, Settings or the installer: every step re-reads its state.
@@ -435,3 +462,6 @@ class MainActivity : ComponentActivity() {
         emulators.refresh()
     }
 }
+
+/** B in [screen]: the Setup tile (its id) to return to, when the section was opened from one ([fromTile]); null after the rail or L1/R1. */
+internal fun backTile(fromTile: Pair<Screen, String>?, screen: Screen): String? = fromTile?.takeIf { it.first == screen }?.second

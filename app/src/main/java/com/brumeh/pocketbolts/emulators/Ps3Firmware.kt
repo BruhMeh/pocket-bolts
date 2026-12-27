@@ -47,7 +47,7 @@ object Ps3Firmware {
         val expected = size()
         val tmp = File(context.getExternalFilesDir(null), "staging/PS3UPDAT.PUP.part")
         try {
-            Apk.download(url, tmp, onProgress)
+            Apk.download(url, tmp, onProgress = onProgress)
             onProgress(null)
             val head = ByteArray(5).also { b -> tmp.inputStream().use { it.read(b) } }
             val len = tmp.length()

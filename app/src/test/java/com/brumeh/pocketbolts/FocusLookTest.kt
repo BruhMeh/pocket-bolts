@@ -38,6 +38,15 @@ class FocusLookTest {
         assertEquals(100f, marginScroll(100f, 600f, 480f, 64f))
     }
 
+    @Test fun aConfirmOpensWholeOrFromItsFirstLine() {
+        // MICRO 2 page about 330 dp: a 260 dp folders question whose first line sits 20 dp above the top comes down whole.
+        val page = 330f
+        assertEquals(-20f - (page - 260f) / 2, marginScroll(-20f, 260f, page, 64f))
+        // Taller than the page (420 dp): its first line goes to the top, the rest is for Up and Down.
+        assertEquals(-20f, marginScroll(-20f, 420f, page, 64f))
+        assertEquals(90f, marginScroll(90f, 420f, page, 64f))
+    }
+
     @Test fun theBandOnlyWhenTheControlIsNearItsText() {
         assertEquals(200f, bandBottom(200f, 240f))
         assertNull(bandBottom(241f, 240f))
