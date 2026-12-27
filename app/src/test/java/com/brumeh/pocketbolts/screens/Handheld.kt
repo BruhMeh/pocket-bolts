@@ -96,6 +96,8 @@ class Handheld(
     setupPrefs: Map<String, Any> = emptyMap(),
 ) : AutoCloseable {
     private val app get() = RuntimeEnvironment.getApplication()
+    /** RetroArch's config folder for this test, deleted at the end. */
+    val configDir: File = kotlin.io.path.createTempDirectory("ra-config").toFile()
     private val controller: org.robolectric.android.controller.ActivityController<MainActivity>
     val activity: MainActivity get() = controller.get()
 
@@ -107,7 +109,10 @@ class Handheld(
         })
         FakeShell.on = root
         FakeShell.cfgBackup = cfgBackup
-        FakeShell.cfg = cfg
+        // RetroArch's config folder, this test's own: what one test writes there never reaches another, nor the PC's own
+        // folders (RetroArch's default, /storage/..., would land on C:\storage). An absolute path without the drive
+        // letter, as retroarch.cfg holds it; an empty cfg stays empty (RetroArch never opened).
+        FakeShell.cfg = if (cfg.isEmpty()) cfg else "rgui_config_directory = \"${configDir.absolutePath.substringAfter(':').replace('\\', '/')}\"\n$cfg"
         FakeShell.slow = slow
         FakeShell.commands.clear()
         RuntimeEnvironment.setQualifiers("$lang-w${size.w}dp-h${size.h}dp-land-${size.dpi}dpi")
@@ -182,6 +187,7 @@ class Handheld(
     override fun close() {
         controller.pause().stop().destroy()
         shadowOf(Looper.getMainLooper()).idle()
+        configDir.deleteRecursively()
         // State written while closing: left pending, the next test waits for it without end.
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
     }
@@ -285,6 +291,17 @@ class Handheld(
     // --- what is on screen ---
 
     /** Every window's tree as it is now. The rule's own finders wait for idle first, which moves the clock between two presses. */
+    /** Every node on screen with its text and place: two equal dumps mean nothing was laid out, scrolled, added or dropped. */
+    fun layoutDump(): List<String> {
+        val out = mutableListOf<String>()
+        fun walk(n: SemanticsNode) {
+            out += "${n.id} ${n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()} ${n.boundsInRoot}"
+            n.children.forEach(::walk)
+        }
+        roots().forEach(::walk)
+        return out
+    }
+
     private fun roots(): List<SemanticsNode> {
         fun under(v: android.view.View): List<SemanticsNode> = when (v) {
             is androidx.compose.ui.platform.ViewRootForTest -> listOf(v.semanticsOwner.rootSemanticsNode)

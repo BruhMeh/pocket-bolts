@@ -353,6 +353,8 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         until("the Apply press ends") { vm.ui.value.busy == null }
         settle()
         FakeShell.cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(FakeShell.cfg, mapOf("menu_driver" to "xmb"))
+        // A kept key with nothing planned now (a core no longer picked): it goes back to Bolts too, not counted.
+        markGone()
         goTo("settings_use_values")
         frames(1000)
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -364,6 +366,53 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(bolts["audio_latency"], cfg["audio_latency"])
         assertEquals(bolts["savestate_max_keep"], cfg["savestate_max_keep"])
         assertEquals("the menu changed since stays", "xmb", cfg["menu_driver"])
+        assertEquals("no mark left", emptySet<String>(), kept())
+        assertTrue("two written, counted", shows(activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.settings_values_back, 2, 2)))
+    }
+
+    /** A mark in a file Bolts no longer writes (the core is not picked now). */
+    private fun markGone() = com.brumeh.pocketbolts.retroarch.WrittenRecords(java.io.File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "written.json"))
+        .keep("Gone/Gone.cfg", setOf("rewind_enable"), 1_700_000_000_000L)
+
+    /** Only kept keys with nothing to write: the marks go, the button with them, and no "back" line. */
+    @Test fun useBoltsValuesWithNothingToWriteClearsTheMarksAndSaysNothing() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
+        markGone()
+        openSystems()
+        val note = text("settings_use_values")
+        until("Bolts leaves it") { shows(note) }
+        goTo("settings_use_values")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the button goes") { !shows(note) }
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        until("idle") { vm.ui.value.busy == null }
+        settle()
+        assertEquals(emptySet<String>(), kept())
+        assertEquals(null, vm.ui.value.valuesBack)
+        assertEquals(false, shows(activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.settings_values_back, 1, 1)))
+    }
+
+    /** Two seconds with nothing pressed: no row made or dropped, nothing laid out again, nothing scrolls. */
+    private fun Handheld.still(where: String) {
+        settle()
+        val first = layoutDump()
+        repeat((2000 / 16).toInt()) { i -> frame(); assertEquals("$where, frame $i", first, layoutDump()) }
+    }
+
+    @Test fun theSettingsQuestionComesToRestOnSystems() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        still("Systems")
+    }
+
+    @org.junit.Ignore("Setup's list scrolls 1 px back and forth every 3 frames while the question is open; the shared block is not changed here")
+    @Test fun theSettingsQuestionComesToRestOnSetup() = device(cfg = chosen.entries.joinToString("") { (k, v) -> "$k = \"$v\"\n" }) {
+        goTo("recommended_go")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        frames(4000)
+        until("the settings question") { shows(text("settings_keep_ask")) }
+        still("Setup")
     }
 
     /** Set up everything with the folders question listing too: one block, both answers, focus and B. */

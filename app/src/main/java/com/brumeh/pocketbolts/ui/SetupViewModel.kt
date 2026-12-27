@@ -544,7 +544,6 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** How many settings the person kept (Looks' screen shape counted once), for Systems' line. */
     /** What the profile writes, per file (retroarch.cfg, each core's .cfg and .opt), with retroarch.cfg as it is [cfg]. */
     private fun planned(cfg: Map<String, String>, profile: Boolean, measured: Map<String, String>, tier: Tier, cores: List<com.brumeh.pocketbolts.retroarch.Core>): MutableMap<String, Map<String, String>> {
         val writes = mutableMapOf<String, Map<String, String>>()
@@ -563,6 +562,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(keptSettings = keptCount(kept)) }
     }
 
+    /** How many settings the person kept (Looks' screen shape counted once), for Systems' line. */
     private fun keptCount(kept: Map<String, Set<String>>) =
         kept.entries.sumOf { (_, keys) -> keys.size - if (keys.containsAll(SHAPE_KEYS)) 1 else 0 }
 
@@ -573,7 +573,6 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     fun useBoltsValues() = run(str(R.string.busy_applying_profile)) {
         if (!closeGameFirst()) return@run
         val kept = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { retroArch.kept() }
-        val n = keptCount(kept)
         val cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())
         val CFG = com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG
         // Looks' values only once Looks was applied: never its defaults over a menu nobody set here.
@@ -588,11 +587,16 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         val writes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             planned(cfg, true, measured, profileTier, profileCores).also { it[CFG] = it[CFG].orEmpty() + looks }
         }
-        com.brumeh.pocketbolts.retroarch.KeepWrites.boltsValues(writes, kept).forEach { (file, values) ->
+        val back = com.brumeh.pocketbolts.retroarch.KeepWrites.boltsValues(writes, kept)
+        back.forEach { (file, values) ->
             if (file == CFG) retroArch.applyConfig(values, taken = values.keys) else retroArch.writeKeys(file, values)
         }
+        // Kept keys with nothing to write now (a core no longer picked, Looks never applied) are Bolts' again too: the next
+        // write that has them sets them. Only what was written counts for the line.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { retroArch.written.unkeep() }
         refreshKeptNow()
-        _ui.update { it.copy(valuesBack = n) }
+        val n = keptCount(back.mapValues { it.value.keys })
+        _ui.update { it.copy(valuesBack = n.takeIf { it > 0 }) }
     }
 
     /** Clears the done flags [stepsToRedo] names, so the setup that follows writes them again. */
