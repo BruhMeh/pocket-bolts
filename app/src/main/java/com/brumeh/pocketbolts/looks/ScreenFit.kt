@@ -160,6 +160,23 @@ object ScreenFit {
         return out?.takeIf { RetroArchCfg.parse(it).isNotEmpty() }
     }
 
+    /**
+     * Sets the screen line of each core file in [lines] under [dir] (null: taken out), in our file or, when there is a line
+     * to write, in a new one (a person's file set aside). Only that key is recorded: [recorded] reads a file's record and
+     * [remember] (target, values, whole) changes it.
+     */
+    fun writeCoreLevel(dir: java.io.File, lines: Map<String, Boolean?>, recorded: (String) -> Map<String, String>?, remember: (String, Map<String, String>, Boolean) -> Unit) {
+        for ((path, on) in lines) {
+            val f = java.io.File(dir, path)
+            val ours = f.isFile && com.brumeh.pocketbolts.retroarch.Marks.ours(f.readText())
+            // A user's own core file is set aside only when there is a line to write.
+            if (!ours && on == null) continue
+            com.brumeh.pocketbolts.retroarch.writeOwnFile(f, withScreen(if (ours) f.readText() else null, on))
+            if (on != null) remember(path, mapOf(KEY to "$on"), false)
+            else recorded(path)?.let { remember(path, it - KEY, true) }
+        }
+    }
+
     /** The profile's new core override [text], keeping the screen line [old] (our previous file) had. */
     fun keepScreen(old: String?, text: String): String =
         old?.let { RetroArchCfg.parse(it)[KEY] }?.let { RetroArchCfg.merge(text, mapOf(KEY to it)) } ?: text

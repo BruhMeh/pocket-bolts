@@ -327,15 +327,7 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         grantOwnStorage()
         val dir = configDir()
         val record = record()
-        withContext(Dispatchers.IO) {
-            files.forEach { (path, text) ->
-                val f = File(dir, path)
-                val last = record.files[path]
-                val (out, set) = KeepWrites.override(path, text, f.takeIf { it.isFile }?.readText(), record.kept[path].orEmpty(), replace, last?.keys)
-                writeOwnFile(f, out, keepEdits = true, written = last)
-                remember(path, set, whole = true)
-            }
-        }
+        withContext(Dispatchers.IO) { KeepWrites.writeFiles(File(dir), files, record, replace) { path, set -> remember(path, set, whole = true) } }
     }
 
     /** Removes our override files at [paths] and puts back the user's newest own copy where ours went. */

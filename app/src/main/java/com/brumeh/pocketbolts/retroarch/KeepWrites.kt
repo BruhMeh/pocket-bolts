@@ -2,6 +2,20 @@ package com.brumeh.pocketbolts.retroarch
 
 /** What Bolts writes into a file the person has a say in: their kept keys, and their own core files. */
 object KeepWrites {
+    /**
+     * Writes each override [files] under [dir] against [record] and has [remember] record what Bolts set in it, once
+     * written: a write that fails stops there, so neither it nor the files after it are recorded.
+     */
+    fun writeFiles(dir: java.io.File, files: Map<String, String>, record: WrittenRecord, replace: Set<String>, remember: (String, Map<String, String>) -> Unit) {
+        files.forEach { (path, text) ->
+            val f = java.io.File(dir, path)
+            val last = record.files[path]
+            val (out, set) = override(path, text, f.takeIf { it.isFile }?.readText(), record.kept[path].orEmpty(), replace, last?.keys)
+            writeOwnFile(f, out, keepEdits = true, written = last)
+            remember(path, set)
+        }
+    }
+
     /** A core's own override (`<core>/<core>.cfg`), where Bolts writes its tuning; per-system screen files are not. */
     fun coreFile(path: String) = path.split('/').let { it.size == 2 && it[1] == "${it[0]}.cfg" }
 

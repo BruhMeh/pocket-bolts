@@ -242,16 +242,10 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         val (w, h) = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication())
         retroArch.removeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.allPaths())
         retroArch.writeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.files(u.aspect, w, h, u.crop))
-        for ((path, on) in com.brumeh.pocketbolts.looks.ScreenFit.coreLevel(u.aspect, w, h, u.crop)) {
-            val f = File(retroArch.configDir(), path)
-            val ours = f.isFile && com.brumeh.pocketbolts.retroarch.Marks.ours(f.readText())
-            // A user's own core file is set aside only when there is a line to write.
-            if (!ours && on == null) continue
-            com.brumeh.pocketbolts.retroarch.writeOwnFile(f, com.brumeh.pocketbolts.looks.ScreenFit.withScreen(if (ours) f.readText() else null, on))
-            val key = com.brumeh.pocketbolts.looks.ScreenFit.KEY
-            if (on != null) retroArch.remember(path, mapOf(key to "$on"))
-            else retroArch.written.load().files[path]?.let { retroArch.remember(path, it - key, whole = true) }
-        }
+        com.brumeh.pocketbolts.looks.ScreenFit.writeCoreLevel(
+            File(retroArch.configDir()), com.brumeh.pocketbolts.looks.ScreenFit.coreLevel(u.aspect, w, h, u.crop),
+            { retroArch.written.load().files[it] }, retroArch::remember,
+        )
         // Frames live in those system files, just rewritten: drawn again for this shape, crop, cores and panel.
         val dir = File(retroArch.configDir())
         var frame = u.frame

@@ -104,6 +104,17 @@ class KeepFilesTest {
         assertEquals(mapOf("Mesen/Mesen.cfg.before-pocketbolts-2" to "$ours" + "audio_latency = \"32\"\n"), others(f))
     }
 
+    @Test fun removingWithOnlyACopyOfOurEditedFileLeavesNoFileAndKeepsTheCopy() {
+        val f = File(dir, "Mesen/Mesen.cfg").apply { parentFile!!.mkdirs() }
+        val ours = "${Marks.MARK}\nrewind_enable = \"true\"\n"
+        writeOwnFile(f, ours)
+        f.writeText("$ours" + "audio_latency = \"32\"\n")
+        writeOwnFile(f, ours, keepEdits = true, written = mapOf("rewind_enable" to "true"))
+        removeOwnFile(f)
+        assertFalse(f.exists())
+        assertEquals(mapOf("Mesen/Mesen.cfg.before-pocketbolts" to "$ours" + "audio_latency = \"32\"\n"), others(f))
+    }
+
     @Test fun twoImportsWithASavePlayedBetweenKeepBothSaves() {
         val save = File(dir, "gba/game.srm").apply { parentFile!!.mkdirs(); writeText("played before\n") }
         val first = ImportFiles.write(dir, "gba/game.srm", "from the file\n".toByteArray())!!
