@@ -90,6 +90,8 @@ class Handheld(
     private val rule: ComposeTestRule, val size: Size, lang: String = "en", scale: Float = 1f,
     root: Boolean = true, retroArch: Boolean = true, cfgBackup: Boolean = false, undoImport: Boolean = false,
     cfg: String = "", settingsDone: Boolean = false, slow: String = "",
+    /** Bolts' own saved settings ("setup" prefs) before the app starts. */
+    setupPrefs: Map<String, Any> = emptyMap(),
 ) : AutoCloseable {
     private val app get() = RuntimeEnvironment.getApplication()
     private val controller: org.robolectric.android.controller.ActivityController<MainActivity>
@@ -111,6 +113,9 @@ class Handheld(
         app.getSharedPreferences("ui", 0).edit().putBoolean("onboarding_done", true).commit()
         app.getSharedPreferences("updates", 0).edit().putLong("checked", Long.MAX_VALUE / 2).commit()
         if (settingsDone) app.getSharedPreferences("setup", 0).edit().putBoolean("profile_applied", true).commit()
+        app.getSharedPreferences("setup", 0).edit().apply {
+            setupPrefs.forEach { (k, v) -> if (v is Boolean) putBoolean(k, v) else putString(k, v.toString()) }
+        }.commit()
         // Without a shell the app reads retroarch.cfg through a folder grant.
         if (!root && cfg.isNotEmpty()) {
             val tree = DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", RaFolder.FOLDER)

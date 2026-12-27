@@ -234,7 +234,7 @@ private fun Results(s: MoveRunner.State, names: (List<String>) -> String) {
  * detail on the right; from the copy on, the move's state. B goes back to Folders (the copy goes on).
  */
 @Composable
-fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes: List<Volume>, emulators: com.brumeh.pocketbolts.emulators.EmulatorsViewModel, onClose: () -> Unit) {
+fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes: List<Volume>, emulators: com.brumeh.pocketbolts.emulators.EmulatorsViewModel, romsKept: String?, onClose: () -> Unit) {
     androidx.activity.compose.BackHandler { runner.close(); onClose() }
     val context = LocalContext.current
     val title = stringResource(R.string.move_title)
@@ -328,6 +328,9 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                     battery()?.let { WarnLine(stringResource(R.string.move_battery_low, it), Modifier.textStop()) }
                     Text(stringResource(R.string.move_copy_first), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.move_apps_line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // The games folder kept at the folders question is not Bolts' to move.
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    romsKept?.let { Text(stringResource(R.string.move_kept_games, questionPlace(it, volumes) { rel -> ctx.getString(R.string.folders_sd, rel) }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     // Apps Bolts cannot repoint alone are named before the copy starts.
                     val guided = GUIDED.filter { runner.installed(it.pkg) }
                     val yours = listOfNotNull("ES-DE".takeIf { runner.installed(RenamerViewModel.ESDE_PKG) }) + IN_APP.filter { runner.installed(it.pkg) }.map { it.label }
