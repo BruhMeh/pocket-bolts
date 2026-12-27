@@ -111,16 +111,21 @@ val FOCUS_BAND = 240.dp
 /** The bottom of the band to bring in for a control ending [controlBottom] below the band's top; null past [reach]. */
 fun bandBottom(controlBottom: Float, reach: Float): Float? = controlBottom.takeIf { it <= reach }
 
-/** How far to scroll so [offset]..[offset]+[size] shows with [margin] on both sides, as far as it fits. */
+/**
+ * How far to scroll so [offset]..[offset]+[size] shows with [margin] on both sides, as far as it fits. Less than a pixel
+ * counts as there: a list scrolls by whole pixels, so a target between two (a block centred with a half-pixel margin)
+ * would have it scroll back and forth by one pixel every few frames for as long as the block is in view.
+ */
 fun marginScroll(offset: Float, size: Float, containerSize: Float, margin: Float): Float {
     val m = margin.coerceAtMost(((containerSize - size) / 2).coerceAtLeast(0f))
     val before = offset - m
     val after = offset + size + m - containerSize
-    return when {
+    val distance = when {
         before < 0 -> before
         after > 0 -> minOf(after, before)
         else -> 0f
     }
+    return if (kotlin.math.abs(distance) < 1f) 0f else distance
 }
 
 /**

@@ -31,6 +31,9 @@ class FocusLookTest {
     @Test fun theMarginKeepsContextAroundTheFocusedControl() {
         // A 480 px pane, 48 px controls, 64 px wanted on each side.
         assertEquals(0f, marginScroll(200f, 48f, 480f, 64f))
+        // A block centred with a half-pixel margin (273 in 458): either whole pixel next to it is there, so nothing moves.
+        assertEquals(0f, marginScroll(93f, 273f, 458f, 96f))
+        assertEquals(0f, marginScroll(92f, 273f, 458f, 96f))
         assertEquals(-54f, marginScroll(10f, 48f, 480f, 64f))
         assertEquals(52f, marginScroll(420f, 48f, 480f, 64f))
         // Too tall for both margins: what fits, and its top first.
