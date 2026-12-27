@@ -282,8 +282,33 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         until("marked as the person's") { "audio_latency" in kept().substringAfter("\"kept\"") }
         settle()
         assertTrue("savestate_max_keep" in kept().substringAfter("\"kept\""))
-        assertTrue(focused()?.label != text("settings_use_values"))
+        // While the press runs and once it ends: the first row under "Use Bolts' values", whole, never that button.
+        settle()
+        assertTrue("on the power row: ${focused()}", focused()!!.label.startsWith(text("power_title")) && focused()!!.whole)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        until("the press ends") { vm.ui.value.busy == null }
+        settle()
+        assertTrue("on the power row: ${focused()}", focused()!!.label.startsWith(text("power_title")))
+        assertTrue("whole: ${focused()}", focused()!!.whole)
     }
+
+    /** After Keep these, a second A changes nothing: Use Bolts' values is not pressed by it. */
+    private fun keepThenA(gap: Long) = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        applyChanges()
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        frames(gap)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("marked as the person's") { "audio_latency" in kept().substringAfter("\"kept\"") }
+        frames(3000)
+        settle()
+        assertTrue("still kept after a second A $gap ms later", "audio_latency" in kept().substringAfter("\"kept\""))
+        assertTrue(shows(text("settings_use_values")))
+    }
+    @Test fun aSecondAAfterKeep100() = keepThenA(100)
+    @Test fun aSecondAAfterKeep250() = keepThenA(250)
+    @Test fun aSecondAAfterKeep400() = keepThenA(400)
 
     @Test fun useBoltsValuesGivesTheKeptSettingsBack() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
         openSystems()
@@ -323,10 +348,29 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals("B cancels the whole setup", writes, cfgWrites())
     }
 
+    @Test fun aQuickSecondAOnSetUpEverythingLeavesTheQuestionOpen() = device(cfg = chosen.entries.joinToString("") { (k, v) -> "$k = \"$v\"\n" }) {
+        for (gap in listOf(100L, 200L, 300L, 387L).flatMap { g -> List(5) { g } }) {
+            goTo("recommended_go")
+            frames(1000)
+            val writes = cfgWrites()
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            frames(gap)
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            frames(4000)
+            until("the settings question") { shows(text("settings_keep_ask")) }
+            settle()
+            assertEquals("nothing written", writes, cfgWrites())
+            assertEquals("nothing marked", false, "audio_latency" in kept().substringAfter("\"kept\""))
+            press(KeyEvent.KEYCODE_BUTTON_B)
+            settle()
+        }
+    }
+
     @Test fun aQuickSecondAOnApplyLeavesTheQuestionOpen() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
         openSystems()
-        for (gap in listOf(100L, 200L, 300L, 387L)) {
+        for (gap in listOf(100L, 200L, 300L, 387L).flatMap { g -> List(5) { g } }) {
             goTo("systems_apply")
+            frames(500)
             val writes = cfgWrites()
             tap(KeyEvent.KEYCODE_BUTTON_A)
             frames(gap)
