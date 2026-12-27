@@ -746,6 +746,12 @@ fun gated(vararg needs: Need, writes: Boolean = true): Boolean {
     var leaving by remember { mutableStateOf(false) }
     val offers = offerFolder || offerFiles
     androidx.compose.runtime.SideEffect { if (!offers && offerHeld) { offerHeld = false; GateHandoff.give() } }
+    // Not taken (the action is still off, busy or waiting for something else): dropped, or the next page's first button would take it.
+    LaunchedEffect(offers) {
+        if (offers) return@LaunchedEffect
+        repeat(3) { androidx.compose.runtime.withFrameNanos { } }
+        GateHandoff.take()
+    }
     // One of two left while one held focus: the other takes it.
     val folderFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val filesFocus = remember { androidx.compose.ui.focus.FocusRequester() }
