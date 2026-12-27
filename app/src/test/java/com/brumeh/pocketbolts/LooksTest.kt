@@ -23,13 +23,6 @@ class LooksTest {
         assertEquals(emptyMap<String, String>(), GbPalette.POCKET.options("mgba"))
     }
 
-    @Test fun folderOptionsKeepTheGlobalOnes() {
-        val global = "sameboy_rtc = \"sync to system clock\"\nsameboy_mono_palette = \"greyscale\"\n"
-        val v = RetroArchCfg.parse(GbPalette.DMG.let { GbPalette.folderOptions(global, it, "sameboy") })
-        assertEquals("lime", v["sameboy_mono_palette"])
-        assertEquals("sync to system clock", v["sameboy_rtc"])
-    }
-
     @Test fun previewMapsTheFourShades() {
         // PyBoy's DMG frame: black, 0x55, 0x99, white.
         val frame = intArrayOf(0xFF000000.toInt(), 0xFF555555.toInt(), 0xFF999999.toInt(), 0xFFFFFFFF.toInt())

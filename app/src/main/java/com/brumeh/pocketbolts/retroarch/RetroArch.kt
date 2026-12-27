@@ -345,11 +345,15 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
      * the way is set aside first ([setAside]), and so is one of ours the person changed since ([writeOwnFile]'s keepEdits).
      * Each file is recorded once written.
      */
-    suspend fun writeOverrides(files: Map<String, String>, replace: Set<String> = emptySet()) {
+    suspend fun writeOverrides(files: Map<String, String>, replace: Set<String> = emptySet(), take: Boolean = false) {
         grantOwnStorage()
         val dir = configDir()
-        val record = record()
-        withContext(Dispatchers.IO) { KeepWrites.writeFiles(File(dir), files, record, replace) { path, set -> remember(path, set, whole = true) } }
+        val record = record().let { r -> if (take) r.copy(kept = r.kept - files.keys) else r }
+        withContext(Dispatchers.IO) {
+            KeepWrites.writeFiles(File(dir), files, record, replace) { path, set -> remember(path, set, whole = true) }
+            // A page's own press ([take]): its files are written whole, so their marks go once written.
+            if (take) files.keys.forEach { written.unkeep(it) }
+        }
     }
 
     /** Removes our override files at [paths] and puts back the user's newest own copy where ours went. */

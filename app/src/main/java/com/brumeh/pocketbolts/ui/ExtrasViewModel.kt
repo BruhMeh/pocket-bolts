@@ -219,36 +219,37 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun applyLooksNow(saved: Boolean = false) {
         val u = if (saved && prefs.contains("aspect")) savedLooks(_ui.value, prefs.all) else _ui.value
         retroArch.grantOwnStorage()
+        // Use these looks (not saved yet) is the page's own press: every key it writes goes in, kept or not, and its marks
+        // go; inside a setup a kept key stays as the person has it.
+        val page = !saved
+        val keptNow = retroArch.kept()
         // Each Game Boy core that has palettes (SameBoy, Gambatte): a frontend may launch either.
         for (core in Catalog.systems.first { it.id == "gb" }.cores(tier).filter { u.palette.options(it.lib).isNotEmpty() }) {
             val dir = File(retroArch.configDir(), core.configDir)
             val folderOpt = File(dir, "gb.opt")
-            // Start from this folder's own options if any, else the core's global ones.
+            // RetroArch reads gb.opt instead of the core's global options for games in ROMs/gb: it starts from this folder's own
+            // options if any, else the core's global ones, so the rest stays.
             val base = listOf(folderOpt, File(dir, "${core.configDir}.opt")).firstOrNull { it.exists() }?.readText()
             dir.mkdirs()
-            val palette = GbPalette.folderOptions(base, u.palette, core.lib)
-            folderOpt.writeText(palette)
+            val target = "${core.configDir}/gb.opt"
+            val options = u.palette.options(core.lib).let { if (page) it else com.brumeh.pocketbolts.retroarch.KeepWrites.options(it, keptNow[target].orEmpty()) }
+            folderOpt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(base.orEmpty(), options))
             // Only the palette's own options: the rest of the file is the core's options as the person has them.
-            retroArch.remember("${core.configDir}/gb.opt", u.palette.options(core.lib), whole = true)
+            retroArch.remember(target, options, whole = true)
+            if (page) retroArch.written.unkeep(target, options.keys)
         }
         // The overscan crop, as each core's own option (its global options file keeps the rest).
-        for (core in Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
-            val options = com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(core.lib, u.crop).takeIf { it.isNotEmpty() } ?: continue
-            val target = "${core.configDir}/${core.configDir}.opt"
-            val write = com.brumeh.pocketbolts.retroarch.KeepWrites.options(options, retroArch.kept()[target].orEmpty())
-            val opt = File(File(retroArch.configDir(), core.configDir), "${core.configDir}.opt")
-            opt.parentFile?.mkdirs()
-            opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.exists()) opt.readText() else "", write))
-            retroArch.remember(target, write)
-        }
+        val crop = Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }
+            .associate { core -> "${core.configDir}/${core.configDir}.opt" to com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(core.lib, u.crop) }
+            .filterValues { it.isNotEmpty() }
+        com.brumeh.pocketbolts.retroarch.KeepWrites.writeOptions(File(retroArch.configDir()), crop, keptNow, page) { t, v -> retroArch.remember(t, v) }
+            .takeIf { page }?.forEach { t -> retroArch.written.unkeep(t, crop.getValue(t).keys) }
         // Whole pixels per system, by the Fit rule on this panel: the old files go first.
         val (w, h) = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication())
         retroArch.removeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.allPaths())
-        retroArch.writeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.files(u.aspect, w, h, u.crop))
-        // Use these looks (not saved yet) is the page's own press: it takes the screen line back where the person kept it.
-        val page = !saved
+        retroArch.writeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.files(u.aspect, w, h, u.crop), take = page)
         com.brumeh.pocketbolts.looks.ScreenFit.writeCoreLevel(
-            File(retroArch.configDir()), com.brumeh.pocketbolts.looks.ScreenFit.coreLevel(u.aspect, w, h, u.crop), retroArch.kept(), page,
+            File(retroArch.configDir()), com.brumeh.pocketbolts.looks.ScreenFit.coreLevel(u.aspect, w, h, u.crop), keptNow, page,
             { retroArch.written.load().files[it] }, retroArch::remember,
         ).takeIf { page }?.forEach { retroArch.written.unkeep(it, setOf(com.brumeh.pocketbolts.looks.ScreenFit.KEY)) }
         // Frames live in those system files, just rewritten: drawn again for this shape, crop, cores and panel.
@@ -272,9 +273,8 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             frame = null
         }
         _ui.update { it.copy(frame = frame, framesKept = kept, framesFailed = u.frame != null && frame == null) }
-        // From Looks' own page the person's pick goes in, kept or not; inside a setup kept keys stay.
         val looks = u.aspect.cfg() + u.menu.cfg(u.menuTheme)
-        retroArch.applyConfig(looks, taken = if (saved) emptySet() else looks.keys)
+        retroArch.applyConfig(looks, taken = if (page) looks.keys else emptySet())
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true)
             .putString(KEY_FRAME, frame?.name ?: OFF).putString(KEY_SNES_LOOK, u.snesLook).putInt(KEY_FRAME_KEPT, kept).apply()
