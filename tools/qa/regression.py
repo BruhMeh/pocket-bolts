@@ -65,8 +65,16 @@ class NotRun(Exception):
 
 # --- adb --------------------------------------------------------------------------------------------------------------
 def write(path, data):
-    """Into the file as it is there: a push would replace its owner, and the app that owns it could no longer save."""
-    adb("shell", f"cat > '{path}'", data=data)
+    """Into the file as it is there: a push would replace its owner, and the app that owns it could no longer save.
+    The bytes go through a pushed temp file: piped into adb's stdin they are not always kept as they are."""
+    import tempfile
+    with tempfile.NamedTemporaryFile(delete=False) as t:
+        t.write(data)
+    try:
+        adb("push", t.name, "/data/local/tmp/qa-write")
+    finally:
+        os.unlink(t.name)
+    sh(f"cat /data/local/tmp/qa-write > '{path}'; rm -f /data/local/tmp/qa-write")
     if cat(path) != data:
         raise Refused(f"could not write {path}")
 
@@ -333,7 +341,8 @@ class Run:
               "  (RetroArch keeps saves beside the games: this run writes none there, they are not compared)")
         # Kept on the device, readable only by the shell: a run cut short can still be put back.
         sh(f"mkdir -m 700 '{KEEP}' && mkdir '{KEEP}/ra' && cd '{RA_DIR}' && for f in retroarch*.cfg*; do cat \"$f\" > '{KEEP}/ra/'\"$f\"; done; "
-           f"settings get secure enabled_accessibility_services > '{KEEP}/a11y'")
+           f"settings get secure enabled_accessibility_services > '{KEEP}/a11y'; "
+           f"settings get secure notified_non_accessibility_category_services > '{KEEP}/notified'")
         same = sh(f"cd '{RA_DIR}' && md5sum retroarch*.cfg*") == sh(f"cd '{KEEP}/ra' && md5sum retroarch*.cfg*")
         if not same or cat(f"{KEEP}/ra/retroarch.cfg") != self.cfg:
             sh(f"rm -rf '{KEEP}'")
@@ -757,6 +766,10 @@ def put_back(pkgs, zips=()):
     if a11y and a11y != "null":
         # Reading the screen can unbind a service although it stays in the list: written again, Android binds it.
         sh(f"settings put secure enabled_accessibility_services ''; settings put secure enabled_accessibility_services '{a11y}'; settings put secure accessibility_enabled 1")
+    # Writing the list again empties Android's record of the services it already told the person about.
+    notified = sh(f"cat '{KEEP}/notified' 2>/dev/null").strip()
+    if notified and notified != "null":
+        sh(f"settings put secure notified_non_accessibility_category_services '{notified}'")
     sh(f"rm -rf '{ROOT}'; input keyevent HOME")
     sh(f"rm -rf '{KEEP}'")
     time.sleep(3)
