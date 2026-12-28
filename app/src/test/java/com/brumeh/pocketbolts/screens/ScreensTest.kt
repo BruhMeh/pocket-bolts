@@ -662,6 +662,162 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue(shows(text("backup_frames_to_draw")))
     }
 
+    // --- Undo after Use these looks: Looks' files follow the choices put back ---
+
+    private val A = com.brumeh.pocketbolts.looks.Frames.Style.PATTERN
+    private val B = com.brumeh.pocketbolts.looks.Frames.Style.CONSOLE
+
+    private fun Handheld.extras() = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.ExtrasViewModel::class.java]
+    private fun Handheld.backup() = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.backup.BackupViewModel::class.java]
+
+    /** Use these looks with the saved choices, as a setup or the page draws them. */
+    private fun Handheld.drawLooks() { kotlinx.coroutines.runBlocking { extras().applyLooksNow(saved = true) }; settle() }
+
+    /** Undo the last import, Looks drawn again or taken away as the app does it. */
+    private fun Handheld.undoImport() {
+        val e = extras()
+        backup().undo { redraw -> if (redraw) e.applyLooksNow(saved = true) else e.removeLooksNow() }
+        until("undone") { backup().ui.value.busy == null && backup().ui.value.done != null }
+        settle()
+    }
+
+    /** Each of our system files that holds a frame: system id to the overlay's file name. */
+    private fun Handheld.framesNow(): Map<String, String> = configDir.walkTopDown()
+        .filter { it.isFile && it.extension == "cfg" && it.parentFile != configDir && com.brumeh.pocketbolts.retroarch.Marks.ours(it.readText()) }
+        .mapNotNull { f -> com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(f.readText())["input_overlay"]?.let { f.nameWithoutExtension to java.io.File(it).name } }
+        .toMap()
+
+    /** Systems whose overlay names differ between [A] and [B]: there a frame says which style drew it. */
+    private val telling = com.brumeh.pocketbolts.retroarch.Catalog.systems.map { it.id }.filter { s ->
+        runCatching { A.id(s, "us") != B.id(s, "us") }.getOrDefault(false)
+    }
+
+    private fun Handheld.assertFrames(style: com.brumeh.pocketbolts.looks.Frames.Style) {
+        val now = framesNow().filterKeys { it in telling }
+        assertTrue("some frames to tell by", now.isNotEmpty())
+        now.forEach { (s, name) -> assertTrue("$s drawn by $style: $name", name.startsWith(style.id(s, "us") + "-")) }
+    }
+
+    /** A person's own file with an overlay of theirs, in a core folder (a game's own settings): never written over. */
+    private fun Handheld.ownOverlay(): java.io.File = java.io.File(configDir, "Snes9x/My Game.cfg").apply { parentFile!!.mkdirs(); writeText("input_overlay = \"/mine/frame.cfg\"\n") }
+
+    private val looksHere = mapOf<String, Any>("looks_applied" to true, "aspect" to "FIT")
+
+    @Test fun undoAfterUseTheseLooksDrawsTheFrameThatCameBack() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere + ("frame_style" to A.name)) {
+        val own = ownOverlay(); val mine = own.readBytes()
+        drawLooks(); assertFrames(A)
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name)))
+        importAndWait()
+        drawLooks(); assertFrames(B)
+        undoImport()
+        assertFrames(A)
+        assertTrue("Looks as before the import", activity.getSharedPreferences("setup", 0).getBoolean("looks_applied", false))
+        assertTrue("their file byte-equal", own.readBytes().contentEquals(mine))
+    }
+
+    @Test fun undoAfterUseTheseLooksWithNoFrameBeforeLeavesNoneOfOurs() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere + ("frame_style" to "OFF")) {
+        val own = ownOverlay(); val mine = own.readBytes()
+        drawLooks()
+        assertEquals(emptyMap<String, String>(), framesNow())
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name)))
+        importAndWait()
+        drawLooks(); assertFrames(B)
+        undoImport()
+        assertEquals("no frame of ours left", emptyMap<String, String>(), framesNow())
+        assertTrue(own.readBytes().contentEquals(mine))
+    }
+
+    @Test fun undoAfterUseTheseLooksWhenLooksWasNeverAppliedTakesLooksAway() = device(cfg = "x = \"1\"\n") {
+        val own = ownOverlay(); val mine = own.readBytes()
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name, "aspect" to "FIT")))
+        importAndWait()
+        drawLooks(); assertFrames(B)
+        undoImport()
+        val ours = configDir.walkTopDown().filter { it.isFile && com.brumeh.pocketbolts.retroarch.Marks.ours(it.readText()) }.map { it.relativeTo(configDir).path }.toList()
+        assertEquals("none of Looks' files left", emptyList<String>(), ours)
+        assertEquals(false, activity.getSharedPreferences("setup", 0).getBoolean("looks_applied", false))
+        assertTrue(own.readBytes().contentEquals(mine))
+    }
+
+    // --- Undo when Looks was never applied before the import: only Bolts' own unchanged values go ---
+
+    /** Game Boy core folders that take a palette. */
+    private val gbDirs = com.brumeh.pocketbolts.retroarch.Catalog.systems.first { it.id == "gb" }
+        .let { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }
+        .filter { com.brumeh.pocketbolts.looks.GbPalette.DMG.options(it.lib).isNotEmpty() }
+
+    private fun Handheld.importLooksUndo(edit: () -> Unit = {}) {
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("aspect" to "FIT", "gb_palette" to "DMG")))
+        importAndWait()
+        drawLooks()
+        edit()
+        undoImport()
+    }
+
+    private fun Handheld.gbOpt(dir: String) = java.io.File(configDir, "$dir/gb.opt")
+
+    @Test fun undoKeepsAPersonsOwnGbOpt() = device(cfg = "x = \"1\"\n") {
+        gbDirs.forEach { c -> gbOpt(c.configDir).apply { parentFile!!.mkdirs(); writeText("mine_option = \"yes\"\n") } }
+        importLooksUndo()
+        gbDirs.forEach { c ->
+            val now = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(gbOpt(c.configDir).readText())
+            assertEquals("${c.configDir}: their option", "yes", now["mine_option"])
+            assertTrue("${c.configDir}: ours gone", com.brumeh.pocketbolts.looks.GbPalette.DMG.options(c.lib).keys.none { it in now })
+        }
+    }
+
+    @Test fun undoTakesAwayAGbOptBoltsMade() = device(cfg = "x = \"1\"\n") {
+        importLooksUndo()
+        gbDirs.forEach { c -> assertEquals("${c.configDir}/gb.opt left", false, gbOpt(c.configDir).exists()) }
+    }
+
+    @Test fun undoLeavesValuesChangedByHandAndKeptOnes() = device(cfg = "x = \"1\"\n") {
+        val c = gbDirs.first()
+        val palette = com.brumeh.pocketbolts.looks.GbPalette.DMG.options(c.lib)
+        val cropCore = com.brumeh.pocketbolts.retroarch.Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }
+            .distinctBy { it.lib }.first { com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(it.lib, true).isNotEmpty() }
+        val cropOpt = java.io.File(configDir, "${cropCore.configDir}/${cropCore.configDir}.opt")
+        val cropKey = com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(cropCore.lib, true).keys.first()
+        val handKey = palette.keys.first()
+        val keptKey = palette.keys.drop(1).firstOrNull()
+        importLooksUndo {
+            gbOpt(c.configDir).writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(gbOpt(c.configDir).readText(), mapOf(handKey to "by hand")))
+            cropOpt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(cropOpt.readText(), mapOf(cropKey to "by hand")))
+            keptKey?.let { com.brumeh.pocketbolts.retroarch.WrittenRecords(java.io.File(activity.filesDir, "written.json")).keep("${c.configDir}/gb.opt", setOf(it), 1_700_000_000_000L) }
+        }
+        val gb = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(gbOpt(c.configDir).readText())
+        assertEquals("a palette option changed by hand stays", "by hand", gb[handKey])
+        keptKey?.let { assertEquals("a kept palette option stays", palette[it], gb[it]) }
+        assertEquals("a crop option changed by hand stays", "by hand", com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(cropOpt.readText())[cropKey])
+    }
+
+    @Test fun aRedrawThatFailsStillUndoesAndLeavesLooksToDo() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere + ("frame_style" to A.name)) {
+        drawLooks()
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name)))
+        importAndWait()
+        drawLooks()
+        backup().undo { throw java.io.IOException("storage full") }
+        until("undone") { backup().ui.value.busy == null && backup().ui.value.done != null }
+        assertEquals(text("backup_undone"), backup().ui.value.done)
+        assertEquals(null, backup().ui.value.error)
+        val prefs = activity.getSharedPreferences("setup", 0)
+        assertEquals("the choice came back", A.name, prefs.getString("frame_style", null))
+        assertEquals("Looks not done", false, prefs.getBoolean("looks_applied", true))
+    }
+
+    @Test fun undoBeforeUseTheseLooksLeavesLooksFilesAlone() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere + ("frame_style" to A.name)) {
+        val own = ownOverlay(); val mine = own.readBytes()
+        drawLooks()
+        fun files() = configDir.parentFile!!.walkTopDown().filter { it.isFile }.associate { it.path to it.readBytes().contentHashCode() }
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name)))
+        importAndWait()
+        val before = files()
+        undoImport()
+        assertEquals("nothing drawn or taken away", before, files())
+        assertFrames(A)
+        assertTrue(own.readBytes().contentEquals(mine))
+    }
+
     @Test fun backupUndoConfirm() = device(undoImport = true) {
         open(BACKUP)
         confirms("backup_undo")

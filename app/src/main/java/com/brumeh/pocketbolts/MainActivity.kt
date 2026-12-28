@@ -262,7 +262,8 @@ class MainActivity : ComponentActivity() {
             Screen.BIOS -> com.brumeh.pocketbolts.ui.BiosScreen(extras)
             Screen.ACHIEVEMENTS -> com.brumeh.pocketbolts.achievements.AchievementsScreen(achievements)
             Screen.LOOKS -> com.brumeh.pocketbolts.ui.LooksScreen(extras)
-            Screen.BACKUP -> com.brumeh.pocketbolts.backup.BackupScreen(backup)
+            // Undo after Use these looks: Looks' files follow the choices the undo put back.
+            Screen.BACKUP -> com.brumeh.pocketbolts.backup.BackupScreen(backup) { redraw -> if (redraw) extras.applyLooksNow(saved = true) else extras.removeLooksNow() }
             Screen.ABOUT -> com.brumeh.pocketbolts.ui.AboutScreen()
         }
     }

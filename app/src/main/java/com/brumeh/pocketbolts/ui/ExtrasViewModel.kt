@@ -213,6 +213,44 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Takes away the files Looks drew, as before Looks was ever applied: the per-system screen files (a person's own file
+     * put back), the frames, the screen line in the core files, and the palette and crop options Bolts recorded while their
+     * value is still Bolts' ([KeepWrites.takeOut]). A gb.opt goes only when nothing of the person's is left in it (every
+     * option left is the core's own, as in its .opt). A person's own files and their kept settings stay. retroarch.cfg is
+     * not touched.
+     */
+    suspend fun removeLooksNow() {
+        retroArch.grantOwnStorage()
+        val dir = File(retroArch.configDir())
+        retroArch.removeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.allPaths())
+        withContext(Dispatchers.IO) { com.brumeh.pocketbolts.looks.Frames.off(dir) }
+        val (w, h) = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication())
+        com.brumeh.pocketbolts.looks.ScreenFit.writeCoreLevel(
+            dir, com.brumeh.pocketbolts.looks.ScreenFit.coreLevel(Aspect.FIT, w, h, true).mapValues { null }, retroArch.kept(), page = false,
+            { retroArch.written.load().files[it] }, retroArch::remember,
+        )
+        withContext(Dispatchers.IO) {
+            val record = retroArch.written.load()
+            val kept = retroArch.kept()
+            val cores = Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }
+            for ((target, values) in record.files) {
+                val f = File(dir, target)
+                if (!f.isFile) continue
+                val gb = target.endsWith("/gb.opt")
+                val core = cores.firstOrNull { target == if (gb) "${it.configDir}/gb.opt" else "${it.configDir}/${it.configDir}.opt" } ?: continue
+                val keys = if (gb) GbPalette.entries.flatMap { it.options(core.lib).keys }.toSet()
+                    else com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(core.lib, true).keys + com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(core.lib, false).keys
+                val (left, out) = com.brumeh.pocketbolts.retroarch.KeepWrites.takeOut(f.readText(), values, keys, kept[target].orEmpty())
+                if (out.isEmpty()) continue
+                // gb.opt stands in for the core's options in that folder: with only the core's own values left, it was ours.
+                val coreOpt = File(f.parentFile, "${core.configDir}.opt").takeIf { it.isFile }?.let { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(it.readText()) }.orEmpty()
+                if (gb && com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(left).all { (k, v) -> coreOpt[k]?.trim() == v.trim() }) f.delete() else f.writeText(left)
+                retroArch.remember(target, values - out, whole = true)
+            }
+        }
+    }
+
+    /**
      * [saved]: the choices last applied, once there are any, not unapplied edits on screen. The setup
      * uses it to put Looks back after rewriting the profile.
      */
@@ -277,7 +315,8 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         retroArch.applyConfig(looks, taken = if (page) looks.keys else emptySet())
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true)
-            .putString(KEY_FRAME, frame?.name ?: OFF).putString(KEY_SNES_LOOK, u.snesLook).putInt(KEY_FRAME_KEPT, kept).apply()
+            .putString(KEY_FRAME, frame?.name ?: OFF).putString(KEY_SNES_LOOK, u.snesLook).putInt(KEY_FRAME_KEPT, kept)
+            .putInt(KEY_LOOKS_RUNS, prefs.getInt(KEY_LOOKS_RUNS, 0) + 1).apply()
         _ui.update { it.copy(aspect = u.aspect, crop = u.crop, palette = u.palette, menu = u.menu, menuTheme = u.menuTheme, looksApplied = true) }
     }
 
@@ -382,6 +421,8 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_STYLE = "shader_style"
         private const val KEY_SHADERS = "shaders_applied"
         private const val KEY_LOOKS = "looks_applied"
+        /** How many times Looks drew its files: an import's undo redraws them only when Looks ran after the import. */
+        const val KEY_LOOKS_RUNS = "looks_runs"
         const val KEY_CROP = "crop_overscan"
 
         /** The frame style (Frames.Style), [OFF] once applied without one; absent before any apply. */

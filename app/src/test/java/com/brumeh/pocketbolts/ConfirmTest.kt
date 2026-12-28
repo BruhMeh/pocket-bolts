@@ -27,7 +27,7 @@ class ConfirmTest {
         val actions = listOf(
             "achievements/AchievementsScreen.kt" to "vm::signOut",
             "ui/SetupScreen.kt" to "vm::restoreConfig",
-            "backup/BackupScreen.kt" to "vm::undo",
+            "backup/BackupScreen.kt" to "vm.undo(",
             "folders/OrganizerSection.kt" to "vm::undo",
         )
         for ((file, action) in actions) {

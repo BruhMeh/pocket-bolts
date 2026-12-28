@@ -40,7 +40,7 @@ import com.brumeh.pocketbolts.ui.theme.OkColor
 import java.time.LocalDate
 
 @Composable
-fun BackupScreen(vm: BackupViewModel) {
+fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Unit = {}) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     // The kind chosen when the picker opened (bit 1 full, bit 2 sign-ins): kept if Bolts restarts behind the picker.
@@ -123,7 +123,7 @@ fun BackupScreen(vm: BackupViewModel) {
                             val undoDetail = stringResource(R.string.confirm_undo_import_detail) +
                                 ui.undoChanged?.takeIf { it > 0 }?.let { " " + androidx.compose.ui.res.pluralStringResource(R.plurals.confirm_undo_import_changed, it, it) }.orEmpty()
                             Panel(m, actions = {
-                                if (undoImport.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoImport, stringResource(R.string.confirm_undo_import_ask), undoDetail, stringResource(R.string.confirm_undo), vm::undo)
+                                if (undoImport.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoImport, stringResource(R.string.confirm_undo_import_ask), undoDetail, stringResource(R.string.confirm_undo), { vm.undo(undoLooks) })
                                 else {
                                     OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null).focusRequester(loadFocus)
                                         .focusProperties { left = beside(idle && !saveBlocked, saveFocus) }) {

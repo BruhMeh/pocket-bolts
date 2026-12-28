@@ -116,9 +116,10 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         return if (names.size < 2) names.joinToString() else app.getString(R.string.folders_and, names.dropLast(1).joinToString(", "), names.last())
     }
 
-    fun undo() = run(getApplication<Application>().getString(R.string.busy_undoing)) {
+    /** [looks]: Looks' files drawn again for the choices put back (true), or taken away (false); see [BackupFiles.undoLastImport]. */
+    fun undo(looks: suspend (redraw: Boolean) -> Unit = {}) = run(getApplication<Application>().getString(R.string.busy_undoing)) {
         if (!closeGameFirst()) return@run
-        val left = files.undoLastImport()
+        val left = files.undoLastImport(looks)
         val app = getApplication<Application>()
         _ui.update { it.copy(done = if (left.isEmpty()) app.getString(R.string.backup_undone) else app.getString(R.string.backup_undone_left, left.joinToString(", "))) }
     }
