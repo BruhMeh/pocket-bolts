@@ -368,6 +368,9 @@ class Confirm {
 @Composable
 fun rememberConfirm() = remember { Confirm() }
 
+/** How long a confirm's action button ignores a tap after the confirm opens (the family's rule, as PageGuard for keys). */
+const val CONFIRM_TAP_GUARD_MS = 350L
+
 /** The button that opens [c]'s confirm; it never runs the action itself. */
 @Composable
 fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifier = Modifier, primary: Boolean = false, danger: Boolean = false) {
@@ -390,6 +393,9 @@ fun ConfirmBlock(
     onCancel: () -> Unit = {},
 ) {
     androidx.activity.compose.BackHandler { c.cancel(); onCancel() }
+    // The second tap of a double tap on the button that opened this lands where the action now is: it is ignored for
+    // CONFIRM_TAP_GUARD_MS. Cancel and the first answer take a tap at once.
+    val openedAt = remember { android.os.SystemClock.uptimeMillis() }
     val cancel = remember { androidx.compose.ui.focus.FocusRequester() }
     val whole = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     // Opened by a tap, the focus request below is dropped (touch mode): the first pad press then
@@ -429,7 +435,7 @@ fun ConfirmBlock(
         Text(detail, style = MaterialTheme.typography.bodyMedium)
         androidx.compose.ui.layout.Layout({
             AppButton(cancelText, first?.second ?: { c.cancel(); onCancel() }, Modifier.focusRequester(cancel))
-            AppButton(action, { c.confirm(onConfirm) }, danger = danger)
+            AppButton(action, { if (android.os.SystemClock.uptimeMillis() - openedAt >= CONFIRM_TAP_GUARD_MS) c.confirm(onConfirm) }, danger = danger)
         }, Modifier.fillMaxWidth().padding(top = Dimens.focusGap - 8.dp)) { buttons, constraints ->
             val gap = Dimens.focusGap.roundToPx()
             // Measured for its intrinsic size the width can be unbounded: then side by side at their need.
@@ -607,6 +613,9 @@ fun AppMark(size: Dp = 72.dp) {
 
 /** How many [ConfirmBlock]s are open: one screen shows at a time, so one count for the app. */
 private val openConfirms = androidx.compose.runtime.mutableIntStateOf(0)
+
+/** A confirm is open somewhere on the page: its Cancel is the place for the focus. */
+fun confirmOpen() = openConfirms.intValue > 0
 
 /** The buttons that work on this screen, at its foot; while a confirm is open, B cancels it. */
 @Composable

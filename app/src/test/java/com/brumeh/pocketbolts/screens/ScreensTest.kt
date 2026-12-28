@@ -2,6 +2,8 @@ package com.brumeh.pocketbolts.screens
 
 import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -948,6 +950,126 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
     }
 
     @Test fun setupRestoreConfirmKeepsFocus() = device(cfgBackup = true) { keepsConfirm("profile_restore", "confirm_restore") }
+
+    // --- Taps on a confirm, the first press after a touch, B in a side pane ---
+
+    /** The confirm's action, clicked as a tap would, [after] ms after the confirm opened. */
+    private fun Handheld.tapAction(action: String, after: Long) {
+        frames(after)
+        rule.onAllNodes(androidx.compose.ui.test.hasText(text(action)) and androidx.compose.ui.test.hasClickAction())[0].performClick()
+        settle()
+    }
+
+    @Test fun aSecondTapRightAfterTheConfirmOpensConfirmsNothing() = device(cfgBackup = true) {
+        // Up to 300: frames are 16 ms and the injected click itself takes a few, so a later step would land past 350.
+        for (gap in listOf(50L, 150L, 250L, 300L)) {
+            goTo("profile_restore")
+            frames(500)
+            // Counted from the frame the confirm first shows (no settling first).
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            while (!shows(text("confirm_restore_ask"))) frame()
+            tapAction("confirm_restore", gap)
+            assertTrue("still open after a tap $gap ms in", shows(text("confirm_restore_ask")))
+            press(KeyEvent.KEYCODE_BUTTON_B)
+            settle()
+        }
+    }
+
+    @Test fun aTapOnTheActionLaterConfirmsAndCancelTakesItAtOnce() = device(cfgBackup = true) {
+        goTo("profile_restore")
+        frames(500)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        // Cancel takes a tap at once.
+        tapAction("cancel", 16)
+        assertEquals(false, shows(text("confirm_restore_ask")))
+        goTo("profile_restore")
+        frames(500)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        tapAction("confirm_restore", 360)
+        assertEquals("confirmed", false, shows(text("confirm_restore_ask")))
+    }
+
+    @Test fun afterATouchTheFirstPressShowsTheControlThatHadFocus() = device(cfgBackup = true) {
+        goTo("profile_restore")
+        settle()
+        val had = focused()!!.label
+        // A finger on an empty part of the title, then the D-pad.
+        touch(activity.resources.displayMetrics.widthPixels - 4f, 4f)
+        assertTrue("in touch mode", inTouchMode)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        settle()
+        assertEquals("the first press only shows it", had, focused()?.label)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        settle()
+        assertTrue("the second press moves", focused()?.label != had)
+    }
+
+    /** The centre of the control named [control] (root px). */
+    private fun Handheld.centre(control: String) = page().first { it.label == text(control) }.full.center
+
+    @Test fun afterATouchAndAScrollTheFirstPressFindsAControlOnScreen() = device(cfgBackup = true) {
+        goTo("profile_restore")
+        settle()
+        touch(activity.resources.displayMetrics.widthPixels - 4f, 4f)
+        // The list scrolled to its end by touch: the control that had focus is out of sight.
+        val list = rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0]
+        (12 downTo 1).first { runCatching { list.performScrollToIndex(it) }.isSuccess }
+        settle()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        settle()
+        assertTrue("a control on screen has focus: ${focused()}", focused()?.whole == true)
+        assertTrue("not the one scrolled away", focused()?.label != text("profile_restore"))
+    }
+
+    @Test fun aConfirmOpenedByTouchGetsTheFirstPressOnItsCancel() = device(cfgBackup = true) {
+        goTo("profile_restore")
+        settle()
+        val at = centre("profile_restore")
+        touch(at.x, at.y)
+        assertTrue("opened by the touch", shows(text("confirm_restore_ask")))
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        settle()
+        assertEquals(text("cancel"), focused()?.label)
+    }
+
+    @Test fun anotherPageForgetsTheControl() = device(cfgBackup = true) {
+        goTo("profile_restore")
+        settle()
+        touch(activity.resources.displayMetrics.widthPixels - 4f, 4f)
+        press(KeyEvent.KEYCODE_BUTTON_R1)
+        until("another page") { focused()?.label != text("profile_restore") || !shows(text("profile_restore")) }
+        press(KeyEvent.KEYCODE_BUTTON_L1)
+        settle()
+        assertTrue("back on Setup, its entry, not the touched control: ${focused()}", focused()?.label != text("profile_restore"))
+    }
+
+    @Test fun bInTheSystemsPaneGoesBackToItsRowFirst() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        val row = focused()!!.label
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        settle()
+        assertTrue("in the pane", focused()?.label != row)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        settle()
+        assertEquals("back to its row", row, focused()?.label)
+        assertTrue("still on Systems", shows(text("systems_title")))
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        until("the page left") { !shows(text("systems_title")) }
+    }
+
+    @Test fun bInTheEmulatorsPaneGoesBackToItsRowFirst() = device {
+        press(KeyEvent.KEYCODE_BUTTON_R1)
+        until("Emulators") { shows(text("nav_emulators")) && focused()?.rail == false }
+        settle()
+        val row = focused()!!.label
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        settle()
+        assertTrue("in the pane: ${focused()}", focused()?.label != row)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        settle()
+        assertEquals("back to its row", row, focused()?.label)
+        assertTrue("still on Emulators", shows(text("nav_emulators")))
+    }
 
     // The app, not the test: Setup lets the D-pad jump past disabled steps below the last enabled one without showing them,
     // where Down should scroll the pane by 2/3 or the disabled step should be a stop.

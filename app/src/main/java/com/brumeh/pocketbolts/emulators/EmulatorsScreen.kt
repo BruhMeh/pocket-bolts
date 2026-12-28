@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.withContext
@@ -136,6 +137,10 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
 
     // Short pages (DMG, VERT): the intro goes under the systems, so the first card starts at the top.
     val shortPage = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 520
+    // B in the pane goes back to the open row first; a second B leaves the page.
+    var frameFocused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var sideFocused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    com.brumeh.pocketbolts.ui.BackToRow(frameFocused && !sideFocused) { sideTile() }
     ScreenFrame(
         stringResource(R.string.nav_emulators),
         stringResource(R.string.emu_intro).takeUnless { shortPage },
@@ -147,7 +152,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 // Only D-pad moves: a direct focus request (back to Systems and cores) keeps its target.
                 Modifier.focusProperties {
                     enter = { dir -> if (dir == androidx.compose.ui.focus.FocusDirection.Enter) androidx.compose.ui.focus.FocusRequester.Default else sideTile() ?: androidx.compose.ui.focus.FocusRequester.Default }
-                }.focusGroup(),
+                }.focusGroup().onFocusChanged { sideFocused = it.hasFocus },
                 verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
             ) {
                 // It leaves the page: a button, not a tile.
@@ -212,6 +217,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
         // sat under all eleven system tiles.
         sideFrom = 420.dp,
         listState = listState,
+        modifier = Modifier.onFocusChanged { frameFocused = it.hasFocus },
     ) {
         val topDone = ui.done?.takeIf { ui.doneFor == null }
         // The PS3 firmware download shows its progress on the ARMSX3 card instead.

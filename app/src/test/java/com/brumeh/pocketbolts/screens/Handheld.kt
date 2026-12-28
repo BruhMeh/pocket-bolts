@@ -88,6 +88,9 @@ class Spot(val id: String, val label: String, val clickable: Boolean, val enable
  * The real app (MainActivity, its view models, its key handling) in a window of [size], driven by key events only.
  * The app's two clocks, Compose's and Android's, move together one frame at a time, so a press has an exact time.
  */
+/** The D-pad's directions: Android leaves touch mode for them. */
+private val DIRECTIONS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
+
 class Handheld(
     private val rule: ComposeTestRule, val size: Size, lang: String = "en", scale: Float = 1f,
     root: Boolean = true, retroArch: Boolean = true, cfgBackup: Boolean = false, undoImport: Boolean = false,
@@ -256,6 +259,8 @@ class Handheld(
     private fun send(action: Int, code: Int, downAt: Long) {
         val now = SystemClock.uptimeMillis()
         fun event(code: Int, flags: Int) = KeyEvent(downAt, now, action, code, 0, 0, PAD, 0, flags, InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_DPAD)
+        // As Android's view root does before the window sees it: a D-pad direction leaves touch mode.
+        if (action == KeyEvent.ACTION_DOWN && code in DIRECTIONS && inTouchMode) touchMode(false)
         val handled = activity.window.decorView.dispatchKeyEvent(event(code, 0))
         val other = FALLBACK[code] ?: return
         path += "${name(code)} ${if (action == 0) "down" else "up"} at $now, taken by the app before any control: $handled"
@@ -410,6 +415,30 @@ class Handheld(
         press(KeyEvent.KEYCODE_BUTTON_L1, back)
         until("the page has focus") { focused()?.rail == false }
         settle()
+    }
+
+    /**
+     * A finger on the screen at [x], [y] (px, root): Android enters touch mode, as for a real tap, then the touch goes to
+     * the window.
+     */
+    fun touch(x: Float, y: Float) {
+        val root = activity.window.decorView
+        // The view root enters touch mode on a real touch; a touch sent to the views alone does not.
+        touchMode(true)
+        val t = android.os.SystemClock.uptimeMillis()
+        root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0))
+        frames(60)
+        root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_UP, x, y, 0))
+        settle()
+    }
+
+    val inTouchMode get() = activity.window.decorView.isInTouchMode
+
+    /** Touch mode on or off through the view root, as Android sets it for a touch or a D-pad key. */
+    private fun touchMode(on: Boolean) {
+        val root = activity.window.decorView
+        val vri = root.javaClass.getMethod("getViewRootImpl").invoke(root)
+        vri.javaClass.getDeclaredMethod("ensureTouchMode", Boolean::class.javaPrimitiveType).apply { isAccessible = true }.invoke(vri, on)
     }
 
     /** Moves the focus onto the section [down] places under Setup in the rail, without opening it. */
