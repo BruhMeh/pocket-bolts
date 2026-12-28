@@ -540,6 +540,46 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         still("Setup")
     }
 
+    /** Keep these at the folders question, then Folders in the same session: the kept games folder is said, and Move's Summary has it. */
+    @Test fun aGamesFolderKeptNowIsSaidWithoutARestart() = device(cfg = theirGames) {
+        open(FOLDERS)
+        goTo("folders_apply")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the folders question") { shows(text("folders_keep_ask")) }
+        settle()
+        assertEquals(text("folders_keep"), focused()?.label)
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        until("the folders are written") { vm.ui.value.foldersApplied && vm.ui.value.busy == null }
+        settle()
+        assertEquals("/storage/emulated/0/MyGames", activity.getSharedPreferences("setup", 0).getString("folders_roms_kept", null))
+        assertEquals("/storage/emulated/0/MyGames", vm.ui.value.romsKept)
+    }
+
+    /** The same from Setup's own button; the run's next step fails offline, the folders are written by then. */
+    @Test fun aGamesFolderKeptOnSetupIsSaidWithoutARestart() = device(cfg = profileCfg(emptyMap()) + theirGames, settingsDone = true, setupPrefs = oldPicks + mapOf<String, Any>(
+        "folders_applied" to false, "looks_applied" to true, "roms" to "/storage/emulated/0/ROMs", "bios" to "/storage/emulated/0/BIOS", "saves" to "/storage/emulated/0/Saves", "states" to "/storage/emulated/0/States",
+    )) {
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        goTo("recommended_go")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        frames(4000)
+        until("the folders question") { shows(text("folders_keep_ask")) }
+        settle()
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the folders are written") { activity.getSharedPreferences("setup", 0).getBoolean("folders_applied", false) }
+        until("the run ends") { vm.ui.value.busy == null }
+        settle()
+        assertEquals("/storage/emulated/0/MyGames", activity.getSharedPreferences("setup", 0).getString("folders_roms_kept", null))
+        assertEquals("/storage/emulated/0/MyGames", vm.ui.value.romsKept)
+        open(FOLDERS)
+        until("Folders says it") { shows("MyGames") }
+    }
+
     @Test fun anotherQuestionComesToRest() = device(undoImport = true) {
         open(BACKUP)
         goTo("backup_undo")
@@ -891,6 +931,31 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals("none of Looks' files left", emptyList<String>(), ours)
         assertEquals(false, activity.getSharedPreferences("setup", 0).getBoolean("looks_applied", false))
         assertTrue(own.readBytes().contentEquals(mine))
+    }
+
+    /** The Undo question says how many of the import's files changed since: here the ones Use these looks drew on. */
+    @Test fun theUndoQuestionCountsFilesChangedSinceTheImport() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere + ("frame_style" to A.name)) {
+        drawLooks()
+        val f = configDir.walkTopDown().first { it.isFile && it.extension == "cfg" && "input_overlay" in it.readText() && com.brumeh.pocketbolts.retroarch.Marks.ours(it.readText()) }
+        val path = f.relativeTo(configDir).invariantSeparatorsPath
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name),
+            config = mapOf(path to "${com.brumeh.pocketbolts.retroarch.Marks.MARK}\nvideo_scale_integer = \"true\"\n")))
+        importAndWait()
+        val count = { n: Int -> activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.confirm_undo_import_changed, n, n) }
+        fun ask() {
+            goTo("backup_undo")
+            frames(1000)
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            until("the undo question") { shows(text("confirm_undo_import_ask")) }
+            settle()
+        }
+        ask()
+        assertEquals("nothing changed: no count", false, shows(count(1)))
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        settle()
+        drawLooks()
+        ask()
+        assertTrue("the count", shows(count(1)))
     }
 
     private fun Handheld.looksDone() = activity.getSharedPreferences("setup", 0).getBoolean("looks_applied", false)
