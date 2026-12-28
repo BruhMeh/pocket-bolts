@@ -927,6 +927,68 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue("the reason: ${place(text("err_copy"))}", whole(text("err_copy")))
     }
 
+    /** Undone, pressed and confirmed for real: what it did is on screen as it ends. Later the page opens at its top again. */
+    @Test fun theUndoEndsWithItsResultInView() = device(cfg = "x = \"1\"\n") {
+        val here = savesHere(mapOf("mGBA/A.srm" to "a"))
+        FakeShell.cfg += sortedDevice(cfgPath(here))
+        val vm = openSettingsFile(settingsFile(mapOf("Game.srm" to "new")))
+        importAndWait()
+        goTo("backup_undo")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        goTo("confirm_undo")
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("undone") { vm.ui.value.let { it.busy == null && !it.canUndo } }
+        frames(1500)
+        assertEquals(text("backup_load_file"), focused()?.label)
+        assertTrue("the result: ${place(text("backup_undone"))}", whole(text("backup_undone")))
+        press(KeyEvent.KEYCODE_BUTTON_L1)
+        press(KeyEvent.KEYCODE_BUTTON_R1)
+        frames(1500)
+        assertTrue("the page's top: ${place(text("backup_save"))}", whole(text("backup_save")))
+    }
+
+    /** A backup being saved, saved and failed: each on screen with no press, in the Save card, for both kinds. */
+    @Test fun savingShowsItsProgressAndItsResult() = device(cfg = "x = \"1\"\n") {
+        open(BACKUP)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.backup.BackupViewModel::class.java]
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.backup.BackupUi>>(vm, "_ui")
+        for (full in listOf(false, true)) for (failed in listOf(false, true)) {
+            ui.value = ui.value.copy(done = null, error = null, full = full)
+            frames(500)
+            goTo("backup_save_file")
+            frames(1000)
+            ui.value = ui.value.copy(busy = text("busy_saving_settings"), progress = 0.3f, inSave = true)
+            frames(1500)
+            assertTrue("full $full, running: ${place(text("busy_saving_settings"))}", whole(text("busy_saving_settings")))
+            ui.value = if (failed) ui.value.copy(busy = null, progress = null, error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_copy, com.brumeh.pocketbolts.R.string.err_copy_hint))
+            else ui.value.copy(busy = null, progress = null, done = text("backup_saved_done"))
+            frames(1500)
+            assertEquals(text("backup_save_file"), focused()?.label)
+            val said = text(if (failed) "err_copy" else "backup_saved_done")
+            assertTrue("full $full, $said: ${place(said)}", whole(said))
+        }
+    }
+
+    /** Systems' settings question answered and the press failed: the reason is whole, with the button to press again. */
+    @Test fun aFailureAfterTheSystemsQuestionIsInView() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        vm.askSettings(com.brumeh.pocketbolts.ui.SettingsAsk(
+            listOf(com.brumeh.pocketbolts.retroarch.KeepCheck.Changed(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG, "audio_latency", "32", "128")), setup = false,
+        )) { throw com.brumeh.pocketbolts.NotEnoughSpace(1_480L shl 20) }
+        frames(1000)
+        goTo("settings_keep")
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("failed") { vm.ui.value.let { it.busy == null && it.error != null } }
+        frames(1500)
+        val title = vm.ui.value.error!!.let { activity.getString(it.title, *listOfNotNull(it.arg).toTypedArray()) }
+        assertTrue("the reason: ${place(title)}, focus ${focused()}", whole(title))
+        assertTrue("the button: ${focused()}", focused()!!.label in listOf(text("systems_apply"), text("recommended_go")) && focused()!!.whole)
+    }
+
     @Test fun theImportSaysWhatItHidAndMakesNoCopyClaim() = device(cfg = "x = \"1\"\n") {
         val here = savesHere(mapOf("mGBA/A.srm" to "a", "mGBA/B.srm" to "b"))
         FakeShell.cfg += sortedDevice(cfgPath(here))

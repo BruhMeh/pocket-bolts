@@ -107,14 +107,17 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
     // B: focus back on Apply changes. An answer: on the first row under "Use Bolts' values" (never on it) as the page comes
     // back, and again when the press ends.
     val powerView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val applyView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     LaunchedEffect(answered, idle, ui.busy, ui.progress != null, ui.keptSettings) {
         if (!answered) return@LaunchedEffect
         if (keep.refocus) { keep.refocus = false; answered = false; androidx.compose.runtime.withFrameNanos { }; runCatching { applyFocus.requestFocus() }; return@LaunchedEffect }
+        // Failed: on Apply changes, with the reason under it whole.
+        val failed = idle && vm.ui.value.error != null
         androidx.compose.runtime.withFrameNanos { }
-        runCatching { powerTile.requestFocus() }
+        runCatching { (if (failed) applyFocus else powerTile).requestFocus() }
         // The press's lines above it grow after the focus move's own scroll: whole again once they are laid out.
         repeat(2) { androidx.compose.runtime.withFrameNanos { } }
-        runCatching { powerView.bringIntoView() }
+        runCatching { (if (failed) applyView else powerView).bringIntoView() }
         if (idle) answered = false
     }
     // B in the pane goes back to the open row first; a second B leaves the page.
@@ -138,12 +141,14 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
                 if (!firstDone || vm.picksPending() || !idle || ui.error != null) {
                     val gate = missing(Need.SHELL)?.let { stringResource(R.string.systems_needs_access) } ?: missing(Need.MOVE)
                     gate?.let { WarnLine(it, Modifier.textStop()) }
-                    AppButton(
-                        stringResource(if (firstDone) R.string.systems_apply else R.string.recommended_go),
-                        if (firstDone) onApply else onSetUp,
-                        Modifier.fillMaxWidth().focusRequester(applyFocus), primary = true, enabled = idle && gate == null,
-                    )
-                    Busy(ui.busy, ui.progress, ui.error, gated = gate != null)
+                    Column(Modifier.bringIntoViewRequester(applyView), verticalArrangement = Arrangement.spacedBy(Dimens.focusGap)) {
+                        AppButton(
+                            stringResource(if (firstDone) R.string.systems_apply else R.string.recommended_go),
+                            if (firstDone) onApply else onSetUp,
+                            Modifier.fillMaxWidth().focusRequester(applyFocus), primary = true, enabled = idle && gate == null,
+                        )
+                        Busy(ui.busy, ui.progress, ui.error, gated = gate != null)
+                    }
                 }
                 // Settings kept at the question: Bolts leaves them, until the person takes Bolts' values back here.
                 if (ui.keptSettings > 0) {

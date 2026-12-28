@@ -56,8 +56,10 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
     // A file opened from the picker replaces Save and Load: the page takes the focus again (Import where it is on screen,
     // else its first control), so the D-pad never comes back to nothing focused.
     val refocus = com.brumeh.pocketbolts.ui.LocalRefocusPage.current
-    // Again once idle: an import closes its file while still busy, with Load, where its result is, not ready for the focus.
-    androidx.compose.runtime.LaunchedEffect(preview != null, idle) { androidx.compose.runtime.withFrameNanos { }; if (idle) refocus() }
+    androidx.compose.runtime.LaunchedEffect(preview != null) { androidx.compose.runtime.withFrameNanos { }; refocus() }
+    // A result already there when the page opens is not news: the page opens at its top.
+    var news by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!idle) }
+    androidx.compose.runtime.LaunchedEffect(idle) { if (!idle) news = true }
 
     // Save and Load side by side; a loaded file replaces them with what it holds.
     ScreenFrame(
@@ -70,6 +72,7 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
                 // Save and Load side by side when the pane is wide enough, equal heights, buttons on the bottom line.
                 androidx.compose.foundation.layout.BoxWithConstraints {
                     val two = maxWidth >= 576.dp
+                    val pane = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 116).dp
                     // Right from Save goes to Load beside it, not up to the nearest chip; Left from Load back to Save.
                     val saveFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
                     val loadFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
@@ -89,7 +92,10 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
                     val chipsSide = chipsSideBySide(chipWidth, stringResource(R.string.backup_settings_only), stringResource(R.string.backup_full))
                     com.brumeh.pocketbolts.ui.CardGrid(listOf(true, false), columns) { isSave, m ->
                         if (isSave) {
-                            Panel(m, actions = {
+                            // Saved or failed, the page arrives here, as in the Load card.
+                            val told = news && ui.inSave && idle && (ui.done ?: ui.error) != null
+                            com.brumeh.pocketbolts.ui.PageEntry(saveFocus, on = told && !saveBlocked)
+                            Panel(if (told) m.focusBand(pane, partly = true) else m, actions = {
                                 Button(
                                     onClick = {
                                         asked = (if (ui.full) 1 else 0) or (if (ui.signIns) 2 else 0)
@@ -126,9 +132,8 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
                             val undoDetail = stringResource(R.string.confirm_undo_import_detail) +
                                 ui.undoChanged?.takeIf { it > 0 }?.let { " " + androidx.compose.ui.res.pluralStringResource(R.plurals.confirm_undo_import_changed, it, it) }.orEmpty()
                             // After an import or its undo the page arrives here, with what it did and its warnings above the button in view.
-                            val told = !ui.inSave && ui.done != null
-                            val pane = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 116).dp
-                            com.brumeh.pocketbolts.ui.PageEntry(loadFocus, on = told)
+                            val told = news && !ui.inSave && idle && (ui.done ?: ui.error) != null
+                            com.brumeh.pocketbolts.ui.PageEntry(loadFocus, on = told && loadBlocked == null)
                             Panel(if (told) m.focusBand(pane, partly = true) else m, actions = {
                                 if (undoImport.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoImport, stringResource(R.string.confirm_undo_import_ask), undoDetail, stringResource(R.string.confirm_undo), { vm.undo(undoLooks) })
                                 else {
@@ -172,10 +177,7 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
             item {
                 val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL)
                 blocked?.let { WarnLine(it, Modifier.textStop()) }
-                // Import is off while it runs: its bar takes the focus, which would else go up to a chip and leave the bar off screen.
-                val running = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-                com.brumeh.pocketbolts.ui.PageEntry(running, on = !idle)
-                Column(Modifier.focusRequester(running).textStop(!idle)) { Status(ui) }
+                Status(ui)
                 // Back from the picker with a file open, the focus arrives on Import (nothing on the page held it).
                 val importFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
                 val canImport = idle && ui.chosen.isNotEmpty() && blocked == null
@@ -190,12 +192,21 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
     }
 }
 
-/** The running action, its failure or what it did, in the card of that action. */
+/**
+ * The running action, its failure or what it did, in the card of that action. While it runs its button is off, so this
+ * takes the focus: it would else go to the page's first control and leave the progress off screen.
+ */
 @Composable
 private fun Status(ui: BackupUi, gated: Boolean = false) {
-    Busy(ui.busy, ui.progress, ui.error, gated)
-    ui.done?.let { Text(it, color = OkColor) }
-    ui.warn.forEach { WarnLine(it) }
+    if (ui.busy == null && ui.error == null && ui.done == null && ui.warn.isEmpty()) return
+    val runs = ui.busy != null
+    val running = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    com.brumeh.pocketbolts.ui.PageEntry(running, on = runs)
+    Column(Modifier.focusRequester(running).textStop(runs), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Busy(ui.busy, ui.progress, ui.error, gated)
+        ui.done?.let { Text(it, color = OkColor) }
+        ui.warn.forEach { WarnLine(it) }
+    }
 }
 
 /**
