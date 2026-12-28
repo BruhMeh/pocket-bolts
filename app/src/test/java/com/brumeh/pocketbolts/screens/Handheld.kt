@@ -398,7 +398,8 @@ class Handheld(
         fun ask(n: SemanticsNode) { n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out); n.children.forEach(::ask) }
         ask(n)
         check(out.isNotEmpty()) { "no text layout for $text" }
-        return out.any { it.hasVisualOverflow }
+        // By its lines, not hasVisualOverflow: a centred line keeps the width it was offered, wider than the box around it.
+        return out.any { t -> t.didOverflowHeight || (0 until t.lineCount).any { t.isLineEllipsized(it) || t.getLineRight(it) - t.getLineLeft(it) > t.size.width + 1 } }
     }
 
     /** Whether [text] is on screen with nothing cut. */
@@ -468,14 +469,15 @@ class Handheld(
         val w = Walk()
         val moves = HashMap<String, MutableMap<Int, String>>()
         var now = focused()?.id ?: error("nothing focused")
-        page().forEach(w::note)
+        page().forEach { w.note(it) }
         fun move(key: Int) {
             val from = now
             while (true) {
                 val was = spots()
                 press(key)
-                page().forEach(w::note)
                 val f = focused()
+                // The same control after a press that scrolled the page: the person's own scroll may cut it (dpadScroll).
+                page().forEach { w.note(it, scrolled = f?.id == from) }
                 if (f == null) { w.lost += "${name(key)} from $from"; press(KeyEvent.KEYCODE_DPAD_DOWN); break }
                 if (f.rail) { press(KeyEvent.KEYCODE_DPAD_RIGHT); break }
                 if (f.id != from || still(was, spots())) break
@@ -526,10 +528,10 @@ class Walk {
     /** Moves that left nothing focused. */
     val lost = mutableListOf<String>()
 
-    fun note(s: Spot) {
+    fun note(s: Spot, scrolled: Boolean = false) {
         all[s.id] = s
         if (s.whole) whole += s.id
-        if (s.focused) { stops += s.id; if (!s.whole) cutStops += s.toString() }
+        if (s.focused) { stops += s.id; if (!s.whole && !scrolled) cutStops += s.toString() }
     }
 
     /** What is wrong with the page: a control that is missing, never whole on screen, or never focused though enabled. */

@@ -502,7 +502,8 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue("the settings line", shows(text("setting_audio_latency")))
         assertEquals(text("settings_keep_both"), focused()?.label)
         val answers = listOf(text("settings_keep_both"), text("settings_use_bolts_both"))
-        assertEquals(emptyList<String>(), walk().problems(answers).filter { p -> answers.any { "> $it " in p } || p.startsWith("missing") })
+        // Taller than the page it opens at its first line, its buttons cut: the test below.
+        assertEquals(emptyList<String>(), walk().problems(answers).filter { p -> (answers.any { "> $it " in p } && !p.startsWith("focused but cut")) || p.startsWith("missing") })
         // B: nothing answered, the block goes.
         press(KeyEvent.KEYCODE_BUTTON_B)
         settle()
@@ -512,9 +513,48 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         ask()
         until("asked again") { shows(text("settings_keep_ask_both")) }
         frames(1000)
+        settle()
+        // Cut in a question taller than the page: the first A only brings it in.
+        if (!focused()!!.whole) press(KeyEvent.KEYCODE_BUTTON_A)
         press(KeyEvent.KEYCODE_BUTTON_A)
         until("answered") { answer != null }
         assertEquals(true, answer)
+    }
+
+    /** A question taller than the page, open on Setup: Down scrolls to its end; A on a cut answer brings it in, the next A gives it. */
+    private fun longQuestion(test: Handheld.(answer: () -> Boolean?) -> Unit) = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        var answer: Boolean? = null
+        val rows = listOf("rgui_browser_directory", "system_directory", "savefile_directory", "savestate_directory").map {
+            com.brumeh.pocketbolts.folders.Folders.KeepRow(it, "/storage/emulated/0/My emulation folder/$it", "/storage/1A2B-3C4D/$it", null)
+        }
+        vm.askSettings(com.brumeh.pocketbolts.ui.SettingsAsk(
+            listOf(com.brumeh.pocketbolts.retroarch.KeepCheck.Changed(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG, "audio_latency", "32", "128")),
+            setup = true, folders = com.brumeh.pocketbolts.ui.KeepAsk(rows, true),
+        )) { answer = it }
+        until("the question") { shows(text("settings_keep_ask_both")) }
+        frames(1000)
+        settle()
+        assertTrue("its first line is cut", whole(text("settings_keep_ask_both")))
+        test { answer }
+    }
+
+    @Test fun downScrollsALongQuestionOnSetup() = longQuestion {
+        if (focused()!!.whole) return@longQuestion
+        // Further presses go on past them, to the cards below.
+        assertTrue("Down never shows the answers: ${focused()}", (1..4).any { press(KeyEvent.KEYCODE_DPAD_DOWN); focused()!!.whole })
+    }
+
+    @Test fun aOnACutAnswerOnSetupOnlyBringsItIn() = longQuestion { answer ->
+        val cut = !focused()!!.whole
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        if (cut) {
+            assertEquals("the first A answered unseen", null, answer())
+            assertTrue("not brought in: ${focused()}", focused()?.label == text("settings_keep_both") && focused()!!.whole)
+            press(KeyEvent.KEYCODE_BUTTON_A)
+        }
+        until("answered") { answer() != null }
+        assertEquals(true, answer())
     }
 
     /** A first setup over a RetroArch someone set up: values off RetroArch's defaults are theirs. */
