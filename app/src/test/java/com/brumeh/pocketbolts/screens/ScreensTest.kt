@@ -1412,6 +1412,37 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue("the reason is cut: $shown of $full", shown.height >= enough && shown.bottom >= full.bottom - 1)
     }
 
+    /** What an emulator's action does, and how it ended, is on screen with the button that started it, with no further press. */
+    @Test fun aCardsActionSaysHowItWentByItsButton() = device {
+        openArmsx2()
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.emulators.EmulatorsViewModel::class.java]
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.emulators.EmulatorsUi>>(vm, "_ui")
+        val e = com.brumeh.pocketbolts.emulators.Standalone.ARMSX2
+        val error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_said, arg = activity.getString(com.brumeh.pocketbolts.R.string.emu_guided_stopped, "the BIOS list stayed empty"))
+        val line = activity.getString(com.brumeh.pocketbolts.R.string.err_said, error.arg)
+        for (button in listOf("emu_guided", "emu_apply_recommended")) {
+            for (failed in listOf(true, false)) {
+                goTo(button)
+                frames(1000)
+                // The real action, which the test's shell can't finish; then the states of a run, in the order it sets them.
+                tap(KeyEvent.KEYCODE_BUTTON_A)
+                until("$button runs and ends") { vm.ui.value.let { it.busy == null && (it.error != null || it.done != null) } }
+                ui.value = ui.value.cleared().copy(busy = text("busy_applying"), busyFor = e)
+                frames(700)
+                assertTrue("$button, running: ${place(text("busy_applying"))}", whole(text("busy_applying")))
+                val done = activity.getString(com.brumeh.pocketbolts.R.string.emu_applied, e.label)
+                ui.value = if (failed) ui.value.copy(busy = null, busyFor = null, error = error, errorFor = e) else ui.value.copy(busy = null, busyFor = null, done = done, doneFor = e)
+                frames(1500)
+                assertEquals(text(button), focused()?.label)
+                val said = if (failed) line else done
+                // Large text on a small page: at least the last half, down to its end, next to the button.
+                val (shown, full) = place(said)
+                assertTrue("$button, $said: $shown of $full", whole(said) || (scale > 1f && shown.height >= full.height / 2 && shown.bottom >= full.bottom - 1))
+                assertTrue("$button: ${focused()}", focused()!!.whole)
+            }
+        }
+    }
+
     /** An installed emulator's card: every button is as tall as its label needs, no more. */
     @Test fun anInstalledEmulatorsButtonsAreAsTallAsTheirLabels() = device {
         openArmsx2()

@@ -28,6 +28,8 @@ data class EmulatorsUi(
     val biosDir: String? = null,
     val romsDir: String? = null,
     val busy: String? = null,
+    /** The emulator [busy] is about: shown on its card, by the button that started it. */
+    val busyFor: Standalone? = null,
     val progress: Float? = null,
     val error: com.brumeh.pocketbolts.Failure? = null,
     val done: String? = null,
@@ -590,12 +592,12 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     /** [on]: the emulator card the action belongs to, where its error shows. */
     private fun run(label: String, on: Standalone? = null, block: suspend () -> Unit) {
         if (_ui.value.busy != null) return
-        _ui.update { it.cleared().copy(busy = label, progress = null) }
+        _ui.update { it.cleared().copy(busy = label, busyFor = on, progress = null) }
         viewModelScope.launch {
             val failure = com.brumeh.pocketbolts.attempt(getApplication(), "Emulators", block)
             // Busy until the versions are read again: the card never shows the ones from before the action as its result.
             reload()
-            _ui.update { it.copy(busy = null, progress = null, error = failure, errorFor = on.takeIf { failure != null }) }
+            _ui.update { it.copy(busy = null, busyFor = null, progress = null, error = failure, errorFor = on.takeIf { failure != null }) }
             cleanUpA11y()
         }
     }

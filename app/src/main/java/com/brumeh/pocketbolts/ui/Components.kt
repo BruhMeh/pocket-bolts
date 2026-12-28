@@ -355,8 +355,8 @@ fun ButtonRows(content: @Composable () -> Unit) = androidx.compose.ui.layout.Lay
  * outlined. In a group, give each `Modifier.weight(1f)` in a FlowRow of two for equal widths.
  */
 @Composable
-fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true, danger: Boolean = false) {
-    val m = Modifier.focusRing().keepsFocus(enabled).then(modifier).heightIn(min = Dimens.control)
+fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true, danger: Boolean = false, around: androidx.compose.ui.unit.Dp = 112.dp) {
+    val m = Modifier.focusRing().keepsFocus(enabled, around).then(modifier).heightIn(min = Dimens.control)
     val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     // A long label on a narrow button wraps, over as many lines as it needs, instead of losing its end.
     val label: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
