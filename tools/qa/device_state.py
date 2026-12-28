@@ -30,7 +30,8 @@ RA_SHARED = "/storage/emulated/0/RetroArch"
 SERIAL = ""
 
 # Settings the system moves on its own (counters, clocks, scans): a difference there says nothing about a test.
-NOISE = re.compile(r"(^|_)(time|timestamp|count|last|uptime|millis)(_|$)|_ts$|boot_count|usage|netstats|wifi_scan|next_alarm|heartbeat", re.I)
+# fan_state: AYANEO's fan service writes these system settings by itself as the screen and charger change.
+NOISE = re.compile(r"(^|_)(time|timestamp|count|last|uptime|millis)(_|$)|_ts$|boot_count|usage|netstats|wifi_scan|next_alarm|heartbeat|fan_state", re.I)
 PRIVATE = re.compile(r"token|passw|secret|account|android_id|bluetooth|ssid|address|device_name|user_name|_key$", re.I)
 
 
@@ -216,6 +217,7 @@ def differences(was, now):
 
 
 def self_test():
+    assert NOISE.search("ayaneo/setting/fan_state_screen_on") and not NOISE.search("font_scale")
     a = {"system settings": {"font_scale": "1.0", "x_token": "1"}, "saves": {"/a": "1", "/b": "2"}}
     b = {"system settings": {"font_scale": "1.3", "x_token": "2"}, "saves": {"/a": "1"}}
     d = differences(a, b)
