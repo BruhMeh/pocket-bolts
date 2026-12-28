@@ -164,7 +164,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
                     val blocked = missing(Need.SHELL)
                     blocked?.let { WarnLine(it, Modifier.textStop()) }
                     if (placing) ActionStatus(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS }, null, gated = blocked != null)
-                    AppButton(stringResource(R.string.emufile_place), { placing = true; vm.placeEmulatorFiles() }, enabled = ui.busy == null && blocked == null, primary = true)
+                    AppButton(stringResource(R.string.emufile_place), { placing = true; vm.placeEmulatorFiles() }, enabled = ui.busy == null && blocked == null, primary = true, around = 180.dp)
                 }
             }
         }

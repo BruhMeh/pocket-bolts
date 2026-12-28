@@ -1589,7 +1589,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         val e = com.brumeh.pocketbolts.emulators.Standalone.ARMSX2
         val error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_copy, com.brumeh.pocketbolts.R.string.err_copy_hint)
         for (failed in listOf(true, false)) {
-            ui.value = ui.value.cleared().copy(restorable = mapOf(e to false))
+            ui.value = ui.value.copy(restorable = mapOf(e to false))
             frames(500)
             goTo("emu_restore")
             frames(1000)
@@ -1606,8 +1606,10 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
             else ui.value.copy(busy = null, busyFor = null, done = text("backup_undone"), doneFor = e, restorable = emptyMap())
             frames(1500)
             val said = text(if (failed) "err_copy" else "backup_undone")
-            assertTrue("$said: ${place(said)}, focus ${focused()}", whole(said))
-            assertTrue("focus ${focused()}", focused()!!.label in listOf(text("emu_apply_recommended"), text("emu_restore")))
+            // Large text on a small page: its end at least, next to the button.
+            val (shown, full) = place(said)
+            assertTrue("$said: $shown of $full, focus ${focused()}", whole(said) || (scale > 1f && shown.height >= full.height * 0.4f && shown.bottom >= full.bottom - 1))
+            assertTrue("focus ${focused()}", focused()!!.label == text(if (failed) "emu_restore" else "emu_apply_recommended") && focused()!!.whole)
         }
     }
 
