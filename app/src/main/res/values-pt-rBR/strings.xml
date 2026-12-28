@@ -81,6 +81,8 @@
     <string name="frame_console_detail">A máquina de cada sistema: cor, plástico e linhas.</string>
     <string name="frame_tv_wood">TV de madeira</string>
     <string name="frame_tv_black">TV preta</string>
+    <string name="frame_lens">Lente preta</string>
+    <string name="frame_lens_detail">Os portáteis ganham uma lente preta lisa; os outros sistemas, a TV preta.</string>
     <string name="frame_detail">Em volta dos jogos que deixam espaço vazio. Nunca cobre nem estica a imagem.</string>
     <string name="frame_none_fits">Nenhuma moldura cabe aqui: os jogos ocupam a tela com este formato.</string>
     <string name="snes_look">Visual do SNES</string>

@@ -83,6 +83,8 @@
     <string name="frame_console_detail">Each system\'s own machine: its colour, plastic and lines.</string>
     <string name="frame_tv_wood">Wood TV</string>
     <string name="frame_tv_black">Black TV</string>
+    <string name="frame_lens">Black lens</string>
+    <string name="frame_lens_detail">Handhelds get a plain black lens; the other systems get Black TV.</string>
     <string name="frame_detail">Around games that leave empty space. It never covers or stretches the picture.</string>
     <string name="frame_none_fits">No frame fits here: games fill the screen with this screen shape.</string>
     <string name="snes_look">SNES look</string>
