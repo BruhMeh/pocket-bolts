@@ -9,6 +9,25 @@
   covers or stretches the picture, and leaves your own overlays alone. With Console, SNES games can have the US
   or the Super Famicom and PAL look.
 - Looks: turning the overscan crop off now also shows the overscan in bsnes, which kept it hidden before.
+- Setting up again now asks before it replaces settings you chose yourself in RetroArch, and lists them: keep yours or
+  use Pocket Bolts' values. It covers edge cropping, Game Boy colours and the RetroArch menu's colours too.
+- Looks shows the menu RetroArch has now as the picked one, instead of putting back an older choice of its own.
+- A file made by Pocket Bolts that you edited by hand is copied before Looks or Restore my config removes it.
+- RetroArch: the handheld's own controls are reserved for player 1, so a button set to Back no longer takes their place
+  and stops the hotkeys.
+- Backup: before an import, the page says how many saves on this device RetroArch would no longer find, and the result
+  says which copies were made. Undo also takes the import's looks and frames back.
+- File access without Shizuku: the pages that write RetroArch's files offer a button that opens Android's own page for it.
+- ES-DE: its game lists and custom systems files are copied before Pocket Bolts changes them. After you pick a standalone
+  emulator in Systems or set it up, ES-DE opens that one, unless you chose another in ES-DE or saves could go out of sight.
+- Move my library: Stop answers at once, the delete question names every old folder, and a place that is too small says
+  how much room is missing. A cancelled move keeps your choices.
+- Folders and Move my library say when RetroArch keeps using your own games folder.
+- Controls: a double tap no longer confirms an action, the focus stays where it was after a touch, B in a side pane goes
+  back to its list, and GameCube, Wii and PS2 can be turned on and off with the D-pad.
+- Set it up for me never presses Pocket Bolts' own page, ARMSX2's setup gets file access before it looks for the BIOS,
+  and PPSSPP's setup works again when the folder it used before was deleted.
+- Long button labels show in full, and a long question in Setup scrolls.
 
 ## 0.9.11
 
