@@ -62,6 +62,7 @@ class FakeShell {
         if (slow.isNotEmpty() && slow in command) kotlinx.coroutines.delay(SLOW_MS)
         return ShellResult(0, when {
             command.trim() == "id -u" -> "0"
+            "dumpsys activity -p" in command -> activities
             command.startsWith("cat ") && RetroArch.CFG in command -> cfg
             "echo cfg" in command -> listOfNotNull("cfg", "bak".takeIf { cfgBackup }).joinToString("\n")
             else -> ""
@@ -75,6 +76,8 @@ class FakeShell {
         /** Commands with this text take [SLOW_MS]; empty: none does. */
         var slow = ""
         const val SLOW_MS = 3000L
+        /** What `dumpsys activity -p <pkg> activities` answers: empty, no app open. */
+        var activities = ""
         val commands: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
     }
 }
@@ -118,6 +121,7 @@ class Handheld(
         // letter, as retroarch.cfg holds it; an empty cfg stays empty (RetroArch never opened).
         FakeShell.cfg = if (cfg.isEmpty()) cfg else "rgui_config_directory = \"${configDir.absolutePath.substringAfter(':').replace('\\', '/')}\"\n$cfg"
         FakeShell.slow = slow
+        FakeShell.activities = ""
         FakeShell.commands.clear()
         RuntimeEnvironment.setQualifiers("$lang-w${size.w}dp-h${size.h}dp-land-${size.dpi}dpi")
         RuntimeEnvironment.setFontScale(scale)

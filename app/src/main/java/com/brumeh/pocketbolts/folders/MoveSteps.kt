@@ -142,6 +142,13 @@ class MoveSteps(
 
     companion object {
         /**
+         * The old folders the delete touches ([roots]: the move's own old folders, in order), grouped by their place (the
+         * parent folder), each by its own name: the delete question names exactly these.
+         */
+        fun oldByPlace(roots: Collection<String>): List<Pair<String, List<String>>> =
+            roots.groupBy({ it.trimEnd('/').substringBeforeLast('/') }, { it.trimEnd('/').substringAfterLast('/') }).toList()
+
+        /**
          * PPSSPP's memory stick [stick] against [roots] (old to new): its new place when it is under a folder that moves, ""
          * when it is elsewhere (it stays), null when its place is unknown.
          */

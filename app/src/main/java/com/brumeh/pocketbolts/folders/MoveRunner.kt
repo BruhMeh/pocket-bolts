@@ -105,6 +105,8 @@ class MoveRunner(private val app: PocketBoltsApp) {
         /** Files at the old place per folder (ROMs, BIOS, Saves, States) and their size, for the delete's confirm. */
         val oldCounts: Map<Kind, Int> = emptyMap(),
         val oldBytes: Long = 0,
+        /** The old folders the delete takes files from, from the delete's own list: the question names these. */
+        val oldFolders: List<String> = emptyList(),
         /** Files that stay at the old place whatever happens: not copied, or changed in both places. */
         val kept: Int = 0,
         /** The old copy deleted: files and bytes freed. */
@@ -112,6 +114,8 @@ class MoveRunner(private val app: PocketBoltsApp) {
         /** PPSSPP's memory stick (its saves and states) when it is installed and found, and the pairs measured with it. */
         val ppsspp: String? = null,
         val pairs: Map<String, String> = emptyMap(),
+        /** Stop was pressed: the step ends after the file (or the step) in hand. */
+        val stopping: Boolean = false,
     ) {
         val working get() = phase in WORKING
         /** From the copy until the paths point at one place again: other actions must not move files under it. */
@@ -126,7 +130,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
     private val lock = Mutex()
     private val queued = AtomicBoolean(false)
     private var measuring: Job? = null
-    private val _state = MutableStateFlow(State())
+    @androidx.annotation.VisibleForTesting internal val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
     @Volatile private var stopping = false
 
@@ -139,7 +143,8 @@ class MoveRunner(private val app: PocketBoltsApp) {
         if (m.finished) journalFile.delete()
         val phase = phaseFor(paths.stage, journalFile.exists(), prefs.getBoolean(KEY_BACK, false))
         val roots = paths.read()?.roots ?: m.pairs.associate { it.from to it.to }
-        _state.update { it.copy(phase = phase, target = prefs.getString(KEY_TARGET, null), roots = roots) }
+        // After Cancel or Delete the saved target goes: the place the person chose stays chosen on the page.
+        _state.update { it.copy(phase = phase, target = prefs.getString(KEY_TARGET, null) ?: it.target, roots = roots) }
     }
 
     /** The saved folders, as Folders' apply wrote them. */
@@ -185,7 +190,8 @@ class MoveRunner(private val app: PocketBoltsApp) {
         _state.update { s -> if (s.phase in setOf(Phase.MEASURING, Phase.READY, Phase.FAILED) && s.roots.isEmpty() && !journalFile.exists()) State(target = s.target, kinds = s.kinds) else s }
     }
 
-    fun stop() { stopping = true }
+    /** The step stops after the file or step in hand; the page says so at once ([State.stopping]). */
+    fun stop() { stopping = true; _state.update { it.copy(stopping = true) } }
 
     /**
      * Asks the service to run [action]. Ignored while another step runs or waits to: the page's buttons are
@@ -219,6 +225,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
     fun launch(action: Action, progress: (Int) -> Unit): Job = scope.launch {
         lock.withLock {
             stopping = false
+            _state.update { it.copy(stopping = false) }
             try {
                 guarded {
                     // Before anything is read: without it files read as missing, and a delete or a cancel would
@@ -237,6 +244,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
                 }
             } finally {
                 queued.set(false)
+                _state.update { it.copy(stopping = false) }
                 if (_state.value.working) restore()
             }
         }
@@ -328,12 +336,16 @@ class MoveRunner(private val app: PocketBoltsApp) {
         val check = appCheck(m) ?: return restore()
         // Only what the delete removes: files that stay (not copied, changed in both places) are not counted.
         val gone = m.toDelete()
-        val counts = m.pairs.indices.groupBy({ kindOf(m.pairs[it].to) }, { gone[it]?.first ?: 0 }).mapValues { (_, n) -> n.sum() }
+        // Games: an emulator's options or settings file in a games folder is deleted with them but is not a game.
+        val notGames = m.toDelete(LibraryMove::notAGame)
+        val counts = m.pairs.indices.groupBy({ kindOf(m.pairs[it].to) }, { r ->
+            (gone[r]?.first ?: 0) - if (kindOf(m.pairs[r].to) == Kind.ROMS) notGames[r]?.first ?: 0 else 0
+        }).mapValues { (_, n) -> n.sum() }
         _state.update {
             it.copy(
                 phase = Phase.CONFIRM_DELETE, roots = m.pairs.associate { p -> p.from to p.to },
                 blockers = check.blockers, noShell = check.noShell, cantSee = check.cantSee,
-                oldCounts = counts, oldBytes = gone.values.sumOf { g -> g.second },
+                oldCounts = counts, oldBytes = gone.values.sumOf { g -> g.second }, oldFolders = m.deleteFolders(gone),
                 kept = m.notCopied().size + o.bothKept.size, bothKept = o.bothKept.map { i -> name(m, i) },
             )
         }
