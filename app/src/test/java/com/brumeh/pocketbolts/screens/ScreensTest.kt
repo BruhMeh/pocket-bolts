@@ -514,9 +514,8 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         until("asked again") { shows(text("settings_keep_ask_both")) }
         frames(1000)
         settle()
-        // Cut in a question taller than the page: the first A only brings it in.
-        if (!focused()!!.whole) press(KeyEvent.KEYCODE_BUTTON_A)
-        press(KeyEvent.KEYCODE_BUTTON_A)
+        // Cut in a question taller than the page (its ring's last pixels count): the first A only brings it in.
+        repeat(2) { if (answer == null) press(KeyEvent.KEYCODE_BUTTON_A) }
         until("answered") { answer != null }
         assertEquals(true, answer)
     }
