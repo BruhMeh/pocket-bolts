@@ -2,10 +2,10 @@
 # Proven on a device (fails on a build with the fault and passes on the fixed one, twice each; MICRO 2): a second A on
 # Emulators, Controls and Folders presses nothing (the other pages are not pressed by design, BIOS can't show it),
 # Backup has a reachable Save with Full backup, the update over an older version keeps the test files. Putting the
-# device back was right in every run.
-# Not proven: the folders question (caught on the faulty build; on the fixed one passed once and unread once, the page
-# kept redrawing), loading the saved file back (the import checklist could not be set on the MICRO 2), the check that a
-# page never stops drawing, and this version's update check (lastUpdateTime), which has only had the self-test.
+# device back was right in every run. On a build where the page no longer redraws, the folders question and the update
+# check (lastUpdateTime) passed on the MICRO 2.
+# Not proven: the folders question failing on a faulty build in this version, loading the saved file back (the import
+# checklist could not be set on the MICRO 2), and the check that a page never stops drawing.
 """Pocket Bolts device regression: drives a debug build over adb with the D-pad and says pass or fail.
 
 Usage:
