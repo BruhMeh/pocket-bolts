@@ -64,10 +64,15 @@ class LensFramesTest {
                 val row = (h.x + h.w until sw).map { px[(h.y + h.h / 2) * sw + it] }
                 assertTrue("${c.toList()}: both lines beside the picture", lineA in row && lineB in row)
                 assertEquals("each line ${Math.max(2, Math.round(4 * u).toInt())} px", Math.max(2, Math.round(4 * u).toInt()), row.count { it == lineA })
+                for (line in listOf(lineA, lineB)) {
+                    val ys = px.indices.filter { px[it] == line }.map { it / sw }
+                    assertEquals("${c.toList()}: a line as tall as the picture", h.y to h.y + h.h - 1, ys.min() to ys.max())
+                }
             } else {
                 val cy = h.y - (h.y * 0.45).toInt()
                 val band = (cy - 12 * u.toInt() - 6..cy + 12 * u.toInt() + 6).flatMap { y -> (0 until sw).map { px[y * sw + it] } }
                 assertTrue("${c.toList()}: both lines above the picture", lineA in band && lineB in band)
+                assertEquals("${c.toList()}: a line up to the picture's right edge", h.x + h.w - 1, px.indices.filter { px[it] == lineA }.maxOf { it % sw })
             }
             // The light: its brightest red pixel, a dot of 9 to 18 px (at 1080 high), and nothing lit past 4 x the dot.
             val reds = px.indices.filter { rgb(px[it]).let { (r, g, b) -> r > 200 && g < 120 && b < 120 } }

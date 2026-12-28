@@ -27,22 +27,21 @@ internal class LensPainter(sw: Int, sh: Int, hole: Frames.Hole) : FrameCanvas(sw
         val ly: Double
         val d: Double
         if (side >= 40 * u) {
-            // Beside the picture: two upright lines in the right margin, close to it; the light in the left one.
+            // Beside the picture: two upright lines in the right margin, close to it, as tall as the picture; the light in the left one.
             val cx = x + w + min(side * 0.45, 60 * u).toInt()
-            val (y0, y1) = if (top < 0.05 * sh) (y + (0.12 * h).toInt()) to (y + (0.88 * h).toInt()) else y to (y + h)
-            bar(cx - t - gap / 2, y0, cx - gap / 2, y1, LINE_A)
-            bar(cx + gap / 2 + gap % 2, y0, cx + gap / 2 + gap % 2 + t, y1, LINE_B)
+            bar(cx - t - gap / 2, y, cx - gap / 2, y + h, LINE_A)
+            bar(cx + gap / 2 + gap % 2, y, cx + gap / 2 + gap % 2 + t, y + h, LINE_B)
             lx = x - side * 0.5
             ly = y + 0.30 * h
             d = (0.20 * side).coerceIn(9 * u, 18 * u)
         } else {
-            // Above the picture: the light first, then the two lines across the top margin.
+            // Above the picture: the light first, then the two lines from it to the picture's right edge.
             val cy = y - (top * 0.45).toInt()
             d = (0.12 * top).coerceIn(9 * u, 18 * u)
             lx = x + 0.04 * w
             ly = cy.toDouble()
             val x0 = (lx + 2.5 * d).toInt()
-            val x1 = x + (0.96 * w).toInt()
+            val x1 = x + w
             bar(x0, cy - t - gap / 2, x1, cy - gap / 2, LINE_A)
             bar(x0, cy + gap / 2 + gap % 2, x1, cy + gap / 2 + gap % 2 + t, LINE_B)
         }
