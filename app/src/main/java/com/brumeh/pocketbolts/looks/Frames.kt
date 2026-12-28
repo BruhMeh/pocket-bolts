@@ -53,6 +53,13 @@ object Frames {
                 TvPainter(black = true, discreet = strength == Strength.DISCREET, w, h, hole)::row
 
             override fun id(system: String, variant: String?) = name.lowercase()
+        },
+        /** A plain black lens for Game Boy, Game Boy Color and GBA; a style applies to every system, so the others get Black TV. */
+        BLACK_LENS {
+            override fun painter(system: String, variant: String?, hole: Hole, w: Int, h: Int, strength: Strength) =
+                if (system in LensPainter.SYSTEMS) LensPainter(w, h, hole)::row else BLACK_TV.painter(system, variant, hole, w, h, strength)
+
+            override fun id(system: String, variant: String?) = if (system in LensPainter.SYSTEMS) "lens" else BLACK_TV.id(system, variant)
         };
 
         abstract fun painter(system: String, variant: String?, hole: Hole, w: Int, h: Int, strength: Strength): (Int, IntArray) -> Unit

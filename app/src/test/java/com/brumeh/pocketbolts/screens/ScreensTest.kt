@@ -818,6 +818,19 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue(own.readBytes().contentEquals(mine))
     }
 
+    @Test fun blackLensIsAChoiceWithItsLine() = device(cfg = "x = \"1\"\n") {
+        open(LOOKS)
+        // Reached with the D-pad, picked, and its line under the choices.
+        goTo("frame_lens")
+        settle()
+        assertTrue("whole: ${focused()}", focused()!!.whole)
+        frames(500)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        assertTrue("the detail line", shows(text("frame_lens_detail")))
+        assertTrue("still whole once picked: ${focused()}", focused()!!.whole)
+    }
+
     @Test fun backupUndoConfirm() = device(undoImport = true) {
         open(BACKUP)
         confirms("backup_undo")
@@ -1117,6 +1130,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
 
         /** Sections before Setup with L1. */
         const val BACKUP = 2
+        const val LOOKS = 6
         const val FOLDERS = 5
         const val KEPT = "/storage/1A2B-3C4D/Games"
         /** Places under Setup in the rail. */

@@ -92,6 +92,7 @@ private fun label(style: Frames.Style?) = when (style) {
     Frames.Style.CONSOLE -> R.string.frame_console
     Frames.Style.WOOD_TV -> R.string.frame_tv_wood
     Frames.Style.BLACK_TV -> R.string.frame_tv_black
+    Frames.Style.BLACK_LENS -> R.string.frame_lens
 }
 
 /**
@@ -111,7 +112,8 @@ fun FrameSection(ui: ExtrasUi, vm: ExtrasViewModel, onSnes: (Boolean) -> Unit) {
         val sw = 240
         val sh = (sw.toLong() * ph / pw).toInt()
         val hole = Frames.sampleHole(sw, sh)
-        val samples = Frames.Style.entries.associateWith { rememberFrame(it, "psx", null, hole, sw, sh, Frames.Strength.VISIBLE) }
+        // Black lens is drawn for the handhelds only: its sample is a Game Boy's (a PlayStation would show Black TV).
+        val samples = Frames.Style.entries.associateWith { rememberFrame(it, if (it == Frames.Style.BLACK_LENS) "gb" else "psx", null, hole, sw, sh, Frames.Strength.VISIBLE) }
         BoxWithConstraints(Modifier.padding(top = 6.dp)) {
             val gap = Dimens.focusGap
             // Three a row while each keeps 150 dp, two from 120 dp (the fifth then takes the row), else one.
@@ -141,6 +143,7 @@ fun FrameSection(ui: ExtrasUi, vm: ExtrasViewModel, onSnes: (Boolean) -> Unit) {
         val detail = when (ui.frame) {
             Frames.Style.PATTERN -> R.string.frame_pattern_detail
             Frames.Style.CONSOLE -> R.string.frame_console_detail
+            Frames.Style.BLACK_LENS -> R.string.frame_lens_detail
             else -> null
         }
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
