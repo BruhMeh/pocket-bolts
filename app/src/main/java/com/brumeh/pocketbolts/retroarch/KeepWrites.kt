@@ -71,6 +71,17 @@ object KeepWrites {
         return files.keys
     }
 
+    /**
+     * Bolts' [keys] taken back out of an options file's text [now]: only those it [recorded] whose value is still the one it
+     * wrote, and not [kept]. A value changed since, or kept, is the person's and stays. Returns the text left and the keys
+     * taken out.
+     */
+    fun takeOut(now: String, recorded: Map<String, String>, keys: Set<String>, kept: Set<String>): Pair<String, Set<String>> {
+        val cfg = RetroArchCfg.parse(now)
+        val out = keys.filter { k -> k !in kept && recorded[k] != null && cfg[k]?.trim() == recorded[k]?.trim() }.toSet()
+        return (if (out.isEmpty()) now else RetroArchCfg.without(now, out).orEmpty()) to out
+    }
+
     /** Core options to merge into an options file: without the person's [kept] ones. */
     fun options(options: Map<String, String>, kept: Set<String>) = options - kept
 }

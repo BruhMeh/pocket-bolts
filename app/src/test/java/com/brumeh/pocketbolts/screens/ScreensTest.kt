@@ -739,6 +739,58 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue(own.readBytes().contentEquals(mine))
     }
 
+    // --- Undo when Looks was never applied before the import: only Bolts' own unchanged values go ---
+
+    /** Game Boy core folders that take a palette. */
+    private val gbDirs = com.brumeh.pocketbolts.retroarch.Catalog.systems.first { it.id == "gb" }
+        .let { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }
+        .filter { com.brumeh.pocketbolts.looks.GbPalette.DMG.options(it.lib).isNotEmpty() }
+
+    private fun Handheld.importLooksUndo(edit: () -> Unit = {}) {
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("aspect" to "FIT", "gb_palette" to "DMG")))
+        importAndWait()
+        drawLooks()
+        edit()
+        undoImport()
+    }
+
+    private fun Handheld.gbOpt(dir: String) = java.io.File(configDir, "$dir/gb.opt")
+
+    @Test fun undoKeepsAPersonsOwnGbOpt() = device(cfg = "x = \"1\"\n") {
+        gbDirs.forEach { c -> gbOpt(c.configDir).apply { parentFile!!.mkdirs(); writeText("mine_option = \"yes\"\n") } }
+        importLooksUndo()
+        gbDirs.forEach { c ->
+            val now = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(gbOpt(c.configDir).readText())
+            assertEquals("${c.configDir}: their option", "yes", now["mine_option"])
+            assertTrue("${c.configDir}: ours gone", com.brumeh.pocketbolts.looks.GbPalette.DMG.options(c.lib).keys.none { it in now })
+        }
+    }
+
+    @Test fun undoTakesAwayAGbOptBoltsMade() = device(cfg = "x = \"1\"\n") {
+        importLooksUndo()
+        gbDirs.forEach { c -> assertEquals("${c.configDir}/gb.opt left", false, gbOpt(c.configDir).exists()) }
+    }
+
+    @Test fun undoLeavesValuesChangedByHandAndKeptOnes() = device(cfg = "x = \"1\"\n") {
+        val c = gbDirs.first()
+        val palette = com.brumeh.pocketbolts.looks.GbPalette.DMG.options(c.lib)
+        val cropCore = com.brumeh.pocketbolts.retroarch.Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }
+            .distinctBy { it.lib }.first { com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(it.lib, true).isNotEmpty() }
+        val cropOpt = java.io.File(configDir, "${cropCore.configDir}/${cropCore.configDir}.opt")
+        val cropKey = com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(cropCore.lib, true).keys.first()
+        val handKey = palette.keys.first()
+        val keptKey = palette.keys.drop(1).firstOrNull()
+        importLooksUndo {
+            gbOpt(c.configDir).writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(gbOpt(c.configDir).readText(), mapOf(handKey to "by hand")))
+            cropOpt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(cropOpt.readText(), mapOf(cropKey to "by hand")))
+            keptKey?.let { com.brumeh.pocketbolts.retroarch.WrittenRecords(java.io.File(activity.filesDir, "written.json")).keep("${c.configDir}/gb.opt", setOf(it), 1_700_000_000_000L) }
+        }
+        val gb = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(gbOpt(c.configDir).readText())
+        assertEquals("a palette option changed by hand stays", "by hand", gb[handKey])
+        keptKey?.let { assertEquals("a kept palette option stays", palette[it], gb[it]) }
+        assertEquals("a crop option changed by hand stays", "by hand", com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(cropOpt.readText())[cropKey])
+    }
+
     @Test fun aRedrawThatFailsStillUndoesAndLeavesLooksToDo() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere + ("frame_style" to A.name)) {
         drawLooks()
         openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name)))

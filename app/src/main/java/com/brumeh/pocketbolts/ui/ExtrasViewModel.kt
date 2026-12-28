@@ -213,13 +213,11 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * [saved]: the choices last applied, once there are any, not unapplied edits on screen. The setup
-     * uses it to put Looks back after rewriting the profile.
-     */
-    /**
      * Takes away the files Looks drew, as before Looks was ever applied: the per-system screen files (a person's own file
-     * put back), the frames, the screen line in the core files, Bolts' gb.opt and the crop options Bolts recorded. A
-     * person's own files and their kept settings stay. retroarch.cfg is not touched.
+     * put back), the frames, the screen line in the core files, and the palette and crop options Bolts recorded while their
+     * value is still Bolts' ([KeepWrites.takeOut]). A gb.opt goes only when nothing of the person's is left in it (every
+     * option left is the core's own, as in its .opt). A person's own files and their kept settings stay. retroarch.cfg is
+     * not touched.
      */
     suspend fun removeLooksNow() {
         retroArch.grantOwnStorage()
@@ -234,21 +232,28 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.IO) {
             val record = retroArch.written.load()
             val kept = retroArch.kept()
+            val cores = Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }
             for ((target, values) in record.files) {
                 val f = File(dir, target)
                 if (!f.isFile) continue
-                if (target.endsWith("/gb.opt")) { f.delete(); retroArch.remember(target, emptyMap(), whole = true); continue }
-                val lib = Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }
-                    .firstOrNull { "${it.configDir}/${it.configDir}.opt" == target }?.lib ?: continue
-                val crop = (com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(lib, true).keys + com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(lib, false).keys)
-                    .filter { it in values && it !in kept[target].orEmpty() }.toSet()
-                if (crop.isEmpty()) continue
-                com.brumeh.pocketbolts.retroarch.RetroArchCfg.without(f.readText(), crop)?.let { f.writeText(it) } ?: f.writeText("")
-                retroArch.remember(target, values - crop, whole = true)
+                val gb = target.endsWith("/gb.opt")
+                val core = cores.firstOrNull { target == if (gb) "${it.configDir}/gb.opt" else "${it.configDir}/${it.configDir}.opt" } ?: continue
+                val keys = if (gb) GbPalette.entries.flatMap { it.options(core.lib).keys }.toSet()
+                    else com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(core.lib, true).keys + com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(core.lib, false).keys
+                val (left, out) = com.brumeh.pocketbolts.retroarch.KeepWrites.takeOut(f.readText(), values, keys, kept[target].orEmpty())
+                if (out.isEmpty()) continue
+                // gb.opt stands in for the core's options in that folder: with only the core's own values left, it was ours.
+                val coreOpt = File(f.parentFile, "${core.configDir}.opt").takeIf { it.isFile }?.let { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(it.readText()) }.orEmpty()
+                if (gb && com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(left).all { (k, v) -> coreOpt[k]?.trim() == v.trim() }) f.delete() else f.writeText(left)
+                retroArch.remember(target, values - out, whole = true)
             }
         }
     }
 
+    /**
+     * [saved]: the choices last applied, once there are any, not unapplied edits on screen. The setup
+     * uses it to put Looks back after rewriting the profile.
+     */
     suspend fun applyLooksNow(saved: Boolean = false) {
         val u = if (saved && prefs.contains("aspect")) savedLooks(_ui.value, prefs.all) else _ui.value
         retroArch.grantOwnStorage()
