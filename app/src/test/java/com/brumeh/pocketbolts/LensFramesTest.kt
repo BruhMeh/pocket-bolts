@@ -72,6 +72,8 @@ class LensFramesTest {
             // The light: its brightest red pixel, a dot of 9 to 18 px (at 1080 high), and nothing lit past 4 x the dot.
             val reds = px.indices.filter { rgb(px[it]).let { (r, g, b) -> r > 200 && g < 120 && b < 120 } }
             assertTrue("${c.toList()}: a red light", reds.isNotEmpty())
+            assertTrue("${c.toList()}: the dot is at full red", reds.any { px[it] shr 16 and 0xFF == 255 })
+            assertTrue("${c.toList()}: its centre stays warmer than white", px.none { it and 0xFF >= 200 && it != lineA })
             val cx = reds.map { it % sw }.average(); val cyL = reds.map { it / sw }.average()
             val dot = reds.map { it % sw }.let { it.max() - it.min() + 1 }
             assertTrue("${c.toList()}: dot $dot px", dot >= 9 * u - 2 && dot <= 18 * u + 2)

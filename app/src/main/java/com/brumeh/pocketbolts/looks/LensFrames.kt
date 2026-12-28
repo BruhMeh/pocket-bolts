@@ -65,13 +65,13 @@ internal class LensPainter(sw: Int, sh: Int, hole: Frames.Hole) : FrameCanvas(sw
             for (px in max(0, (lx - reach).toInt()) until min(sw, (lx + reach).toInt() + 1)) {
                 if (inHole(px, py)) continue
                 val r = hypot(px - lx, py - ly)
-                val glow = if (r < reach) exp(-max(r - d / 2, 0.0) / (1.1 * d)) * 0.35 else 0.0
+                val glow = if (r < reach) exp(-max(r - d / 2, 0.0) / (1.1 * d)) * 0.395 else 0.0
                 val core = ((d / 2 + 0.75 - r) / 1.5).coerceIn(0.0, 1.0)
-                val hot = (1 - r / (d / 2)).coerceIn(0.0, 1.0).let { it * it } * 0.35
+                val hot = (1 - r / (d / 2)).coerceIn(0.0, 1.0).let { it * it } * 0.65
                 val i = (py * sw + px) * 3
                 for (q in 0..2) {
-                    val led = LED[q] * core + (255 - LED[q]) * hot * core
-                    c[i + q] = max(c[i + q].toDouble(), max(led, LED[q] * glow * (1 - core))).toFloat()
+                    val led = DOT[q] * core + (255 - DOT[q]) * hot * core
+                    c[i + q] = max(c[i + q].toDouble(), max(led, GLOW[q] * glow * (1 - core))).toFloat()
                 }
             }
         }
@@ -80,7 +80,9 @@ internal class LensPainter(sw: Int, sh: Int, hole: Frames.Hole) : FrameCanvas(sw
     companion object {
         val LINE_A = intArrayOf(92, 70, 190)
         val LINE_B = intArrayOf(176, 52, 120)
-        val LED = intArrayOf(235, 36, 28)
+        val GLOW = intArrayOf(235, 36, 28)
+        /** Red is at its maximum, so green and blue carry the rest of the brightness. */
+        val DOT = intArrayOf(255, 76, 60)
         /** The systems the lens is drawn for; the others get Black TV. */
         val SYSTEMS = setOf("gb", "gbc", "gba")
     }
