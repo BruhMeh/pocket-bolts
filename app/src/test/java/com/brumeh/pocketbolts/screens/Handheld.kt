@@ -465,9 +465,12 @@ class Handheld(
     private class Said(val text: String, val color: Color, val broken: List<String>, val node: SemanticsNode) {
         val shown get() = node.boundsInRoot
         val height get() = node.size.height
-        /** Whole, or, for large text a small page has no room for, its last half down to its end. */
-        fun inView(large: Boolean) = shown.width >= node.size.width - 1 && (shown.height >= height - 1 ||
-            large && shown.height >= height / 2 && shown.bottom >= node.positionInRoot.y + height - 1)
+        /**
+         * Whole, but for the empty space over its first line (4 dp), or, for large text a small page has no room for, its
+         * end next to the button: 40% of it, as the tests of the cards' actions ask.
+         */
+        fun inView(large: Boolean) = shown.width >= node.size.width - 1 && (shown.height >= height - 4 * node.layoutInfo.density.density ||
+            large && shown.height >= height * 0.4f && shown.bottom >= node.positionInRoot.y + height - 1)
     }
 
     private fun said(): List<Said> {
@@ -480,7 +483,7 @@ class Handheld(
                     val t = mutableListOf<androidx.compose.ui.text.TextLayoutResult>().also { ask(it) }.firstOrNull() ?: return@getOrPut Color.Unspecified to emptyList()
                     val s = t.layoutInput.text.text
                     t.layoutInput.style.color to (1 until t.lineCount).map(t::getLineStart)
-                        .filter { it in 1 until s.length && s[it - 1].isLetterOrDigit() && s[it].isLetterOrDigit() && !path(s, it) }.map { s.take(it) + "|" + s.drop(it) }
+                        .filter { it in 1 until s.length && s[it - 1].isLetterOrDigit() && s[it].isLetterOrDigit() && !mayBreak(s, it) }.map { s.take(it) + "|" + s.drop(it) }
                 }
                 out += Said(text, color, broken, n)
             }
@@ -490,8 +493,14 @@ class Handheld(
         return out
     }
 
-    /** Whether the word around [at] is a file's path: it has no spaces to break at, and is as long as the person's folders. */
-    private fun path(s: String, at: Int) = (s.take(at).takeLastWhile { !it.isWhitespace() } + s.drop(at).takeWhile { !it.isWhitespace() }).any { it == '/' || it == '\\' }
+    /**
+     * Whether the word of [s] around [at] may break: a file's path has no spaces to break at and is as long as the person's
+     * folders; in large text a word of [LONG_WORD] letters ("armazenamento") can be wider than a small page's column.
+     */
+    private fun mayBreak(s: String, at: Int): Boolean {
+        val word = s.take(at).takeLastWhile { !it.isWhitespace() } + s.drop(at).takeWhile { !it.isWhitespace() }
+        return word.any { it == '/' || it == '\\' } || large && word.count(Char::isLetter) >= LONG_WORD
+    }
 
     private val screen: String get() = org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(activity, "getScreen").toString()
 
@@ -591,8 +600,12 @@ class Handheld(
         if (ended > 0 && time - ended >= RESULT_MS) { ended = 0; due += greens() - greenWhileRunning }
         results -= due
         if (screen == on) due.forEach { r ->
-            val lines = said().filter { r in it.text }
-            // A result that names this test's own folder is longer than on a handheld: its last half will do.
+            val said = said()
+            val lines = said.filter { r in it.text }
+            // In large text its own warning, said under it, can be as tall as the page: then that one is what is in view.
+            val warnings = known.flatMap(::fields).filter { it.first == "warn" }.flatMap { it.second as List<*> }
+            if (large && said.any { it.text in warnings && it.inView(false) }) return@forEach
+            // A result that names this test's own folder is longer than on a handheld: its end will do.
             if (lines.none { it.inView(large || raDir.name in r) }) fault("$screen: the result is not in view: \"$r\" " + (lines.joinToString { "${it.shown} of ${it.height}" }.ifEmpty { "not on the page" }))
         }
     }
@@ -695,6 +708,7 @@ class Handheld(
         const val STILL = 2f
         /** Main buttons whose page says why they are off without a reason line: the empty name and password above; nothing changed yet. */
         private val SELF_EXPLAINED = listOf("ach_sign_in", "hk_save")
+        const val LONG_WORD = 12
         /** Time a page gets to bring a new result into view: its scroll and the focus coming back take less. */
         const val RESULT_MS = 500L
         /** The theme's error colour, which only its private colour scheme holds. */
