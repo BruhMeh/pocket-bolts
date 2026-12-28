@@ -89,6 +89,13 @@ data class Ps3Fw(
 
 const val RETROARCH = "RETROARCH"
 
+/**
+ * The systems whose ES-DE label a guided setup of [e] may write: those where [e] is the pick. None when it runs from the
+ * move page ([romsDir] given): a folder put back, no emulator chosen.
+ */
+internal fun guidedEsdeSystems(e: Standalone, p: com.brumeh.pocketbolts.systems.Picks, romsDir: String?): Set<String> =
+    if (romsDir != null) emptySet() else e.systems.filter { p.emulator(it) == e.name }.toSet()
+
 class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
     /** The system group open on the Emulators page (or its Updates pane). */
     var openGroup by androidx.compose.runtime.mutableIntStateOf(0)
@@ -543,6 +550,14 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 store.load()?.let { login -> runCatching { setup.setAchievements(e, login, store.hardcore) } }
             }
             setUpDone(e)
+            // The person set this emulator up: ES-DE may open it for its systems where it is the pick, by the same rules as
+            // Systems' Apply. Not from the move page (a folder put back, no emulator chosen). The setup is done either way.
+            val p = picks()
+            val mine = guidedEsdeSystems(e, p, romsDir)
+            if (mine.isNotEmpty()) {
+                runCatching { com.brumeh.pocketbolts.ui.writeEsdeLabels(app, bolts.retroArch, prefs, p, mine, only = mine) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; android.util.Log.w("Emulators", "ES-DE label after ${e.name}", it) }
+            }
             // Its settings are in; reports are not off, which the person has to know (the steps say where).
             if (joeyReports) throw com.brumeh.pocketbolts.automation.GuidedSetupStopped("no 'Send reports' in Joey64")
             if (firmwareRefused) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_firmware_refused, e.label))

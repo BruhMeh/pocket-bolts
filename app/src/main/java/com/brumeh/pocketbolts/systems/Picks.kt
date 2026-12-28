@@ -149,6 +149,12 @@ class Picks(
 
     fun changedCount() = systems().count(::changed)
 
+    /**
+     * What the person chose on the Systems page for each system (emulator, on or off), and nothing Bolts decides itself
+     * (power, curation, an app installed outside Bolts): a change here since the last setup is their press.
+     */
+    fun choices(): String = "chosen|" + systems().joinToString("|") { "$it:${store.get(EMULATOR + it).orEmpty()},${store.get(SKIP + it).orEmpty()}" }
+
     /** The cores to install: every core of each system that is set up, the picked one first. */
     fun cores(): List<Core> = Catalog.systems.filter { enabled(it.id) }
         .flatMap { s -> listOf(core(s)) + s.cores(power) }.distinctBy { it.lib }
