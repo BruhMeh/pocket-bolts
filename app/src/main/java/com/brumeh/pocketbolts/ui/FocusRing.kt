@@ -160,25 +160,6 @@ fun Modifier.focusBand(reach: androidx.compose.ui.unit.Dp = FOCUS_BAND): Modifie
         }
 }
 
-/**
- * D-pad left/right move a Slider by one [step] and commit it at once. Material's Slider lets them
- * move focus to the next control instead, so without a touch screen no slider could be changed
- * (Pocket ACE). Left/right are kept even at either end, so a press never jumps out of the row.
- */
-fun Modifier.dpadSlider(
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    step: Float,
-    onCommit: (Float) -> Unit,
-): Modifier = onPreviewKeyEvent { e ->
-    val dir = when (e.key) {
-        Key.DirectionLeft -> -1
-        Key.DirectionRight -> 1
-        else -> return@onPreviewKeyEvent false
-    }
-    if (e.type == KeyEventType.KeyDown) onCommit((value + dir * step).coerceIn(range.start, range.endInclusive))
-    true
-}
 
 /**
  * Gives focus back to a control that lost it by being disabled (busy while its action ran) once

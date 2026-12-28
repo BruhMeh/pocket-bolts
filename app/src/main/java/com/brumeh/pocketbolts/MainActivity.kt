@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.focus.onFocusChanged
@@ -199,6 +200,8 @@ class MainActivity : ComponentActivity() {
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         androidx.compose.runtime.DisposableEffect(Unit) {
             focusLost = { !elsewhere() && (!hasFocus() || focused[0]?.isAttached == false) }
+            // The control that has focus is still on screen (a disabled one has lost it): after a touch it keeps it.
+            focusShown = { !elsewhere() && hasFocus() && focused[0]?.takeIf { it.isAttached }?.boundsInWindow()?.let { b -> b.width > 1f && b.height > 1f } == true }
             focusElsewhere = elsewhere
             focusPage = {
                 android.util.Log.i("BoltsFocus", "no focused control on $screen: the page takes focus")
@@ -216,6 +219,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             onDispose {
+                focusShown = { false }
                 focusLost = { false }
                 focusPage = {}
                 focusElsewhere = { false }
@@ -298,6 +302,10 @@ class MainActivity : ComponentActivity() {
     /** Set by the open page: whether nothing on it holds focus, and how to give it focus. */
     private var focusLost: () -> Boolean = { false }
     private var focusPage: () -> Unit = {}
+    private var focusShown: () -> Boolean = { false }
+
+    /** The first press after a touch shows focus again: on the control that had it when it is still on screen, else the page's. */
+    private fun focusAfterTouch(lostBefore: Boolean) { if (lostBefore || !focusShown()) focusPage() }
     private fun refocusIfLost(): Boolean = focusLost().also { if (it) focusPage() }
     private var swallowUp = -1
 
@@ -377,13 +385,13 @@ class MainActivity : ComponentActivity() {
         // Start has no action of its own. Left unhandled, Android sends its key map's fallback, DPAD_CENTER,
         // which clicked the focused control; consumed (down and up), it only brings the ring back after a tap.
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
-            if (fromTouch || lostBefore) focusPage()
+            if (fromTouch || lostBefore) focusAfterTouch(lostBefore)
             return true
         }
-        // After a tap, the first D-pad or A press only puts focus on the page's entry (an open confirm's
-        // Cancel), so it cannot move past it or press it. B, L1, R1 and Select act at once.
+        // After a tap, the first D-pad or A press only shows focus again (the control that had it, if still on screen,
+        // else the page's entry: an open confirm's Cancel), so it cannot move past it or press it. B, L1, R1 and Select act at once.
         if ((fromTouch || lostBefore) && event.keyCode in FOCUS_KEYS) {
-            focusPage()
+            focusAfterTouch(lostBefore)
             swallowUp = event.keyCode
             return true
         }

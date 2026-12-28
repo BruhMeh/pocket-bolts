@@ -77,7 +77,6 @@ fun MyAchievementsPage(vm: AchievementsViewModel, ui: AchievementsUi) {
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
         BoxWithConstraints(Modifier.weight(1f)) {
             val wide = maxWidth >= 700.dp
-            androidx.activity.compose.BackHandler { if (!wide && ui.page == AchPage.GAME) vm.closeGame() else vm.closeList() }
             val small = maxHeight < 520.dp
             val onPage = !wide && ui.page == AchPage.GAME
             Column(Modifier.fillMaxSize()) {
@@ -88,6 +87,16 @@ fun MyAchievementsPage(vm: AchievementsViewModel, ui: AchievementsUi) {
                 )
                 val tiles = remember { mutableMapOf<String, FocusRequester>() }
                 val paneEnter = com.brumeh.pocketbolts.ui.rememberHeldFocus()
+                // Wide, B in the game's pane goes back to its row first; a second B leaves the list.
+                var paneFocused by remember { androidx.compose.runtime.mutableStateOf(false) }
+                androidx.activity.compose.BackHandler {
+                    val row = ui.open?.let { tiles["g" + it.game.ID] }
+                    when {
+                        wide && paneFocused && row != null -> runCatching { row.requestFocus() }
+                        !wide && ui.page == AchPage.GAME -> vm.closeGame()
+                        else -> vm.closeList()
+                    }
+                }
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
                 Row(Modifier.weight(1f).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!onPage) GameList(vm, ui, wide, tiles, if (wide) Modifier.width(260.dp).fillMaxHeight().pane() else Modifier.fillMaxSize()) { g ->
@@ -107,7 +116,7 @@ fun MyAchievementsPage(vm: AchievementsViewModel, ui: AchievementsUi) {
                                     else -> FocusRequester.Default
                                 }
                             }
-                        }.focusGroup()
+                        }.focusGroup().onFocusChanged { paneFocused = it.hasFocus }
                         GamePane(vm, ui, showTitle = wide, takeFocus = onPage, paneEnter, paneModifier)
                     }
                 }

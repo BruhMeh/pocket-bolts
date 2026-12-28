@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -116,6 +117,10 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
         runCatching { powerView.bringIntoView() }
         if (idle) answered = false
     }
+    // B in the pane goes back to the open row first; a second B leaves the page.
+    var frameFocused by remember { mutableStateOf(false) }
+    var sideFocused by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(frameFocused && !sideFocused) { runCatching { (if (open == POWER) powerTile else tiles.getOrNull(open))?.requestFocus() } }
     ScreenFrame(
         stringResource(R.string.systems_title),
         if (picks.chosen != null) stringResource(R.string.systems_intro_override, power) else stringResource(R.string.systems_intro, power),
@@ -124,7 +129,8 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
             @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
             Column(
                 // A focus group, or the enter rule does not apply: Left from the pane lands on the open system.
-                Modifier.focusProperties { enter = { if (open == POWER) powerTile else tiles.getOrNull(open) ?: FocusRequester.Default } }.focusGroup(),
+                Modifier.focusProperties { enter = { if (open == POWER) powerTile else tiles.getOrNull(open) ?: FocusRequester.Default } }.focusGroup()
+                    .onFocusChanged { sideFocused = it.hasFocus },
                 verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
             ) {
                 // The page's one action, its progress and result under it.
@@ -168,6 +174,7 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
             }
         },
         sideFrom = 420.dp,
+        modifier = Modifier.onFocusChanged { frameFocused = it.hasFocus },
     ) {
         // Right from the list lands on the chosen option, wherever it sits in the grid.
         @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
