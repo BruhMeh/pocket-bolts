@@ -1255,6 +1255,30 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         until("the page left") { !shows(text("systems_title")) }
     }
 
+    /** A system with one emulator and no core has only its switch in the pane: skipped or not, the D-pad gets there. */
+    @Test fun aSystemWithOneEmulatorIsTurnedOffAndOnWithThePad() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        val name = com.brumeh.pocketbolts.emulators.Standalone.SYSTEM_NAMES.getValue("gc")
+        val prefs = activity.getSharedPreferences("setup", 0)
+        repeat(60) { if (focused()?.label?.startsWith(name) != true) { press(KeyEvent.KEYCODE_DPAD_DOWN); settle() } }
+        val row = focused()!!.label
+        assertTrue("on its row: $row", row.startsWith(name))
+        for (skipped in listOf(true, false)) {
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            settle()
+            assertTrue("A goes into the pane: ${focused()}", focused()!!.label.startsWith(activity.getString(com.brumeh.pocketbolts.R.string.systems_set_up, name)))
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            settle()
+            assertEquals("the switch works", !skipped, (prefs.getString("skip_gc", null) == null))
+            press(KeyEvent.KEYCODE_BUTTON_B)
+            settle()
+            assertTrue("back on its row: ${focused()}", focused()!!.label.startsWith(name))
+        }
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        settle()
+        assertTrue("Right goes there too: ${focused()}", focused()!!.label.startsWith(activity.getString(com.brumeh.pocketbolts.R.string.systems_set_up, name)))
+    }
+
     @Test fun bInTheEmulatorsPaneGoesBackToItsRowFirst() = device {
         press(KeyEvent.KEYCODE_BUTTON_R1)
         until("Emulators") { shows(text("nav_emulators")) && focused()?.rail == false }

@@ -296,6 +296,8 @@ private fun SystemPane(picks: Picks, system: String, name: String, news: com.bru
             // 16 dp under the option tiles, whose rings reach 12 dp out.
             Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap).focusRing(12, inset = true)
                 .bringIntoViewRequester(switchRow).fillMaxWidth().heightIn(min = Dimens.control)
+                // Before the toggle, which takes the focus: the only control of a system with one emulator and no core.
+                .then(if (raSystem == null && picks.emulators(system).size <= 1) Modifier.focusRequester(first) else Modifier)
                 .toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) {
                     edit { setEnabled(system, it) }
                     // Turning off adds the Skipped line above and pushes this row down, off a short screen:
@@ -303,8 +305,7 @@ private fun SystemPane(picks: Picks, system: String, name: String, news: com.bru
                     scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; switchRow.bringIntoView() }
                 }
                 // Room inside the inset ring for the text (PAM: the title sat on it, the last word under it).
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-                .then(if (raSystem == null && picks.emulators(system).size <= 1) Modifier.focusRequester(first) else Modifier),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
