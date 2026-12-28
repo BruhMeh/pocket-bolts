@@ -155,17 +155,24 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Looks opened: the menu RetroArch has now (and its colours) shows as picked, so Use these looks keeps it. Nothing is
-     * written. A config that can't be read, or a menu Looks doesn't offer: the saved pick stays; so does a pick made meanwhile.
+     * written. A config that can't be read, or a menu Looks doesn't offer: the saved pick stays; so does a pick made meanwhile
+     * or not used yet. Before Looks was ever used the menu there is RetroArch's factory one, nobody's choice: ours is shown.
      */
     fun readMenu() = viewModelScope.launch {
         val before = _ui.value.let { it.menu to it.menuTheme }
+        val saved = prefs.getString("menu_driver", null) ?: return@launch
+        if (before != menuRead && before != startMenu(saved, prefs.getInt("menu_theme", 1))) return@launch
         val cfg = runCatching { withContext(kotlinx.coroutines.Dispatchers.IO) { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()) } }.getOrNull() ?: return@launch
         val (menu, theme) = MenuDriver.inCfg(cfg) ?: return@launch
         _ui.update { u ->
             if (u.menu to u.menuTheme != before) u
-            else u.copy(menu = menu, menuTheme = theme ?: u.menuTheme.coerceIn(menu.firstTheme, menu.themes.lastIndex))
+            else u.copy(menu = menu, menuTheme = theme ?: u.menuTheme.coerceIn(menu.firstTheme, menu.themes.lastIndex)).also { menuRead = it.menu to it.menuTheme }
         }
     }
+
+    /** What [readMenu] last showed: read again on the next visit, unlike a pick the person made. */
+    private var menuRead: Pair<MenuDriver, Int>? = null
+    private fun startMenu(saved: String, theme: Int) = (MenuDriver.entries.firstOrNull { it.name == saved } ?: MenuDriver.OZONE) to theme
 
     fun options(systemId: String) = ShaderPlan.options(Catalog.systems.first { it.id == systemId }, screenHeight, tier)
 

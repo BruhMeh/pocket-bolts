@@ -901,6 +901,36 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(1, looks().ui.value.menuTheme)
     }
 
+    @Test fun aFirstSetupStillShowsBoltsMenuNotRetroArchsFactoryOne() = device(cfg = "menu_driver = \"glui\"\n") {
+        open(LOOKS)
+        frames(2000)
+        settle()
+        assertEquals(com.brumeh.pocketbolts.looks.MenuDriver.OZONE, looks().ui.value.menu)
+    }
+
+    @Test fun aMenuPickedInLooksStaysAfterVisitingAnotherSection() = device(cfg = xmbThere, setupPrefs = ozoneSaved) {
+        open(LOOKS)
+        until("RetroArch's menu read") { looks().ui.value.menu == com.brumeh.pocketbolts.looks.MenuDriver.XMB }
+        looks().setMenu(com.brumeh.pocketbolts.looks.MenuDriver.RGUI)
+        press(KeyEvent.KEYCODE_BUTTON_R1)
+        settle()
+        press(KeyEvent.KEYCODE_BUTTON_L1)
+        frames(2000)
+        settle()
+        assertEquals("the pick not used yet", com.brumeh.pocketbolts.looks.MenuDriver.RGUI, looks().ui.value.menu)
+    }
+
+    @Test fun aMenuChangedAgainInRetroArchShowsOnTheNextVisit() = device(cfg = xmbThere, setupPrefs = ozoneSaved) {
+        open(LOOKS)
+        until("RetroArch's menu read") { looks().ui.value.menu == com.brumeh.pocketbolts.looks.MenuDriver.XMB }
+        FakeShell.cfg = "menu_driver = \"rgui\"\nrgui_menu_color_theme = \"4\"\n"
+        press(KeyEvent.KEYCODE_BUTTON_R1)
+        settle()
+        press(KeyEvent.KEYCODE_BUTTON_L1)
+        until("the new menu") { looks().ui.value.menu == com.brumeh.pocketbolts.looks.MenuDriver.RGUI }
+        assertEquals(4, looks().ui.value.menuTheme)
+    }
+
     @Test fun blackLensIsAChoiceWithItsLine() = device(cfg = "x = \"1\"\n") {
         open(LOOKS)
         // Reached with the D-pad, picked, and its line under the choices.
