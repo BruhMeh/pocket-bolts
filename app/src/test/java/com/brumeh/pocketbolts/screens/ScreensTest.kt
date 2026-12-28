@@ -1419,6 +1419,41 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals("a later A presses once: $clicked", 1, clicked.size)
     }
 
+    /** Names and versions beside a button or a tag: on a narrow pane those go under them, no word breaks. */
+    @Test fun noWordBreaksInUpdates() = device {
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.emulators.EmulatorsViewModel::class.java]
+        rail(EMULATORS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        val rows = listOf(
+            Triple(com.brumeh.pocketbolts.emulators.Standalone.DOLPHIN, "2609b", "2612"),
+            Triple(com.brumeh.pocketbolts.emulators.Standalone.SEEDLESSDS, "1.0.3", "1.0.4"),
+            Triple(com.brumeh.pocketbolts.emulators.Standalone.AZAHAR, "2127.1-vanilla", "2130.1-vanilla"),
+        ).map { (app, old, new) -> com.brumeh.pocketbolts.emulators.UpdateRow(app, app.label, old, new, newer = true, store = false) }
+        org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.emulators.EmulatorsUi>>(vm, "_ui")
+            .let { it.value = it.value.copy(updates = rows, checkedAt = 1_766_900_000_000L) }
+        settle()
+        walk(page().first { it.label.startsWith(text("upd_tile")) }.label)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        repeat(5) {
+            assertEquals(emptyList<String>(), brokenWords())
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            settle()
+        }
+    }
+
+    @Test fun noWordBreaksInAChoiceWithATag() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
+        openSystems()
+        val name = "Nintendo DS"
+        repeat(60) { if (focused()?.label?.startsWith(name) != true) { press(KeyEvent.KEYCODE_DPAD_DOWN); settle() } }
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        assertEquals(emptyList<String>(), brokenWords())
+        // The tile is as tall as its three texts: the last one, what plays it, is there.
+        assertTrue("cut: ${place(text("systems_own_app"))}", whole(text("systems_own_app")))
+    }
+
     @Test fun foldersSamePageDoubleA() = device { samePageDoubleA(FOLDERS_DOWN, "step_folders") }
 
     @Test fun backupSamePageDoubleA() = device { samePageDoubleA(BACKUP_DOWN, "nav_backup") }

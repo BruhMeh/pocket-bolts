@@ -221,16 +221,36 @@ private fun SystemTile(selected: Boolean, title: String, line: String, changed: 
 @Composable
 private fun Option(selected: Boolean, title: String, line: String, tag: String?, modifier: Modifier, dim: Boolean = false, onClick: () -> Unit) {
     ChoiceTile(selected, onClick, modifier, dim = dim) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (selected) {
-                com.brumeh.pocketbolts.ui.CheckMark()
-                androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+        NameAndTag {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selected) {
+                    com.brumeh.pocketbolts.ui.CheckMark()
+                    androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                }
+                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            // Wraps beside the tag rather than cutting the name (DMG: "DOSBox Pure" beside "Our pick").
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             tag?.let { StateTag(it, StateKind.OUR_PICK) }
         }
         Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * A name and, if any, its tag: the tag at the right end, or under the name when both do not fit on one line, so a name
+ * never breaks inside a word. Not a FlowRow: in a tile as tall as its neighbour it asked for one line's height too little.
+ */
+@Composable
+private fun NameAndTag(content: @Composable () -> Unit) = androidx.compose.ui.layout.Layout(content, Modifier.fillMaxWidth()) { parts, constraints ->
+    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+    val beside = parts.sumOf { it.maxIntrinsicWidth(constraints.maxHeight) } + Dimens.gap.roundToPx() <= constraints.maxWidth
+    val placed = parts.map { it.measure(loose) }
+    val height = if (beside) placed.maxOf { it.height } else placed.sumOf { it.height }
+    layout(constraints.maxWidth, height) {
+        var y = 0
+        placed.forEachIndexed { i, p ->
+            if (beside) p.placeRelative(if (i == 0) 0 else constraints.maxWidth - p.width, (height - p.height) / 2)
+            else { p.placeRelative(0, y); y += p.height }
+        }
     }
 }
 
