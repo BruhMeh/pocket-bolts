@@ -3,7 +3,9 @@
 ## Unreleased
 
 - Looks: a new Frame setting puts a frame around games that leave empty space on the screen: a pattern and colour
-  for each system, the console itself, or a wood or black TV, drawn for this screen. It is off by default, never
+  for each system, the console itself, a wood or black TV, or a black lens with two thin colour lines and a red light
+  for Game Boy, Game Boy Color and Game Boy Advance (the other systems get the black TV),
+  drawn for this screen. It is off by default, never
   covers or stretches the picture, and leaves your own overlays alone. With Console, SNES games can have the US
   or the Super Famicom and PAL look.
 - Looks: turning the overscan crop off now also shows the overscan in bsnes, which kept it hidden before.
