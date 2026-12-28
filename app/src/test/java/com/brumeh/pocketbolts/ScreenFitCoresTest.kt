@@ -21,6 +21,12 @@ class ScreenFitCoresTest {
     @Test fun snes9xCropOn() = row("snes", listOf("snes9x"), true, null, 4, 6)
     @Test fun snes9xCropOffLosesX4OnTheDmg() = row("snes", listOf("snes9x"), false, null, null, 6)
     // bsnes draws 8:7 pixels like the NES cores: 224 lines, or 240 with its overscan shown (crop off).
+    @Test fun bsnesCutsLinesFromTheTopAndBottom() {
+        // The core has no show/hide switch: it takes the lines to cut at each end, 240 - 2 x 8 = 224 or 240.
+        assertEquals(mapOf("bsnes_ppu_overscan_v" to "8"), ScreenFit.cropOptions("bsnes", true))
+        assertEquals(mapOf("bsnes_ppu_overscan_v" to "0"), ScreenFit.cropOptions("bsnes", false))
+    }
+
     @Test fun bsnesCropOnAndOff() = row("snes", listOf("bsnes"), true, null, 4, 6).also { row("snes", listOf("bsnes"), false, null, 4, 6) }
     @Test fun genesisPlusGxMegaDriveCropOn() = row("megadrive", listOf("genesis_plus_gx"), true, null, 4, 6).also { row("segacd", listOf("genesis_plus_gx"), true, null, 4, 6) }
     @Test fun genesisPlusGxMegaDriveCropOffLosesX4OnTheDmg() = row("megadrive", listOf("genesis_plus_gx"), false, null, null, 6).also { row("segacd", listOf("genesis_plus_gx"), false, null, null, 6) }

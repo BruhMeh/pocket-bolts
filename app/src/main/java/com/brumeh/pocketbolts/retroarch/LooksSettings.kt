@@ -30,6 +30,14 @@ object LooksSettings {
             dirs.entries.associate { (dir, lib) -> "$dir/$dir.opt" to ScreenFit.cropOptions(lib, p.crop) }.filterValues { it.isNotEmpty() } +
             Catalog.systems.first { it.id == "gb" }.cores(tier).associate { "${it.configDir}/gb.opt" to p.palette.options(it.lib) }.filterValues { it.isNotEmpty() }
 
+    /**
+     * The core files as Looks left them in a version without the record, shown. Those versions never wrote bsnes' overscan,
+     * so it is the core's own value (cropped), which RetroArch saves by itself: nobody's choice.
+     */
+    fun beforeRecord(p: LooksPicks, tier: Tier): Map<String, Map<String, String>> =
+        (writes(p, tier) - WrittenRecord.CFG + ("bsnes/bsnes.opt" to ScreenFit.cropOptions("bsnes", true)))
+            .mapValues { (file, values) -> shown(file, values, p) }
+
     /** The settings of Looks in [file], each with the keys it is written in. */
     fun groups(file: String, p: LooksPicks): Map<String, Set<String>> {
         if (file == WrittenRecord.CFG) return mapOf(SettingNames.LOOKS_SHAPE to setOf("aspect_ratio_index", ScreenFit.KEY), SettingNames.LOOKS_COLOURS to setOf(p.menu.themeKey))

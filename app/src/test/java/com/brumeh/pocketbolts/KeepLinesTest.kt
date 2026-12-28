@@ -6,6 +6,7 @@ import com.brumeh.pocketbolts.looks.MenuDriver
 import com.brumeh.pocketbolts.retroarch.BaseProfile
 import com.brumeh.pocketbolts.retroarch.Catalog
 import com.brumeh.pocketbolts.retroarch.CoreTuning
+import com.brumeh.pocketbolts.retroarch.KeepCheck
 import com.brumeh.pocketbolts.retroarch.KeepCheck.Changed
 import com.brumeh.pocketbolts.retroarch.KeepLines
 import com.brumeh.pocketbolts.retroarch.LooksPicks
@@ -65,6 +66,17 @@ class KeepLinesTest {
         assertEquals("not set in the file: nothing to lose", null, gb("gambatte_audio_resampler" to "sinc"))
         assertEquals("8px · None", LooksSettings.shown("Mesen/Mesen.opt", mapOf("mesen_overscan_up" to "8px", "mesen_overscan_down" to "None"), p)[SettingNames.LOOKS_CROP])
         assertEquals("99", LooksSettings.shown(CFG, mapOf("ozone_menu_color_theme" to "99"), p)[SettingNames.LOOKS_COLOURS])
+    }
+
+    /** Updated from a version that never wrote bsnes' overscan, edges shown: its saved default is not asked about, a value set by hand is. */
+    @Test fun bsnesOwnOverscanValueIsNobodysChoiceAfterAnUpdate() {
+        val p = LooksPicks.saved(mapOf("aspect" to "FIT", "crop_overscan" to false))
+        val bsnes = "bsnes/bsnes.opt"
+        val new = mapOf(bsnes to LooksSettings.shown(bsnes, LooksSettings.writes(p, Tier.MAX).getValue(bsnes), p))
+        fun asked(now: String) = KeepCheck.changes(new, mapOf(bsnes to LooksSettings.shown(bsnes, mapOf("bsnes_ppu_overscan_v" to now), p))::get,
+            null, LooksSettings.beforeRecord(p, Tier.MAX), SettingNames.NAMES.keys)
+        assertEquals(emptyList<Changed>(), asked("8"))
+        assertEquals(listOf(Changed(bsnes, SettingNames.LOOKS_CROP, "12", "false")), asked("12"))
     }
 
     private fun core(c: String, key: String, now: String = "false", new: String = "true") = Changed("$c/$c.cfg", key, now, new)
