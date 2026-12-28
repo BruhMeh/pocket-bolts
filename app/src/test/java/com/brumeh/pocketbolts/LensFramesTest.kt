@@ -88,6 +88,13 @@ class LensFramesTest {
         }
     }
 
+    @Test fun theLightKeepsItsBrightness() {
+        // 1240x1080: the light is at 30, 338 and 12 px wide.
+        val px = render(Frames.Style.BLACK_LENS, "gbc", cases[1])
+        assertTrue("the dot's edge", rgb(px[338 * 1240 + 34]).let { (r, g, b) -> r == 255 && g in 76..100 && b in 60..90 })
+        assertTrue("the glow, one dot from the centre", rgb(px[338 * 1240 + 42])[0] in 57..61)
+    }
+
     @Test fun theOtherSystemsGetBlackTv() {
         val c = intArrayOf(1240, 1080, 1120, 840)
         assertTrue(render(Frames.Style.BLACK_LENS, "snes", c).contentEquals(render(Frames.Style.BLACK_TV, "snes", c)))
