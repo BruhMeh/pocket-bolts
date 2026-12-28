@@ -662,6 +662,110 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue(shows(text("backup_frames_to_draw")))
     }
 
+    // --- Undo after Use these looks: Looks' files follow the choices put back ---
+
+    private val A = com.brumeh.pocketbolts.looks.Frames.Style.PATTERN
+    private val B = com.brumeh.pocketbolts.looks.Frames.Style.CONSOLE
+
+    private fun Handheld.extras() = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.ExtrasViewModel::class.java]
+    private fun Handheld.backup() = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.backup.BackupViewModel::class.java]
+
+    /** Use these looks with the saved choices, as a setup or the page draws them. */
+    private fun Handheld.drawLooks() { kotlinx.coroutines.runBlocking { extras().applyLooksNow(saved = true) }; settle() }
+
+    /** Undo the last import, Looks drawn again or taken away as the app does it. */
+    private fun Handheld.undoImport() {
+        val e = extras()
+        backup().undo { redraw -> if (redraw) e.applyLooksNow(saved = true) else e.removeLooksNow() }
+        until("undone") { backup().ui.value.busy == null && backup().ui.value.done != null }
+        settle()
+    }
+
+    /** Each of our system files that holds a frame: system id to the overlay's file name. */
+    private fun Handheld.framesNow(): Map<String, String> = configDir.walkTopDown()
+        .filter { it.isFile && it.extension == "cfg" && it.parentFile != configDir && com.brumeh.pocketbolts.retroarch.Marks.ours(it.readText()) }
+        .mapNotNull { f -> com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(f.readText())["input_overlay"]?.let { f.nameWithoutExtension to java.io.File(it).name } }
+        .toMap()
+
+    /** Systems whose overlay names differ between [A] and [B]: there a frame says which style drew it. */
+    private val telling = com.brumeh.pocketbolts.retroarch.Catalog.systems.map { it.id }.filter { s ->
+        runCatching { A.id(s, "us") != B.id(s, "us") }.getOrDefault(false)
+    }
+
+    private fun Handheld.assertFrames(style: com.brumeh.pocketbolts.looks.Frames.Style) {
+        val now = framesNow().filterKeys { it in telling }
+        assertTrue("some frames to tell by", now.isNotEmpty())
+        now.forEach { (s, name) -> assertTrue("$s drawn by $style: $name", name.startsWith(style.id(s, "us") + "-")) }
+    }
+
+    /** A person's own file with an overlay of theirs, in a core folder (a game's own settings): never written over. */
+    private fun Handheld.ownOverlay(): java.io.File = java.io.File(configDir, "Snes9x/My Game.cfg").apply { parentFile!!.mkdirs(); writeText("input_overlay = \"/mine/frame.cfg\"\n") }
+
+    private val looksHere = mapOf<String, Any>("looks_applied" to true, "aspect" to "FIT")
+
+    @Test fun undoAfterUseTheseLooksDrawsTheFrameThatCameBack() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere + ("frame_style" to A.name)) {
+        val own = ownOverlay(); val mine = own.readBytes()
+        drawLooks(); assertFrames(A)
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name)))
+        importAndWait()
+        drawLooks(); assertFrames(B)
+        undoImport()
+        assertFrames(A)
+        assertTrue("Looks as before the import", activity.getSharedPreferences("setup", 0).getBoolean("looks_applied", false))
+        assertTrue("their file byte-equal", own.readBytes().contentEquals(mine))
+    }
+
+    @Test fun undoAfterUseTheseLooksWithNoFrameBeforeLeavesNoneOfOurs() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere + ("frame_style" to "OFF")) {
+        val own = ownOverlay(); val mine = own.readBytes()
+        drawLooks()
+        assertEquals(emptyMap<String, String>(), framesNow())
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name)))
+        importAndWait()
+        drawLooks(); assertFrames(B)
+        undoImport()
+        assertEquals("no frame of ours left", emptyMap<String, String>(), framesNow())
+        assertTrue(own.readBytes().contentEquals(mine))
+    }
+
+    @Test fun undoAfterUseTheseLooksWhenLooksWasNeverAppliedTakesLooksAway() = device(cfg = "x = \"1\"\n") {
+        val own = ownOverlay(); val mine = own.readBytes()
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name, "aspect" to "FIT")))
+        importAndWait()
+        drawLooks(); assertFrames(B)
+        undoImport()
+        val ours = configDir.walkTopDown().filter { it.isFile && com.brumeh.pocketbolts.retroarch.Marks.ours(it.readText()) }.map { it.relativeTo(configDir).path }.toList()
+        assertEquals("none of Looks' files left", emptyList<String>(), ours)
+        assertEquals(false, activity.getSharedPreferences("setup", 0).getBoolean("looks_applied", false))
+        assertTrue(own.readBytes().contentEquals(mine))
+    }
+
+    @Test fun aRedrawThatFailsStillUndoesAndLeavesLooksToDo() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere + ("frame_style" to A.name)) {
+        drawLooks()
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name)))
+        importAndWait()
+        drawLooks()
+        backup().undo { throw java.io.IOException("storage full") }
+        until("undone") { backup().ui.value.busy == null && backup().ui.value.done != null }
+        assertEquals(text("backup_undone"), backup().ui.value.done)
+        assertEquals(null, backup().ui.value.error)
+        val prefs = activity.getSharedPreferences("setup", 0)
+        assertEquals("the choice came back", A.name, prefs.getString("frame_style", null))
+        assertEquals("Looks not done", false, prefs.getBoolean("looks_applied", true))
+    }
+
+    @Test fun undoBeforeUseTheseLooksLeavesLooksFilesAlone() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere + ("frame_style" to A.name)) {
+        val own = ownOverlay(); val mine = own.readBytes()
+        drawLooks()
+        fun files() = configDir.parentFile!!.walkTopDown().filter { it.isFile }.associate { it.path to it.readBytes().contentHashCode() }
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name)))
+        importAndWait()
+        val before = files()
+        undoImport()
+        assertEquals("nothing drawn or taken away", before, files())
+        assertFrames(A)
+        assertTrue(own.readBytes().contentEquals(mine))
+    }
+
     @Test fun backupUndoConfirm() = device(undoImport = true) {
         open(BACKUP)
         confirms("backup_undo")

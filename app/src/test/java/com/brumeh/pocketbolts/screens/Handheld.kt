@@ -96,8 +96,9 @@ class Handheld(
     setupPrefs: Map<String, Any> = emptyMap(),
 ) : AutoCloseable {
     private val app get() = RuntimeEnvironment.getApplication()
-    /** RetroArch's config folder for this test, deleted at the end. */
-    val configDir: File = kotlin.io.path.createTempDirectory("ra-config").toFile()
+    /** RetroArch's folder for this test, deleted at the end; its config folder inside (frames go beside it, in overlays). */
+    private val raDir: File = kotlin.io.path.createTempDirectory("ra").toFile()
+    val configDir: File = File(raDir, "config").apply { mkdirs() }
     private val controller: org.robolectric.android.controller.ActivityController<MainActivity>
     val activity: MainActivity get() = controller.get()
 
@@ -193,7 +194,7 @@ class Handheld(
     override fun close() {
         controller.pause().stop().destroy()
         shadowOf(Looper.getMainLooper()).idle()
-        configDir.deleteRecursively()
+        raDir.deleteRecursively()
         // State written while closing: left pending, the next test waits for it without end.
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
     }

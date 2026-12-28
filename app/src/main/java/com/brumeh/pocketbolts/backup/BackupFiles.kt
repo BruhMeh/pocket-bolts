@@ -34,6 +34,9 @@ internal data class ImportLog(
     val prefs: Map<String, JsonPrimitive> = emptyMap(),
     /** Only files an undo left as they were: retroarch.cfg and the choices were already put back. */
     val filesOnly: Boolean = false,
+    /** Looks' run count at the import (null: an older log), and whether Looks was applied before it. */
+    val looksRuns: Int? = null,
+    val looksBefore: Boolean = false,
 )
 
 /**
@@ -237,6 +240,8 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
         val written = mutableListOf<Written?>()
         val prefsBefore = Backup.exportPrefs(prefs.all)
         val frameBefore = prefs.all["frame_style"]
+        val looksRuns = prefs.getInt(com.brumeh.pocketbolts.ui.ExtrasViewModel.KEY_LOOKS_RUNS, 0)
+        val looksBefore = prefs.getBoolean("looks_applied", false)
         val sd = sdCard()
         // A copy made of a file already here is counted, with the top folder it sits in (saves, states, RetroArch's config).
         fun writeKeeping(dir: File, path: String, bytes: ByteArray): Written? =
@@ -312,7 +317,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             frame = Backup.bringsFrame(chosen)
         } } finally {
             withContext(Dispatchers.IO) {
-                logFile.writeText(json.encodeToString(ImportLog.serializer(), ImportLog(written.filterNotNull(), prefsBefore)))
+                logFile.writeText(json.encodeToString(ImportLog.serializer(), ImportLog(written.filterNotNull(), prefsBefore, looksRuns = looksRuns, looksBefore = looksBefore)))
             }
             framesToDraw(frameBefore)
         }
@@ -322,9 +327,12 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
     /**
      * Puts back what the last import changed: retroarch.cfg, the files it wrote ([ImportFiles.undo])
      * and this app's choices. Returns the names of files left as they were. Controller
-     * profiles stay in their folder: the restored cfg no longer points at it unless it did before.
+     * profiles stay in their folder: the restored cfg no longer points at it unless it did before. When Looks ran after
+     * the import, its files were drawn for the imported choices: [looks] then draws them again for the choices put back
+     * (true), or takes them away when Looks was never applied before the import (false). That runs last; if it fails, the
+     * undo still counts and Setup shows Looks as not done.
      */
-    suspend fun undoLastImport(): List<String> {
+    suspend fun undoLastImport(looks: suspend (redraw: Boolean) -> Unit = {}): List<String> {
         retroArch.grantOwnStorage()
         val log = json.decodeFromString(ImportLog.serializer(), logFile.readText())
         val left = withContext(Dispatchers.IO) { ImportFiles.undo(log.files) }
@@ -334,6 +342,15 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             prefs.edit().apply { prefs.all.keys.filter { Backup.prefSection(it) != null }.forEach { remove(it) } }.apply()
             putPrefs(log.prefs)
             framesToDraw(frameBefore)
+            if (log.looksRuns != null && prefs.getInt(com.brumeh.pocketbolts.ui.ExtrasViewModel.KEY_LOOKS_RUNS, 0) != log.looksRuns) {
+                val drawn = try { looks(log.looksBefore); true } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    android.util.Log.w("Backup", "Looks not drawn again after undo", e)
+                    false
+                }
+                // Drawn again: Looks as it was before the import. Failed: not done, as before this step.
+                prefs.edit().putBoolean("looks_applied", drawn && log.looksBefore).apply()
+            }
         }
         // While a file is left, the log keeps only those, so undo can be tried again.
         withContext(Dispatchers.IO) {

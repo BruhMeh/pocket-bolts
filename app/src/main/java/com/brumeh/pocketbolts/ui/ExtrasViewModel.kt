@@ -216,6 +216,39 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
      * [saved]: the choices last applied, once there are any, not unapplied edits on screen. The setup
      * uses it to put Looks back after rewriting the profile.
      */
+    /**
+     * Takes away the files Looks drew, as before Looks was ever applied: the per-system screen files (a person's own file
+     * put back), the frames, the screen line in the core files, Bolts' gb.opt and the crop options Bolts recorded. A
+     * person's own files and their kept settings stay. retroarch.cfg is not touched.
+     */
+    suspend fun removeLooksNow() {
+        retroArch.grantOwnStorage()
+        val dir = File(retroArch.configDir())
+        retroArch.removeOverrides(com.brumeh.pocketbolts.looks.ScreenFit.allPaths())
+        withContext(Dispatchers.IO) { com.brumeh.pocketbolts.looks.Frames.off(dir) }
+        val (w, h) = com.brumeh.pocketbolts.looks.ScreenFit.panel(getApplication())
+        com.brumeh.pocketbolts.looks.ScreenFit.writeCoreLevel(
+            dir, com.brumeh.pocketbolts.looks.ScreenFit.coreLevel(Aspect.FIT, w, h, true).mapValues { null }, retroArch.kept(), page = false,
+            { retroArch.written.load().files[it] }, retroArch::remember,
+        )
+        withContext(Dispatchers.IO) {
+            val record = retroArch.written.load()
+            val kept = retroArch.kept()
+            for ((target, values) in record.files) {
+                val f = File(dir, target)
+                if (!f.isFile) continue
+                if (target.endsWith("/gb.opt")) { f.delete(); retroArch.remember(target, emptyMap(), whole = true); continue }
+                val lib = Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }
+                    .firstOrNull { "${it.configDir}/${it.configDir}.opt" == target }?.lib ?: continue
+                val crop = (com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(lib, true).keys + com.brumeh.pocketbolts.looks.ScreenFit.cropOptions(lib, false).keys)
+                    .filter { it in values && it !in kept[target].orEmpty() }.toSet()
+                if (crop.isEmpty()) continue
+                com.brumeh.pocketbolts.retroarch.RetroArchCfg.without(f.readText(), crop)?.let { f.writeText(it) } ?: f.writeText("")
+                retroArch.remember(target, values - crop, whole = true)
+            }
+        }
+    }
+
     suspend fun applyLooksNow(saved: Boolean = false) {
         val u = if (saved && prefs.contains("aspect")) savedLooks(_ui.value, prefs.all) else _ui.value
         retroArch.grantOwnStorage()
@@ -277,7 +310,8 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         retroArch.applyConfig(looks, taken = if (page) looks.keys else emptySet())
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true)
-            .putString(KEY_FRAME, frame?.name ?: OFF).putString(KEY_SNES_LOOK, u.snesLook).putInt(KEY_FRAME_KEPT, kept).apply()
+            .putString(KEY_FRAME, frame?.name ?: OFF).putString(KEY_SNES_LOOK, u.snesLook).putInt(KEY_FRAME_KEPT, kept)
+            .putInt(KEY_LOOKS_RUNS, prefs.getInt(KEY_LOOKS_RUNS, 0) + 1).apply()
         _ui.update { it.copy(aspect = u.aspect, crop = u.crop, palette = u.palette, menu = u.menu, menuTheme = u.menuTheme, looksApplied = true) }
     }
 
@@ -382,6 +416,8 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_STYLE = "shader_style"
         private const val KEY_SHADERS = "shaders_applied"
         private const val KEY_LOOKS = "looks_applied"
+        /** How many times Looks drew its files: an import's undo redraws them only when Looks ran after the import. */
+        const val KEY_LOOKS_RUNS = "looks_runs"
         const val KEY_CROP = "crop_overscan"
 
         /** The frame style (Frames.Style), [OFF] once applied without one; absent before any apply. */
