@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.pocketbolts.R
@@ -449,28 +450,40 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
         item(key = "upd_" + r.id) {
             // No Update button to press (current, or disabled without system access): the row itself is a stop.
             com.brumeh.pocketbolts.ui.Panel(Modifier.fillMaxWidth().textStop(!(r.newer && idle && gate == null))) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(r.label, style = MaterialTheme.typography.titleMedium)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val current = r.current
-                            if (current) {
-                                androidx.compose.material3.Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = OkColor, modifier = Modifier.size(16.dp))
-                                androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
-                            }
-                            Text(
-                                when {
-                                    r.store -> stringResource(R.string.upd_row_store)
-                                    r.id in ui.updated -> stringResource(R.string.upd_row_done, r.installed)
-                                    r.newer -> stringResource(R.string.upd_row_newer, r.installed, r.latest!!)
-                                    current -> stringResource(R.string.upd_row_current, r.installed)
-                                    else -> stringResource(R.string.emu_installed, r.installed)
-                                },
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                val texts: @Composable () -> Unit = {
+                    Text(r.label, style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val current = r.current
+                        if (current) {
+                            androidx.compose.material3.Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = OkColor, modifier = Modifier.size(16.dp))
+                            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
                         }
+                        Text(
+                            when {
+                                r.store -> stringResource(R.string.upd_row_store)
+                                r.id in ui.updated -> stringResource(R.string.upd_row_done, r.installed)
+                                r.newer -> stringResource(R.string.upd_row_newer, r.installed, r.latest!!)
+                                current -> stringResource(R.string.upd_row_current, r.installed)
+                                else -> stringResource(R.string.emu_installed, r.installed)
+                            },
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    if (r.newer) AppButton(stringResource(R.string.emu_update), { vm.updateRows(listOf(r)) }, enabled = idle && gate == null)
+                }
+                val button: @Composable (Modifier) -> Unit = { m ->
+                    if (r.newer) AppButton(stringResource(R.string.emu_update), { vm.updateRows(listOf(r)) }, m, enabled = idle && gate == null)
+                }
+                // Too narrow for both (Block, DMG, VERT; more with large text): the button gets a row of its own, as on the
+                // emulator cards. Beside it a name or a version broke inside a word.
+                val both = with(androidx.compose.ui.platform.LocalDensity.current) { 260.sp.toDp() }
+                androidx.compose.foundation.layout.BoxWithConstraints {
+                    if (maxWidth < both) Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+                        Column { texts() }
+                        button(Modifier.fillMaxWidth())
+                    } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+                        Column(Modifier.weight(1f)) { texts() }
+                        button(Modifier)
+                    }
                 }
                 ui.rowErrors[r.id]?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
             }

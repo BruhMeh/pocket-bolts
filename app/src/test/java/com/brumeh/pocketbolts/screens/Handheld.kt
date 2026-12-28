@@ -414,6 +414,23 @@ class Handheld(
         return List(laid[0].lineCount) { shown.height > 0 && n.positionInRoot.y + laid[0].getLineTop(it) >= shown.top - 1 && n.positionInRoot.y + laid[0].getLineBottom(it) <= shown.bottom + 1 }
     }
 
+    /** Texts on the page broken inside a word, as "SeedlessD|S". */
+    fun brokenWords(): List<String> {
+        val out = mutableListOf<String>()
+        fun look(n: SemanticsNode) {
+            val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(laid)
+            laid.forEach { t ->
+                val s = t.layoutInput.text.text
+                (1 until t.lineCount).map(t::getLineStart).filter { it in 1 until s.length && s[it - 1].isLetterOrDigit() && s[it].isLetterOrDigit() }
+                    .forEach { out += s.take(it) + "|" + s.drop(it) }
+            }
+            n.children.forEach(::look)
+        }
+        roots().forEach(::look)
+        return out
+    }
+
     /** Top and bottom of the page's list on screen. */
     fun list(): Rect {
         fun find(n: SemanticsNode): SemanticsNode? = if (n.config.getOrNull(SemanticsActions.ScrollBy) != null && n.positionInRoot.x > RAIL) n else n.children.firstNotNullOfOrNull(::find)
