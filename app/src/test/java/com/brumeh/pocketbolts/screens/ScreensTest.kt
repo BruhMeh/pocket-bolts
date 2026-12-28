@@ -963,6 +963,26 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         assertTrue("the page's top: ${place(text("backup_save"))}", whole(text("backup_save")))
     }
 
+    /** B at the question to close the game stops an undo with nothing to say: the page still has the focus. */
+    @Test fun anUndoStoppedAtTheCloseQuestionKeepsTheFocus() = device(cfg = "x = \"1\"\n") {
+        val here = savesHere(mapOf("mGBA/A.srm" to "a"))
+        FakeShell.cfg += sortedDevice(cfgPath(here))
+        openSettingsFile(settingsFile(mapOf("Game.srm" to "new")))
+        importAndWait()
+        goTo("backup_undo")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        goTo("confirm_undo")
+        frames(1000)
+        FakeShell.activities = retroArchOpen
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("the close-the-game question") { shows(text("close_game_ask")) }
+        settle()
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        frames(1500)
+        assertTrue("nothing focused", focused()?.rail == false)
+    }
+
     /** A backup being saved, saved and failed: each on screen with no press, in the Save card, for both kinds. */
     @Test fun savingShowsItsProgressAndItsResult() = device(cfg = "x = \"1\"\n") {
         open(BACKUP)
@@ -1584,7 +1604,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         val e = com.brumeh.pocketbolts.emulators.Standalone.ARMSX2
         val error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_copy, com.brumeh.pocketbolts.R.string.err_copy_hint)
         for (failed in listOf(true, false)) {
-            ui.value = ui.value.cleared().copy(restorable = mapOf(e to false))
+            ui.value = ui.value.copy(restorable = mapOf(e to false))
             frames(500)
             goTo("emu_restore")
             frames(1000)
@@ -1601,8 +1621,10 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             else ui.value.copy(busy = null, busyFor = null, done = text("backup_undone"), doneFor = e, restorable = emptyMap())
             frames(1500)
             val said = text(if (failed) "err_copy" else "backup_undone")
-            assertTrue("$said: ${place(said)}, focus ${focused()}", whole(said))
-            assertTrue("focus ${focused()}", focused()!!.label in listOf(text("emu_apply_recommended"), text("emu_restore")))
+            // Large text on a small page: its end at least, next to the button.
+            val (shown, full) = place(said)
+            assertTrue("$said: $shown of $full, focus ${focused()}", whole(said) || (scale > 1f && shown.height >= full.height * 0.4f && shown.bottom >= full.bottom - 1))
+            assertTrue("focus ${focused()}", focused()!!.label == text(if (failed) "emu_restore" else "emu_apply_recommended") && focused()!!.whole)
         }
     }
 
@@ -2062,9 +2084,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         }
     }
 
-    @Test fun cancelOnCopysQuestionGoesBackToCopy() = device(setupPrefs = foldersSet) {
-        // RetroArch open: Copy asks to close the game first.
-        FakeShell.activities = """
+    private val retroArchOpen = """
             ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)
             Display #0 (activities from top to bottom):
               * Task{1111111 #1000 type=standard A=10100:com.retroarch.aarch64 U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
@@ -2074,6 +2094,10 @@ open class ScreensTest(private val size: Size, private val lang: String, private
                   rootOfTask=true task=Task{1111111 #1000 type=standard A=10100:com.retroarch.aarch64}
                   state=STOPPED stopped=true delayedResume=false finishing=false
         """.trimIndent()
+
+    @Test fun cancelOnCopysQuestionGoesBackToCopy() = device(setupPrefs = foldersSet) {
+        // RetroArch open: Copy asks to close the game first.
+        FakeShell.activities = retroArchOpen
         org.robolectric.Shadows.shadowOf(org.robolectric.RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         open(FOLDERS)
         mover.state

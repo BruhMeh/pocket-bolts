@@ -164,7 +164,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
                     val blocked = missing(Need.SHELL)
                     blocked?.let { WarnLine(it, Modifier.textStop()) }
                     if (placing) ActionStatus(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS }, null, gated = blocked != null)
-                    AppButton(stringResource(R.string.emufile_place), { placing = true; vm.placeEmulatorFiles() }, enabled = ui.busy == null && blocked == null, primary = true)
+                    AppButton(stringResource(R.string.emufile_place), { placing = true; vm.placeEmulatorFiles() }, enabled = ui.busy == null && blocked == null, primary = true, around = 180.dp)
                 }
             }
         }
@@ -270,14 +270,15 @@ fun Busy(busy: String?, progress: Float?, error: com.brumeh.pocketbolts.Failure?
 
 /**
  * What an action does, why it failed or what it did: right above the button that started it, which is off while it runs.
- * This holds the focus meanwhile, which would else go to the page's first control and leave the progress off screen.
+ * This holds the focus meanwhile, which would else go to the page's first control and leave the progress off screen;
+ * with no ring, as there is nothing to press.
  */
 @Composable
 fun ActionStatus(busy: String?, progress: Float?, error: com.brumeh.pocketbolts.Failure?, done: String?, gated: Boolean = false, warn: List<String> = emptyList()) {
     if (busy == null && error == null && done == null && warn.isEmpty()) return
     val running = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     PageEntry(running, on = busy != null)
-    Column(Modifier.focusRequester(running).textStop(busy != null), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.focusRequester(running).focusable(busy != null), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Busy(busy, progress, error, gated)
         done?.let { Text(it, color = OkColor) }
         warn.forEach { WarnLine(it) }

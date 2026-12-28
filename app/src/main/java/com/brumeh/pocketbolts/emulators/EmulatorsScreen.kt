@@ -293,6 +293,9 @@ internal enum class CardLead {
     }
 }
 
+/** Which of a card's buttons was pressed last: what it does and how it ended show right above it. */
+private enum class CardPress { TOP, APPLY, RESTORE }
+
 /** The Updates tile's index in place of a system's. */
 private const val UPDATES = -1
 
@@ -389,8 +392,9 @@ private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: E
  * private data, else Shizuku); the confirm opens in place. Once used, the copy is gone, and so is
  * the button: focus goes to Apply recommended above it.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, accessSaid: Boolean, restore: () -> Unit, applyFocus: com.brumeh.pocketbolts.ui.HeldFocus) {
+private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, accessSaid: Boolean, restore: () -> Unit, applyFocus: com.brumeh.pocketbolts.ui.HeldFocus, state: @Composable () -> Unit) {
     val kept = e in ui.restorable
     val had = androidx.compose.runtime.remember { booleanArrayOf(kept) }
     LaunchedEffect(kept) {
@@ -409,11 +413,29 @@ private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, acces
     }
     reason?.let { WarnLine(it, Modifier.textStop()) }
     val confirm = com.brumeh.pocketbolts.ui.rememberConfirm()
+    // The confirm that started it is gone when it ends: with the files still kept (it failed), the focus comes back here.
+    val button = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var ran by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(idle) {
+        if (!idle || !ran) return@LaunchedEffect
+        ran = false
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { confirm.origin.requestFocus() }
+        // After the focus move's own scroll and the note's: the button whole, with as much of the note as fits above it.
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        button.bringIntoView()
+    }
     if (confirm.open) com.brumeh.pocketbolts.ui.ConfirmBlock(
         confirm, stringResource(R.string.confirm_emu_restore_ask, e.label), stringResource(R.string.confirm_emu_restore_detail, e.label),
-        stringResource(R.string.confirm_restore), restore,
+        stringResource(R.string.confirm_restore), { ran = true; restore() },
     )
-    else com.brumeh.pocketbolts.ui.ConfirmTrigger(confirm, stringResource(R.string.emu_restore), enabled = idle && reason == null && ui.hasShell, modifier = Modifier.fillMaxWidth())
+    else {
+        val pane = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 116).dp
+        Column(Modifier.focusBand(pane, partly = true), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+            state()
+            com.brumeh.pocketbolts.ui.ConfirmTrigger(confirm, stringResource(R.string.emu_restore), enabled = idle && reason == null && ui.hasShell, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(button))
+        }
+    }
 }
 
 /** The small white "something is newer" mark, as on the rail icon: a state, so not the accent. */
@@ -596,14 +618,16 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                 // What the last action does or did, right above the button that started it: in view while it runs and
                 // when the focus comes back to that button ([back]: as much above it as leaves the button in view).
                 val back = pane - 60.dp
-                var low by androidx.compose.runtime.remember(e) { androidx.compose.runtime.mutableStateOf(false) }
+                var pressed by androidx.compose.runtime.remember(e) { androidx.compose.runtime.mutableStateOf(CardPress.TOP) }
+                // Restored, its button is gone: the result goes by the one above, which has the focus then.
+                val at = if (pressed == CardPress.RESTORE && e !in ui.restorable) CardPress.APPLY else pressed
                 val runs = ui.busyFor == e && fw?.downloading != true
                 val state: @Composable () -> Unit = {
                     com.brumeh.pocketbolts.ui.ActionStatus(
                         ui.busy?.takeIf { runs }, ui.progress, ui.error?.takeIf { ui.errorFor == e }, ui.done?.takeIf { ui.doneFor == e }, gated = needsAccess,
                     )
                 }
-                if (!low) state()
+                if (at == CardPress.TOP) state()
                 // Equal widths, two a row; the primary action first, an odd last one takes the row.
                 // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
                 // The actions 16 dp apart, as their focus rings need; the card's text keeps 8 dp.
@@ -612,21 +636,24 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                         if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), primary = true, enabled = idle)
                         when (val src = e.source) {
                             is Source.GitHub, is Source.Feed -> if (!current)
-                                AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { low = false; vm.install(e) }, lands(CardLead.INSTALL), primary = true, enabled = idle && ui.hasShell, around = back)
+                                AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { pressed = CardPress.TOP; vm.install(e) }, lands(CardLead.INSTALL), primary = true, enabled = idle && ui.hasShell, around = back)
                             // The official beta is the newer build (DuckStation): it comes first, the store second.
                             is Source.Store -> {
                                 if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, lands(CardLead.STORE), primary = true, enabled = idle)
                                 AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) lands(CardLead.STORE) else Modifier), primary = src.betaPage == null, enabled = idle)
                             }
                         }
-                        if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { low = false; vm.guidedSetup(e) }, guided.modifier, enabled = idle && ui.hasShell && !fwBlocks && !keysMissing, around = back)
+                        if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { pressed = CardPress.TOP; vm.guidedSetup(e) }, guided.modifier, enabled = idle && ui.hasShell && !fwBlocks && !keysMissing, around = back)
                         if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), enabled = idle)
                     }
-                    // A row of its own: its label is the longest and wrapped in a half-width cell.
+                    // A row of its own: its label is the longest and wrapped in a half-width cell. Little room at its sides,
+                    // so it stands on one line in the narrowest panes too.
                     val applyFocus = com.brumeh.pocketbolts.ui.rememberHeldFocus()
-                    if (low) state()
-                    if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { low = true; vm.applyRecommended(e) }, applyFocus.modifier.fillMaxWidth(), enabled = idle, around = back - 40.dp)
-                    RestoreSettings(e, ui, idle, needsAccess, { low = true; vm.restoreSettings(e) }, applyFocus)
+                    if (at == CardPress.APPLY) state()
+                    if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { pressed = CardPress.APPLY; vm.applyRecommended(e) }, applyFocus.modifier.fillMaxWidth(), enabled = idle, around = back - 40.dp, side = 4.dp)
+                    RestoreSettings(e, ui, idle, needsAccess, { pressed = CardPress.RESTORE; vm.restoreSettings(e) }, applyFocus) {
+                        if (at == CardPress.RESTORE) state()
+                    }
                 }
             }
             // Below the last button: the D-pad scrolls no further than the focused control, so while the

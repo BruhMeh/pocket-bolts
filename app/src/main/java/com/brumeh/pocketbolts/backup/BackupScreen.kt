@@ -53,9 +53,10 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
     val idle = ui.busy == null
     val preview = ui.preview
     // A file opened from the picker replaces Save and Load: the page takes the focus again (Import where it is on screen,
-    // else its first control), so the D-pad never comes back to nothing focused.
+    // else its first control), so the D-pad never comes back to nothing focused. Again when a run ends with nothing to say
+    // (an undo stopped at the question to close the game).
     val refocus = com.brumeh.pocketbolts.ui.LocalRefocusPage.current
-    androidx.compose.runtime.LaunchedEffect(preview != null) { androidx.compose.runtime.withFrameNanos { }; refocus() }
+    androidx.compose.runtime.LaunchedEffect(preview != null, idle) { androidx.compose.runtime.withFrameNanos { }; if (idle) refocus() }
     // A result already there when the page opens is not news: the page opens at its top.
     var news by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!idle) }
     androidx.compose.runtime.LaunchedEffect(idle) { if (!idle) news = true }
