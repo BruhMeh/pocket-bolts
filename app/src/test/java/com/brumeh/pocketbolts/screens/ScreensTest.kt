@@ -908,6 +908,18 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue("the result: ${place(text("backup_imported"))}", whole(text("backup_imported")) || (scale > 1f && whole(warning)))
     }
 
+    /** A loaded file's sections: each name whole, as it says what the import replaces. */
+    @Test fun aLoadedFilesSectionsHaveWholeNames() = device(cfg = "x = \"1\"\n") {
+        val here = savesHere(mapOf("mGBA/A.srm" to "a"))
+        FakeShell.cfg += sortedDevice(cfgPath(here))
+        val vm = openSettingsFile(settingsFile(mapOf("Game.srm" to "new")))
+        val names = vm.ui.value.preview!!.sections.keys.map { activity.getString(it.label) }
+        goTo("backup_import")
+        settle()
+        assertEquals(emptyList<String>(), names.filter { shows(it) && ellipsized(it) })
+        assertEquals(emptyList<String>(), brokenWords())
+    }
+
     /** While it runs, its line is on screen, though the focus went to a chip further up. */
     @Test fun theImportShowsItsProgress() = device(cfg = "x = \"1\"\n") {
         val here = savesHere(mapOf("mGBA/A.srm" to "a", "mGBA/B.srm" to "b"))
@@ -1538,6 +1550,71 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
                 assertTrue("$button: ${focused()}", focused()!!.whole)
             }
         }
+    }
+
+    /** "Apply recommended" stands on one line, on two at most with large text. */
+    @Test fun applyRecommendedIsAShortLabel() = device {
+        openArmsx2()
+        goTo("emu_apply_recommended")
+        settle()
+        val dp = focused()!!.full.height / activity.resources.displayMetrics.density
+        assertTrue("$dp dp tall", dp <= if (scale == 1f) 50 else 80)
+    }
+
+    /** Restore my settings, confirmed: the same lines, by the buttons at the card's end. */
+    @Test fun restoringAnEmulatorsSettingsSaysHowItWent() = device {
+        openArmsx2()
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.emulators.EmulatorsViewModel::class.java]
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.emulators.EmulatorsUi>>(vm, "_ui")
+        val e = com.brumeh.pocketbolts.emulators.Standalone.ARMSX2
+        val error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_copy, com.brumeh.pocketbolts.R.string.err_copy_hint)
+        for (failed in listOf(true, false)) {
+            ui.value = ui.value.cleared().copy(restorable = mapOf(e to false))
+            frames(500)
+            goTo("emu_restore")
+            frames(1000)
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            goTo("confirm_restore")
+            frames(1000)
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            until("it runs and ends") { vm.ui.value.let { it.busy == null && (it.error != null || it.done != null) } }
+            ui.value = ui.value.cleared().copy(busy = text("busy_restoring"), busyFor = e, restorable = mapOf(e to false))
+            frames(1000)
+            assertTrue("running: ${place(text("busy_restoring"))}", whole(text("busy_restoring")))
+            // Done, the copy is gone and its button with it.
+            ui.value = if (failed) ui.value.copy(busy = null, busyFor = null, error = error, errorFor = e)
+            else ui.value.copy(busy = null, busyFor = null, done = text("backup_undone"), doneFor = e, restorable = emptyMap())
+            frames(1500)
+            val said = text(if (failed) "err_copy" else "backup_undone")
+            assertTrue("$said: ${place(said)}, focus ${focused()}", whole(said))
+            assertTrue("focus ${focused()}", focused()!!.label in listOf(text("emu_apply_recommended"), text("emu_restore")))
+        }
+    }
+
+    /** "Copy to the emulators", far down the BIOS page: what it does and why it failed are said there. */
+    @Test fun copyingToTheEmulatorsSaysHowItWent() = device {
+        rail(BIOS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("BIOS opens") { focused()?.rail == false }
+        settle()
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.ExtrasViewModel::class.java]
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.ExtrasUi>>(vm, "_ui")
+        val file = com.brumeh.pocketbolts.bios.EmuFile(
+            com.brumeh.pocketbolts.bios.EmuFileKind.PS1_BIOS, com.brumeh.pocketbolts.emulators.Standalone.DUCKSTATION, com.brumeh.pocketbolts.bios.EmuFileState.READY, "/nowhere/scph5501.bin", "/nowhere/else/scph5501.bin",
+        )
+        ui.value = ui.value.copy(emuFiles = listOf(file))
+        frames(500)
+        goTo("emufile_place")
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("it runs and ends") { vm.ui.value.busy == null }
+        ui.value = ui.value.copy(busy = text("busy_copying_bios"), error = null, emuFiles = listOf(file))
+        frames(1000)
+        assertTrue("running: ${place(text("busy_copying_bios"))}", whole(text("busy_copying_bios")))
+        ui.value = ui.value.copy(busy = null, error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_copy, com.brumeh.pocketbolts.R.string.err_copy_hint), failedOn = com.brumeh.pocketbolts.ui.ExtrasViewModel.BIOS)
+        frames(1500)
+        assertTrue("the reason: ${place(text("err_copy"))}, focus ${focused()}", whole(text("err_copy")))
+        assertEquals(text("emufile_place"), focused()?.label)
     }
 
     /** An installed emulator's card: every button is as tall as its label needs, no more. */

@@ -387,7 +387,7 @@ private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: E
  * "Restore my settings", last on the card and only while Bolts keeps [e]'s files from before its
  * first change. Disabled with the reason above it when the route a file needs is missing (root for
  * private data, else Shizuku); the confirm opens in place. Once used, the copy is gone, and so is
- * the button: focus goes to Apply recommended settings above it.
+ * the button: focus goes to Apply recommended above it.
  */
 @Composable
 private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, accessSaid: Boolean, restore: () -> Unit, applyFocus: com.brumeh.pocketbolts.ui.HeldFocus) {
@@ -598,14 +598,11 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                 val back = pane - 60.dp
                 var low by androidx.compose.runtime.remember(e) { androidx.compose.runtime.mutableStateOf(false) }
                 val runs = ui.busyFor == e && fw?.downloading != true
-                val state: @Composable () -> Unit = { if (runs || ui.errorFor == e || ui.doneFor == e) {
-                    val line = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-                    LaunchedEffect(runs) { if (runs) { androidx.compose.runtime.withFrameNanos { }; line.bringIntoView() } }
-                    Column(Modifier.bringIntoViewRequester(line)) {
-                        Busy(ui.busy?.takeIf { runs }, ui.progress, ui.error?.takeIf { ui.errorFor == e }, gated = needsAccess)
-                        if (ui.doneFor == e) ui.done?.let { Text(it, color = OkColor) }
-                    }
-                } }
+                val state: @Composable () -> Unit = {
+                    com.brumeh.pocketbolts.ui.ActionStatus(
+                        ui.busy?.takeIf { runs }, ui.progress, ui.error?.takeIf { ui.errorFor == e }, ui.done?.takeIf { ui.doneFor == e }, gated = needsAccess,
+                    )
+                }
                 if (!low) state()
                 // Equal widths, two a row; the primary action first, an odd last one takes the row.
                 // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".

@@ -31,7 +31,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.brumeh.pocketbolts.ui.Busy
 import com.brumeh.pocketbolts.ui.Panel
 import com.brumeh.pocketbolts.ui.ScreenFrame
 import com.brumeh.pocketbolts.ui.focusBand
@@ -198,22 +197,9 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
 /** From this screen width two sections of a loaded file fit a row: 280 dp each, their gap and the rail. */
 private const val PREVIEW_TWO = 700
 
-/**
- * The running action, its failure or what it did, in the card of that action. While it runs its button is off, so this
- * takes the focus: it would else go to the page's first control and leave the progress off screen.
- */
+/** The running action, its failure or what it did, in the card of that action. */
 @Composable
-private fun Status(ui: BackupUi, gated: Boolean = false) {
-    if (ui.busy == null && ui.error == null && ui.done == null && ui.warn.isEmpty()) return
-    val runs = ui.busy != null
-    val running = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-    com.brumeh.pocketbolts.ui.PageEntry(running, on = runs)
-    Column(Modifier.focusRequester(running).textStop(runs), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Busy(ui.busy, ui.progress, ui.error, gated)
-        ui.done?.let { Text(it, color = OkColor) }
-        ui.warn.forEach { WarnLine(it) }
-    }
-}
+private fun Status(ui: BackupUi, gated: Boolean = false) = com.brumeh.pocketbolts.ui.ActionStatus(ui.busy, ui.progress, ui.error, ui.done, gated, ui.warn)
 
 /**
  * Whether the two backup kinds fit side by side in [width]: each half holds the wider label on one line with a selected
