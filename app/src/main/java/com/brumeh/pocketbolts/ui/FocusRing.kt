@@ -23,6 +23,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.foundation.onFocusedBoundsChanged
 import com.brumeh.pocketbolts.ui.theme.Dimens
 import androidx.compose.ui.input.key.Key
@@ -47,12 +48,18 @@ import kotlinx.coroutines.launch
  */
 fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
+    // Known as the last control focused, so the first press after a touch can give it the focus back ([TouchFocus]).
+    val own = remember { androidx.compose.ui.focus.FocusRequester() }
+    val at = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    androidx.compose.runtime.DisposableEffect(own) { onDispose { TouchFocus.gone(own) } }
     // Follows the system animator scale, so "Remove animations" leaves only the ring.
     val grow by animateFloatAsState(if (focused && !inset) 1f else 0f, tween(120), label = "focus")
     val accent = MaterialTheme.colorScheme.primary
     this
         .zIndex(if (focused) 1f else 0f)
-        .onFocusChanged { focused = it.hasFocus }
+        .focusRequester(own)
+        .onGloballyPositioned { at[0] = it }
+        .onFocusChanged { focused = it.hasFocus; if (it.isFocused) TouchFocus.focused(own) { at[0] } }
         .graphicsLayer { val s = 1f + (focusScale(size.width, FocusLook.GROW_SIDE.dp.toPx()) - 1f) * grow; scaleX = s; scaleY = s }
         .drawWithContent {
             drawContent()
@@ -160,7 +167,6 @@ fun Modifier.focusBand(reach: androidx.compose.ui.unit.Dp = FOCUS_BAND): Modifie
         }
 }
 
-
 /**
  * Gives focus back to a control that lost it by being disabled (busy while its action ran) once
  * it is enabled again, and scrolls it into view with [around] above and below it, where the busy
@@ -255,3 +261,65 @@ fun Modifier.textStop(on: Boolean = true): Modifier = if (on) focusRing(16).focu
 
 /** What a screen reader says for a control whose label is a text beside it (a switch in a row). */
 fun Modifier.label(text: String): Modifier = semantics { contentDescription = text }
+
+/**
+ * The control that had the focus when a touch began: the first D-pad press after the touch gives it the focus back
+ * when it is still on the page, enabled and whole on screen, so the person goes on where they were. Android drops the
+ * focus as it enters touch mode; the note is taken just before (its touch-mode listener runs first). A page change
+ * forgets it; an open confirm keeps its own Cancel.
+ */
+object TouchFocus {
+    private var last: Pair<androidx.compose.ui.focus.FocusRequester, () -> androidx.compose.ui.layout.LayoutCoordinates?>? = null
+    private var noted: Pair<androidx.compose.ui.focus.FocusRequester, () -> androidx.compose.ui.layout.LayoutCoordinates?>? = null
+
+    fun focused(r: androidx.compose.ui.focus.FocusRequester, at: () -> androidx.compose.ui.layout.LayoutCoordinates?) { last = r to at }
+    fun gone(r: androidx.compose.ui.focus.FocusRequester) { if (last?.first === r) last = null; if (noted?.first === r) noted = null }
+    /** A touch began: the control with the focus now is the one to come back to. */
+    fun noteTouch() { noted = last }
+    /** Another page: nothing to come back to. */
+    fun forget() { last = null; noted = null }
+
+    /** Gives the noted control the focus back when it is still attached, enabled and whole on screen; false otherwise. */
+    fun restore(confirmOpen: Boolean): Boolean {
+        val (r, at) = noted ?: return false
+        noted = null
+        if (confirmOpen) return false
+        val c = at()?.takeIf { it.isAttached } ?: return false
+        val b = c.boundsInWindow()
+        if (b.width < c.size.width - 1 || b.height < c.size.height - 1) return false
+        // A disabled control can't take it: then nothing else changed, and the caller goes on as before.
+        last = null
+        runCatching { r.requestFocus() }
+        return last?.first === r
+    }
+}
+
+/** Gives this requester's control the focus; false when it could not take it (gone, disabled, not placed yet). */
+fun androidx.compose.ui.focus.FocusRequester.takeFocus(): Boolean =
+    runCatching { requestFocus(); captureFocus().also { if (it) freeFocus() } }.getOrDefault(false)
+
+/**
+ * B while focus is inside a list's pane ([enabled]): the focus goes back to the list's [row] first; when the row can't
+ * take it, B leaves the page as it would without this.
+ */
+@androidx.compose.runtime.Composable
+fun BackToRow(enabled: Boolean, row: () -> androidx.compose.ui.focus.FocusRequester?) {
+    val owner = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current ?: return
+    val current = androidx.compose.runtime.rememberUpdatedState(row)
+    val callback = remember {
+        object : androidx.activity.OnBackPressedCallback(enabled) {
+            override fun handleOnBackPressed() {
+                if (current.value()?.takeFocus() == true) return
+                // Handed on as if this were not here: the page's own way back.
+                isEnabled = false
+                owner.onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            }
+        }
+    }
+    androidx.compose.runtime.SideEffect { callback.isEnabled = enabled }
+    androidx.compose.runtime.DisposableEffect(owner, callback) {
+        owner.onBackPressedDispatcher.addCallback(callback)
+        onDispose { callback.remove() }
+    }
+}

@@ -120,7 +120,7 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
     // B in the pane goes back to the open row first; a second B leaves the page.
     var frameFocused by remember { mutableStateOf(false) }
     var sideFocused by remember { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(frameFocused && !sideFocused) { runCatching { (if (open == POWER) powerTile else tiles.getOrNull(open))?.requestFocus() } }
+    BackToRow(frameFocused && !sideFocused) { if (open == POWER) powerTile else tiles.getOrNull(open) }
     ScreenFrame(
         stringResource(R.string.systems_title),
         if (picks.chosen != null) stringResource(R.string.systems_intro_override, power) else stringResource(R.string.systems_intro, power),

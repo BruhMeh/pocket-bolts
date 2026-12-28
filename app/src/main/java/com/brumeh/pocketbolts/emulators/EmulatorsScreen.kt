@@ -140,7 +140,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     // B in the pane goes back to the open row first; a second B leaves the page.
     var frameFocused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var sideFocused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(frameFocused && !sideFocused) { runCatching { sideTile()?.requestFocus() } }
+    com.brumeh.pocketbolts.ui.BackToRow(frameFocused && !sideFocused) { sideTile() }
     ScreenFrame(
         stringResource(R.string.nav_emulators),
         stringResource(R.string.emu_intro).takeUnless { shortPage },

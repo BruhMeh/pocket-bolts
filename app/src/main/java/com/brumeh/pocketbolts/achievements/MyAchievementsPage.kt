@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.brumeh.pocketbolts.ui.takeFocus
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -92,7 +93,8 @@ fun MyAchievementsPage(vm: AchievementsViewModel, ui: AchievementsUi) {
                 androidx.activity.compose.BackHandler {
                     val row = ui.open?.let { tiles["g" + it.game.ID] }
                     when {
-                        wide && paneFocused && row != null -> runCatching { row.requestFocus() }
+                        // A row that can't take the focus: B leaves the list, as before.
+                        wide && paneFocused && row != null && row.takeFocus() -> Unit
                         !wide && ui.page == AchPage.GAME -> vm.closeGame()
                         else -> vm.closeList()
                     }

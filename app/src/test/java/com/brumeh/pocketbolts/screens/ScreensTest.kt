@@ -3,6 +3,7 @@ package com.brumeh.pocketbolts.screens
 import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -988,7 +989,6 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals("confirmed", false, shows(text("confirm_restore_ask")))
     }
 
-    @org.junit.Ignore("Entering touch mode, Android clears the focus (the Compose view is not focusable in touch mode), so after a touch no control has focus to keep: asked")
     @Test fun afterATouchTheFirstPressShowsTheControlThatHadFocus() = device(cfgBackup = true) {
         goTo("profile_restore")
         settle()
@@ -1002,6 +1002,45 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         settle()
         assertTrue("the second press moves", focused()?.label != had)
+    }
+
+    /** The centre of the control named [control] (root px). */
+    private fun Handheld.centre(control: String) = page().first { it.label == text(control) }.full.center
+
+    @Test fun afterATouchAndAScrollTheFirstPressFindsAControlOnScreen() = device(cfgBackup = true) {
+        goTo("profile_restore")
+        settle()
+        touch(activity.resources.displayMetrics.widthPixels - 4f, 4f)
+        // The list scrolled to its end by touch: the control that had focus is out of sight.
+        val list = rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0]
+        (12 downTo 1).first { runCatching { list.performScrollToIndex(it) }.isSuccess }
+        settle()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        settle()
+        assertTrue("a control on screen has focus: ${focused()}", focused()?.whole == true)
+        assertTrue("not the one scrolled away", focused()?.label != text("profile_restore"))
+    }
+
+    @Test fun aConfirmOpenedByTouchGetsTheFirstPressOnItsCancel() = device(cfgBackup = true) {
+        goTo("profile_restore")
+        settle()
+        val at = centre("profile_restore")
+        touch(at.x, at.y)
+        assertTrue("opened by the touch", shows(text("confirm_restore_ask")))
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        settle()
+        assertEquals(text("cancel"), focused()?.label)
+    }
+
+    @Test fun anotherPageForgetsTheControl() = device(cfgBackup = true) {
+        goTo("profile_restore")
+        settle()
+        touch(activity.resources.displayMetrics.widthPixels - 4f, 4f)
+        press(KeyEvent.KEYCODE_BUTTON_R1)
+        until("another page") { focused()?.label != text("profile_restore") || !shows(text("profile_restore")) }
+        press(KeyEvent.KEYCODE_BUTTON_L1)
+        settle()
+        assertTrue("back on Setup, its entry, not the touched control: ${focused()}", focused()?.label != text("profile_restore"))
     }
 
     @Test fun bInTheSystemsPaneGoesBackToItsRowFirst() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {

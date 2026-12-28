@@ -274,6 +274,7 @@ class MainActivity : ComponentActivity() {
 
     /** Leaving a section: a capture stops, an import's choices are read again, the checklist re-reads the device. */
     private fun go(to: Screen, tile: String? = null) {
+        com.brumeh.pocketbolts.ui.TouchFocus.forget()
         systemsFrom = null
         fromTile = tile?.let { to to it }
         backToTile = null
@@ -305,7 +306,10 @@ class MainActivity : ComponentActivity() {
     private var focusShown: () -> Boolean = { false }
 
     /** The first press after a touch shows focus again: on the control that had it when it is still on screen, else the page's. */
-    private fun focusAfterTouch(lostBefore: Boolean) { if (lostBefore || !focusShown()) focusPage() }
+    private fun focusAfterTouch(lostBefore: Boolean) {
+        if (com.brumeh.pocketbolts.ui.TouchFocus.restore(com.brumeh.pocketbolts.ui.confirmOpen())) return
+        if (lostBefore || !focusShown()) focusPage()
+    }
     private fun refocusIfLost(): Boolean = focusLost().also { if (it) focusPage() }
     private var swallowUp = -1
 
@@ -441,7 +445,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        window.decorView.viewTreeObserver.addOnTouchModeChangeListener { touch -> if (!touch) leftTouch = true }
+        // Entering touch mode, before Android drops the focus: the control that had it is noted (TouchFocus).
+        window.decorView.viewTreeObserver.addOnTouchModeChangeListener { touch -> if (!touch) leftTouch = true else com.brumeh.pocketbolts.ui.TouchFocus.noteTouch() }
         // Before the first frame, so the first screen's focus request (Welcome's Continue) is kept.
         if (hasPad()) padMode()
     }

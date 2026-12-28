@@ -614,6 +614,9 @@ fun AppMark(size: Dp = 72.dp) {
 /** How many [ConfirmBlock]s are open: one screen shows at a time, so one count for the app. */
 private val openConfirms = androidx.compose.runtime.mutableIntStateOf(0)
 
+/** A confirm is open somewhere on the page: its Cancel is the place for the focus. */
+fun confirmOpen() = openConfirms.intValue > 0
+
 /** The buttons that work on this screen, at its foot; while a confirm is open, B cancels it. */
 @Composable
 fun HintBar(text: String, modifier: Modifier = Modifier) {
