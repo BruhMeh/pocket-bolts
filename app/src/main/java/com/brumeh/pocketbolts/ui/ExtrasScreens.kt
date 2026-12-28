@@ -301,6 +301,7 @@ fun ErrorNote(failure: com.brumeh.pocketbolts.Failure) {
 @Composable
 fun LooksScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.readMenu() }
     // The SNES look has focus or was just changed: the preview shows an SNES game in it.
     var snesChosen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(ui.frame) { snesChosen = false }

@@ -36,4 +36,15 @@ class LooksTest {
         assertEquals(0, MenuDriver.OZONE.nextTheme(13))
         assertEquals("glui", MenuDriver.MATERIALUI.cfg(3)["menu_driver"])
     }
+
+    @Test fun theMenuRetroArchHas() {
+        assertEquals(MenuDriver.XMB to 2, MenuDriver.inCfg(mapOf("menu_driver" to "xmb", "xmb_menu_color_theme" to "2")))
+        // Its colours unknown, out of range, or RGUI's Custom (not offered): the menu alone.
+        assertEquals(MenuDriver.OZONE to null, MenuDriver.inCfg(mapOf("menu_driver" to "ozone")))
+        assertEquals(MenuDriver.OZONE to null, MenuDriver.inCfg(mapOf("menu_driver" to "ozone", "ozone_menu_color_theme" to "99")))
+        assertEquals(MenuDriver.RGUI to null, MenuDriver.inCfg(mapOf("menu_driver" to "rgui", "rgui_menu_color_theme" to "0")))
+        // No menu, or one Looks doesn't offer: nothing.
+        assertEquals(null, MenuDriver.inCfg(emptyMap()))
+        assertEquals(null, MenuDriver.inCfg(mapOf("menu_driver" to "stripes")))
+    }
 }

@@ -860,6 +860,47 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue(own.readBytes().contentEquals(mine))
     }
 
+    /** RetroArch's menu changed after Looks (XMB, Midnight Blue there; Ozone saved in Looks). */
+    private val xmbThere = "menu_driver = \"xmb\"\nxmb_menu_color_theme = \"2\"\n"
+    private val ozoneSaved = mapOf<String, Any>("menu_driver" to "OZONE", "menu_theme" to 1, "looks_applied" to true)
+    private fun Handheld.looks() = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.ExtrasViewModel::class.java]
+
+    @Test fun looksShowsTheMenuRetroArchHasAndWritesNothing() = device(cfg = xmbThere, setupPrefs = ozoneSaved) {
+        val writes = cfgWrites()
+        open(LOOKS)
+        until("RetroArch's menu read") { looks().ui.value.menu == com.brumeh.pocketbolts.looks.MenuDriver.XMB }
+        settle()
+        // Its colours too (Midnight Blue): the chips and the colours row draw these two.
+        assertEquals(2, looks().ui.value.menuTheme)
+        // Opening Looks wrote nothing, in RetroArch or in the saved pick.
+        assertEquals(writes, cfgWrites())
+        val prefs = org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("setup", 0)
+        assertEquals("OZONE", prefs.getString("menu_driver", null))
+        assertEquals(1, prefs.getInt("menu_theme", -1))
+    }
+
+    @Test fun useTheseLooksKeepsThePersonsMenu() = device(cfg = xmbThere, setupPrefs = ozoneSaved) {
+        open(LOOKS)
+        until("RetroArch's menu read") { looks().ui.value.menu == com.brumeh.pocketbolts.looks.MenuDriver.XMB }
+        settle()
+        goTo("looks_apply")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("retroarch.cfg written") { cfgWrites() > 0 }
+        until("the press ends") { looks().ui.value.busy == null }
+        val cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(FakeShell.cfg)
+        assertEquals("xmb", cfg["menu_driver"])
+        assertEquals("2", cfg["xmb_menu_color_theme"])
+    }
+
+    @Test fun looksKeepsItsSavedMenuWhenRetroArchsIsUnknown() = device(cfg = "menu_driver = \"stripes\"\n", setupPrefs = ozoneSaved) {
+        open(LOOKS)
+        frames(2000)
+        settle()
+        assertEquals(com.brumeh.pocketbolts.looks.MenuDriver.OZONE, looks().ui.value.menu)
+        assertEquals(1, looks().ui.value.menuTheme)
+    }
+
     @Test fun blackLensIsAChoiceWithItsLine() = device(cfg = "x = \"1\"\n") {
         open(LOOKS)
         // Reached with the D-pad, picked, and its line under the choices.

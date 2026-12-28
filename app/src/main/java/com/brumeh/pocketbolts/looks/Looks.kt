@@ -108,4 +108,12 @@ enum class MenuDriver(val id: String, val label: String, val themeKey: String, v
     fun nextTheme(current: Int) = if (current + 1 < themes.size) current + 1 else firstTheme
 
     fun cfg(theme: Int): Map<String, String> = mapOf("menu_driver" to id, themeKey to "${theme.coerceIn(firstTheme, themes.lastIndex)}")
+
+    companion object {
+        /** The menu retroarch.cfg [cfg] names when Looks offers it, with its colours there when Looks offers those too; else null. */
+        fun inCfg(cfg: Map<String, String>): Pair<MenuDriver, Int?>? {
+            val m = entries.firstOrNull { it.id == cfg["menu_driver"]?.trim() } ?: return null
+            return m to cfg[m.themeKey]?.trim()?.toIntOrNull()?.takeIf { it in m.firstTheme..m.themes.lastIndex }
+        }
+    }
 }
