@@ -356,12 +356,15 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         }
     }
 
-    /** Removes our override files at [paths] and puts back the user's newest own copy where ours went. */
+    /**
+     * Removes our override files at [paths] and puts back the user's newest own copy where ours went; one of ours the person
+     * edited is copied first ([KeepWrites.removeFiles]).
+     */
     suspend fun removeOverrides(paths: Collection<String>) {
         grantOwnStorage()
         val dir = configDir()
         withContext(Dispatchers.IO) {
-            paths.forEach { removeOwnFile(File(dir, it)) }
+            KeepWrites.removeFiles(File(dir), paths, written.load().files)
         }
     }
 

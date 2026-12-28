@@ -193,8 +193,12 @@ object ScreenFit {
     fun keepScreen(old: String?, text: String): String =
         old?.let { RetroArchCfg.parse(it)[KEY] }?.let { RetroArchCfg.merge(text, mapOf(KEY to it)) } ?: text
 
-    /** Every path [files] can write, to take the old ones away before writing new ones. */
-    fun allPaths(): Set<String> = Catalog.systems.flatMap { s -> cores(s.id).map { "$it/${s.id}.cfg" } }.toSet()
+    /**
+     * Every path [files] can write, to take the old ones away before writing new ones. Not ScummVM's: shared storage does not
+     * tell scummvm.cfg from the core's own ScummVM.cfg, and [files] writes none for it.
+     */
+    fun allPaths(): Set<String> =
+        Catalog.systems.flatMap { s -> cores(s.id).filterNot { it.equals(s.id, ignoreCase = true) }.map { "$it/${s.id}.cfg" } }.toSet()
 
     private fun cores(system: String): List<String> = coreList(system).map { it.configDir }.distinct()
 

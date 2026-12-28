@@ -16,6 +16,37 @@ object KeepWrites {
         }
     }
 
+    /**
+     * Removes our files at [paths] under [dir] ([removeOwnFile]). Those the person edited ([edited], by what is [recorded] of
+     * each) are copied first, all of them before anything is removed: one that cannot be kept throws [CantKeep] and every
+     * file stays.
+     */
+    fun removeFiles(
+        dir: java.io.File, paths: Collection<String>, recorded: Map<String, Map<String, String>>,
+        keep: (java.io.File, java.io.File) -> Boolean = { a, b -> moveOrCopy(a, b) { _, _ -> false } },
+    ) {
+        paths.forEach { p -> java.io.File(dir, p).takeIf { it.isFile && edited(p, it.readText(), recorded[p]) }?.let { setAside(it, keep) } }
+        paths.forEach { removeOwnFile(java.io.File(dir, it)) }
+    }
+
+    /**
+     * Whether our file at [path], as it is [now], holds a line of the person's: a value other than the [recorded] one, or a
+     * key Bolts did not write. The lines of a frame Bolts drew are its own (they are not recorded). With no record of what
+     * Bolts wrote (an older setup, or only Looks' line of a core file), only a key Bolts never writes there tells.
+     */
+    private fun edited(path: String, now: String, recorded: Map<String, String>?): Boolean {
+        if (!Marks.ours(now)) return false
+        val values = RetroArchCfg.parse(now)
+        val screen = com.brumeh.pocketbolts.looks.ScreenFit.KEY
+        val frame = values["input_overlay"]?.takeIf { "/overlays/pocketbolts/" in it }?.let(com.brumeh.pocketbolts.looks.Frames::keys).orEmpty()
+        val known = when {
+            !coreFile(path) -> setOf(screen)
+            recorded == null || recorded.keys == setOf(screen) -> BOLTS_KEYS
+            else -> emptySet()
+        }
+        return values.any { (k, v) -> frame[k] != v && (recorded?.get(k)?.let { it.trim() != v.trim() } ?: (k !in known)) }
+    }
+
     /** A core's own override (`<core>/<core>.cfg`), where Bolts writes its tuning; per-system screen files are not. */
     fun coreFile(path: String) = path.split('/').let { it.size == 2 && it[1] == "${it[0]}.cfg" }
 

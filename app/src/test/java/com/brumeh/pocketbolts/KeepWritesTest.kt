@@ -114,7 +114,7 @@ class KeepWritesTest {
     /** Looks' files: the per-system screen files again, then the core files' screen line. */
     private fun looks(aspect: com.brumeh.pocketbolts.looks.Aspect = com.brumeh.pocketbolts.looks.Aspect.SHARP) {
         val fit = com.brumeh.pocketbolts.looks.ScreenFit
-        fit.allPaths().forEach { com.brumeh.pocketbolts.retroarch.removeOwnFile(File(conf, it)) }
+        KeepWrites.removeFiles(conf, fit.allPaths(), records.load().files)
         KeepWrites.writeFiles(conf, fit.files(aspect, 1280, 960, false), records.load(), emptySet()) { p, v -> records.remember(p, v, 7, whole = true) }
         fit.writeCoreLevel(conf, fit.coreLevel(aspect, 1280, 960, false), records.load().kept, page = false, { records.load().files[it] }) { p, v, whole -> records.remember(p, v, 7, whole) }
     }
@@ -141,6 +141,99 @@ class KeepWritesTest {
         apply()
         assertEquals(listOf(f.relativeTo(conf).path.replace('\\', '/') + Marks.KEEP), copies())
         assertEquals(edited, File(f.path + Marks.KEEP).readText())
+    }
+
+    /** A per-system screen file Looks wrote. */
+    private fun systemFile(): File { looks(); return File(conf, com.brumeh.pocketbolts.looks.ScreenFit.allPaths().first { File(conf, it).isFile }) }
+    private val screen = com.brumeh.pocketbolts.looks.ScreenFit.KEY
+
+    @Test fun aLineAddedToASystemFileIsCopiedOnceBeforeLooksRemovesIt() {
+        val f = systemFile(); val ours = f.readText()
+        f.appendText("audio_volume = \"3\"\n"); val edited = f.readText()
+        looks()
+        assertEquals(edited, File(f.path + Marks.KEEP).readText())
+        assertEquals("Bolts' file again", ours, f.readText())
+        looks(); looks()
+        assertEquals("one copy", 1, copies().size)
+    }
+
+    @Test fun aValueChangedInASystemFileIsCopied() {
+        val f = systemFile()
+        val edited = RetroArchCfg.merge(f.readText(), mapOf(screen to if (RetroArchCfg.parse(f.readText())[screen] == "true") "false" else "true"))
+        f.writeText(edited)
+        looks()
+        assertEquals(edited, File(f.path + Marks.KEEP).readText())
+    }
+
+    @Test fun aFrameBoltsDrewIsNoEditButAChangedFrameLineIs() {
+        val f = systemFile()
+        val framed = RetroArchCfg.merge(f.readText(), com.brumeh.pocketbolts.looks.Frames.keys("${com.brumeh.pocketbolts.looks.Frames.overlayDir(conf).invariantSeparatorsPath}/gb-640x576.cfg"))
+        f.writeText(framed)
+        looks()
+        assertEquals(emptyList<String>(), copies())
+        val dim = RetroArchCfg.merge(framed, mapOf("input_overlay_opacity" to "0.500000"))
+        f.writeText(dim)
+        looks()
+        assertEquals(dim, File(f.path + Marks.KEEP).readText())
+        // An overlay of the person's in our file.
+        val own = RetroArchCfg.merge(framed, com.brumeh.pocketbolts.looks.Frames.keys("/mine/frame.cfg"))
+        f.writeText(own)
+        looks()
+        assertEquals(own, Marks.copies(f).last().readText())
+    }
+
+    /** A setup from before the record: only a line Bolts never writes there says the file was edited. */
+    @Test fun withNoRecordOnlyAnAddedLineCounts() {
+        apply(); val f = systemFile()
+        File(dir, "written.json").delete()
+        val all = com.brumeh.pocketbolts.looks.ScreenFit.allPaths() + com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, com.brumeh.pocketbolts.retroarch.Tier.MID).keys
+        f.appendText("audio_volume = \"3\"\n")
+        KeepWrites.removeFiles(conf, all, records.load().files)
+        assertEquals(listOf(f.relativeTo(conf).path.replace('\\', '/') + Marks.KEEP), copies())
+        // The same when only Looks ran since the update: a core file's record is then its screen line alone.
+        conf.walkBottomUp().forEach { it.delete() }
+        apply(); File(dir, "written.json").delete(); looks()
+        KeepWrites.removeFiles(conf, all, records.load().files)
+        assertEquals(emptyList<String>(), copies())
+    }
+
+    @Test fun aKeptLineInACoreFileIsCopiedWhenTheFileGoes() {
+        apply(mapOf(path to bolts))
+        records.keep(path, setOf("rewind_enable"), 7)
+        val f = File(conf, path)
+        f.writeText(RetroArchCfg.merge(f.readText(), mapOf("rewind_enable" to "false")))
+        apply(mapOf(path to bolts)); val now = f.readText()
+        val before = copies()
+        KeepWrites.removeFiles(conf, listOf(path), records.load().files)
+        assertFalse(f.exists())
+        assertEquals(before.size + 1, copies().size)
+        assertEquals(now, Marks.copies(f).last().readText())
+    }
+
+    @Test fun whenOneCopyFailsNoFileIsDeleted() {
+        val f = systemFile(); f.appendText("audio_volume = \"3\"\n")
+        fun tree() = conf.walkTopDown().filter { it.isFile }.associate { it.path to it.readText() }
+        val before = tree()
+        val failed = runCatching { KeepWrites.removeFiles(conf, com.brumeh.pocketbolts.looks.ScreenFit.allPaths(), records.load().files) { _, _ -> false } }.exceptionOrNull()
+        assertTrue("$failed", failed is com.brumeh.pocketbolts.retroarch.CantKeep)
+        assertEquals(before, tree())
+    }
+
+    /** Shared storage ignores case: a system file's name must never be a core file's. */
+    @Test fun noSystemFileIsACoresOwnFile() {
+        val all = com.brumeh.pocketbolts.retroarch.Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.map { "${it.configDir}/${it.configDir}.cfg".lowercase() }.toSet()
+        val fit = com.brumeh.pocketbolts.looks.ScreenFit
+        val written = com.brumeh.pocketbolts.looks.Aspect.entries.flatMap { a -> listOf(960 to 640, 1280 to 960, 1920 to 1080).flatMap { (w, h) -> fit.files(a, w, h, true).keys } }
+        assertEquals(emptyList<String>(), (fit.allPaths() + written).filter { it.lowercase() in all })
+        assertEquals("every file Looks writes is taken away again", emptyList<String>(), written.filter { it !in fit.allPaths() })
+    }
+
+    /** RetroArch's own Save override leaves no Bolts line: the person's file, never removed. */
+    @Test fun aSystemFileSavedInRetroArchIsLeftWhereItIs() {
+        val f = systemFile(); f.writeText("audio_volume = \"3\"\n")
+        KeepWrites.removeFiles(conf, com.brumeh.pocketbolts.looks.ScreenFit.allPaths(), records.load().files)
+        assertEquals("audio_volume = \"3\"\n", f.readText())
+        assertEquals(emptyList<String>(), copies())
     }
 
     @Test fun aFileThatFailsIsNotRecordedAndTheOneBeforeIs() {
