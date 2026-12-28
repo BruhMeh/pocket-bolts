@@ -502,6 +502,29 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals("pad", options("DOSBox-pure/DOSBox-pure.opt")["dosbox_pure_mouse_input"])
     }
 
+    /** A setup from before the record, then a sign-in after the update: its record of retroarch.cfg alone hides no choice. */
+    @Test fun aCoreOptionChosenBeforeTheRecordIsAskedAboutAfterASignIn() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
+        recordSignIn()
+        writeOpt("SwanStation/SwanStation.opt", "swanstation_GPU_PGXPEnable = \"false\"\n")
+        openSystems()
+        applyChanges()
+        assertTrue("PlayStation's", shows(text("setting_swanstation_gpu_pgxpenable")))
+        assertTrue("one, no more", shows(activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.settings_would_change, 1, 1)))
+    }
+
+    @Test fun aSignInAfterTheUpdateAloneAsksNothing() = device(cfg = profileCfg(looksCfg), settingsDone = true, setupPrefs = looksPicks) {
+        recordSignIn()
+        writeOpt("Snes9x/Snes9x.opt", "snes9x_overscan = \"enabled\"\n")
+        writeOpt("SwanStation/SwanStation.opt", "swanstation_GPU_PGXPEnable = \"true\"\n")
+        openSystems()
+        goTo("systems_apply")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        neverAsked()
+    }
+
+    private fun Handheld.recordSignIn() = com.brumeh.pocketbolts.retroarch.WrittenRecords(java.io.File(activity.filesDir, "written.json"))
+        .remember(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG, mapOf("cheevos_enable" to "true"), 1_700_000_000_000L)
+
     /** The same setup with Looks' values as Bolts wrote them: nothing to ask. */
     @Test fun looksSettingsLeftAloneAskNothing() = device(cfg = profileCfg(looksCfg), settingsDone = true, setupPrefs = looksPicks) {
         writeOpt("Snes9x/Snes9x.opt", "snes9x_overscan = \"enabled\"\n")

@@ -26,7 +26,7 @@ object KeepCheck {
     /**
      * The settings [writes] (file → keys about to be written) would change, in order: retroarch.cfg first, then the
      * core files. [now] reads a file's keys (null: no file, so nothing to lose in it); a key missing from a core's .cfg
-     * that is there is retroarch.cfg's value. [record] (held for this RetroArch) or else [rebuilt] gives the last values; [kept] keys are the person's and
+     * that is there is retroarch.cfg's value. [record] (held for this RetroArch) or else, key by key, [rebuilt] gives the last values; [kept] keys are the person's and
      * are not written at all; only [named] keys are ever listed (the rest is written as today).
      */
     fun changes(
