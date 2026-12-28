@@ -578,10 +578,10 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                 )
                 else if (fw != null && fwBlocks && !fw.wanted) WarnLine(stringResource(R.string.ps3fw_need_off))
                 else if (keysMissing) WarnLine(stringResource(R.string.emu_guided_need_keys))
-                // Right above the buttons: when focus comes back to the one that failed, this is in view with it.
-                if (ui.errorFor == e) Busy(null, null, ui.error, gated = needsAccess)
                 // Without access the reason stays next to the grey buttons: what the setup would turn on is for when it can run.
                 if (version != null && e in EmulatorsViewModel.GUIDED) GuidedA11yLines(ui.a11yLeft, about = !needsAccess)
+                // Right above the buttons: when focus comes back to the one that failed, this is in view with it.
+                if (ui.errorFor == e) Busy(null, null, ui.error, gated = needsAccess)
                 // Equal widths, two a row; the primary action first, an odd last one takes the row.
                 // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
                 // The actions 16 dp apart, as their focus rings need; the card's text keeps 8 dp.
