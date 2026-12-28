@@ -612,45 +612,9 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
      * system here. A choice made in ES-DE itself stays otherwise. The label this app wrote and the
      * one before it are remembered, so a system that leaves RetroArch gets its earlier label back.
      */
-    private suspend fun writeEsdeLabels() {
-        val app = getApplication<Application>()
-        runCatching { retroArch.grantOwnStorage() }.onFailure { return }
-        val labels = app.assets.open("esde_cores.json").bufferedReader().use { it.readText() }
-        val p = systemPicks()
-        val volumes = Folders.volumes(app).map { it.path }
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            for (dir in com.brumeh.pocketbolts.retroarch.FrontendCores.esdeFolders(volumes)) {
-                val choices = com.brumeh.pocketbolts.retroarch.FrontendCores.esdeChoices(dir)
-                for (s in Catalog.systems) {
-                    val fc = com.brumeh.pocketbolts.retroarch.FrontendCores
-                    val lib = p.core(s).lib
-                    val onRetroArch = p.enabled(s.id) && p.emulator(s.id) == com.brumeh.pocketbolts.emulators.RETROARCH
-                    val step = fc.esdeChoice(
-                        current = choices[s.id],
-                        written = prefs.getString(KEY_ESDE + s.id, null),
-                        before = prefs.getString(KEY_ESDE_BEFORE + s.id, null),
-                        wanted = fc.label(s.id, lib, labels).takeIf { onRetroArch },
-                        wantedIsDefault = fc.isDefault(s.id, lib, labels),
-                        userPick = p.changed(s.id),
-                    )
-                    val f = java.io.File(dir, "gamelists/${s.id}/gamelist.xml")
-                    runCatching {
-                        val done = when (step.label) {
-                            null -> true
-                            "" -> fc.writeGamelist(f) { it?.let(fc::withoutLabel) }
-                            else -> { f.parentFile!!.mkdirs(); fc.writeGamelist(f) { fc.withLabel(it, step.label) } }
-                        }
-                        // A file ES-DE could not read is left as it is: nothing to remember either.
-                        if (!done) return@runCatching
-                        prefs.edit().apply {
-                            if (step.written == null) remove(KEY_ESDE + s.id) else putString(KEY_ESDE + s.id, step.written)
-                            if (step.before == null) remove(KEY_ESDE_BEFORE + s.id) else putString(KEY_ESDE_BEFORE + s.id, step.before)
-                        }.apply()
-                    }.onFailure { android.util.Log.w("Bolts", "ES-DE label for ${s.id}", it) }
-                }
-            }
-        }
-    }
+    /** ES-DE's chosen emulators; [pressed]: systems whose standalone the person just applied (see the shared function). */
+    private suspend fun writeEsdeLabels(pressed: Set<String> = emptySet()) =
+        writeEsdeLabels(getApplication(), retroArch, prefs, systemPicks(), pressed)
 
     /** What the picks were at the last setup: "Apply changes" shows only when they differ. */
     private fun signature(p: com.brumeh.pocketbolts.systems.Picks) = buildString {
@@ -696,7 +660,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         pad?.let { step(str(R.string.busy_applying)); writeCheckedPad(it) }
         if (missingCores().isNotEmpty()) installCoresNow()
         installSystemFilesNow(::step)
-        writeEsdeLabels()
+        // A standalone's ES-DE label only for a pick the person changed and applied now (never on a first setup or an update).
+        writeEsdeLabels(changedSince(prefs.getString(KEY_PICKS, null), signature(systemPicks())))
         if (!prefs.getBoolean(KEY_FOLDERS, false)) { if (!skipFolders) { step(str(R.string.busy_creating_folders)); applyFoldersNow(kept) } }
         // Systems turned on or new in this version since: their games folders.
         else _ui.value.folders?.let { f -> val p = systemPicks(); retroArch.createFolders(f.toCreate(p.systems().filter(p::enabled))) }
@@ -973,8 +938,6 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_LOOKS_CHECKED = "looks_profile_checked"
         const val KEY_MANUAL = "setup_manual"
         const val KEY_PICKS = "picks_applied"
-        const val KEY_ESDE = "esde_label_"
-        const val KEY_ESDE_BEFORE = "esde_before_"
         const val KEY_STANDALONE_TODO = "standalones_todo"
         const val KEY_CURATION = com.brumeh.pocketbolts.systems.Picks.CURATION
         const val POWER_KEY = "_power"
@@ -1027,3 +990,85 @@ data class KeepAsk(val rows: List<Folders.KeepRow>, val setup: Boolean)
 
 /** Settings a press would replace ([changes]); [setup]: Set up everything (with its folders question, [folders], when both list something). */
 data class SettingsAsk(val changes: List<com.brumeh.pocketbolts.retroarch.KeepCheck.Changed>, val setup: Boolean, val folders: KeepAsk? = null)
+
+/**
+ * ES-DE's chosen emulator per system, in each ES-DE data folder: RetroArch picks get their core's label (esdeChoice's
+ * rules). A standalone pick gets ES-DE's label for it only for the systems in [pressed] (the person applied that pick in
+ * Systems, or ran its Set it up for me), and only when nothing of the person's goes out of sight
+ * ([com.brumeh.pocketbolts.retroarch.EsdeStandalones.mayOpen]); a choice made in ES-DE stays. Otherwise a standalone
+ * label Bolts wrote stays as it is.
+ */
+internal suspend fun writeEsdeLabels(
+    app: Application, retroArch: com.brumeh.pocketbolts.retroarch.RetroArch, prefs: android.content.SharedPreferences,
+    p: com.brumeh.pocketbolts.systems.Picks, pressed: Set<String>,
+) {
+    runCatching { retroArch.grantOwnStorage() }.onFailure { return }
+    val labels = app.assets.open("esde_cores.json").bufferedReader().use { it.readText() }
+    val volumes = Folders.volumes(app).map { it.path }
+    val es = com.brumeh.pocketbolts.retroarch.EsdeStandalones
+    val fc = com.brumeh.pocketbolts.retroarch.FrontendCores
+    val standalones = pressed.filter { s -> p.enabled(s) && es.label(s, p.emulator(s)) != null }.toSet()
+    // What the rule reads, only when a press asks for it: RetroArch's cores, its save folders, the default apps.
+    val coreFiles = if (standalones.isEmpty()) null else retroArch.installedCoreFiles()
+    val cfg = if (standalones.isEmpty()) null else runCatching { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()) }.getOrNull()
+    val installed = standalones.flatMap { es.DEFAULTS[it]?.packages.orEmpty() }.distinct().associateWith { retroArch.packageInstalled(it) }
+    val known = p.systems().toSet()
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        for (dir in fc.esdeFolders(volumes)) {
+            val choices = fc.esdeChoices(dir)
+            fun allowed(system: String) = system in standalones && es.mayOpen(
+                system, es.custom(dir, system), installed::get, coreFiles,
+            ) { es.saves(system, listOf(cfg?.get("savefile_directory"), cfg?.get("savestate_directory")).takeIf { cfg != null } ?: listOf(null), known) }
+            fun step(system: String, wanted: String?, isDefault: Boolean, userPick: Boolean) = fc.esdeChoice(
+                current = choices[system], written = prefs.getString(KEY_ESDE + system, null), before = prefs.getString(KEY_ESDE_BEFORE + system, null),
+                wanted = wanted, wantedIsDefault = isDefault, userPick = userPick,
+            )
+            fun write(system: String, step: com.brumeh.pocketbolts.retroarch.FrontendCores.EsdeChoice) {
+                val f = java.io.File(dir, "gamelists/$system/gamelist.xml")
+                runCatching {
+                    val done = when (step.label) {
+                        null -> true
+                        "" -> fc.writeGamelist(f) { it?.let(fc::withoutLabel) }
+                        else -> { f.parentFile!!.mkdirs(); fc.writeGamelist(f) { fc.withLabel(it, step.label) } }
+                    }
+                    // A file ES-DE could not read is left as it is: nothing to remember either.
+                    if (!done) return@runCatching
+                    prefs.edit().apply {
+                        if (step.written == null) remove(KEY_ESDE + system) else putString(KEY_ESDE + system, step.written)
+                        if (step.before == null) remove(KEY_ESDE_BEFORE + system) else putString(KEY_ESDE_BEFORE + system, step.before)
+                    }.apply()
+                }.onFailure { android.util.Log.w("Bolts", "ES-DE label for $system", it) }
+            }
+            for (s in Catalog.systems) {
+                val emulator = p.emulator(s.id)
+                val onRetroArch = p.enabled(s.id) && emulator == com.brumeh.pocketbolts.emulators.RETROARCH
+                val standalone = es.label(s.id, emulator).takeIf { p.enabled(s.id) && !onRetroArch }
+                when {
+                    // A choice made in ES-DE stays (userPick false): only an empty choice, or ours, is replaced.
+                    standalone != null && allowed(s.id) -> write(s.id, step(s.id, standalone, false, false))
+                    // Our label for this standalone stays until the person picks something else.
+                    standalone != null && prefs.getString(KEY_ESDE + s.id, null) == standalone -> Unit
+                    else -> {
+                        val lib = p.core(s).lib
+                        write(s.id, step(s.id, fc.label(s.id, lib, labels).takeIf { onRetroArch }, fc.isDefault(s.id, lib, labels), p.changed(s.id)))
+                    }
+                }
+            }
+            // Systems RetroArch doesn't run in Bolts (PS2, GameCube, Wii, 3DS, Xbox): only on the person's press.
+            for (s in standalones - Catalog.systems.map { it.id }.toSet()) {
+                if (allowed(s)) write(s, step(s, es.label(s, p.emulator(s)), false, false))
+            }
+        }
+    }
+}
+
+/** Systems whose pick in [now] differs from the picks of the last setup [old] (both picks signatures); none before a first setup. */
+internal fun changedSince(old: String?, now: String): Set<String> {
+    old ?: return emptySet()
+    fun parts(sig: String) = sig.split('|').drop(1).associate { it.substringBefore(':') to it.substringAfter(':') }
+    val before = parts(old)
+    return parts(now).filter { (s, v) -> before[s] != v }.keys
+}
+
+private const val KEY_ESDE = "esde_label_"
+private const val KEY_ESDE_BEFORE = "esde_before_"

@@ -477,6 +477,21 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         return so
     }
 
+    /** The files in RetroArch's cores folder (its private data: root only); null when they can't be listed. */
+    suspend fun installedCoreFiles(): Set<String>? {
+        if (!shell.status.value.hasRoot) return null
+        val r = runCatching { shell.exec(Privilege.ROOT, "d=/data/data/$PKG/cores; [ -d \$d ] && ls \$d || [ ! -e \$d ]") }.getOrNull() ?: return null
+        return if (r.ok) r.output.lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet() else null
+    }
+
+    /** Whether the app [pkg] is installed, through the shell (every package is visible to it); null without a shell. */
+    suspend fun packageInstalled(pkg: String): Boolean? {
+        if (!shell.status.value.hasShell) return null
+        val r = runCatching { shell.exec(Privilege.SHELL, "pm path ${sq(pkg)}") }.getOrNull() ?: return null
+        // Not installed: no output and exit 1. Anything else that failed says nothing either way.
+        return when { r.ok -> "package:" in r.output; r.output.isBlank() && !r.timedOut -> false; else -> null }
+    }
+
     private suspend fun copyAsRoot(so: File) {
         // Owner and SELinux label (with the app's MLS categories, which restorecon leaves out) come
         // from RetroArch's own data dir, never hardcoded.

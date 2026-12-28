@@ -543,6 +543,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 store.load()?.let { login -> runCatching { setup.setAchievements(e, login, store.hardcore) } }
             }
             setUpDone(e)
+            // The person set this emulator up: ES-DE may open it for its systems, by the same rules as Systems' Apply.
+            com.brumeh.pocketbolts.ui.writeEsdeLabels(app, bolts.retroArch, prefs, picks(), e.systems.toSet())
             // Its settings are in; reports are not off, which the person has to know (the steps say where).
             if (joeyReports) throw com.brumeh.pocketbolts.automation.GuidedSetupStopped("no 'Send reports' in Joey64")
             if (firmwareRefused) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_firmware_refused, e.label))
