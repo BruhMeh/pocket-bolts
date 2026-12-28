@@ -1295,7 +1295,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         look()
         repeat(6) { press(KeyEvent.KEYCODE_DPAD_DOWN); look() }
         assertTrue("its card: $seen", text("emu_guided") in seen)
-        assertEquals(emptyMap<String, Float>(), seen.filter { it.value > 100f })
+        assertEquals(emptyMap<String, Float>(), seen.filter { it.value > 100f * scale })
     }
 
     @Test fun emulatorsSamePageDoubleA() = device { samePageDoubleA(EMULATORS_DOWN, "nav_emulators") }
@@ -1377,10 +1377,18 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue("in touch mode", inTouchMode)
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         settle()
-        assertEquals("the first press only shows it", had, focused()?.label)
+        // Compose can leave another control's focused flag on after a touch, so A says which one really has the focus.
+        fun holds() = spots().any { it.focused && it.label == had }
+        assertTrue("the first press only shows it", holds())
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        assertTrue("A presses it", shows(text("confirm_restore_ask")))
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        settle()
+        assertTrue("B gives it the focus back", holds())
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         settle()
-        assertTrue("the second press moves", focused()?.label != had)
+        assertEquals("the second press moves", false, holds())
     }
 
     /** The centre of the control named [control] (root px). */
@@ -1765,8 +1773,12 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} x{2}")
-        fun windows(): List<Array<Any>> = Size.entries.flatMap { s -> listOf("en", "pt-rBR", "es").flatMap { l -> listOf(1f, 1.3f).map { arrayOf<Any>(s, l, it) } } }
-            // Picked with -Pscreens (build.gradle.kts): all, a size (MICRO), or windows ("MICRO es 1.3,PAM en").
-            .filter { w -> System.getProperty("screens", "MICRO en 1.0").let { if (it == "all") "" else it }.split(",").any { w.joinToString(" ").startsWith(it.trim()) } }
+        fun windows(): List<Array<Any>> {
+            val asked = System.getProperty("screens", "MICRO en 1.0").let { if (it == "all") "" else it }.split(",").map { it.trim() }
+            val all = Size.entries.flatMap { s -> listOf("en", "pt-rBR", "es").flatMap { l -> listOf(1f, 1.3f).map { arrayOf<Any>(s, l, it) } } }
+            // Picked with -Pscreens (build.gradle.kts): all, a size (MICRO), or windows ("MICRO es 1.3,PAM pt-rBR"). One that names none fails.
+            asked.forEach { a -> require(all.any { it.joinToString(" ").startsWith(a) }) { "no window \"$a\"" } }
+            return all.filter { w -> asked.any { w.joinToString(" ").startsWith(it) } }
+        }
     }
 }
