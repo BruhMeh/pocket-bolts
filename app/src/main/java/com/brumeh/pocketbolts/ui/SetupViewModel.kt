@@ -543,7 +543,9 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                 files = r.files.mapValues { (file, values) -> LooksSettings.shown(file, values, picks) },
                 kept = r.kept.mapValues { (file, keys) -> keys + LooksSettings.groups(file, picks).filterValues(keys::containsAll).keys },
             ).takeIf { r.files.isNotEmpty() || r.kept.isNotEmpty() }
-            val rebuilt = if (record == null) com.brumeh.pocketbolts.retroarch.KeepCheck.rebuilt(prefs.getString(KEY_PICKS, null), looksWrites.getValue(CFG), cfg)
+            // Also beside a record with no setup in it: after an update, a first sign-in or Controls press records only its own keys.
+            val rebuilt = if (!com.brumeh.pocketbolts.retroarch.KeepCheck.hasSetup(record)) com.brumeh.pocketbolts.retroarch.KeepCheck
+                .rebuilt(prefs.getString(KEY_PICKS, null), if (looksRan) looksWrites.getValue(CFG) else emptyMap(), cfg - record?.files?.get(CFG)?.keys.orEmpty())
                 ?.let { r -> if (looksRan) r + LooksSettings.beforeRecord(picks, profileTier).mapValues { (file, values) -> r[file].orEmpty() + values } else r } else null
             com.brumeh.pocketbolts.retroarch.KeepCheck.changes(writes, now, record, rebuilt, com.brumeh.pocketbolts.retroarch.SettingNames.NAMES.keys)
         }

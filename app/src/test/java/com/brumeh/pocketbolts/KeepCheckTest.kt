@@ -128,4 +128,14 @@ class KeepCheckTest {
         assertNull(KeepCheck.rebuilt(signature, emptyMap(), mapOf("video_driver" to "gl", "audio_latency" to "128", "rewind_enable" to "false")))
         assertNull(KeepCheck.rebuilt("garbage", emptyMap(), BaseProfile.forTier(Tier.MID)))
     }
+
+    /** Looks writes into SwanStation's options too: only the setup's own options say a whole setup was recorded. */
+    @Test fun onlyTheSetupsOwnOptionsMarkARecordedSetup() {
+        val swan = "SwanStation/SwanStation.opt"
+        fun has(files: Map<String, Map<String, String>> = emptyMap(), kept: Map<String, Set<String>> = emptyMap()) = KeepCheck.hasSetup(WrittenRecord(1, files, kept))
+        assertEquals(false, KeepCheck.hasSetup(null))
+        assertEquals(false, has(mapOf(CFG to mapOf("cheevos_enable" to "true"), swan to mapOf("swanstation_Display_CropMode" to "Borders"))))
+        assertEquals(true, has(mapOf(swan to mapOf("swanstation_GPU_PGXPEnable" to "true"))))
+        assertEquals(true, has(kept = mapOf(swan to setOf("swanstation_GPU_PGXPEnable"))))
+    }
 }
