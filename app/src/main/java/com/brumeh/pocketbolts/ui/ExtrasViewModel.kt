@@ -153,6 +153,20 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Looks opened: the menu RetroArch has now (and its colours) shows as picked, so Use these looks keeps it. Nothing is
+     * written. A config that can't be read, or a menu Looks doesn't offer: the saved pick stays; so does a pick made meanwhile.
+     */
+    fun readMenu() = viewModelScope.launch {
+        val before = _ui.value.let { it.menu to it.menuTheme }
+        val cfg = runCatching { withContext(kotlinx.coroutines.Dispatchers.IO) { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig()) } }.getOrNull() ?: return@launch
+        val (menu, theme) = MenuDriver.inCfg(cfg) ?: return@launch
+        _ui.update { u ->
+            if (u.menu to u.menuTheme != before) u
+            else u.copy(menu = menu, menuTheme = theme ?: u.menuTheme.coerceIn(menu.firstTheme, menu.themes.lastIndex))
+        }
+    }
+
     fun options(systemId: String) = ShaderPlan.options(Catalog.systems.first { it.id == systemId }, screenHeight, tier)
 
     fun setStyle(style: ShaderStyle) = _ui.update { u ->
