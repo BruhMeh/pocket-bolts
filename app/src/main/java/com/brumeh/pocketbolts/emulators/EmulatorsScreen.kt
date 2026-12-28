@@ -224,9 +224,10 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
         // The PS3 firmware download shows its progress on the ARMSX3 card instead.
         // An emulator card's own error shows on that card, beside its buttons.
         val topError = ui.error?.takeIf { ui.errorFor == null }
-        if ((ui.busy != null && !ui.ps3.downloading) || topError != null || topDone != null) item {
+        val topBusy = ui.busy?.takeUnless { ui.ps3.downloading || (open != DRIVERS && open != UPDATES && ui.busyFor in emulators) }
+        if (topBusy != null || topError != null || topDone != null) item {
             Column {
-                Busy(ui.busy, ui.progress, topError)
+                Busy(topBusy, ui.progress, topError)
                 topDone?.let { Text(it, color = OkColor) }
             }
         }
@@ -388,7 +389,7 @@ private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: E
  * the button: focus goes to Apply recommended settings above it.
  */
 @Composable
-private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, accessSaid: Boolean, vm: EmulatorsViewModel, applyFocus: com.brumeh.pocketbolts.ui.HeldFocus) {
+private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, accessSaid: Boolean, restore: () -> Unit, applyFocus: com.brumeh.pocketbolts.ui.HeldFocus) {
     val kept = e in ui.restorable
     val had = androidx.compose.runtime.remember { booleanArrayOf(kept) }
     LaunchedEffect(kept) {
@@ -409,7 +410,7 @@ private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, acces
     val confirm = com.brumeh.pocketbolts.ui.rememberConfirm()
     if (confirm.open) com.brumeh.pocketbolts.ui.ConfirmBlock(
         confirm, stringResource(R.string.confirm_emu_restore_ask, e.label), stringResource(R.string.confirm_emu_restore_detail, e.label),
-        stringResource(R.string.confirm_restore), { vm.restoreSettings(e) },
+        stringResource(R.string.confirm_restore), restore,
     )
     else com.brumeh.pocketbolts.ui.ConfirmTrigger(confirm, stringResource(R.string.emu_restore), enabled = idle && reason == null && ui.hasShell, modifier = Modifier.fillMaxWidth())
 }
@@ -514,7 +515,7 @@ private fun Ps3FirmwareRows(fw: Ps3Fw, ui: EmulatorsUi, idle: Boolean, vm: Emula
     )
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester? = null, textStop: Boolean = false) {
     val version = ui.versions[e]
@@ -531,7 +532,6 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                     if (ours) com.brumeh.pocketbolts.ui.StateTag(stringResource(R.string.systems_our_pick), com.brumeh.pocketbolts.ui.StateKind.OUR_PICK)
                 }
             }
-            if (ui.doneFor == e) ui.done?.let { Text(it, color = OkColor) }
             Text(
                 if (version == null) stringResource(R.string.emu_not_installed)
                 else stringResource(R.string.emu_installed, version),
@@ -578,10 +578,22 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                 )
                 else if (fw != null && fwBlocks && !fw.wanted) WarnLine(stringResource(R.string.ps3fw_need_off))
                 else if (keysMissing) WarnLine(stringResource(R.string.emu_guided_need_keys))
-                // Right above the buttons: when focus comes back to the one that failed, this is in view with it.
-                if (ui.errorFor == e) Busy(null, null, ui.error, gated = needsAccess)
                 // Without access the reason stays next to the grey buttons: what the setup would turn on is for when it can run.
                 if (version != null && e in EmulatorsViewModel.GUIDED) GuidedA11yLines(ui.a11yLeft, about = !needsAccess)
+                // What the last action does or did, right above the button that started it: in view while it runs and
+                // when the focus comes back to that button ([back]: as much above it as leaves the button in view).
+                val back = pane - 60.dp
+                var low by androidx.compose.runtime.remember(e) { androidx.compose.runtime.mutableStateOf(false) }
+                val runs = ui.busyFor == e && fw?.downloading != true
+                val state: @Composable () -> Unit = { if (runs || ui.errorFor == e || ui.doneFor == e) {
+                    val line = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                    LaunchedEffect(runs) { if (runs) { androidx.compose.runtime.withFrameNanos { }; line.bringIntoView() } }
+                    Column(Modifier.bringIntoViewRequester(line)) {
+                        Busy(ui.busy?.takeIf { runs }, ui.progress, ui.error?.takeIf { ui.errorFor == e }, gated = needsAccess)
+                        if (ui.doneFor == e) ui.done?.let { Text(it, color = OkColor) }
+                    }
+                } }
+                if (!low) state()
                 // Equal widths, two a row; the primary action first, an odd last one takes the row.
                 // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
                 // The actions 16 dp apart, as their focus rings need; the card's text keeps 8 dp.
@@ -590,20 +602,21 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                         if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), primary = true, enabled = idle)
                         when (val src = e.source) {
                             is Source.GitHub, is Source.Feed -> if (!current)
-                                AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, lands(CardLead.INSTALL), primary = true, enabled = idle && ui.hasShell)
+                                AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { low = false; vm.install(e) }, lands(CardLead.INSTALL), primary = true, enabled = idle && ui.hasShell, around = back)
                             // The official beta is the newer build (DuckStation): it comes first, the store second.
                             is Source.Store -> {
                                 if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, lands(CardLead.STORE), primary = true, enabled = idle)
                                 AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) lands(CardLead.STORE) else Modifier), primary = src.betaPage == null, enabled = idle)
                             }
                         }
-                        if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, guided.modifier, enabled = idle && ui.hasShell && !fwBlocks && !keysMissing)
+                        if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { low = false; vm.guidedSetup(e) }, guided.modifier, enabled = idle && ui.hasShell && !fwBlocks && !keysMissing, around = back)
                         if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), enabled = idle)
                     }
                     // A row of its own: its label is the longest and wrapped in a half-width cell.
                     val applyFocus = com.brumeh.pocketbolts.ui.rememberHeldFocus()
-                    if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, applyFocus.modifier.fillMaxWidth(), enabled = idle)
-                    RestoreSettings(e, ui, idle, needsAccess, vm, applyFocus)
+                    if (low) state()
+                    if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { low = true; vm.applyRecommended(e) }, applyFocus.modifier.fillMaxWidth(), enabled = idle, around = back - 40.dp)
+                    RestoreSettings(e, ui, idle, needsAccess, { low = true; vm.restoreSettings(e) }, applyFocus)
                 }
             }
             // Below the last button: the D-pad scrolls no further than the focused control, so while the

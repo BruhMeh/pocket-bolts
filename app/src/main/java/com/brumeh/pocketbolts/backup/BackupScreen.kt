@@ -61,6 +61,9 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
     var news by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!idle) }
     androidx.compose.runtime.LaunchedEffect(idle) { if (!idle) news = true }
 
+    // One section a row on a narrow page: half of it cut the names of what the import replaces.
+    val perRow = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= PREVIEW_TWO) 2 else 1
+
     // Save and Load side by side; a loaded file replaces them with what it holds.
     ScreenFrame(
         if (preview == null) stringResource(R.string.step_backup) else stringResource(R.string.backup_from, preview.manifest.device, preview.manifest.created.replace('T', ' ')),
@@ -154,7 +157,7 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
                 }
             }
         } else {
-            items(preview.sections.entries.toList().chunked(2)) { pair ->
+            items(preview.sections.entries.toList().chunked(perRow)) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                     pair.forEach { (section, detail) ->
                         Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
@@ -171,7 +174,7 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
                             }
                         }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    if (pair.size < perRow) Spacer(Modifier.weight(1f))
                 }
             }
             item {
@@ -191,6 +194,9 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
         }
     }
 }
+
+/** From this screen width two sections of a loaded file fit a row: 280 dp each, their gap and the rail. */
+private const val PREVIEW_TWO = 700
 
 /**
  * The running action, its failure or what it did, in the card of that action. While it runs its button is off, so this
