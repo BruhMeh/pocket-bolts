@@ -433,8 +433,9 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             Standalone.ARMSX3 -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow")
             // Its data folder (the picker can only pick one that exists): the settings copy Bolts writes lives there.
             Standalone.JOEY64 -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "mkdir -p ${com.brumeh.pocketbolts.shell.sq(Joey64.DATA)}")
-            // Its memory stick: the picker can't choose the storage root, and this way no new-folder dialog.
-            Standalone.PPSSPP -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "mkdir -p $PPSSPP_MEMSTICK")
+            // Its memory stick: the picker can't choose the storage root, and this way no new-folder dialog. Not when PPSSPP
+            // already has one (set up before, the guide doesn't run): an empty folder would be left behind.
+            Standalone.PPSSPP -> if (!setup.ppssppHasMemstick()) shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL, "mkdir -p $PPSSPP_MEMSTICK")
             // Granted up front so its wizard asks nothing; the user folder is the one its steps name.
             Standalone.AZAHAR, Standalone.AZAHAR_RF -> shell.exec(com.brumeh.pocketbolts.shell.Privilege.SHELL,
                 "appops set ${e.pkg} MANAGE_EXTERNAL_STORAGE allow; pm grant ${e.pkg} android.permission.POST_NOTIFICATIONS; mkdir -p ${azaharUser(e)}")

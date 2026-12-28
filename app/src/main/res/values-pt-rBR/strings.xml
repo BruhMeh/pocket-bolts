@@ -834,7 +834,7 @@
     <string name="ach_earned">Desbloqueada em %1$s</string>
     <string name="ach_earned_hardcore">Desbloqueada no hardcore em %1$s</string>
     <string name="ach_looking_games">Procurando seus jogos…</string>
-    <string name="ach_no_roms">Configure as pastas de jogos antes (Folders).</string>
+    <string name="ach_no_roms">Configure as pastas de jogos antes (Pastas).</string>
     <string name="ach_proxy_title">Jogar offline (RAOfflineProxy)</string>
     <string name="ach_proxy_detail">App separado, de outro desenvolvedor, em versão de teste. Guarda os desbloqueios feitos sem internet e envia depois; ligue e desligue no próprio app. Desbloqueios offline contam como casual (não hardcore).</string>
     <string name="ach_proxy_install">Instalar do GitHub</string>
@@ -849,7 +849,7 @@
     <string name="emu_a11y_cleaned">Uma configuração interrompida tinha deixado o serviço de acessibilidade do Pocket Bolts ligado; agora ele está desligado.</string>
     <string name="emu_a11y_left_on">Uma configuração interrompida deixou o serviço de acessibilidade do Pocket Bolts ligado. Desligue em Configurações &gt; Acessibilidade.</string>
     <string name="emu_guided_running">Configurando o %1$s para você…</string>
-    <string name="emu_guided_need_folders">Configure as pastas de jogos e BIOS antes (Folders).</string>
+    <string name="emu_guided_need_folders">Configure as pastas de jogos e BIOS antes (Pastas).</string>
     <string name="emu_guided_no_service">Não foi possível iniciar o assistente que preenche a configuração.</string>
     <string name="emu_guided_step_start">Abrindo o %1$s…</string>
     <string name="emu_guided_step_data">Escolhendo a pasta de dados…</string>
@@ -1211,7 +1211,7 @@
     <string name="move_free">%1$s livres</string>
     <string name="move_summary_title">Mover %1$s para %2$s</string>
     <string name="move_space_ok">Precisa de %1$s · %2$s livres lá</string>
-    <string name="move_space_short">Falta espaço em %1$s: precisa de %2$s, há %3$s livres. Desmarque algo ou libere espaço.</string>
+    <string name="move_space_short">Não cabe em %1$s: faltam %2$s. Precisa de %3$s e há %4$s livres. Desmarque algo ou libere espaço.</string>
     <string name="move_copy_first">O Bolts copia primeiro e confere a cópia. Suas pastas antigas ficam até você apagá-las.</string>
     <string name="move_apps_line">O Bolts aponta o RetroArch para o novo lugar, playlists também.</string>
     <string name="move_kept_games">A sua pasta de jogos (%1$s) fica onde está: você a manteve na pergunta das pastas, e o RetroArch continua usando ela.</string>
@@ -1283,7 +1283,7 @@
     <string name="move_full_check_why">Compara o conteúdo de cada arquivo nos dois lugares, ROMs também, para pegar um cartão ruim ou falso. Parar deixa tudo como está.</string>
     <string name="move_check_progress">%1$d de %2$d arquivos</string>
     <string name="move_confirm_ask">Apagar a cópia antiga em %1$s?</string>
-    <string name="move_confirm_detail">%1$s: %2$s. Cada um é comparado com a cópia antes. Não dá para desfazer.</string>
+    <string name="move_confirm_detail">%1$s. %2$s: %3$s. Cada arquivo é comparado com a cópia antes. Não dá para desfazer.</string>
     <string name="move_deleted">Cópia antiga apagada: %1$d arquivos, %2$s liberados.</string>
     <string name="move_again">Para voltar, mova sua biblioteca de novo.</string>
     <plurals name="move_confirm_kept">
@@ -1373,4 +1373,11 @@
         <item quantity="many">O RetroArch não vê mais %1$d arquivos deste aparelho, que continuam em %2$s. Desfazer a última importação mostra esses arquivos de novo.</item>
         <item quantity="other">O RetroArch não vê mais %1$d arquivos deste aparelho, que continuam em %2$s. Desfazer a última importação mostra esses arquivos de novo.</item>
     </plurals>
+    <string name="move_folders_one">Pastas: %1$s</string>
+    <string name="move_names_more">%1$s e mais %2$d</string>
+    <string name="move_stopping_file">Parando depois deste arquivo</string>
+    <string name="move_stopping">Parando</string>
+    <string name="move_stopping_wait_file">Esperando %1$s terminar de copiar. Um jogo grande pode levar alguns minutos; suas pastas antigas não são tocadas.</string>
+    <string name="move_stopping_wait_step">Esperando o passo atual terminar.</string>
+    <string name="move_stopping_button">Parando…</string>
 </resources>

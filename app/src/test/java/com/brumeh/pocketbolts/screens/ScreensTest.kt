@@ -1265,6 +1265,86 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
 
     @Test fun noticeLinesNoAccess() = notice(root = false) { noticeLines(true) }
 
+    private val mover get() = (org.robolectric.RuntimeEnvironment.getApplication() as com.brumeh.pocketbolts.PocketBoltsApp).mover
+    private val foldersSet get() = keptGames(null, null).first
+
+    /** The move in [phase] as the runner would show it, once its start-up read of the disk is done. */
+    private fun Handheld.moving(phase: com.brumeh.pocketbolts.folders.MoveRunner.Phase, file: String = "/storage/emulated/0/ROMs/ps2/Big Game (USA).iso") {
+        mover.state
+        frames(500)
+        mover._state.value = com.brumeh.pocketbolts.folders.MoveRunner.State(phase = phase, target = "/storage/1A2B-3C4D/Games", done = 1L shl 30, total = 4L shl 30, file = file)
+        settle()
+    }
+
+    @Test fun stopSaysAtOnceThatItStopsAfterTheFile() = device(setupPrefs = foldersSet) {
+        open(FOLDERS)
+        moving(com.brumeh.pocketbolts.folders.MoveRunner.Phase.COPYING)
+        goTo("stop")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertTrue("title", shows(text("move_stopping_file")))
+        assertTrue("line", shows(text("move_stopping_wait_file").replace("%1\$s", "Big Game (USA).iso")))
+        assertTrue("button", shows(text("move_stopping_button")))
+        val f = focused()
+        assertEquals("the button keeps the focus", text("move_stopping_button"), f?.label)
+        assertTrue("disabled", f?.enabled == false)
+        // A second press changes nothing.
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(text("move_stopping_button"), focused()?.label)
+        assertTrue(mover.state.value.stopping)
+    }
+
+    @Test fun stopInTheOtherStepsWaitsForTheStep() = device(setupPrefs = foldersSet) {
+        open(FOLDERS)
+        for (phase in listOf(com.brumeh.pocketbolts.folders.MoveRunner.Phase.PREPARING, com.brumeh.pocketbolts.folders.MoveRunner.Phase.SWITCHING, com.brumeh.pocketbolts.folders.MoveRunner.Phase.DELETING_OLD)) {
+            moving(phase)
+            goTo("stop")
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            assertTrue("$phase title", shows(text("move_stopping")))
+            assertTrue("$phase line", shows(text("move_stopping_wait_step")))
+            assertTrue("$phase: the file is named only while copying", !shows(text("move_stopping_wait_file").replace("%1\$s", "Big Game (USA).iso")))
+            assertEquals(text("move_stopping_button"), focused()?.label)
+        }
+    }
+
+    @Test fun cancelOnCopysQuestionGoesBackToCopy() = device(setupPrefs = foldersSet) {
+        // RetroArch open: Copy asks to close the game first.
+        FakeShell.activities = """
+            ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)
+            Display #0 (activities from top to bottom):
+              * Task{1111111 #1000 type=standard A=10100:com.retroarch.aarch64 U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+                * Hist  #0: ActivityRecord{2222222 u0 com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture} t1000}
+                  packageName=com.retroarch.aarch64 processName=com.retroarch.aarch64
+                  app=ProcessRecord{3333333 5000:com.retroarch.aarch64/u0a100}
+                  rootOfTask=true task=Task{1111111 #1000 type=standard A=10100:com.retroarch.aarch64}
+                  state=STOPPED stopped=true delayedResume=false finishing=false
+        """.trimIndent()
+        org.robolectric.Shadows.shadowOf(org.robolectric.RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        open(FOLDERS)
+        mover.state
+        frames(500)
+        val bytes = 3L shl 30
+        mover._state.value = com.brumeh.pocketbolts.folders.MoveRunner.State(
+            phase = com.brumeh.pocketbolts.folders.MoveRunner.Phase.READY, target = "/storage/1A2B-3C4D/Games",
+            scan = com.brumeh.pocketbolts.folders.LibraryMove.Scan(12, bytes, emptyList()), free = 64L shl 30,
+            sizes = mapOf(com.brumeh.pocketbolts.folders.MoveRunner.Kind.ROMS to bytes),
+        )
+        settle()
+        goTo("move_choose")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        val copy = activity.getString(com.brumeh.pocketbolts.R.string.move_copy, android.text.format.Formatter.formatShortFileSize(activity, bytes))
+        walk(copy)
+        assertEquals("not reached: ${page()}", copy, focused()?.label)
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the close-the-game question") { shows(text("close_game_ask")) }
+        assertEquals(text("cancel"), focused()?.label)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        until("the question closed") { !shows(text("close_game_ask")) }
+        settle()
+        assertEquals(copy, focused()?.label)
+    }
+
     companion object {
         const val AUTO_LOAD = "savestate_auto_load = \"true\"\n"
 

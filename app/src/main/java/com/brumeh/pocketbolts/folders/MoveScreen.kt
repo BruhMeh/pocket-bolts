@@ -1,9 +1,11 @@
 package com.brumeh.pocketbolts.folders
 
+import android.content.Context
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.brumeh.pocketbolts.ui.CloseGame
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -56,6 +59,37 @@ import com.brumeh.pocketbolts.ui.theme.OkColor
 
 @Composable
 private fun size(bytes: Long) = Formatter.formatShortFileSize(LocalContext.current, bytes)
+
+/** [items] as one list: "A", "A and B", "A, B and C" (folders_and). */
+internal fun joined(context: Context, items: List<String>): String = when (items.size) {
+    0 -> ""
+    1 -> items[0]
+    else -> context.getString(R.string.folders_and, items.dropLast(1).joinToString(", "), items.last())
+}
+
+/**
+ * The delete question's folders, from the old folders the delete takes files from [roots], [places] naming each parent:
+ * "Folders: ROMs, BIOS, Saves and States" in one place, else each place with its folders ("Internal storage: ROMs and
+ * BIOS; SD card · Old: Saves and States"). Past four names, the first three and "and N more".
+ */
+internal fun oldFolders(context: Context, roots: Collection<String>, places: Map<String, String>): String {
+    val groups = MoveSteps.oldByPlace(roots)
+    val total = groups.sumOf { it.second.size }
+    var left = if (total > 4) 3 else total
+    val shown = groups.mapNotNull { (place, names) -> names.take(left).also { left -= it.size }.takeIf { it.isNotEmpty() }?.let { place to it } }
+    val more = total - shown.sumOf { it.second.size }
+    val lists = shown.mapIndexed { i, (_, names) ->
+        if (i == shown.lastIndex && more > 0) context.getString(R.string.move_names_more, names.joinToString(", "), more) else joined(context, names)
+    }
+    return if (groups.size == 1) context.getString(R.string.move_folders_one, lists.firstOrNull().orEmpty())
+        else shown.zip(lists).joinToString("; ") { (g, list) -> "${places[g.first] ?: g.first}: $list" }
+}
+
+/** Not enough room on [place]: what is missing first (never 0, as needed is over free here), then needed and free. */
+internal fun spaceShort(context: Context, place: String, needed: Long, free: Long): String {
+    val size = { b: Long -> Formatter.formatShortFileSize(context, b) }
+    return context.getString(R.string.move_space_short, place, size(needed - free), size(needed), size(free))
+}
 
 /** "SD card · EVO 256" or "Internal storage" for the volume [path] is on; the path itself when it is on none. */
 @Composable
@@ -108,7 +142,10 @@ fun LazyListScope.moveItems(runner: MoveRunner, state: MoveRunner.State, folders
 private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Volume>, focus: Boolean, onAct: () -> Unit = {}, onFocused: () -> Unit = {}) {
     val context = LocalContext.current
     val newPlace = placeLabel(s.target, volumes)
-    val oldPlace = placeLabel(s.roots.keys.firstOrNull()?.substringBeforeLast('/'), volumes)
+    // Every place the old folders are in, joined: the delete touches all of them.
+    val old = s.oldFolders.ifEmpty { s.roots.keys }
+    val places = MoveSteps.oldByPlace(old).associate { it.first to placeLabel(it.first, volumes) }
+    val oldPlace = joined(context, places.values.distinct())
     val names: (List<String>) -> String = { l -> l.take(3).joinToString(", ") { it.substringAfterLast('/') } + if (l.size > 3) "…" else "" }
     val go: (MoveRunner.Action) -> Unit = { runner.request(context, it); onAct() }
     val primary = com.brumeh.pocketbolts.ui.rememberHeldFocus()
@@ -130,7 +167,8 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
             Phase.DELETING_OLD -> R.string.move_full_check
             else -> R.string.move_cancelling
         }
-        Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+        // Stop pressed: says so at once, until the file or step in hand ends.
+        Text(stringResource(if (!s.stopping) title else if (s.phase == Phase.COPYING) R.string.move_stopping_file else R.string.move_stopping), style = MaterialTheme.typography.titleSmall)
         if (s.phase == Phase.COPYING && s.total > 0) {
             LinearProgressIndicator({ s.done.toFloat() / s.total }, Modifier.fillMaxWidth())
             Text(stringResource(R.string.move_progress, size(s.done), size(s.total), s.file.substringAfterLast('/')), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -140,10 +178,16 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
         } else LinearProgressIndicator(Modifier.fillMaxWidth())
         // Every step that can copy or compare large files can be stopped; Stop leaves the disk as it is.
         if (s.phase in setOf(Phase.COPYING, Phase.DELETING_OLD, Phase.PREPARING, Phase.SWITCHING)) {
-            if (s.phase == Phase.COPYING || s.phase == Phase.DELETING_OLD) Text(stringResource(if (s.phase == Phase.COPYING) R.string.move_safe else R.string.move_full_check_why), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            when {
+                s.stopping && s.phase == Phase.COPYING -> Text(stringResource(R.string.move_stopping_wait_file, s.file.substringAfterLast('/')), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                s.stopping -> Text(stringResource(R.string.move_stopping_wait_step), style = MaterialTheme.typography.bodySmall, color = muted)
+                s.phase == Phase.COPYING || s.phase == Phase.DELETING_OLD -> Text(stringResource(if (s.phase == Phase.COPYING) R.string.move_safe else R.string.move_full_check_why), style = MaterialTheme.typography.bodySmall, color = muted)
+            }
             val stop = remember { FocusRequester() }
-            LaunchedEffect(Unit) { runCatching { stop.requestFocus() } }
-            AppButton(stringResource(R.string.stop), runner::stop, Modifier.focusRequester(stop))
+            LaunchedEffect(s.stopping) { runCatching { stop.requestFocus() } }
+            // Disabled once pressed but still focusable: the focus stays on it and a second press does nothing.
+            AppButton(stringResource(if (s.stopping) R.string.move_stopping_button else R.string.stop), runner::stop, Modifier.focusRequester(stop).focusable(s.stopping), enabled = !s.stopping)
         }
         return
     }
@@ -198,7 +242,7 @@ private fun MoveState(runner: MoveRunner, s: MoveRunner.State, volumes: List<Vol
             if (confirm.open) ConfirmBlock(
                 confirm,
                 stringResource(R.string.move_confirm_ask, oldPlace),
-                stringResource(R.string.move_confirm_detail, size(s.oldBytes), counts(s.oldCounts)),
+                stringResource(R.string.move_confirm_detail, oldFolders(context, old, places), size(s.oldBytes), counts(s.oldCounts)),
                 stringResource(R.string.delete), { go(MoveRunner.Action.DELETE_OLD) },
             )
             else {
@@ -323,7 +367,7 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                     if (s.targetHasFiles) WarnLine(stringResource(R.string.move_target_has_files, place), Modifier.textStop())
                     val roomy = s.free >= scan.needed
                     if (roomy) Text(stringResource(R.string.move_space_ok, size(scan.needed), size(s.free)), color = OkColor, style = MaterialTheme.typography.bodySmall)
-                    else WarnLine(stringResource(R.string.move_space_short, place, size(scan.needed), size(s.free)), Modifier.textStop())
+                    else WarnLine(spaceShort(LocalContext.current, place, scan.needed, s.free), Modifier.textStop())
                     if (scan.big.isNotEmpty()) WarnLine(pluralStringResource(R.plurals.move_fat32, scan.big.size, scan.big.size), Modifier.textStop())
                     battery()?.let { WarnLine(stringResource(R.string.move_battery_low, it), Modifier.textStop()) }
                     Text(stringResource(R.string.move_copy_first), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -349,7 +393,8 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                             else runner.request(context, MoveRunner.Action.RUN)
                         },
                         primary = true,
-                        enabled = roomy && blocked == null && scan.files > 0,
+                        // Disabled while the close-the-game question waits, as Continue: Cancel gives the focus back here.
+                        enabled = roomy && blocked == null && scan.files > 0 && !CloseGame.waiting,
                     )
                 }
             }

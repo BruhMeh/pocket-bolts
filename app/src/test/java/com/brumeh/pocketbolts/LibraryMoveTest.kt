@@ -706,4 +706,21 @@ class LibraryMoveTest {
     private fun killed(): RuntimeException = LibraryMove.Killed()
     private fun rom(p: String) = MoveItem(0, p)
     private fun save(p: String) = MoveItem(1, p)
+
+    @Test fun anOptionsFileBesideTheGamesIsDeletedButIsNotAGame() {
+        library()
+        // A core's options file and a folder override in a system folder: they move and go with the old copy.
+        put(old, "ROMs/gba/mgba.opt", "mgba_skip_bios = \"ON\"\n")
+        put(old, "ROMs/psx/psx.cfg", "video_smooth = \"true\"\n")
+        val m = move().apply { start(folders); copy(fat32 = false) }
+        val all = m.toDelete()
+        val notGames = m.toDelete(LibraryMove::notAGame)
+        // ROMs: three games and two settings files.
+        assertEquals(5, all[0]?.first)
+        assertEquals(2, notGames[0]?.first)
+        assertEquals(3, all.getValue(0).first - notGames.getValue(0).first)
+        assertTrue(LibraryMove.notAGame("gba/mgba.opt") && LibraryMove.notAGame("nds/melonDualDS.opts") && LibraryMove.notAGame("psx/x.INI"))
+        assertFalse(LibraryMove.notAGame("gba/Golden Sun.gba") || LibraryMove.notAGame("psx/Game (Disc 1).cue"))
+    }
+
 }

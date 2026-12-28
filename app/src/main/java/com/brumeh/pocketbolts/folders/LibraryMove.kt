@@ -481,12 +481,15 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
     // --- journal state
 
     /** What [deleteOld] removes when every file still compares equal: files and bytes per folder (pair index). */
-    fun toDelete(): Map<Int, Pair<Int, Long>> {
+    fun toDelete(only: (String) -> Boolean = { true }): Map<Int, Pair<Int, Long>> {
         val kept = kept()
-        return latest().filter { (k, l) -> (l.e == "done" || l.e == "same") && k !in kept }.keys
+        return latest().filter { (k, l) -> (l.e == "done" || l.e == "same") && k !in kept && only(k.second) }.keys
             .mapNotNull { (r, p) -> source(r, p).takeIf { it.isFile }?.let { r to len(it) } }
             .groupBy({ it.first }, { it.second }).mapValues { (_, sizes) -> sizes.size to sizes.sum() }
     }
+
+    /** The old folders [gone] (from [toDelete]) takes files from, in the move's order. */
+    fun deleteFolders(gone: Map<Int, Pair<Int, Long>> = toDelete()): List<String> = gone.keys.sorted().map { pairs[it].from }
 
     /** Files not copied (a different file there, too big for FAT32): they stay at the old place. */
     fun notCopied(): List<MoveItem> = latest().values.filter { it.e == "conflict" || it.e == "big" }.map { MoveItem(it.r, it.p) }
@@ -693,6 +696,12 @@ class LibraryMove(journalFile: File, private val present: () -> Boolean = { true
     internal class Killed : RuntimeException()
 
     companion object {
+        /** An emulator's options or settings file kept beside the games ([path] relative): moved and deleted with them, not a game. */
+        fun notAGame(path: String): Boolean {
+            val name = path.substringAfterLast('/')
+            return name.substringAfterLast('.', "").lowercase() in setOf("opt", "opts", "cfg", "ini")
+        }
+
         const val TEMP = ".pbmove-"
         const val ROOM = 512L * 1024 * 1024
         /** FAT32's largest file: 4 GiB less one byte. */
