@@ -419,7 +419,7 @@ class Handheld(
 
     private fun node(text: String): SemanticsNode {
         fun find(n: SemanticsNode): SemanticsNode? =
-            if (n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true) n else n.children.firstNotNullOfOrNull(::find)
+            if (n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text || it.text.endsWith("\n$text") } == true) n else n.children.firstNotNullOfOrNull(::find)
         return roots().firstNotNullOfOrNull(::find) ?: error("not on the page: $text")
     }
 
@@ -442,7 +442,7 @@ class Handheld(
     /** Whether [text] is on screen with nothing cut. */
     fun whole(text: String) = place(text).let { (shown, full) -> shown.height >= full.height - 1 && shown.width >= full.width - 1 }
 
-    /** The lines of the text [text]; true: that line is on screen, not cut. */
+    /** The lines of the text [text], or of the one it ends; true: that line is on screen, not cut. */
     fun lines(text: String): List<Boolean> {
         val n = node(text)
         val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()

@@ -452,6 +452,10 @@ fun ConfirmBlock(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         WarnLine(ask, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        // Two answers under a text taller than the page would open out of view, as a page with nothing to press: they go
+        // above it then. The room is the screen less the page's header, the hint bar and the question.
+        val room = with(LocalDensity.current) { (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 190).dp.roundToPx() }
+        androidx.compose.ui.layout.Layout({
         // Whole: what the user is about to lose is never cut short.
         Text(detail, style = MaterialTheme.typography.bodyMedium)
         androidx.compose.ui.layout.Layout({
@@ -468,6 +472,16 @@ fun ConfirmBlock(
             layout(width, height) {
                 if (side) { placed[0].place(0, 0); placed[1].place(cell + gap, 0) }
                 else { placed[0].place(0, 0); placed[1].place(0, placed[0].height + gap) }
+            }
+        }
+        }) { parts, constraints ->
+            val (text, answers) = parts.map { it.measure(constraints.copy(minHeight = 0)) }
+            val above = first != null && text.height + 8.dp.roundToPx() + answers.height > room
+            // Under the answers the text also clears their focus ring.
+            val gap = (if (above) Dimens.focusGap else 8.dp).roundToPx()
+            layout(maxOf(text.width, answers.width), text.height + gap + answers.height) {
+                text.place(0, if (above) answers.height + gap else 0)
+                answers.place(0, if (above) 0 else text.height + gap)
             }
         }
     }
@@ -657,8 +671,10 @@ fun PageEntry(requester: androidx.compose.ui.focus.FocusRequester, on: Boolean =
     val entry = LocalPageEntry.current
     val refocus = LocalRefocusPage.current
     androidx.compose.runtime.DisposableEffect(requester, on) {
+        val before = entry.value
         if (on && openConfirms.intValue == 0) entry.value = requester
-        onDispose { if (entry.value === requester) entry.value = null }
+        // The page's own entry comes back: with none, a control that waits for its focus would see it pass by the page's top.
+        onDispose { if (entry.value === requester) entry.value = before }
     }
     // Enabled after arrival (the page came in busy, every control disabled): nothing took focus then,
     // so the page takes it now. A no-op while anything on the page holds focus.
