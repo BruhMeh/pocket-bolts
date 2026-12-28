@@ -108,6 +108,7 @@ download any of these games.
 | AYANEO Pocket S mini | ✅ | Root (built in) |
 | AYANEO Pocket ACE | ✅ | Root (built in) |
 | Konkr Pocket Advance | ✅ | Shizuku |
+| AYANEO Pocket S2 | Not tested by us, added from a user's device report | Root (built in), per that report |
 | AYANEO Pocket EVO, AIR, Micro; Konkr Pocket FIT, FIT Elite | Not tested yet | |
 
 Recognized models get picks made for each. Any other Android handheld works too: Pocket Bolts picks by

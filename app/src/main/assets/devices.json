@@ -77,6 +77,20 @@
       "sticks": 2
     },
     {
+      "id": "pocket_s2",
+      "name": "AYANEO Pocket S2",
+      "panel": "lcd",
+      "match": {
+        "device": [
+          "PocketS2"
+        ],
+        "product": [
+          "AYANEO_PocketS2"
+        ]
+      },
+      "form": "wide"
+    },
+    {
       "id": "pocket_micro2",
       "name": "AYANEO Pocket MICRO 2",
       "panel": "lcd",
