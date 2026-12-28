@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.style.TextOverflow
 import com.brumeh.pocketbolts.ui.ScreenFrame
+import com.brumeh.pocketbolts.ui.focusBand
 import com.brumeh.pocketbolts.ui.focusRing
 import com.brumeh.pocketbolts.ui.keepsFocus
 import com.brumeh.pocketbolts.ui.theme.OkColor
@@ -564,37 +565,46 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
             val lands = { at: CardLead -> if (first != null && at == lead) Modifier.focusRequester(first) else Modifier }
             // Above the buttons: a disabled button takes no D-pad focus, so its reason must be in view.
             // With no button to land on, the reason itself is the focus stop.
-            if (needsAccess) WarnLine(
-                stringResource(R.string.emu_needs_access),
-                if (lead == CardLead.REASON) Modifier.focusRing(12).keepsFocus(true).then(lands(CardLead.REASON)).focusable() else Modifier,
-            )
-            else if (fw != null && fwBlocks && !fw.wanted) WarnLine(stringResource(R.string.ps3fw_need_off))
-            else if (keysMissing) WarnLine(stringResource(R.string.emu_guided_need_keys))
-            // Right above the buttons: when focus comes back to the one that failed, this is in view with it.
-            if (ui.errorFor == e) Busy(null, null, ui.error, gated = needsAccess)
-            if (version != null && e in EmulatorsViewModel.GUIDED) GuidedA11yLines(ui.a11yLeft)
-            // Equal widths, two a row; the primary action first, an odd last one takes the row.
-            // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
-            // The actions 16 dp apart, as their focus rings need; the card's text keeps 8 dp.
-            androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                com.brumeh.pocketbolts.ui.ButtonRows {
-                    if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), primary = true, enabled = idle)
-                    when (val src = e.source) {
-                        is Source.GitHub, is Source.Feed -> if (!current)
-                            AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, lands(CardLead.INSTALL), primary = true, enabled = idle && ui.hasShell)
-                        // The official beta is the newer build (DuckStation): it comes first, the store second.
-                        is Source.Store -> {
-                            if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, lands(CardLead.STORE), primary = true, enabled = idle)
-                            AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) lands(CardLead.STORE) else Modifier), primary = src.betaPage == null, enabled = idle)
+            // Without access the buttons that need it are grey: focus lands past them, and brings the reason above them into
+            // view too, as much of it as the pane has room for (the screen less the title, the hint bar and the ring's room).
+            val pane = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 116).dp
+            Column(
+                if (needsAccess) Modifier.focusBand(pane, partly = true) else Modifier,
+                verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
+            ) {
+                if (needsAccess) WarnLine(
+                    stringResource(R.string.emu_needs_access),
+                    if (lead == CardLead.REASON) Modifier.focusRing(12).keepsFocus(true).then(lands(CardLead.REASON)).focusable() else Modifier,
+                )
+                else if (fw != null && fwBlocks && !fw.wanted) WarnLine(stringResource(R.string.ps3fw_need_off))
+                else if (keysMissing) WarnLine(stringResource(R.string.emu_guided_need_keys))
+                // Right above the buttons: when focus comes back to the one that failed, this is in view with it.
+                if (ui.errorFor == e) Busy(null, null, ui.error, gated = needsAccess)
+                // Without access the reason stays next to the grey buttons: what the setup would turn on is for when it can run.
+                if (version != null && e in EmulatorsViewModel.GUIDED) GuidedA11yLines(ui.a11yLeft, about = !needsAccess)
+                // Equal widths, two a row; the primary action first, an odd last one takes the row.
+                // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
+                // The actions 16 dp apart, as their focus rings need; the card's text keeps 8 dp.
+                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                    com.brumeh.pocketbolts.ui.ButtonRows {
+                        if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), primary = true, enabled = idle)
+                        when (val src = e.source) {
+                            is Source.GitHub, is Source.Feed -> if (!current)
+                                AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, lands(CardLead.INSTALL), primary = true, enabled = idle && ui.hasShell)
+                            // The official beta is the newer build (DuckStation): it comes first, the store second.
+                            is Source.Store -> {
+                                if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, lands(CardLead.STORE), primary = true, enabled = idle)
+                                AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) lands(CardLead.STORE) else Modifier), primary = src.betaPage == null, enabled = idle)
+                            }
                         }
+                        if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, guided.modifier, enabled = idle && ui.hasShell && !fwBlocks && !keysMissing)
+                        if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), enabled = idle)
                     }
-                    if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, guided.modifier, enabled = idle && ui.hasShell && !fwBlocks && !keysMissing)
-                    if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), enabled = idle)
+                    // A row of its own: its label is the longest and wrapped in a half-width cell.
+                    val applyFocus = com.brumeh.pocketbolts.ui.rememberHeldFocus()
+                    if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, applyFocus.modifier.fillMaxWidth(), enabled = idle)
+                    RestoreSettings(e, ui, idle, needsAccess, vm, applyFocus)
                 }
-                // A row of its own: its label is the longest and wrapped in a half-width cell.
-                val applyFocus = com.brumeh.pocketbolts.ui.rememberHeldFocus()
-                if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, applyFocus.modifier.fillMaxWidth(), enabled = idle)
-                RestoreSettings(e, ui, idle, needsAccess, vm, applyFocus)
             }
             // Below the last button: the D-pad scrolls no further than the focused control, so while the
             // pane scrolls this text is a focus stop of its own (small screens: the recommendation line).
@@ -687,9 +697,9 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
  * ended, whether that service was turned off on this opening or is still on.
  */
 @Composable
-fun GuidedA11yLines(left: com.brumeh.pocketbolts.automation.SetupAutomation.Cleanup?) {
+fun GuidedA11yLines(left: com.brumeh.pocketbolts.automation.SetupAutomation.Cleanup?, about: Boolean = true) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Text(stringResource(R.string.emu_guided_a11y), style = MaterialTheme.typography.bodySmall, color = muted)
+    if (about) Text(stringResource(R.string.emu_guided_a11y), style = MaterialTheme.typography.bodySmall, color = muted)
     when (left) {
         com.brumeh.pocketbolts.automation.SetupAutomation.Cleanup.OFF -> Text(stringResource(R.string.emu_a11y_cleaned), style = MaterialTheme.typography.bodySmall, color = muted)
         com.brumeh.pocketbolts.automation.SetupAutomation.Cleanup.LEFT_ON -> com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.emu_a11y_left_on), style = MaterialTheme.typography.bodySmall)

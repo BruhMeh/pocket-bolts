@@ -1330,8 +1330,8 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
 
     @Test fun biosSamePageDoubleA() = device { samePageDoubleA(BIOS_DOWN, "step_bios") }
 
-    /** An installed emulator's card: every button is as tall as its label needs, no more. */
-    @Test fun anInstalledEmulatorsButtonsAreAsTallAsTheirLabels() = device {
+    /** ARMSX2 installed (an old version), its card open and focused. */
+    private fun Handheld.openArmsx2() {
         org.robolectric.Shadows.shadowOf(activity.packageManager).installPackage(android.content.pm.PackageInfo().apply {
             packageName = "com.armsx2"; versionName = "3.0.6"
             applicationInfo = android.content.pm.ApplicationInfo().also { it.packageName = "com.armsx2"; it.flags = android.content.pm.ApplicationInfo.FLAG_INSTALLED }
@@ -1346,6 +1346,25 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         walk(page().first { it.label.startsWith("PlayStation 2") }.label)
         press(KeyEvent.KEYCODE_BUTTON_A)
         settle()
+    }
+
+    /**
+     * Without access its buttons are grey: the reason shows with them as the card opens, not a press away. Large text
+     * on the small screens has no room for all of it: then its end, right above the buttons, and at least half of it.
+     */
+    @Test fun aCardWithoutAccessOpensWithItsReasonInView() = device(root = false) {
+        openArmsx2()
+        assertEquals("on Open", text("open"), focused()?.label)
+        assertTrue("Open is cut: ${focused()}", focused()!!.whole)
+        listOf("emu_update", "emu_guided").forEach { assertTrue("$it is cut", whole(text(it))) }
+        val (shown, full) = place(text("emu_needs_access"))
+        val enough = if (scale == 1f) full.height - 1 else full.height / 2
+        assertTrue("the reason is cut: $shown of $full", shown.height >= enough && shown.bottom >= full.bottom - 1)
+    }
+
+    /** An installed emulator's card: every button is as tall as its label needs, no more. */
+    @Test fun anInstalledEmulatorsButtonsAreAsTallAsTheirLabels() = device {
+        openArmsx2()
         val seen = HashMap<String, Float>()
         fun look() = page().filter { it.clickable && !it.rail }.forEach { seen[it.label] = maxOf(seen[it.label] ?: 0f, it.full.height / activity.resources.displayMetrics.density) }
         look()
