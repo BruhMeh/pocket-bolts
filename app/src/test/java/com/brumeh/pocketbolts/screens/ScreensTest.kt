@@ -726,6 +726,39 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         test { answer }
     }
 
+    /** However long it is, it opens with its first answer focused and whole, the second too at normal text; Down reads on. */
+    @Test fun aLongQuestionOpensWithItsAnswersInView() = longQuestion { answer ->
+        assertEquals(text("settings_keep_both"), focused()?.label)
+        assertTrue("the first answer: ${focused()}", focused()!!.whole)
+        val second = page().first { it.label == text("settings_use_bolts_both") }
+        assertTrue("the second answer: $second", second.whole || scale > 1f)
+        val read = { lines(text("settings_rest")).last() }
+        assertTrue("its last line is never on screen", read() || (1..5).any { press(KeyEvent.KEYCODE_DPAD_DOWN); read() })
+        assertEquals(null, answer())
+    }
+
+    /** The folders question by itself, shorter: its answers in view too, wherever they stand. */
+    @Test fun theFoldersQuestionOpensWithItsAnswersInView() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.SetupUi>>(vm, "_ui")
+        val rows = listOf("rgui_browser_directory", "system_directory", "savefile_directory", "savestate_directory").map {
+            com.brumeh.pocketbolts.folders.Folders.KeepRow(it, "/storage/emulated/0/My emulation folder/$it", "/storage/1A2B-3C4D/$it", null)
+        }
+        for (count in listOf(4, 2, 1)) {
+            ui.value = ui.value.copy(keepAsk = com.brumeh.pocketbolts.ui.KeepAsk(rows.takeLast(count), true))
+            until("the question") { shows(text("folders_keep_ask")) }
+            frames(1000)
+            settle()
+            assertEquals(text("folders_keep"), focused()?.label)
+            assertTrue("$count, the first answer: ${focused()}", focused()!!.whole)
+            val second = page().first { it.label == text("folders_use_new") }
+            assertTrue("$count, the second answer: $second", second.whole || scale > 1f)
+            assertTrue("$count, the question: ${place(text("folders_keep_ask"))}", whole(text("folders_keep_ask")) || scale > 1f)
+            ui.value = ui.value.copy(keepAsk = null)
+            frames(1000)
+        }
+    }
+
     @Test fun downScrollsALongQuestionOnSetup() = longQuestion {
         if (focused()!!.whole) return@longQuestion
         // Further presses go on past them, to the cards below.
