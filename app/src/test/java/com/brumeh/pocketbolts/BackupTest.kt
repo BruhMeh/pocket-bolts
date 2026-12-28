@@ -82,6 +82,23 @@ class BackupTest {
         assertFalse(Backup.framesToDraw(null, emptyMap<String, Any>()))
     }
 
+    @Test fun aSystemFileImportedOverAFramedOneKeepsTheFrame() {
+        val mark = "${com.brumeh.pocketbolts.retroarch.Marks.MARK}\n"
+        val frame = com.brumeh.pocketbolts.looks.Frames.keys("/x/console-600x540.cfg")
+        val here = RetroArchCfg.merge("${mark}video_scale_integer = \"true\"\n", frame)
+        val file = "${mark}video_scale_integer = \"false\"\naudio_volume = \"3\"\n"
+        assertEquals(frame + mapOf("video_scale_integer" to "true", "audio_volume" to "3"), RetroArchCfg.parse(Backup.keepFrame(here, file)))
+        // A screen line the frame here was not drawn with does not come in.
+        val bare = RetroArchCfg.merge(mark, frame)
+        assertEquals(frame, RetroArchCfg.parse(Backup.keepFrame(bare, "${mark}video_scale_integer = \"true\"\n")))
+        assertTrue("still ours, so Looks can take the frame out", com.brumeh.pocketbolts.retroarch.Marks.ours(Backup.keepFrame(bare, "${mark}video_scale_integer = \"true\"\n")))
+        // No frame here, no file here, or a person's own file on either side: the file comes in as it is.
+        assertEquals(file, Backup.keepFrame("${mark}video_scale_integer = \"true\"\n", file))
+        assertEquals(file, Backup.keepFrame(null, file))
+        assertEquals(file, Backup.keepFrame("input_overlay = \"/mine.cfg\"\n", file))
+        assertEquals("audio_volume = \"3\"\n", Backup.keepFrame(here, "audio_volume = \"3\"\n"))
+    }
+
     @Test fun warnsWhenTheControllerModeDiffers() {
         val aya = "# Made by RetroSetup\ninput_device = \"AYANEO Controller\"\ninput_vendor_id = \"16385\"\ninput_product_id = \"1064\"\n"
         val xbox = com.brumeh.pocketbolts.controls.Pad(7, "Microsoft X-box 360 pad", 1118, 654, true, true)

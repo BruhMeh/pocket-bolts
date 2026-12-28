@@ -165,6 +165,19 @@ object Backup {
         return RetroArchCfg.without(text, com.brumeh.pocketbolts.looks.Frames.KEYS.toSet())?.takeIf { RetroArchCfg.parse(it).isNotEmpty() }
     }
 
+    /**
+     * A system file imported without the file's settings, as it is written over the one [here]: with a frame of ours there,
+     * the frame and the screen line it was drawn with stay, as this device's Looks do. Else [file] as it is; a person's own
+     * file on either side too.
+     */
+    fun keepFrame(here: String?, file: String): String {
+        val looks = com.brumeh.pocketbolts.looks.Frames.KEYS + com.brumeh.pocketbolts.looks.ScreenFit.KEY
+        if (here == null || !com.brumeh.pocketbolts.retroarch.Marks.ours(here) || !com.brumeh.pocketbolts.retroarch.Marks.ours(file)) return file
+        val stay = RetroArchCfg.parse(here).filterKeys { it in looks }
+        if (stay.keys.none { it in com.brumeh.pocketbolts.looks.Frames.KEYS }) return file
+        return RetroArchCfg.merge(RetroArchCfg.without(file, looks.toSet()) ?: "${com.brumeh.pocketbolts.retroarch.Marks.MARK}\n", stay)
+    }
+
     /** The imported choices [prefs] pick a frame: Looks must draw it for this screen (an import never draws). */
     fun bringsFrame(prefs: Map<String, JsonPrimitive>) =
         prefs["frame_style"]?.takeIf { it.isString }?.content.let { v -> com.brumeh.pocketbolts.looks.Frames.Style.entries.any { it.name == v } }

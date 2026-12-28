@@ -108,6 +108,12 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(preview = null, done = (listOfNotNull(app.getString(R.string.backup_imported), copies) + r.notes).joinToString("\n"), warn = warn) }
     }
 
+    /** The page opens again: the line to draw the frames goes once Looks was applied since the import. */
+    fun reopened() {
+        val app = getApplication<Application>()
+        if (app.getSharedPreferences("setup", 0).getBoolean("looks_applied", false)) _ui.update { it.copy(warn = it.warn - app.getString(R.string.backup_frames_to_draw)) }
+    }
+
     /** Folders as the folders question shows a place ("SD card · Saves"), joined the same way. */
     private fun places(paths: List<String>): String {
         val app = getApplication<Application>()

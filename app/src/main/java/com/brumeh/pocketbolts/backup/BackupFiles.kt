@@ -292,8 +292,15 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             if (Section.FILES in sections) {
                 val configDir = File(retroArch.configDir())
                 val files = entries.filter { it.name.startsWith(Backup.CONFIG) }
+                // Without the file's settings this device's Looks stay: so do the frames in the system files.
+                val framed = if (Section.SETTINGS in sections) emptySet() else com.brumeh.pocketbolts.looks.ScreenFit.allPaths()
                 withContext(Dispatchers.IO) {
-                    files.forEach { written += writeKeeping(configDir, it.name.removePrefix(Backup.CONFIG), zip.bytes(it)) }
+                    files.forEach {
+                        val path = it.name.removePrefix(Backup.CONFIG)
+                        val bytes = if (path !in framed) zip.bytes(it)
+                            else Backup.keepFrame(File(configDir, path).takeIf(File::isFile)?.readText(), zip.text(it)).toByteArray()
+                        written += writeKeeping(configDir, path, bytes)
+                    }
                 }
                 val needsPacks = files.any { it.name.endsWith(".slangp") && "shaders_slang" in zip.text(it) }
                 if (needsPacks && !shaders.packsInstalled()) shaders.installPacks(onProgress)
@@ -319,7 +326,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             withContext(Dispatchers.IO) {
                 logFile.writeText(json.encodeToString(ImportLog.serializer(), ImportLog(written.filterNotNull(), prefsBefore, looksRuns = looksRuns, looksBefore = looksBefore)))
             }
-            framesToDraw(frameBefore)
+            if (Section.SETTINGS in sections) framesToDraw(frameBefore)
         }
         return ImportResult(notes, copies, copiedIn.toList(), hidden, frame)
     }
@@ -350,6 +357,9 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                 }
                 // Drawn again: Looks as it was before the import. Failed: not done, as before this step.
                 prefs.edit().putBoolean("looks_applied", drawn && log.looksBefore).apply()
+            } else if (log.looksRuns != null && left.isEmpty()) {
+                // Looks did not run since and every file is back: its frames are the ones drawn before the import.
+                prefs.edit().putBoolean("looks_applied", log.looksBefore).apply()
             }
         }
         // While a file is left, the log keeps only those, so undo can be tried again.

@@ -49,6 +49,7 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
         uri?.let { vm.export(it, full = asked and 1 != 0, signIns = asked and 2 != 0) }
     }
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::open) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.reopened() }
     val idle = ui.busy == null
     val preview = ui.preview
     // A file opened from the picker replaces Save and Load: the page takes the focus again (Import where it is on screen,

@@ -638,7 +638,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
     private fun cfgPath(f: java.io.File) = f.absolutePath.substringAfter(':').replace('\\', '/')
 
     /** A settings file from another device that keeps saves without a folder per system, with [saves]. */
-    private fun Handheld.settingsFile(saves: Map<String, String>, prefs: Map<String, String> = emptyMap()): android.net.Uri {
+    private fun Handheld.settingsFile(saves: Map<String, String>, prefs: Map<String, String> = emptyMap(), config: Map<String, String> = emptyMap()): android.net.Uri {
         val f = java.io.File(activity.cacheDir, "test-${System.nanoTime()}.zip")
         java.util.zip.ZipOutputStream(f.outputStream()).use { z ->
             fun put(name: String, text: String) { z.putNextEntry(java.util.zip.ZipEntry(name)); z.write(text.toByteArray()); z.closeEntry() }
@@ -647,6 +647,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
             put(com.brumeh.pocketbolts.backup.Backup.MANIFEST, kotlinx.serialization.json.Json.encodeToString(com.brumeh.pocketbolts.backup.Manifest.serializer(), manifest))
             put(com.brumeh.pocketbolts.backup.Backup.CFG, "sort_savefiles_by_content_enable = \"false\"\nsort_savestates_by_content_enable = \"false\"\nvideo_smooth = \"true\"\n")
             saves.forEach { (name, text) -> put(com.brumeh.pocketbolts.backup.Backup.SAVES + name, text) }
+            config.forEach { (name, text) -> put(com.brumeh.pocketbolts.backup.Backup.CONFIG + name, text) }
         }
         // Served as the system picker would: a content URI the resolver reads.
         val uri = android.net.Uri.parse("content://com.android.externalstorage.documents/document/test-${f.name}")
@@ -818,6 +819,53 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals("none of Looks' files left", emptyList<String>(), ours)
         assertEquals(false, activity.getSharedPreferences("setup", 0).getBoolean("looks_applied", false))
         assertTrue(own.readBytes().contentEquals(mine))
+    }
+
+    private fun Handheld.looksDone() = activity.getSharedPreferences("setup", 0).getBoolean("looks_applied", false)
+
+    @Test fun undoBeforeUseTheseLooksPutsLooksBackAsDone() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere + ("frame_style" to A.name)) {
+        drawLooks()
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name)))
+        importAndWait()
+        assertEquals("the import leaves Looks to do", false, looksDone())
+        undoImport()
+        assertFrames(A)
+        assertTrue("every frame is as before the import: nothing to do", looksDone())
+    }
+
+    /** Only the core files of a settings file imported, its settings left out: this device's Looks stays whole. */
+    @Test fun anImportWithoutItsSettingsKeepsTheFramesHere() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere + ("frame_style" to A.name)) {
+        drawLooks()
+        val before = framesNow()
+        val f = configDir.walkTopDown().first { it.isFile && it.extension == "cfg" && "input_overlay" in it.readText() && com.brumeh.pocketbolts.retroarch.Marks.ours(it.readText()) }
+        val was = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(f.readText())
+        val path = f.relativeTo(configDir).invariantSeparatorsPath
+        val vm = openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name),
+            config = mapOf(path to "${com.brumeh.pocketbolts.retroarch.Marks.MARK}\nvideo_scale_integer = \"other\"\naudio_volume = \"3\"\n")))
+        vm.toggle(com.brumeh.pocketbolts.backup.Section.SETTINGS)
+        settle()
+        importAndWait()
+        assertEquals("no system loses its frame", before, framesNow())
+        val now = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(f.readText())
+        assertEquals("the file's own setting came in", "3", now["audio_volume"])
+        assertEquals("Looks' lines are this device's", was, now - "audio_volume")
+        assertTrue("Looks stays done", looksDone())
+        assertEquals(false, shows(text("backup_frames_to_draw")))
+        undoImport()
+        assertEquals(was, com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(f.readText()))
+        assertTrue(looksDone())
+    }
+
+    @Test fun theFramesLineGoesOnceLooksDrewThem() = device(cfg = "x = \"1\"\n", setupPrefs = looksHere) {
+        openSettingsFile(settingsFile(emptyMap(), prefs = mapOf("frame_style" to B.name)))
+        importAndWait()
+        fun awayAndBack() { press(KeyEvent.KEYCODE_BUTTON_L1); settle(); press(KeyEvent.KEYCODE_BUTTON_R1); settle() }
+        awayAndBack()
+        assertTrue("still to draw", shows(text("backup_frames_to_draw")))
+        drawLooks()
+        awayAndBack()
+        assertTrue("the result stays", shows(text("backup_imported")))
+        assertEquals("drawn: nothing to say", false, shows(text("backup_frames_to_draw")))
     }
 
     // --- Undo when Looks was never applied before the import: only Bolts' own unchanged values go ---
