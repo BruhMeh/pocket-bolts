@@ -38,7 +38,7 @@ object KeepWrites {
         if (!Marks.ours(now)) return false
         val values = RetroArchCfg.parse(now)
         val screen = com.brumeh.pocketbolts.looks.ScreenFit.KEY
-        val frame = values["input_overlay"]?.takeIf { "/overlays/pocketbolts/" in it }?.let(com.brumeh.pocketbolts.looks.Frames::keys).orEmpty()
+        val frame = values["input_overlay"]?.takeIf { java.io.File(it).parent.orEmpty().replace('\\', '/').endsWith("/overlays/pocketbolts") }?.let(com.brumeh.pocketbolts.looks.Frames::keys).orEmpty()
         val known = when {
             !coreFile(path) -> setOf(screen)
             recorded == null || recorded.keys == setOf(screen) -> BOLTS_KEYS

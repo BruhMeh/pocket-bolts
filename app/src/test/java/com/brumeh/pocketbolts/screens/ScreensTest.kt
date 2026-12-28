@@ -434,6 +434,78 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(false, shows(activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.settings_values_back, 1, 1)))
     }
 
+    /** Looks as the last setup applied it: Fit, edges cropped, Game Boy green, Ozone in Basic Black. */
+    private val looksPicks = oldPicks + mapOf<String, Any>("looks_applied" to true, "aspect" to "FIT", "crop_overscan" to true, "gb_palette" to "DMG", "menu_driver" to "OZONE", "menu_theme" to 1)
+    private val looksCfg = mapOf("aspect_ratio_index" to "22", "video_scale_integer" to "false", "menu_driver" to "ozone", "ozone_menu_color_theme" to "1")
+    private fun Handheld.opt(path: String) = java.io.File(configDir, path)
+    private fun Handheld.writeOpt(path: String, text: String) = opt(path).apply { parentFile!!.mkdirs(); writeText(text) }
+    private fun Handheld.options(path: String) = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(opt(path).readText())
+
+    /** What Looks set and the person changed in RetroArch: listed like the rest, kept, and given back on their press. */
+    @Test fun looksSettingsChangedInRetroArchAreAskedAboutAndKept() = device(cfg = profileCfg(looksCfg + ("ozone_menu_color_theme" to "2")), settingsDone = true, setupPrefs = looksPicks) {
+        writeOpt("Snes9x/Snes9x.opt", "snes9x_overscan = \"disabled\"\nsnes9x_region = \"auto\"\n")
+        writeOpt("Mesen/Mesen.opt", "mesen_overscan_up = \"8px\"\nmesen_overscan_down = \"8px\"\n")
+        writeOpt("Gambatte/gb.opt", "gambatte_gb_colorization = \"internal\"\ngambatte_gb_internal_palette = \"GB - Pocket\"\n")
+        openSystems()
+        applyChanges()
+        val on = text("value_on"); val off = text("value_off")
+        val lines = listOf(
+            "${text("crop_overscan")} (Snes9x): $off → $on",
+            "${text("looks_gb")}: ${text("palette_pocket")} → ${text("palette_dmg")}",
+            "${text("setting_menu_colours")}: Nord → Basic Black",
+        )
+        lines.forEach { assertTrue("not listed: $it", shows(it)) }
+        assertTrue("three, no more", shows(activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.settings_would_change, 3, 3)))
+        assertEquals(emptyList<String>(), walk().problems(listOf(text("settings_keep"), text("settings_use_bolts"))))
+        goTo("settings_keep")
+        frames(1000)
+        // The walk scrolled a question taller than the page: the first A only brings its button back.
+        if (!focused()!!.whole) { press(KeyEvent.KEYCODE_BUTTON_A); settle() }
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        until("marked as the person's") { "snes9x_overscan" in kept() }
+        until("the press ends") { vm.ui.value.busy == null }
+        settle()
+        assertEquals("disabled", options("Snes9x/Snes9x.opt")["snes9x_overscan"])
+        assertEquals("GB - Pocket", options("Gambatte/gb.opt")["gambatte_gb_internal_palette"])
+        assertEquals("2", com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(FakeShell.cfg)["ozone_menu_color_theme"])
+        assertTrue("three left as they are", shows(activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.settings_kept_note, 3, 3)))
+        goTo("settings_use_values")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("Bolts' values back") { vm.ui.value.valuesBack != null && vm.ui.value.busy == null }
+        assertEquals(3, vm.ui.value.valuesBack)
+        assertEquals("enabled", options("Snes9x/Snes9x.opt")["snes9x_overscan"])
+        assertEquals("the rest of the file stays", "auto", options("Snes9x/Snes9x.opt")["snes9x_region"])
+        assertEquals("GB - DMG", options("Gambatte/gb.opt")["gambatte_gb_internal_palette"])
+        assertEquals("1", com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(FakeShell.cfg)["ozone_menu_color_theme"])
+        assertEquals(emptySet<String>(), kept())
+    }
+
+    /** The same setup with Looks' values as Bolts wrote them: nothing to ask. */
+    @Test fun looksSettingsLeftAloneAskNothing() = device(cfg = profileCfg(looksCfg), settingsDone = true, setupPrefs = looksPicks) {
+        writeOpt("Snes9x/Snes9x.opt", "snes9x_overscan = \"enabled\"\n")
+        writeOpt("Gambatte/gb.opt", "gambatte_gb_colorization = \"internal\"\ngambatte_gb_internal_palette = \"GB - DMG\"\n")
+        openSystems()
+        goTo("systems_apply")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        neverAsked()
+    }
+
+    /** Colours kept for one menu, then another menu picked on Looks: its press takes every Looks mark back. */
+    @Test fun useTheseLooksTakesEveryLooksMarkBack() = device(cfg = profileCfg(looksCfg), settingsDone = true, setupPrefs = looksPicks) {
+        val file = java.io.File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "written.json")
+        com.brumeh.pocketbolts.retroarch.WrittenRecords(file).apply {
+            keep(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG, setOf("ozone_menu_color_theme"), 1_700_000_000_000L)
+            keep("Gambatte/gb.opt", setOf("gambatte_gb_colorization", "gambatte_gb_internal_palette"), 1_700_000_000_000L)
+        }
+        val e = extras()
+        e.setMenu(com.brumeh.pocketbolts.looks.MenuDriver.XMB)
+        e.setPalette(com.brumeh.pocketbolts.looks.GbPalette.GBC)
+        kotlinx.coroutines.runBlocking { e.applyLooksNow() }
+        assertEquals(emptySet<String>(), kept())
+    }
+
     /** Two seconds with nothing pressed: no row made or dropped, nothing laid out again, nothing scrolls. */
     private fun Handheld.still(where: String) {
         settle()

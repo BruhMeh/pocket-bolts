@@ -36,11 +36,17 @@ object SettingNames {
         "swanstation_GPU_PGXPEnable" to R.string.setting_swanstation_gpu_pgxpenable,
         "dosbox_pure_mouse_input" to R.string.setting_dosbox_pure_mouse_input,
         "menu_driver" to R.string.setting_menu_driver,
-        // Looks' screen shape: its two keys shown as one setting, by Looks' own names (Fit, Sharp, Stretched).
+        // Looks' own settings ([LooksSettings]), by the names its page gives them.
+        LOOKS_COLOURS to R.string.setting_menu_colours,
         LOOKS_SHAPE to R.string.looks_shape,
+        LOOKS_CROP to R.string.crop_overscan,
+        LOOKS_GB to R.string.looks_gb,
     )
 
     const val LOOKS_SHAPE = "looks_shape"
+    const val LOOKS_COLOURS = "looks_colours"
+    const val LOOKS_CROP = "looks_crop"
+    const val LOOKS_GB = "looks_gb"
 
     /** [value] of [key] as RetroArch's menu shows it: On or Off, a unit, a driver's or menu's name, else as it is. */
     fun value(res: Resources, key: String, value: String): String = when {
@@ -50,6 +56,7 @@ object SettingNames {
         key == "video_driver" -> mapOf("vulkan" to "Vulkan", "gl" to "OpenGL", "glcore" to "OpenGL Core").getOrDefault(value, value)
         key == "menu_driver" -> com.brumeh.pocketbolts.looks.MenuDriver.entries.firstOrNull { it.id == value }?.label ?: value
         key == LOOKS_SHAPE -> com.brumeh.pocketbolts.looks.Aspect.entries.firstOrNull { it.name == value }?.let { res.getString(it.label) } ?: value
+        key == LOOKS_GB -> com.brumeh.pocketbolts.looks.GbPalette.entries.firstOrNull { it.name == value }?.let { res.getString(it.label) } ?: value
         else -> value
     }
 

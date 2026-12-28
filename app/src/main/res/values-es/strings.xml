@@ -1323,6 +1323,7 @@
     <string name="setting_swanstation_gpu_pgxpenable">Corrección de geometría PGXP</string>
     <string name="setting_dosbox_pure_mouse_input">Entrada de ratón</string>
     <string name="setting_menu_driver">Menú</string>
+    <string name="setting_menu_colours">Menú de RetroArch, colores</string>
     <string name="settings_keep_ask">¿Mantener los ajustes que tiene RetroArch ahora?</string>
     <string name="settings_keep_ask_both">¿Mantener las carpetas y los ajustes que tiene RetroArch ahora?</string>
     <string name="settings_line">%1$s: %2$s → %3$s</string>

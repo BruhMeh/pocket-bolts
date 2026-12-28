@@ -15,6 +15,8 @@ import com.brumeh.pocketbolts.retroarch.BaseProfile
 import com.brumeh.pocketbolts.retroarch.Tier
 import com.brumeh.pocketbolts.systems.picks
 import com.brumeh.pocketbolts.retroarch.Catalog
+import com.brumeh.pocketbolts.retroarch.LooksPicks
+import com.brumeh.pocketbolts.retroarch.LooksSettings
 import com.brumeh.pocketbolts.retroarch.RetroArchState
 import com.brumeh.pocketbolts.shell.BackendsStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -473,7 +475,11 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         clearSettingsAsk()
         run(str(R.string.busy_setting_up)) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                if (keep) ask.changes.groupBy { it.file }.forEach { (file, cs) -> retroArch.keep(file, cs.flatMap { c -> realKeys(c.key) }.toSet()) }
+                if (keep) ask.changes.groupBy { it.file }.forEach { (file, cs) ->
+                    // One of Looks' settings: the keys it is written in.
+                    val groups = LooksSettings.groups(file, looksPicks())
+                    retroArch.keep(file, cs.flatMap { c -> groups[c.key] ?: setOf(c.key) }.toSet())
+                }
             }
             replaceNext = if (keep) emptySet() else ask.changes.map { "${it.file}|${it.key}" }.toSet()
             try { then(keep) } finally { replaceNext = emptySet() }
@@ -501,21 +507,11 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         return (!prefs.getBoolean(KEY_PROFILE, false) || KEY_PROFILE in keys) to (!prefs.getBoolean("looks_applied", false) || "looks_applied" in keys)
     }
 
-    /** Looks' screen shape is two keys in retroarch.cfg, shown and kept as one setting. */
-    private fun realKeys(key: String) = if (key == com.brumeh.pocketbolts.retroarch.SettingNames.LOOKS_SHAPE) SHAPE_KEYS else setOf(key)
-
-    private fun shapeOf(values: Map<String, String>): String? {
-        val ratio = values["aspect_ratio_index"]?.trim() ?: return null
-        val whole = values["video_scale_integer"]?.trim() ?: return null
-        return com.brumeh.pocketbolts.looks.Aspect.entries.firstOrNull { it.cfg() == mapOf("aspect_ratio_index" to ratio, "video_scale_integer" to whole) }?.name ?: "$ratio · $whole"
-    }
-
-    /** [values] with Looks' screen shape as one key, when both of its keys are there. */
-    private fun withShape(values: Map<String, String>) = shapeOf(values)?.let { values + (com.brumeh.pocketbolts.retroarch.SettingNames.LOOKS_SHAPE to it) } ?: values
+    private fun looksPicks() = LooksPicks.saved(prefs.all)
 
     /**
      * What a run would replace of what someone chose ([com.brumeh.pocketbolts.retroarch.KeepCheck]): the profile and the core
-     * files when [redo]'s first is on, Looks' menu and screen shape when its second is. A config that cannot be read: nothing.
+     * files when [redo]'s first is on, Looks' settings when its second is. A config that cannot be read: nothing.
      */
     private suspend fun settingsChanges(redo: Pair<Boolean, Boolean>): List<com.brumeh.pocketbolts.retroarch.KeepCheck.Changed> {
         val (profile, looks) = redo
@@ -527,27 +523,28 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { retroArch.grantOwnStorage() }
         val dir = runCatching { retroArch.configDir() }.getOrNull()
         val CFG = com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG
-        val shape = com.brumeh.pocketbolts.retroarch.SettingNames.LOOKS_SHAPE
-        val aspect = com.brumeh.pocketbolts.looks.Aspect.saved(prefs.getString("aspect", null))
-        val menu = com.brumeh.pocketbolts.looks.MenuDriver.entries.firstOrNull { it.name == prefs.getString("menu_driver", null) } ?: com.brumeh.pocketbolts.looks.MenuDriver.OZONE
-        val looksValues = mapOf(shape to aspect.name, "menu_driver" to menu.id)
+        val picks = looksPicks()
+        // Looks' options were written by the last setup only if Looks ever ran.
+        val looksRan = prefs.contains("aspect")
         // Read on the main thread, as the profile's write reads it.
         val measured = com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication())
         val profileTier = tier
         val profileCores = cores
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val writes = planned(cfg, profile, measured, profileTier, profileCores)
-            if (looks) writes[CFG] = writes[CFG].orEmpty() + looksValues
+            val looksWrites = LooksSettings.writes(picks, profileTier).mapValues { (file, values) -> LooksSettings.shown(file, values, picks) }
+            if (looks) looksWrites.forEach { (file, values) -> writes[file] = writes[file].orEmpty() + values }
             val now = { file: String ->
-                if (file == CFG) withShape(cfg)
-                else dir?.let { java.io.File(it, file) }?.takeIf { it.isFile }?.let { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(it.readText()) }
+                (if (file == CFG) cfg else dir?.let { java.io.File(it, file) }?.takeIf { it.isFile }?.let { com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(it.readText()) })
+                    ?.let { LooksSettings.shown(file, it, picks) }
             }
             val r = retroArch.record()
             val record = r.copy(
-                files = r.files + (CFG to withShape(r.files[CFG].orEmpty())),
-                kept = r.kept + (CFG to r.kept[CFG].orEmpty().let { k -> if (k.containsAll(SHAPE_KEYS)) k + shape else k }),
+                files = r.files.mapValues { (file, values) -> LooksSettings.shown(file, values, picks) },
+                kept = r.kept.mapValues { (file, keys) -> keys + LooksSettings.groups(file, picks).filterValues(keys::containsAll).keys },
             ).takeIf { r.files.isNotEmpty() || r.kept.isNotEmpty() }
-            val rebuilt = if (record == null) com.brumeh.pocketbolts.retroarch.KeepCheck.rebuilt(prefs.getString(KEY_PICKS, null), looksValues, cfg) else null
+            val rebuilt = if (record == null) com.brumeh.pocketbolts.retroarch.KeepCheck.rebuilt(prefs.getString(KEY_PICKS, null), looksWrites.getValue(CFG), cfg)
+                ?.let { r -> if (looksRan) r + (looksWrites - CFG).mapValues { (file, values) -> r[file].orEmpty() + values } else r } else null
             com.brumeh.pocketbolts.retroarch.KeepCheck.changes(writes, now, record, rebuilt, com.brumeh.pocketbolts.retroarch.SettingNames.NAMES.keys)
         }
     }
@@ -570,9 +567,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(keptSettings = keptCount(kept)) }
     }
 
-    /** How many settings the person kept (Looks' screen shape counted once), for Systems' line. */
-    private fun keptCount(kept: Map<String, Set<String>>) =
-        kept.entries.sumOf { (_, keys) -> keys.size - if (keys.containsAll(SHAPE_KEYS)) 1 else 0 }
+    /** How many settings the person kept (one of Looks' in two keys counted once), for Systems' line. */
+    private fun keptCount(kept: Map<String, Set<String>>) = looksPicks().let { p ->
+        kept.entries.sumOf { (file, keys) -> keys.size - LooksSettings.groups(file, p).values.filter(keys::containsAll).sumOf { it.size - 1 } }
+    }
 
     /**
      * Use Bolts' values: every kept setting gets Bolts' value back and is Bolts' again, with no question (the person's own
@@ -584,16 +582,12 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         val cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())
         val CFG = com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG
         // Looks' values only once Looks was applied: never its defaults over a menu nobody set here.
-        val looks = if (prefs.getBoolean("looks_applied", false)) {
-            val aspect = com.brumeh.pocketbolts.looks.Aspect.saved(prefs.getString("aspect", null))
-            val menu = com.brumeh.pocketbolts.looks.MenuDriver.entries.firstOrNull { it.name == prefs.getString("menu_driver", null) } ?: com.brumeh.pocketbolts.looks.MenuDriver.OZONE
-            aspect.cfg() + menu.cfg(prefs.getInt("menu_theme", 1))
-        } else emptyMap()
+        val looks = if (prefs.getBoolean("looks_applied", false)) LooksSettings.writes(looksPicks(), tier) else emptyMap()
         val measured = com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication())
         val profileTier = tier
         val profileCores = cores
         val writes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            planned(cfg, true, measured, profileTier, profileCores).also { it[CFG] = it[CFG].orEmpty() + looks }
+            planned(cfg, true, measured, profileTier, profileCores).also { w -> looks.forEach { (file, values) -> w[file] = w[file].orEmpty() + values } }
         }
         val back = com.brumeh.pocketbolts.retroarch.KeepWrites.boltsValues(writes, kept)
         back.forEach { (file, values) ->
@@ -923,8 +917,6 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
-        val SHAPE_KEYS = setOf("aspect_ratio_index", "video_scale_integer")
-
         const val PRESS_WAIT = 20_000L
         val MOTION_AXES = intArrayOf(
             android.view.MotionEvent.AXIS_X, android.view.MotionEvent.AXIS_Y, android.view.MotionEvent.AXIS_Z, android.view.MotionEvent.AXIS_RZ,

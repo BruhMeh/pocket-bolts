@@ -81,16 +81,16 @@ internal fun stylePicks(style: ShaderStyle, current: Map<String, ShaderOption>, 
     if (style == ShaderStyle.CUSTOM) current else Catalog.systems.associate { it.id to ShaderPlan.pick(style, it, tier, screenHeight) }
 
 /** [u] with the looks last applied, from the setup preferences [saved] (defaults before any). */
-internal fun savedLooks(u: ExtrasUi, saved: Map<String, *>) = u.copy(
-    aspect = Aspect.saved(saved["aspect"] as? String),
-    crop = saved[ExtrasViewModel.KEY_CROP] as? Boolean ?: true,
-    palette = GbPalette.entries.firstOrNull { it.name == saved["gb_palette"] } ?: GbPalette.DMG,
-    menu = MenuDriver.entries.firstOrNull { it.name == saved["menu_driver"] } ?: MenuDriver.OZONE,
-    menuTheme = saved["menu_theme"] as? Int ?: 1,
+internal fun savedLooks(u: ExtrasUi, saved: Map<String, *>) = com.brumeh.pocketbolts.retroarch.LooksPicks.saved(saved).let { p -> u.copy(
+    aspect = p.aspect,
+    crop = p.crop,
+    palette = p.palette,
+    menu = p.menu,
+    menuTheme = p.theme,
     frame = (saved[ExtrasViewModel.KEY_FRAME] as? String)?.let { runCatching { com.brumeh.pocketbolts.looks.Frames.Style.valueOf(it) }.getOrNull() },
     snesLook = saved[ExtrasViewModel.KEY_SNES_LOOK] as? String ?: "us",
     framesKept = saved[ExtrasViewModel.KEY_FRAME_KEPT] as? Int ?: 0,
-)
+) }
 
 /** Shaders and BIOS: both read and write shared storage with the app's own all-files access. */
 class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
@@ -295,7 +295,8 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             folderOpt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(base.orEmpty(), options))
             // Only the palette's own options: the rest of the file is the core's options as the person has them.
             retroArch.remember(target, options, whole = true)
-            if (page) retroArch.written.unkeep(target, options.keys)
+            // Every mark there: another palette may be made of other keys.
+            if (page) retroArch.written.unkeep(target)
         }
         // The overscan crop, as each core's own option (its global options file keeps the rest).
         val crop = Catalog.systems.flatMap { s -> com.brumeh.pocketbolts.retroarch.Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }
@@ -333,7 +334,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
         }
         _ui.update { it.copy(frame = frame, framesKept = kept, framesFailed = u.frame != null && frame == null) }
         val looks = u.aspect.cfg() + u.menu.cfg(u.menuTheme)
-        retroArch.applyConfig(looks, taken = if (page) looks.keys else emptySet())
+        retroArch.applyConfig(looks, taken = if (page) looks.keys + MenuDriver.entries.map { it.themeKey } else emptySet())
         prefs.edit().putString("aspect", u.aspect.name).putBoolean(KEY_CROP, u.crop).putString("gb_palette", u.palette.name)
             .putString("menu_driver", u.menu.name).putInt("menu_theme", u.menuTheme).putBoolean(KEY_LOOKS, true)
             .putString(KEY_FRAME, frame?.name ?: OFF).putString(KEY_SNES_LOOK, u.snesLook).putInt(KEY_FRAME_KEPT, kept)
