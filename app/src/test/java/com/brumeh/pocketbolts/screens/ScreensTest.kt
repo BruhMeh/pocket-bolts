@@ -522,8 +522,41 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         neverAsked()
     }
 
-    private fun Handheld.recordSignIn() = com.brumeh.pocketbolts.retroarch.WrittenRecords(java.io.File(activity.filesDir, "written.json"))
-        .remember(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG, mapOf("cheevos_enable" to "true"), 1_700_000_000_000L)
+    private fun Handheld.recordSignIn() = record(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG, mapOf("cheevos_enable" to "true"))
+    private fun Handheld.record(file: String, values: Map<String, String>) =
+        com.brumeh.pocketbolts.retroarch.WrittenRecords(java.io.File(activity.filesDir, "written.json")).remember(file, values, 1_700_000_000_000L)
+
+    private fun Handheld.pressApplyAskedNothing() {
+        openSystems()
+        goTo("systems_apply")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        neverAsked()
+    }
+
+    /** Settings applied, Looks never: RetroArch's own menu is nobody's choice, with or without a record. */
+    @Test fun looksNeverAppliedAsksNothingAboutTheMenu() = device(cfg = profileCfg(mapOf("menu_driver" to "glui")), settingsDone = true, setupPrefs = oldPicks) {
+        recordSignIn()
+        pressApplyAskedNothing()
+    }
+
+    /** The original config back, then Controls: its overlay line alone does not make RetroArch's defaults look chosen. */
+    @Test fun controlsAfterARestoreAsksNothing() = device(
+        cfg = (com.brumeh.pocketbolts.retroarch.RetroArchDefaults.ANDROID + mapOf("menu_driver" to "glui", "input_overlay_enable" to "false")).entries.joinToString("") { (k, v) -> "$k = \"$v\"\n" },
+        settingsDone = true, setupPrefs = oldPicks,
+    ) {
+        record(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG, mapOf("input_overlay_enable" to "false"))
+        pressApplyAskedNothing()
+    }
+
+    /** A setup by this version left the person's own core file alone: the next one does not ask about its lines either. */
+    @Test fun aKeyTheRecordedSetupLeftAloneIsNotAskedAbout() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
+        record(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG, com.brumeh.pocketbolts.retroarch.BaseProfile.forTier(com.brumeh.pocketbolts.retroarch.Tier.LOW))
+        com.brumeh.pocketbolts.retroarch.CoreTuning.optionFiles.forEach { (file, options) -> record(file, options) }
+        val (path, text) = com.brumeh.pocketbolts.retroarch.CoreTuning.files(com.brumeh.pocketbolts.retroarch.Catalog.systems.first { it.id == "nes" }.cores(com.brumeh.pocketbolts.retroarch.Tier.LOW), com.brumeh.pocketbolts.retroarch.Tier.LOW).entries.first()
+        val (key, value) = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(text).entries.first { it.value == "true" || it.value == "false" }
+        writeOpt(path, "$key = \"${value != "true"}\"\n")
+        pressApplyAskedNothing()
+    }
 
     /** The same setup with Looks' values as Bolts wrote them: nothing to ask. */
     @Test fun looksSettingsLeftAloneAskNothing() = device(cfg = profileCfg(looksCfg), settingsDone = true, setupPrefs = looksPicks) {

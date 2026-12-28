@@ -54,10 +54,19 @@ object KeepCheck {
     }
 
     /**
+     * Whether [record] holds a whole setup: the core options, which every setup writes last. Without them (none, or one begun by
+     * a sign-in, Controls or Looks) the last setup is [rebuilt]; with them a key it lacks was left alone on purpose.
+     */
+    fun hasSetup(record: WrittenRecord?): Boolean = record != null && CoreTuning.optionFiles.any { (file, options) ->
+        options.keys.any { it in record.files[file].orEmpty() || it in record.kept[file].orEmpty() }
+    }
+
+    /**
      * What the last setup wrote, rebuilt for a setup made before the record: the profile at its power and Looks'
      * [looks] keys into retroarch.cfg, the core options, and each core's tuning file for the systems of [picks] (the saved
      * picks signature, "POWER|system:emulator,enabled,lib|…"). Null when the signature can't be read, or when none of its
-     * retroarch.cfg values that differ from RetroArch's default is still in [cfg] (RetroArch installed again or cleared).
+     * retroarch.cfg values that differ from RetroArch's default is still in [cfg] (RetroArch installed again or cleared; [cfg] comes without
+     * the keys a record already holds, which say nothing about that setup).
      */
     fun rebuilt(picks: String?, looks: Map<String, String>, cfg: Map<String, String>, defaults: Map<String, String> = RetroArchDefaults.ANDROID): Map<String, Map<String, String>>? {
         val parts = picks?.split('|') ?: return null
