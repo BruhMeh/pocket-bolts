@@ -94,7 +94,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         u.copy(chosen = if (section in u.chosen) u.chosen - section else u.chosen + section)
     }
 
-    fun import() = run("Importing") {
+    fun import() = run(getApplication<Application>().getString(R.string.busy_importing)) {
         if (!closeGameFirst()) return@run
         val u = _ui.value
         val preview = u.preview ?: return@run

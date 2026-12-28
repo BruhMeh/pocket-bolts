@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.pocketbolts.ui.Busy
 import com.brumeh.pocketbolts.ui.Panel
 import com.brumeh.pocketbolts.ui.ScreenFrame
+import com.brumeh.pocketbolts.ui.focusBand
 import com.brumeh.pocketbolts.ui.focusRing
 import com.brumeh.pocketbolts.ui.keepsFocus
 import com.brumeh.pocketbolts.ui.theme.OkColor
@@ -55,7 +56,8 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
     // A file opened from the picker replaces Save and Load: the page takes the focus again (Import where it is on screen,
     // else its first control), so the D-pad never comes back to nothing focused.
     val refocus = com.brumeh.pocketbolts.ui.LocalRefocusPage.current
-    androidx.compose.runtime.LaunchedEffect(preview != null) { androidx.compose.runtime.withFrameNanos { }; refocus() }
+    // Again once idle: an import closes its file while still busy, with Load, where its result is, not ready for the focus.
+    androidx.compose.runtime.LaunchedEffect(preview != null, idle) { androidx.compose.runtime.withFrameNanos { }; if (idle) refocus() }
 
     // Save and Load side by side; a loaded file replaces them with what it holds.
     ScreenFrame(
@@ -123,7 +125,11 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
                             androidx.compose.runtime.LaunchedEffect(undoImport.open) { if (undoImport.open) vm.countChanged() }
                             val undoDetail = stringResource(R.string.confirm_undo_import_detail) +
                                 ui.undoChanged?.takeIf { it > 0 }?.let { " " + androidx.compose.ui.res.pluralStringResource(R.plurals.confirm_undo_import_changed, it, it) }.orEmpty()
-                            Panel(m, actions = {
+                            // After an import or its undo the page arrives here, with what it did and its warnings above the button in view.
+                            val told = !ui.inSave && ui.done != null
+                            val pane = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 116).dp
+                            com.brumeh.pocketbolts.ui.PageEntry(loadFocus, on = told)
+                            Panel(if (told) m.focusBand(pane, partly = true) else m, actions = {
                                 if (undoImport.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoImport, stringResource(R.string.confirm_undo_import_ask), undoDetail, stringResource(R.string.confirm_undo), { vm.undo(undoLooks) })
                                 else {
                                     OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null).focusRequester(loadFocus)
@@ -166,7 +172,10 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
             item {
                 val blocked = com.brumeh.pocketbolts.ui.missing(com.brumeh.pocketbolts.ui.Need.SHELL)
                 blocked?.let { WarnLine(it, Modifier.textStop()) }
-                Status(ui)
+                // Import is off while it runs: its bar takes the focus, which would else go up to a chip and leave the bar off screen.
+                val running = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                com.brumeh.pocketbolts.ui.PageEntry(running, on = !idle)
+                Column(Modifier.focusRequester(running).textStop(!idle)) { Status(ui) }
                 // Back from the picker with a file open, the focus arrives on Import (nothing on the page held it).
                 val importFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
                 val canImport = idle && ui.chosen.isNotEmpty() && blocked == null

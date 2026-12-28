@@ -894,6 +894,39 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         for (c in listOf("backup_import", "cancel")) { goTo(c); settle(); assertTrue("$c whole: ${focused()}", focused()!!.whole) }
     }
 
+    /** What the import did is on screen as it ends, with no press: "Imported.", and the first lines of what it hid. */
+    @Test fun theImportEndsWithItsResultInView() = device(cfg = "x = \"1\"\n") {
+        val here = savesHere(mapOf("mGBA/A.srm" to "a", "mGBA/B.srm" to "b"))
+        FakeShell.cfg += sortedDevice(cfgPath(here))
+        openSettingsFile(settingsFile(mapOf("Game.srm" to "new")))
+        importAndWait()
+        frames(1000)
+        assertEquals(text("backup_load_file"), focused()?.label)
+        assertTrue("the button: ${focused()}", focused()!!.whole)
+        // A warning as tall as the page (large text, a long path) is then what is in view.
+        val warning = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.backup.BackupViewModel::class.java].ui.value.warn.single()
+        assertTrue("the result: ${place(text("backup_imported"))}", whole(text("backup_imported")) || (scale > 1f && whole(warning)))
+    }
+
+    /** While it runs, its line is on screen, though the focus went to a chip further up. */
+    @Test fun theImportShowsItsProgress() = device(cfg = "x = \"1\"\n") {
+        val here = savesHere(mapOf("mGBA/A.srm" to "a", "mGBA/B.srm" to "b"))
+        FakeShell.cfg += sortedDevice(cfgPath(here))
+        val vm = openSettingsFile(settingsFile(mapOf("Game.srm" to "new")))
+        goTo("backup_import")
+        frames(1000)
+        org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.backup.BackupUi>>(vm, "_ui")
+            .let { it.value = it.value.copy(busy = text("busy_importing"), progress = 0.3f) }
+        frames(1500)
+        assertTrue("the line: ${place(text("busy_importing"))}", whole(text("busy_importing")))
+        // Stopped by an error: Import has the focus again, with the reason in view above it.
+        org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.backup.BackupUi>>(vm, "_ui")
+            .let { it.value = it.value.copy(busy = null, progress = null, error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_copy, com.brumeh.pocketbolts.R.string.err_copy_hint)) }
+        frames(1500)
+        assertEquals(text("backup_import"), focused()?.label)
+        assertTrue("the reason: ${place(text("err_copy"))}", whole(text("err_copy")))
+    }
+
     @Test fun theImportSaysWhatItHidAndMakesNoCopyClaim() = device(cfg = "x = \"1\"\n") {
         val here = savesHere(mapOf("mGBA/A.srm" to "a", "mGBA/B.srm" to "b"))
         FakeShell.cfg += sortedDevice(cfgPath(here))

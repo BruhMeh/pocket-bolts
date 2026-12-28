@@ -144,6 +144,7 @@
     <string name="busy_reading_file">Lendo o arquivo</string>
     <string name="backup_not_kept">Não importado: %1$s. Não deu para guardar uma cópia do arquivo que já estava aqui, então ele ficou como estava.</string>
     <string name="backup_imported">Importado.</string>
+    <string name="busy_importing">Importando</string>
     <string name="busy_undoing">Desfazendo a importação</string>
     <string name="backup_undone">A importação foi desfeita.</string>
     <string name="backup_undone_left">A importação foi desfeita, menos estes arquivos, que ficaram como estavam porque não deu para fazer ou repor uma cópia: %1$s. Desfaça de novo para tentar outra vez.</string>
