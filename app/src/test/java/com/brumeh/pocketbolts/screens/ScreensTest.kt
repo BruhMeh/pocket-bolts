@@ -1348,6 +1348,23 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         settle()
     }
 
+    /** The selected action's name keeps its words whole beside or above its buttons, for every action. */
+    @Test fun noWordBreaksInHotkeys() = device {
+        rail(CONTROLS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.controls.HotkeysViewModel::class.java]
+        val binds = com.brumeh.pocketbolts.controls.Role.entries.filter { it.side == null }.associateWith { com.brumeh.pocketbolts.controls.Bind.key(96 + it.ordinal) }
+        val saved = com.brumeh.pocketbolts.controls.SavedHotkeys(binds, com.brumeh.pocketbolts.controls.Bind.key(109), com.brumeh.pocketbolts.controls.Hotkeys.DEFAULTS)
+        val flow = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.controls.HotkeysUi>>(vm, "_ui")
+        com.brumeh.pocketbolts.controls.HotkeyAction.entries.forEach { a ->
+            flow.value = com.brumeh.pocketbolts.controls.HotkeysUi(open = true, saved = saved, selected = a)
+            settle()
+            assertTrue("not on the page: $a", page().isNotEmpty())
+            assertEquals("$a", emptyList<String>(), brokenWords())
+        }
+    }
+
     /**
      * Without access its buttons are grey: the reason shows with them as the card opens, not a press away. Large text
      * on the small screens has no room for all of it: then its end, right above the buttons, and at least half of it.
@@ -1841,6 +1858,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         const val KEPT = "/storage/1A2B-3C4D/Games"
         /** Places under Setup in the rail. */
         const val EMULATORS_DOWN = 1
+        const val CONTROLS_DOWN = 2
         const val FOLDERS_DOWN = 5
         const val BIOS_DOWN = 6
         const val BACKUP_DOWN = 8

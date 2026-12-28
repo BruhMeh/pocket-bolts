@@ -147,9 +147,10 @@ private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys)
     }) {
         // Text only, but a focus stop: Up from the grid reaches the title and the lines under it.
         Column(header.modifier.focusRing(12).focusable(), verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(a.label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
-            Text(comboText(mine), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // The buttons go under the name when both do not fit on one line: beside it the name kept one letter's width.
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(a.label), style = MaterialTheme.typography.titleMedium)
+            Text(comboText(mine), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.Bottom))
         }
         if (ui.lineFor == a) ui.line?.let { line ->
             if (ui.swapped) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
