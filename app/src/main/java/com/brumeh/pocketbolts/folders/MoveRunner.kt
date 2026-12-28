@@ -300,7 +300,7 @@ class MoveRunner(private val app: PocketBoltsApp) {
 
     private suspend fun cancel(m: LibraryMove) = show(m, steps(m).cancel())
 
-    private fun show(m: LibraryMove, o: MoveSteps.Outcome) {
+    @androidx.annotation.VisibleForTesting internal fun show(m: LibraryMove, o: MoveSteps.Outcome) {
         fun n(l: List<MoveItem>) = l.map { name(m, it) }
         when (o) {
             // As the disk says: stopped in the delete's check, the paths are still at the new place (MOVED).
@@ -321,7 +321,8 @@ class MoveRunner(private val app: PocketBoltsApp) {
             is MoveSteps.Outcome.Over -> {
                 journalFile.delete()
                 prefs.edit().remove(KEY_TARGET).remove(KEY_BACK).remove(KEY_FAT32).commit()
-                _state.update { State(notCopied = n(o.stay)) }
+                // Nothing moved: the place and the folders the person chose stay chosen.
+                _state.update { State(target = it.target, kinds = it.kinds, notCopied = n(o.stay)) }
             }
         }
     }

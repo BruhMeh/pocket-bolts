@@ -126,4 +126,19 @@ class MoveTextsTest {
         waitFor("the phase from the disk") { r.state.value.phase != MoveRunner.Phase.CONFIRM_DELETE }
         assertEquals(target, r.state.value.target)
     }
+
+    @Test fun aCancelledMoveKeepsTheChosenTargetAndADeletedOldCopyForgetsIt() {
+        val r = mover
+        Thread.sleep(200)
+        val target = "/storage/1A2B-3C4D/Games"
+        val m = LibraryMove(File(tmp.root, "over.json"))
+        r._state.value = MoveRunner.State(phase = MoveRunner.Phase.CANCELLING, target = target, kinds = setOf(MoveRunner.Kind.ROMS))
+        r.show(m, com.brumeh.pocketbolts.folders.MoveSteps.Outcome.Over(emptyList()))
+        assertEquals(target, r.state.value.target)
+        assertEquals(setOf(MoveRunner.Kind.ROMS), r.state.value.kinds)
+        // The library is there now: it is no place to move to.
+        r._state.value = MoveRunner.State(phase = MoveRunner.Phase.DELETING_OLD, target = target)
+        r.show(m, com.brumeh.pocketbolts.folders.MoveSteps.Outcome.Deleted(1, 1, emptyMap(), emptyList()))
+        assertEquals(null, r.state.value.target)
+    }
 }
