@@ -544,7 +544,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                 kept = r.kept.mapValues { (file, keys) -> keys + LooksSettings.groups(file, picks).filterValues(keys::containsAll).keys },
             ).takeIf { r.files.isNotEmpty() || r.kept.isNotEmpty() }
             val rebuilt = if (record == null) com.brumeh.pocketbolts.retroarch.KeepCheck.rebuilt(prefs.getString(KEY_PICKS, null), looksWrites.getValue(CFG), cfg)
-                ?.let { r -> if (looksRan) r + (looksWrites - CFG).mapValues { (file, values) -> r[file].orEmpty() + values } else r } else null
+                ?.let { r -> if (looksRan) r + LooksSettings.beforeRecord(picks, profileTier).mapValues { (file, values) -> r[file].orEmpty() + values } else r } else null
             com.brumeh.pocketbolts.retroarch.KeepCheck.changes(writes, now, record, rebuilt, com.brumeh.pocketbolts.retroarch.SettingNames.NAMES.keys)
         }
     }
