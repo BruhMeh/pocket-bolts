@@ -577,25 +577,19 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
             // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
             // The actions 16 dp apart, as their focus rings need; the card's text keeps 8 dp.
             androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                androidx.compose.foundation.layout.BoxWithConstraints {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
-                    verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
-                    maxItemsInEachRow = if (maxWidth < 320.dp) 1 else 2,
-                ) {
-                    if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
+                com.brumeh.pocketbolts.ui.ButtonRows {
+                    if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), primary = true, enabled = idle)
                     when (val src = e.source) {
                         is Source.GitHub, is Source.Feed -> if (!current)
-                            AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, lands(CardLead.INSTALL).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle && ui.hasShell)
+                            AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, lands(CardLead.INSTALL), primary = true, enabled = idle && ui.hasShell)
                         // The official beta is the newer build (DuckStation): it comes first, the store second.
                         is Source.Store -> {
-                            if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, lands(CardLead.STORE).weight(1f).fillMaxRowHeight(), primary = true, enabled = idle)
-                            AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) lands(CardLead.STORE) else Modifier).weight(1f).fillMaxRowHeight(), primary = src.betaPage == null, enabled = idle)
+                            if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, lands(CardLead.STORE), primary = true, enabled = idle)
+                            AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) lands(CardLead.STORE) else Modifier), primary = src.betaPage == null, enabled = idle)
                         }
                     }
-                    if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, guided.modifier.weight(1f).fillMaxRowHeight(), enabled = idle && ui.hasShell && !fwBlocks && !keysMissing)
-                    if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN).weight(1f).fillMaxRowHeight(), enabled = idle)
-                }
+                    if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, guided.modifier, enabled = idle && ui.hasShell && !fwBlocks && !keysMissing)
+                    if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), enabled = idle)
                 }
                 // A row of its own: its label is the longest and wrapped in a half-width cell.
                 val applyFocus = com.brumeh.pocketbolts.ui.rememberHeldFocus()

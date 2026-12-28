@@ -1189,6 +1189,30 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
 
     @Test fun biosSamePageDoubleA() = device { samePageDoubleA(BIOS_DOWN, "step_bios") }
 
+    /** An installed emulator's card: every button is as tall as its label needs, no more. */
+    @Test fun anInstalledEmulatorsButtonsAreAsTallAsTheirLabels() = device {
+        org.robolectric.Shadows.shadowOf(activity.packageManager).installPackage(android.content.pm.PackageInfo().apply {
+            packageName = "com.armsx2"; versionName = "3.0.6"
+            applicationInfo = android.content.pm.ApplicationInfo().also { it.packageName = "com.armsx2"; it.flags = android.content.pm.ApplicationInfo.FLAG_INSTALLED }
+        })
+        rail(EMULATORS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.emulators.EmulatorsViewModel::class.java]
+        vm.refresh()
+        until("installed") { shows("ARMSX2") }
+        settle()
+        walk(page().first { it.label.startsWith("PlayStation 2") }.label)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        val seen = HashMap<String, Float>()
+        fun look() = page().filter { it.clickable && !it.rail }.forEach { seen[it.label] = maxOf(seen[it.label] ?: 0f, it.full.height / activity.resources.displayMetrics.density) }
+        look()
+        repeat(6) { press(KeyEvent.KEYCODE_DPAD_DOWN); look() }
+        assertTrue("its card: $seen", text("emu_guided") in seen)
+        assertEquals(emptyMap<String, Float>(), seen.filter { it.value > 100f })
+    }
+
     @Test fun emulatorsSamePageDoubleA() = device { samePageDoubleA(EMULATORS_DOWN, "nav_emulators") }
 
     @Test fun foldersDoubleA() = device {

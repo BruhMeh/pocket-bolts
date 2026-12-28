@@ -330,6 +330,27 @@ fun ButtonGroup(labels: List<String>, max: Int = 2, gap: androidx.compose.ui.uni
 }
 
 /**
+ * Buttons of equal width and height a row, two a row or one under 320 dp; an odd last one takes its row. Not a FlowRow with
+ * fillMaxRowHeight: that takes the row's height from the label wrapped at every space.
+ */
+@Composable
+fun ButtonRows(content: @Composable () -> Unit) = androidx.compose.ui.layout.Layout(content) { buttons, constraints ->
+    val gap = Dimens.focusGap.roundToPx()
+    val rows = buttons.chunked(if (constraints.maxWidth < 320.dp.roundToPx()) 1 else 2).map { row ->
+        val width = (constraints.maxWidth - gap * (row.size - 1)) / row.size
+        val height = row.maxOf { it.maxIntrinsicHeight(width) }
+        row.map { it.measure(androidx.compose.ui.unit.Constraints.fixed(width, height)) }
+    }
+    layout(constraints.maxWidth, (rows.sumOf { it[0].height + gap } - gap).coerceAtLeast(0)) {
+        var y = 0
+        rows.forEach { row ->
+            row.forEachIndexed { i, b -> b.placeRelative(i * (b.width + gap), y) }
+            y += row[0].height + gap
+        }
+    }
+}
+
+/**
  * Every button: at least 48 dp high. [primary] is filled; a card has at most one, the rest are
  * outlined. In a group, give each `Modifier.weight(1f)` in a FlowRow of two for equal widths.
  */
