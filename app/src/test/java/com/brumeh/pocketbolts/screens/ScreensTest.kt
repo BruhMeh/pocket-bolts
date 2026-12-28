@@ -17,18 +17,20 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [33], shadows = [FakeShell::class], instrumentedPackages = ["com.brumeh.pocketbolts.shell"])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class ScreensTest(private val size: Size, private val lang: String, private val scale: Float) {
+open class ScreensTest(private val size: Size, private val lang: String, private val scale: Float) {
     @get:Rule val rule = createEmptyComposeRule()
     @get:Rule val name = org.junit.rules.TestName()
 
     private fun device(root: Boolean = true, retroArch: Boolean = true, cfgBackup: Boolean = false, undoImport: Boolean = false, cfg: String = "", settingsDone: Boolean = false, slow: String = "", setupPrefs: Map<String, Any> = emptyMap(), padName: String = "Pad", padIds: Pair<Int, Int> = 0 to 0, model: Pair<String, String>? = null, test: Handheld.() -> Unit) =
         Handheld(rule, size, lang, scale, root, retroArch, cfgBackup, undoImport, cfg, settingsDone, slow, setupPrefs, padName, padIds, model).use {
+            fun seen() = it.faults.entries.joinToString("") { (what, file) -> "\n- $what" + file?.let { f -> "\n  ${f.absolutePath}" }.orEmpty() }
             try {
                 it.test()
+                if (it.faults.isNotEmpty()) throw AssertionError("what a person would see wrong:")
             } catch (e: Throwable) {
                 val file = java.io.File("build/screens/${name.methodName.replace(Regex("[^A-Za-z0-9.]+"), "-")}.png")
                 it.picture(file)
-                throw AssertionError("${e.message}\nPicture: ${file.absolutePath}\nKeys:\n${it.path.joinToString("\n")}", e)
+                throw AssertionError("${e.message}${seen()}\nPicture: ${file.absolutePath}\nKeys:\n${it.path.joinToString("\n")}", e)
             }
         }
 
@@ -1519,6 +1521,19 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         val (shown, full) = place(text("emu_needs_access"))
         val enough = if (scale == 1f) full.height - 1 else full.height / 2
         assertTrue("the reason is cut: $shown of $full", shown.height >= enough && shown.bottom >= full.bottom - 1)
+    }
+
+    /** Every section, walked without system access: the harness looks at each page at rest (a button that is off says why). */
+    @Test fun everySectionWithoutAccessWalked() = device(root = false) {
+        com.brumeh.pocketbolts.ui.SECTIONS.indices.forEach { down ->
+            rail(0)
+            repeat(20) { if (focused()?.label != text("nav_setup")) press(KeyEvent.KEYCODE_DPAD_UP) }
+            press(KeyEvent.KEYCODE_DPAD_DOWN, down)
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            until("section $down has focus") { focused()?.rail == false }
+            settle()
+            walk()
+        }
     }
 
     /** What an emulator's action does, and how it ended, is on screen with the button that started it, with no further press. */
