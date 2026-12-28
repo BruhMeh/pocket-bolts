@@ -100,6 +100,10 @@ class Handheld(
     cfg: String = "", settingsDone: Boolean = false, slow: String = "",
     /** Bolts' own saved settings ("setup" prefs) before the app starts. */
     setupPrefs: Map<String, Any> = emptyMap(),
+    /** The handheld's own pad: its name, vendor and product ids as Android reports them. */
+    padName: String = "Pad", padIds: Pair<Int, Int> = 0 to 0,
+    /** Build.DEVICE and Build.PRODUCT, for a model of devices.json; null: Robolectric's own, a model Bolts doesn't know. */
+    model: Pair<String, String>? = null,
 ) : AutoCloseable {
     private val app get() = RuntimeEnvironment.getApplication()
     /** RetroArch's folder for this test, deleted at the end; its config folder inside (frames go beside it, in overlays). */
@@ -155,8 +159,11 @@ class Handheld(
         }
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         // The handheld's own pad: with one, the app leaves touch mode by itself at start.
-        val pad = org.robolectric.shadows.ShadowInputDevice.makeInputDeviceNamed("Pad")
+        val pad = org.robolectric.shadows.ShadowInputDevice.makeInputDeviceNamed(padName)
         org.robolectric.util.ReflectionHelpers.setField(pad, "mId", PAD)
+        org.robolectric.util.ReflectionHelpers.setField(pad, "mVendorId", padIds.first)
+        org.robolectric.util.ReflectionHelpers.setField(pad, "mProductId", padIds.second)
+        model?.let { (device, product) -> org.robolectric.shadows.ShadowBuild.setDevice(device); org.robolectric.shadows.ShadowBuild.setProduct(product) }
         org.robolectric.util.ReflectionHelpers.setField(pad, "mSources", InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_DPAD)
         // No sticks, as a pad without them reports: an empty list, not none (reading the axes would throw).
         org.robolectric.util.ReflectionHelpers.setField(pad, "mMotionRanges", java.util.ArrayList<Any>())

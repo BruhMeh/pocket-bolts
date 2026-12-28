@@ -21,8 +21,8 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
     @get:Rule val rule = createEmptyComposeRule()
     @get:Rule val name = org.junit.rules.TestName()
 
-    private fun device(root: Boolean = true, retroArch: Boolean = true, cfgBackup: Boolean = false, undoImport: Boolean = false, cfg: String = "", settingsDone: Boolean = false, slow: String = "", setupPrefs: Map<String, Any> = emptyMap(), test: Handheld.() -> Unit) =
-        Handheld(rule, size, lang, scale, root, retroArch, cfgBackup, undoImport, cfg, settingsDone, slow, setupPrefs).use {
+    private fun device(root: Boolean = true, retroArch: Boolean = true, cfgBackup: Boolean = false, undoImport: Boolean = false, cfg: String = "", settingsDone: Boolean = false, slow: String = "", setupPrefs: Map<String, Any> = emptyMap(), padName: String = "Pad", padIds: Pair<Int, Int> = 0 to 0, model: Pair<String, String>? = null, test: Handheld.() -> Unit) =
+        Handheld(rule, size, lang, scale, root, retroArch, cfgBackup, undoImport, cfg, settingsDone, slow, setupPrefs, padName, padIds, model).use {
             try {
                 it.test()
             } catch (e: Throwable) {
@@ -262,6 +262,46 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals("Keep these first and focused", text("settings_keep"), focused()?.label)
         // Both answers whole and reached with the D-pad.
         assertEquals(emptyList<String>(), walk().problems(listOf(text("settings_keep"), text("settings_use_bolts"))))
+    }
+
+    private val dmg = "PocketDMG" to "AYANEO_PocketDMG"
+    private val reservedType = com.brumeh.pocketbolts.retroarch.PadReservation.TYPE
+    private val reservedDevice = com.brumeh.pocketbolts.retroarch.PadReservation.DEVICE
+
+    /** Apply on Systems with nothing to ask, until the profile is written. */
+    private fun Handheld.applied(): Map<String, String> {
+        openSystems()
+        goTo("systems_apply")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("retroarch.cfg written") { cfgWrites() > 0 }
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        until("the press ends") { vm.ui.value.busy == null }
+        assertEquals("asked", false, shows(text("settings_keep_ask")))
+        return com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(FakeShell.cfg)
+    }
+
+    @Test fun applyReservesPlayerOneForTheBuiltInPad() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks, padName = "AYANEO Controller", padIds = 0x4001 to 0x0428, model = dmg) {
+        val cfg = applied()
+        assertEquals("1", cfg[reservedType])
+        assertEquals("4001:0428 AYANEO Controller", cfg[reservedDevice])
+        // Recorded as Bolts' own: the next setup updates it.
+        val record = com.brumeh.pocketbolts.retroarch.WrittenRecords(java.io.File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "written.json")).load()
+        assertEquals("4001:0428 AYANEO Controller", record.files[com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG]?.get(reservedDevice))
+    }
+
+    @Test fun applyLeavesThePersonsOwnReservation() = device(
+        cfg = profileCfg(mapOf(reservedType to "2", reservedDevice to "2dc8:3106 8BitDo Ultimate")), settingsDone = true, setupPrefs = oldPicks,
+        padName = "AYANEO Controller", padIds = 0x4001 to 0x0428, model = dmg,
+    ) {
+        val cfg = applied()
+        assertEquals("2", cfg[reservedType])
+        assertEquals("2dc8:3106 8BitDo Ultimate", cfg[reservedDevice])
+    }
+
+    @Test fun applyWritesNoReservationOnAModelBoltsDoesNotKnow() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks, padName = "AYANEO Controller", padIds = 0x4001 to 0x0428) {
+        val cfg = applied()
+        assertEquals(null, cfg[reservedType])
+        assertEquals(null, cfg[reservedDevice])
     }
 
     @Test fun nothingChosenAsksNothing() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {

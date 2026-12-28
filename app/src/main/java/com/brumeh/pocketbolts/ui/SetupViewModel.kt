@@ -262,8 +262,14 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun applyProfileNow() {
         retroArch.grantOwnStorage() // counting the saves below needs it
         val cfg = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(retroArch.readConfig())
+        // Player 1 for the built-in pad: a device that a button set to Back makes can't take it by being pressed first.
+        val reserved = com.brumeh.pocketbolts.retroarch.PadReservation.builtIn(
+            runCatching { com.brumeh.pocketbolts.device.DeviceCatalog.thisDevice(getApplication()) }.getOrNull() != null,
+            com.brumeh.pocketbolts.controls.connectedPads(),
+        )
+        val reservation = com.brumeh.pocketbolts.retroarch.PadReservation.values(reserved, cfg, retroArch.record().files[com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG].orEmpty())
         val profile = com.brumeh.pocketbolts.retroarch.AutoLoad.respect(
-            BaseProfile.forTier(tier) + com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication()),
+            BaseProfile.forTier(tier) + com.brumeh.pocketbolts.retroarch.RefreshRate.measure(getApplication()) + reservation,
             prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), cfg,
         )
         // Saves already in a folder keep the sorting RetroArch files them by (read after the folders step, so the folder chosen).
