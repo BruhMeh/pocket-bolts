@@ -8,6 +8,8 @@ import com.brumeh.pocketbolts.systems.PickStore
 import com.brumeh.pocketbolts.systems.Picks
 import com.brumeh.pocketbolts.ui.EsdeFacts
 import com.brumeh.pocketbolts.ui.changedSince
+import com.brumeh.pocketbolts.ui.esdeBeforeKey
+import com.brumeh.pocketbolts.ui.esdeLabelKey
 import com.brumeh.pocketbolts.ui.writeEsdeLabels
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -45,14 +47,14 @@ class EsdeWriteTest {
 
     private val game = "<?xml version=\"1.0\"?>\n<gameList>\n\t<game>\n\t\t<path>./A.iso</path>\n\t\t<favorite>true</favorite>\n\t</game>\n</gameList>\n"
 
-    @org.junit.Ignore("Bolts remembers its label per system, not per ES-DE folder: a second folder with the person's own choice erases what the first folder's write remembered (0.9.11 too)")
     @Test fun twoFoldersEachByTheRulesAndTheFirstsBeforeKept() {
         val a = esde("ES-DE")
-        val b = esde("ES-DE-card", mapOf("ps2" to "<alternativeEmulator>\n\t<label>AetherSX2 (Standalone)</label>\n</alternativeEmulator>\n$game"))
+        val b = esde("ES-DE-card", mapOf("ps2" to chose("AetherSX2 (Standalone)")))
         writeEsdeLabels(listOf(a, b), labels, prefs, picks, setOf("ps2"), null, facts())
         assertEquals("ARMSX2 (Standalone)", choice(a, "ps2"))
         assertEquals("a choice made in ES-DE stays", "AetherSX2 (Standalone)", choice(b, "ps2"))
-        assertEquals("what was before the first folder's write", "", prefs.getString("esde_before_ps2", null))
+        assertEquals("what was before the first folder's write", "", prefs.getString(esdeBeforeKey(a) + "ps2", null))
+        assertNull("the second folder remembers nothing", prefs.getString(esdeLabelKey(b) + "ps2", null))
     }
 
     @Test fun aGuidedSetupTouchesOnlyItsOwnSystems() {
@@ -104,6 +106,55 @@ class EsdeWriteTest {
         picks.setEmulator("n3ds", "AZAHAR_RF")
         writeEsdeLabels(listOf(a), labels, prefs, picks, emptySet(), null, facts())
         assertNull("the block that was not there goes again", choice(a, "n3ds"))
-        assertNull(prefs.getString("esde_label_n3ds", null))
+        assertNull(prefs.getString(esdeLabelKey(a) + "n3ds", null))
+    }
+
+    /** A gamelist.xml with a choice made in ES-DE, as ES-DE writes it (after the declaration). */
+    private fun chose(label: String) = game.replaceFirst("?>\n", "?>\n<alternativeEmulator>\n\t<label>$label</label>\n</alternativeEmulator>\n")
+
+    @Test fun twoFoldersWithTheirOwnEarlierChoicesEachGetTheirsBack() {
+        val a = esde("ES-DE", mapOf("psx" to chose("PCSX ReARMed")))
+        val b = esde("ES-DE-card", mapOf("psx" to chose("SwanStation")))
+        // Picked in Bolts: RetroArch for PS1, with Beetle PSX HW.
+        picks.setEmulator("psx", com.brumeh.pocketbolts.emulators.RETROARCH)
+        picks.setCore(com.brumeh.pocketbolts.retroarch.Catalog.systems.first { it.id == "psx" }, "mednafen_psx_hw")
+        writeEsdeLabels(listOf(a, b), labels, prefs, picks, setOf("psx"), null, facts())
+        assertEquals("Beetle PSX HW", choice(a, "psx"))
+        assertEquals("Beetle PSX HW", choice(b, "psx"))
+        // Left: each folder gets its own earlier choice back.
+        picks.setEmulator("psx", "ARMSX1")
+        writeEsdeLabels(listOf(a, b), labels, prefs, picks, emptySet(), null, facts())
+        assertEquals("PCSX ReARMed", choice(a, "psx"))
+        assertEquals("SwanStation", choice(b, "psx"))
+    }
+
+    @Test fun oldKeysWithOneFolderStillPutBackWhatWasThere() {
+        val a = esde("ES-DE", mapOf("psx" to chose("Beetle PSX HW")))
+        prefs.edit().putString("esde_label_psx", "Beetle PSX HW").putString("esde_before_psx", "SwanStation").commit()
+        picks.setEmulator("psx", "ARMSX1")
+        writeEsdeLabels(listOf(a), labels, prefs, picks, emptySet(), null, facts())
+        assertEquals("SwanStation", choice(a, "psx"))
+        assertNull("old keys gone", prefs.getString("esde_label_psx", null))
+    }
+
+    @Test fun oldKeysWithTwoFoldersGoOnlyToTheOneHoldingOurLabel() {
+        val a = esde("ES-DE", mapOf("psx" to chose("Beetle PSX HW")))
+        val b = esde("ES-DE-card", mapOf("psx" to chose("DuckStation (Standalone)")))
+        prefs.edit().putString("esde_label_psx", "Beetle PSX HW").putString("esde_before_psx", "SwanStation").commit()
+        picks.setEmulator("psx", "ARMSX1")
+        writeEsdeLabels(listOf(a, b), labels, prefs, picks, emptySet(), null, facts())
+        assertEquals("SwanStation", choice(a, "psx"))
+        assertEquals("theirs stays", "DuckStation (Standalone)", choice(b, "psx"))
+        assertNull(prefs.getString(esdeLabelKey(b) + "psx", null))
+        assertNull(prefs.getString("esde_before_psx", null))
+    }
+
+    @Test fun aSystemNewInTheNoteWasNotChosen() {
+        val low = Picks(Tier.LOW, store)
+        val before = low.choices()
+        low.choosePower(Tier.HIGH)
+        assertEquals("more power, more systems, nothing pressed", emptySet<String>(), changedSince(before, low.choices()))
+        val old = "chosen|psx:,|nds:,"
+        assertEquals("a system new in this version", emptySet<String>(), changedSince(old, "chosen|psx:,|nds:,|ps2:,"))
     }
 }

@@ -1030,12 +1030,15 @@ internal fun writeEsdeLabels(
     val cfg = facts.cfg
     val saveFolders = cfg?.let { listOf(it["savefile_directory"], it["savestate_directory"]) } ?: listOf(null)
     val inContent = cfg != null && listOf("savefiles_in_content_dir", "savestates_in_content_dir").any { cfg[it]?.trim() == "true" }
+    esdeKeysPerFolder(folders, prefs)
     for (dir in folders) {
         val choices = fc.esdeChoices(dir)
+        val label = esdeLabelKey(dir)
+        val before = esdeBeforeKey(dir)
         fun allowed(system: String) = system in standalones &&
             es.mayOpen(system, es.custom(dir, system), facts.installed::get, facts.coreFiles) { es.saves(system, saveFolders, known, inContent) }
         fun step(system: String, wanted: String?, isDefault: Boolean, userPick: Boolean) = fc.esdeChoice(
-            current = choices[system], written = prefs.getString(KEY_ESDE + system, null), before = prefs.getString(KEY_ESDE_BEFORE + system, null),
+            current = choices[system], written = prefs.getString(label + system, null), before = prefs.getString(before + system, null),
             wanted = wanted, wantedIsDefault = isDefault, userPick = userPick,
         )
         fun write(system: String, step: com.brumeh.pocketbolts.retroarch.FrontendCores.EsdeChoice) {
@@ -1049,8 +1052,8 @@ internal fun writeEsdeLabels(
                 // A file ES-DE could not read is left as it is: nothing to remember either.
                 if (!done) return@runCatching
                 prefs.edit().apply {
-                    if (step.written == null) remove(KEY_ESDE + system) else putString(KEY_ESDE + system, step.written)
-                    if (step.before == null) remove(KEY_ESDE_BEFORE + system) else putString(KEY_ESDE_BEFORE + system, step.before)
+                    if (step.written == null) remove(label + system) else putString(label + system, step.written)
+                    if (step.before == null) remove(before + system) else putString(before + system, step.before)
                 }.commit()
             }.onFailure { android.util.Log.w("Bolts", "ES-DE label for $system", it) }
         }
@@ -1065,7 +1068,7 @@ internal fun writeEsdeLabels(
                 // A guided setup touches nothing else.
                 only != null -> Unit
                 // Our label for this standalone stays until the person picks something else.
-                standalone != null && prefs.getString(KEY_ESDE + s.id, null) == standalone -> Unit
+                standalone != null && prefs.getString(label + s.id, null) == standalone -> Unit
                 else -> {
                     val lib = p.core(s).lib
                     write(s.id, step(s.id, fc.label(s.id, lib, labels).takeIf { onRetroArch }, fc.isDefault(s.id, lib, labels), p.changed(s.id)))
@@ -1075,23 +1078,59 @@ internal fun writeEsdeLabels(
         // Systems RetroArch doesn't run in Bolts (PS2, GameCube, Wii, 3DS, Xbox).
         for (s in es.LABELS.keys - Catalog.systems.map { it.id }.toSet()) {
             if (only != null && s !in only) continue
-            val label = es.label(s, p.emulator(s)).takeIf { p.enabled(s) }
-            val written = prefs.getString(KEY_ESDE + s, null)
+            val wanted = es.label(s, p.emulator(s)).takeIf { p.enabled(s) }
+            val written = prefs.getString(label + s, null)
             when {
-                allowed(s) -> write(s, step(s, label, false, false))
+                allowed(s) -> write(s, step(s, wanted, false, false))
                 // Left the emulator Bolts wrote (another pick, or the system off): what was there before comes back.
-                only == null && written != null && label != written -> write(s, step(s, null, false, false))
+                only == null && written != null && wanted != written -> write(s, step(s, null, false, false))
             }
         }
     }
 }
 
-/** Systems whose entry in [now] differs from the last setup's [old] (both [com.brumeh.pocketbolts.systems.Picks.choices]); none before a first setup. */
+/**
+ * Systems whose entry in [now] differs from the last setup's [old] (both [com.brumeh.pocketbolts.systems.Picks.choices]);
+ * none before a first setup. A system not in [old] (more power, or new in this version) had nothing chosen.
+ */
 internal fun changedSince(old: String?, now: String): Set<String> {
     old ?: return emptySet()
     fun parts(sig: String) = sig.split('|').drop(1).associate { it.substringBefore(':') to it.substringAfter(':') }
     val before = parts(old)
-    return parts(now).filter { (s, v) -> before[s] != v }.keys
+    return parts(now).filter { (s, v) -> (before[s] ?: NOTHING_CHOSEN) != v }.keys
+}
+
+/** A system's [com.brumeh.pocketbolts.systems.Picks.choices] entry with no emulator and no on/off chosen. */
+private const val NOTHING_CHOSEN = ","
+
+/** The ES-DE data folder [dir]'s own keys: its path hashed, so no card's id is kept in them. */
+private fun esdeFolderId(dir: java.io.File) =
+    java.security.MessageDigest.getInstance("SHA-256").digest(dir.absolutePath.toByteArray()).take(6).joinToString("") { "%02x".format(it) }
+internal fun esdeLabelKey(dir: java.io.File) = "esde_f_label_${esdeFolderId(dir)}_"
+internal fun esdeBeforeKey(dir: java.io.File) = "esde_f_before_${esdeFolderId(dir)}_"
+
+/**
+ * Bolts remembered one label per system for every ES-DE folder until now: each folder whose label for a system is still
+ * that one takes it, with the label before it, as its own; a folder with another label, or none, takes nothing. Then the
+ * old keys go. Two folders holding that label take the same "before", which may be right for only one of them: which one
+ * was lost already. With no ES-DE folder found (a card out), the old keys wait.
+ */
+internal fun esdeKeysPerFolder(folders: List<java.io.File>, prefs: android.content.SharedPreferences) {
+    if (folders.isEmpty()) return
+    val old = prefs.all.keys.filter { it.startsWith(KEY_ESDE) }.map { it.removePrefix(KEY_ESDE) }
+    if (old.isEmpty()) return
+    val choices = folders.associateWith { com.brumeh.pocketbolts.retroarch.FrontendCores.esdeChoices(it) }
+    val e = prefs.edit()
+    for (system in old) {
+        val written = prefs.getString(KEY_ESDE + system, null)
+        val before = prefs.getString(KEY_ESDE_BEFORE + system, null)
+        for (dir in folders) if (written != null && choices.getValue(dir)[system] == written) {
+            e.putString(esdeLabelKey(dir) + system, written)
+            if (before != null) e.putString(esdeBeforeKey(dir) + system, before)
+        }
+        e.remove(KEY_ESDE + system).remove(KEY_ESDE_BEFORE + system)
+    }
+    e.commit()
 }
 
 /** [com.brumeh.pocketbolts.systems.Picks.choices] at the last setup. */
