@@ -53,9 +53,9 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(BackupUi(canUndo = files.canUndo()))
     val ui: StateFlow<BackupUi> = _ui.asStateFlow()
 
-    fun setFull(full: Boolean) = _ui.update { it.copy(full = full, signIns = it.signIns && full, done = null) }
+    fun setFull(full: Boolean) = _ui.update { it.copy(full = full, signIns = it.signIns && full, done = null, error = null) }
 
-    fun setSignIns(on: Boolean) = _ui.update { it.copy(signIns = on && it.full, done = null) }
+    fun setSignIns(on: Boolean) = _ui.update { it.copy(signIns = on && it.full, done = null, error = null) }
 
     /**
      * Writes the settings file to [uri]: a new empty file from the picker, or one the person chose to replace. A failure

@@ -961,6 +961,26 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue("the page's top: ${place(text("backup_save"))}", whole(text("backup_save")))
     }
 
+    /** B at the question to close the game stops an undo with nothing to say: the page still has the focus. */
+    @Test fun anUndoStoppedAtTheCloseQuestionKeepsTheFocus() = device(cfg = "x = \"1\"\n") {
+        val here = savesHere(mapOf("mGBA/A.srm" to "a"))
+        FakeShell.cfg += sortedDevice(cfgPath(here))
+        openSettingsFile(settingsFile(mapOf("Game.srm" to "new")))
+        importAndWait()
+        goTo("backup_undo")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        goTo("confirm_undo")
+        frames(1000)
+        FakeShell.activities = retroArchOpen
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("the close-the-game question") { shows(text("close_game_ask")) }
+        settle()
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        frames(1500)
+        assertTrue("nothing focused", focused()?.rail == false)
+    }
+
     /** A backup being saved, saved and failed: each on screen with no press, in the Save card, for both kinds. */
     @Test fun savingShowsItsProgressAndItsResult() = device(cfg = "x = \"1\"\n") {
         open(BACKUP)
@@ -2047,9 +2067,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         }
     }
 
-    @Test fun cancelOnCopysQuestionGoesBackToCopy() = device(setupPrefs = foldersSet) {
-        // RetroArch open: Copy asks to close the game first.
-        FakeShell.activities = """
+    private val retroArchOpen = """
             ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)
             Display #0 (activities from top to bottom):
               * Task{1111111 #1000 type=standard A=10100:com.retroarch.aarch64 U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
@@ -2059,6 +2077,10 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
                   rootOfTask=true task=Task{1111111 #1000 type=standard A=10100:com.retroarch.aarch64}
                   state=STOPPED stopped=true delayedResume=false finishing=false
         """.trimIndent()
+
+    @Test fun cancelOnCopysQuestionGoesBackToCopy() = device(setupPrefs = foldersSet) {
+        // RetroArch open: Copy asks to close the game first.
+        FakeShell.activities = retroArchOpen
         org.robolectric.Shadows.shadowOf(org.robolectric.RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         open(FOLDERS)
         mover.state
