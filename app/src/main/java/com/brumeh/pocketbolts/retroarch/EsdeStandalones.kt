@@ -8,17 +8,22 @@ import java.io.File
  * label only when that cannot put anything of the person's out of sight ([mayOpen]).
  */
 object EsdeStandalones {
-    /** ES-DE's first entry for a system: a RetroArch core (its file in RetroArch's cores folder) or an app's packages. */
-    data class Default(val coreFile: String? = null, val packages: List<String> = emptyList())
+    /**
+     * ES-DE's first entry for a system: a RetroArch core (its file in RetroArch's cores folder) or an app's packages.
+     * [savesInFolders]: the core keeps its saves only in RetroArch's save and state folders, so they can be looked for there.
+     * The others can keep them elsewhere (memory cards, NAND, a memory stick under RetroArch's system folder): when such a
+     * core is installed, Bolts can't tell.
+     */
+    data class Default(val coreFile: String? = null, val packages: List<String> = emptyList(), val savesInFolders: Boolean = false)
 
     val DEFAULTS = mapOf(
-        "psx" to Default(coreFile = "mednafen_psx_libretro_android.so"),
+        "psx" to Default(coreFile = "mednafen_psx_libretro_android.so", savesInFolders = true),
         "ps2" to Default(coreFile = "pcee2_libretro_android.so"),
         "psp" to Default(coreFile = "ppsspp_libretro_android.so"),
         "gc" to Default(coreFile = "dolphin_libretro_android.so"),
         "wii" to Default(coreFile = "dolphin_libretro_android.so"),
         "n3ds" to Default(coreFile = "azahar_libretro.so"),
-        "nds" to Default(coreFile = "melondsds_libretro_android.so"),
+        "nds" to Default(coreFile = "melondsds_libretro_android.so", savesInFolders = true),
         "xbox" to Default(packages = listOf("com.izzy2lost.x1box")),
     )
 
@@ -52,7 +57,7 @@ object EsdeStandalones {
         val d = DEFAULTS[system] ?: return false
         d.coreFile?.let { core ->
             val files = coreFiles ?: return false
-            return core !in files || saves() == false
+            return core !in files || (d.savesInFolders && saves() == false)
         }
         return d.packages.all { installed(it) == false }
     }
@@ -63,10 +68,12 @@ object EsdeStandalones {
 
     /**
      * Whether RetroArch holds saves or states of [system] in [folders] (its save and state folders; null or "default":
-     * beside the games, can't tell). A file right in a folder, or in a subfolder named after anything but a known system
-     * ([systems]), can't be told apart: null. A subfolder named after [system] with files: yes. Empty or missing: no.
+     * beside the games, can't tell; so with [inContent], RetroArch's "beside the games" switches). A file right in a
+     * folder, or in a subfolder named after anything but a known system ([systems]), can't be told apart: null. A subfolder
+     * named after [system] with files: yes. Empty or missing: no.
      */
-    fun saves(system: String, folders: List<String?>, systems: Set<String>): Boolean? {
+    fun saves(system: String, folders: List<String?>, systems: Set<String>, inContent: Boolean = false): Boolean? {
+        if (inContent) return null
         var found = false
         for (path in folders) {
             val p = path?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() && it != "default" } ?: return null

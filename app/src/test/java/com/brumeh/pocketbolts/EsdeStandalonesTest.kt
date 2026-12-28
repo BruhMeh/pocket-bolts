@@ -35,12 +35,13 @@ class EsdeStandalonesTest {
 
     @Test fun aDefaultCoreNotInstalledOrWithoutSavesSwitches() {
         assertTrue("not installed", EsdeStandalones.mayOpen("ps2", false, { false }, emptySet()) { true })
-        assertTrue("installed, no saves", EsdeStandalones.mayOpen("ps2", false, { false }, setOf("pcee2_libretro_android.so")) { false })
+        assertTrue("installed, no saves (a core that saves only in the folders)", EsdeStandalones.mayOpen("psx", false, { false }, setOf("mednafen_psx_libretro_android.so")) { false })
+        assertFalse("installed, a core that may save elsewhere", EsdeStandalones.mayOpen("ps2", false, { false }, setOf("pcee2_libretro_android.so")) { false })
     }
 
     @Test fun nothingOfThePersonsGoesOutOfSight() {
-        assertFalse("installed with saves", EsdeStandalones.mayOpen("ps2", false, { false }, setOf("pcee2_libretro_android.so")) { true })
-        assertFalse("saves can't be told", EsdeStandalones.mayOpen("ps2", false, { false }, setOf("pcee2_libretro_android.so")) { null })
+        assertFalse("installed with saves", EsdeStandalones.mayOpen("psx", false, { false }, setOf("mednafen_psx_libretro_android.so")) { true })
+        assertFalse("saves can't be told", EsdeStandalones.mayOpen("psx", false, { false }, setOf("mednafen_psx_libretro_android.so")) { null })
         assertFalse("cores can't be listed (no root)", EsdeStandalones.mayOpen("ps2", false, { false }, null) { false })
         assertFalse("a custom system", EsdeStandalones.mayOpen("ps2", true, { false }, emptySet()) { false })
         assertFalse("ES-DE's default app installed", EsdeStandalones.mayOpen("xbox", false, { true }, null) { null })
