@@ -197,16 +197,36 @@ class KeepWritesTest {
         assertEquals(emptyList<String>(), copies())
     }
 
-    /** Updated from a version without the record, Looks' page used first: a later power change still brings the new tuning. */
+    /**
+     * Updated from a version without the record, Looks' page used first: a later power change still brings the new tuning,
+     * also with the copy that version made of the person's own file beside it, and after another shape took the line out.
+     */
     @Test fun theOldTuningGoesAfterLooksRanFirst() {
+        val tier = com.brumeh.pocketbolts.retroarch.Tier.entries
         fun tuning(t: com.brumeh.pocketbolts.retroarch.Tier) = com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, t)
-        val (low, max) = tuning(com.brumeh.pocketbolts.retroarch.Tier.LOW) to tuning(com.brumeh.pocketbolts.retroarch.Tier.MAX)
+        val low = tuning(tier.first()); val max = tuning(tier.last())
         val screen = com.brumeh.pocketbolts.looks.ScreenFit.KEY
-        apply(low); File(dir, "written.json").delete(); looks()
-        val onlyLooks = low.keys.filter { records.load().files[it]?.keys == setOf(screen) && RetroArchCfg.parse(low.getValue(it)) != RetroArchCfg.parse(max[it].orEmpty()) }
-        assertTrue("a file with Looks' line alone in the record", onlyLooks.isNotEmpty())
-        apply(max)
-        for (p in onlyLooks) assertEquals(p, RetroArchCfg.parse(max.getValue(p)), RetroArchCfg.parse(File(conf, p).readText()) - screen)
+        val changed = low.keys.filter { it in max && RetroArchCfg.parse(low.getValue(it)) != RetroArchCfg.parse(max.getValue(it)) }
+        assertTrue("files that differ by power", changed.isNotEmpty())
+        val shapes = com.brumeh.pocketbolts.looks.Aspect.entries
+        for (first in shapes) for (second in listOf(null) + shapes) for (copy in listOf(false, true)) {
+            conf.walkBottomUp().forEach { it.delete() }
+            apply(low); File(dir, "written.json").delete()
+            if (copy) changed.forEach { File(conf, it + Marks.KEEP).writeText("run_ahead_frames = \"4\"\n") }
+            looks(first); second?.let(::looks)
+            apply(low); apply(max)
+            for (p in changed) assertEquals("$p, $first then $second, copy $copy", RetroArchCfg.parse(max.getValue(p)), RetroArchCfg.parse(File(conf, p).readText()) - screen)
+        }
+    }
+
+    /** A file only Looks wrote (its core not picked): a line the person adds there stays when the core is set up. */
+    @Test fun aLineAddedToAFileOnlyLooksWroteStays() {
+        val tuned = com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, com.brumeh.pocketbolts.retroarch.Tier.MID).keys
+        looks()
+        val path = tuned.first { File(conf, it).isFile }
+        File(conf, path).appendText("run_ahead_enabled = \"person\"\n")
+        apply()
+        assertEquals("person", RetroArchCfg.parse(File(conf, path).readText())["run_ahead_enabled"])
     }
 
     /** The same with a core file the person made: Looks put its line in, and their own tuning stays. */
