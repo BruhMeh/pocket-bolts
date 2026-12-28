@@ -98,6 +98,10 @@ object CoreTuning {
         "dosbox_pure" to mapOf("dosbox_pure_mouse_input" to "true"),
     )
 
+    /** [coreOptions] per options file (path under the config folder), for every core Bolts knows, a system that is off too. */
+    val optionFiles: Map<String, Map<String, String>> = Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }
+        .mapNotNull { c -> coreOptions[c.lib]?.let { "${c.configDir}/${c.configDir}.opt" to it } }.toMap()
+
     /**
      * Cores that render on the GPU (by default, with upscaling): heavy multi-pass filters sized from
      * the core's frame are not paired with them (ShaderPlan.forCore).

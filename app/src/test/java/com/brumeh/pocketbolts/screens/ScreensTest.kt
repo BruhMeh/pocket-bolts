@@ -482,6 +482,26 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(emptySet<String>(), kept())
     }
 
+    /** Core options of systems that are off (PlayStation by choice, DOS by default): Apply writes them, so the question lists them. */
+    @Test fun coreOptionsOfSystemsThatAreOffAreAskedAboutAndKept() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks + ("skip_psx" to "1")) {
+        writeOpt("SwanStation/SwanStation.opt", "swanstation_GPU_PGXPEnable = \"false\"\n")
+        writeOpt("DOSBox-pure/DOSBox-pure.opt", "dosbox_pure_mouse_input = \"pad\"\n")
+        openSystems()
+        applyChanges()
+        assertTrue("PlayStation's", shows(text("setting_swanstation_gpu_pgxpenable")))
+        assertTrue("DOS'", shows(text("setting_dosbox_pure_mouse_input")))
+        assertTrue("two, no more", shows(activity.resources.getQuantityString(com.brumeh.pocketbolts.R.plurals.settings_would_change, 2, 2)))
+        goTo("settings_keep")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        if ("swanstation_GPU_PGXPEnable" !in kept() && shows(text("settings_keep"))) press(KeyEvent.KEYCODE_BUTTON_A)
+        until("marked as the person's") { "swanstation_GPU_PGXPEnable" in kept() }
+        until("the press ends") { vm.ui.value.busy == null }
+        assertEquals("false", options("SwanStation/SwanStation.opt")["swanstation_GPU_PGXPEnable"])
+        assertEquals("pad", options("DOSBox-pure/DOSBox-pure.opt")["dosbox_pure_mouse_input"])
+    }
+
     /** The same setup with Looks' values as Bolts wrote them: nothing to ask. */
     @Test fun looksSettingsLeftAloneAskNothing() = device(cfg = profileCfg(looksCfg), settingsDone = true, setupPrefs = looksPicks) {
         writeOpt("Snes9x/Snes9x.opt", "snes9x_overscan = \"enabled\"\n")

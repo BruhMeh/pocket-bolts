@@ -104,6 +104,13 @@ class KeepCheckTest {
         assertEquals(listOf(Changed(CFG, "savestate_auto_save", "true", "false")), listed)
     }
 
+    /** Core options go into the file of every core Bolts knows, a system that is off too: the last setup wrote them there. */
+    @Test fun anOlderSetupWroteTheOptionsOfSystemsThatAreOff() {
+        val cfg = BaseProfile.forTier(Tier.MID)
+        val rebuilt = KeepCheck.rebuilt("MID|gb:RETROARCH,true,gambatte|psx:RETROARCH,false,swanstation", emptyMap(), cfg)!!
+        assertEquals(mapOf("swanstation_GPU_PGXPEnable" to "true"), rebuilt[swan])
+    }
+
     @Test fun aPowerChangeOnAnOlderSetupListsNoCore() {
         val signature = "MID|" + com.brumeh.pocketbolts.retroarch.Catalog.systems.joinToString("|") { "${it.id}:RETROARCH,true,${it.coreFor(Tier.MID).lib}" }
         val cores = com.brumeh.pocketbolts.retroarch.Catalog.systems.flatMap { it.cores(Tier.MID) + it.cores(Tier.HIGH) }.distinctBy { it.lib }

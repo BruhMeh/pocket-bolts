@@ -556,7 +556,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         val p = com.brumeh.pocketbolts.retroarch.AutoLoad.respect(BaseProfile.forTier(tier) + measured, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), cfg)
         writes[com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG] = com.brumeh.pocketbolts.retroarch.SortKeys.respect(p, cfg) { Folders.countFiles(it) }
         com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, tier).forEach { (path, text) -> writes[path] = com.brumeh.pocketbolts.retroarch.RetroArchCfg.parse(text) }
-        cores.forEach { c -> com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions[c.lib]?.let { writes["${c.configDir}/${c.configDir}.opt"] = it } }
+        writes += com.brumeh.pocketbolts.retroarch.CoreTuning.optionFiles
         return writes
     }
 
@@ -871,11 +871,9 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         retroArch.grantOwnStorage()
         val dir = retroArch.configDir()
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            for (core in Catalog.systems.flatMap { s -> Tier.entries.flatMap(s::cores) }.distinctBy { it.lib }) {
-                val options = com.brumeh.pocketbolts.retroarch.CoreTuning.coreOptions[core.lib] ?: continue
-                val target = "${core.configDir}/${core.configDir}.opt"
+            for ((target, options) in com.brumeh.pocketbolts.retroarch.CoreTuning.optionFiles) {
                 val write = com.brumeh.pocketbolts.retroarch.KeepWrites.options(options, retroArch.kept()[target].orEmpty())
-                val opt = java.io.File(java.io.File(dir, core.configDir), "${core.configDir}.opt")
+                val opt = java.io.File(dir, target)
                 opt.parentFile?.mkdirs()
                 opt.writeText(com.brumeh.pocketbolts.retroarch.RetroArchCfg.merge(if (opt.isFile) opt.readText() else "", write))
                 retroArch.remember(target, write)

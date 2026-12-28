@@ -55,7 +55,7 @@ object KeepCheck {
 
     /**
      * What the last setup wrote, rebuilt for a setup made before the record: the profile at its power and Looks'
-     * [looks] keys into retroarch.cfg, each core's tuning file and core options, for the systems of [picks] (the saved
+     * [looks] keys into retroarch.cfg, the core options, and each core's tuning file for the systems of [picks] (the saved
      * picks signature, "POWER|system:emulator,enabled,lib|…"). Null when the signature can't be read, or when none of its
      * retroarch.cfg values that differ from RetroArch's default is still in [cfg] (RetroArch installed again or cleared).
      */
@@ -73,7 +73,6 @@ object KeepCheck {
         val ours = profile.filter { (k, v) -> defaults[k]?.let { it != v } == true }
         if (ours.none { (k, v) -> cfg[k]?.trim() == v }) return null
         return mapOf(WrittenRecord.CFG to profile) +
-            CoreTuning.files(cores, tier).mapValues { (_, text) -> RetroArchCfg.parse(text) } +
-            cores.mapNotNull { c -> CoreTuning.coreOptions[c.lib]?.let { "${c.configDir}/${c.configDir}.opt" to it } }
+            CoreTuning.files(cores, tier).mapValues { (_, text) -> RetroArchCfg.parse(text) } + CoreTuning.optionFiles
     }
 }
