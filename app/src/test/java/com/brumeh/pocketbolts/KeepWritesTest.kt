@@ -197,6 +197,26 @@ class KeepWritesTest {
         assertEquals(emptyList<String>(), copies())
     }
 
+    /** Updated from a version without the record, Looks' page used first: a later power change still brings the new tuning. */
+    @Test fun theOldTuningGoesAfterLooksRanFirst() {
+        fun tuning(t: com.brumeh.pocketbolts.retroarch.Tier) = com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, t)
+        val (low, max) = tuning(com.brumeh.pocketbolts.retroarch.Tier.LOW) to tuning(com.brumeh.pocketbolts.retroarch.Tier.MAX)
+        val screen = com.brumeh.pocketbolts.looks.ScreenFit.KEY
+        apply(low); File(dir, "written.json").delete(); looks()
+        val onlyLooks = low.keys.filter { records.load().files[it]?.keys == setOf(screen) && RetroArchCfg.parse(low.getValue(it)) != RetroArchCfg.parse(max[it].orEmpty()) }
+        assertTrue("a file with Looks' line alone in the record", onlyLooks.isNotEmpty())
+        apply(max)
+        for (p in onlyLooks) assertEquals(p, RetroArchCfg.parse(max.getValue(p)), RetroArchCfg.parse(File(conf, p).readText()) - screen)
+    }
+
+    /** The same with a core file the person made: Looks put its line in, and their own tuning stays. */
+    @Test fun aPersonsTuningStaysAfterLooksRanFirst() {
+        val path = com.brumeh.pocketbolts.looks.ScreenFit.coreLevel(com.brumeh.pocketbolts.looks.Aspect.SHARP, 1280, 960, false).entries.first { it.value != null && it.key in com.brumeh.pocketbolts.retroarch.CoreTuning.files(cores, com.brumeh.pocketbolts.retroarch.Tier.MID) }.key
+        File(conf, path).apply { parentFile!!.mkdirs(); writeText("run_ahead_enabled = \"true\"\nrun_ahead_frames = \"4\"\n") }
+        looks(); apply()
+        assertEquals("4", RetroArchCfg.parse(File(conf, path).readText())["run_ahead_frames"])
+    }
+
     @Test fun aKeptLineInACoreFileIsCopiedWhenTheFileGoes() {
         apply(mapOf(path to bolts))
         records.keep(path, setOf("rewind_enable"), 7)

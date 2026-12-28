@@ -10,7 +10,10 @@ object KeepWrites {
         files.forEach { (path, text) ->
             val f = java.io.File(dir, path)
             val last = record.files[path]
-            val (out, set) = override(path, text, f.takeIf { it.isFile }?.readText(), record.kept[path].orEmpty(), replace, last?.keys)
+            // Looks' line alone in the record of an older setup's file: the tuning beside it is Bolts' (a person's own file,
+            // where Looks put that line too, has a copy beside it).
+            val looksOnly = last?.keys == setOf(com.brumeh.pocketbolts.looks.ScreenFit.KEY) && Marks.copies(f).isEmpty()
+            val (out, set) = override(path, text, f.takeIf { it.isFile }?.readText(), record.kept[path].orEmpty(), replace, last?.keys.takeUnless { looksOnly })
             writeOwnFile(f, out, keepEdits = true, written = last)
             remember(path, set)
         }
