@@ -1071,6 +1071,24 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue("still on Emulators", shows(text("nav_emulators")))
     }
 
+    @Test fun bInThePaneStillGoesBackToItsRowAfterAnotherApp() = device {
+        press(KeyEvent.KEYCODE_BUTTON_R1)
+        until("Emulators") { shows(text("nav_emulators")) && focused()?.rail == false }
+        settle()
+        val row = focused()!!.label
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        settle()
+        val inPane = focused()?.label
+        assertTrue("in the pane: $inPane", inPane != row)
+        // Coming back, the page's other back handlers register again: the pane's must keep its place after them.
+        leaveAndComeBack()
+        settle()
+        assertEquals("still in the pane", inPane, focused()?.label)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        settle()
+        assertEquals("back to its row", row, focused()?.label)
+    }
+
     // The app, not the test: Setup lets the D-pad jump past disabled steps below the last enabled one without showing them,
     // where Down should scroll the pane by 2/3 or the disabled step should be a stop.
     @org.junit.Ignore("Setup passes disabled steps without showing them")

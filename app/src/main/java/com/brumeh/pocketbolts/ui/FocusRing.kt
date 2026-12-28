@@ -305,6 +305,7 @@ fun androidx.compose.ui.focus.FocusRequester.takeFocus(): Boolean =
 @androidx.compose.runtime.Composable
 fun BackToRow(enabled: Boolean, row: () -> androidx.compose.ui.focus.FocusRequester?) {
     val owner = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current ?: return
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val current = androidx.compose.runtime.rememberUpdatedState(row)
     val callback = remember {
         object : androidx.activity.OnBackPressedCallback(enabled) {
@@ -318,8 +319,9 @@ fun BackToRow(enabled: Boolean, row: () -> androidx.compose.ui.focus.FocusReques
         }
     }
     androidx.compose.runtime.SideEffect { callback.isEnabled = enabled }
-    androidx.compose.runtime.DisposableEffect(owner, callback) {
-        owner.onBackPressedDispatcher.addCallback(callback)
+    // With the lifecycle, as BackHandler: those register again when the app comes back, and this one must keep its place after them.
+    androidx.compose.runtime.DisposableEffect(owner, lifecycle, callback) {
+        owner.onBackPressedDispatcher.addCallback(lifecycle, callback)
         onDispose { callback.remove() }
     }
 }
