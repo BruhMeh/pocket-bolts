@@ -657,8 +657,10 @@ fun PageEntry(requester: androidx.compose.ui.focus.FocusRequester, on: Boolean =
     val entry = LocalPageEntry.current
     val refocus = LocalRefocusPage.current
     androidx.compose.runtime.DisposableEffect(requester, on) {
+        val before = entry.value
         if (on && openConfirms.intValue == 0) entry.value = requester
-        onDispose { if (entry.value === requester) entry.value = null }
+        // The page's own entry comes back: with none, a control that waits for its focus would see it pass by the page's top.
+        onDispose { if (entry.value === requester) entry.value = before }
     }
     // Enabled after arrival (the page came in busy, every control disabled): nothing took focus then,
     // so the page takes it now. A no-op while anything on the page holds focus.

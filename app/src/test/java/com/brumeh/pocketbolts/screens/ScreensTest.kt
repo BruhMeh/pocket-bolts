@@ -1581,6 +1581,20 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue("$dp dp tall", dp <= if (scale == 1f) 50 else 80)
     }
 
+    /** A run that ends at once: the focus comes back to its button without passing by the systems' list, which would scroll. */
+    @Test fun aRunLeavesTheSystemsListWhereItWas() = device {
+        openArmsx2()
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.emulators.EmulatorsViewModel::class.java]
+        goTo("emu_guided")
+        frames(1000)
+        val before = place("ARMSX2").second.top
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("it runs and ends") { vm.ui.value.let { it.busy == null && it.error != null } }
+        frames(1500)
+        assertEquals(text("emu_guided"), focused()?.label)
+        assertEquals("the open system moved", before, place("ARMSX2").second.top, 4f)
+    }
+
     /** Restore my settings, confirmed: the same lines, by the buttons at the card's end. */
     @Test fun restoringAnEmulatorsSettingsSaysHowItWent() = device {
         openArmsx2()
