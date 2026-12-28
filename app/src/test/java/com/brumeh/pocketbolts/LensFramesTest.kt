@@ -64,14 +64,21 @@ class LensFramesTest {
                 val row = (h.x + h.w until sw).map { px[(h.y + h.h / 2) * sw + it] }
                 assertTrue("${c.toList()}: both lines beside the picture", lineA in row && lineB in row)
                 assertEquals("each line ${Math.max(2, Math.round(4 * u).toInt())} px", Math.max(2, Math.round(4 * u).toInt()), row.count { it == lineA })
+                for (line in listOf(lineA, lineB)) {
+                    val ys = px.indices.filter { px[it] == line }.map { it / sw }
+                    assertEquals("${c.toList()}: a line as tall as the picture", h.y to h.y + h.h - 1, ys.min() to ys.max())
+                }
             } else {
                 val cy = h.y - (h.y * 0.45).toInt()
                 val band = (cy - 12 * u.toInt() - 6..cy + 12 * u.toInt() + 6).flatMap { y -> (0 until sw).map { px[y * sw + it] } }
                 assertTrue("${c.toList()}: both lines above the picture", lineA in band && lineB in band)
+                assertEquals("${c.toList()}: a line up to the picture's right edge", h.x + h.w - 1, px.indices.filter { px[it] == lineA }.maxOf { it % sw })
             }
             // The light: its brightest red pixel, a dot of 9 to 18 px (at 1080 high), and nothing lit past 4 x the dot.
             val reds = px.indices.filter { rgb(px[it]).let { (r, g, b) -> r > 200 && g < 120 && b < 120 } }
             assertTrue("${c.toList()}: a red light", reds.isNotEmpty())
+            assertTrue("${c.toList()}: the dot is at full red", reds.any { px[it] shr 16 and 0xFF == 255 })
+            assertTrue("${c.toList()}: its centre stays warmer than white", px.none { it and 0xFF >= 200 && it != lineA })
             val cx = reds.map { it % sw }.average(); val cyL = reds.map { it / sw }.average()
             val dot = reds.map { it % sw }.let { it.max() - it.min() + 1 }
             assertTrue("${c.toList()}: dot $dot px", dot >= 9 * u - 2 && dot <= 18 * u + 2)
@@ -79,6 +86,13 @@ class LensFramesTest {
                 .count { hypot(it % sw - cx, it / sw - cyL) > 4 * 18 * u + 2 }
             assertEquals("${c.toList()}: the glow ends near the light", 0, stray)
         }
+    }
+
+    @Test fun theLightKeepsItsBrightness() {
+        // 1240x1080: the light is at 30, 338 and 12 px wide.
+        val px = render(Frames.Style.BLACK_LENS, "gbc", cases[1])
+        assertTrue("the dot's edge", rgb(px[338 * 1240 + 34]).let { (r, g, b) -> r == 255 && g in 76..100 && b in 60..90 })
+        assertTrue("the glow, one dot from the centre", rgb(px[338 * 1240 + 42])[0] in 57..61)
     }
 
     @Test fun theOtherSystemsGetBlackTv() {
