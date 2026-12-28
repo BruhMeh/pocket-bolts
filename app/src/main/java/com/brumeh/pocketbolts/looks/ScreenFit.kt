@@ -164,7 +164,7 @@ object ScreenFit {
      * Sets the screen line of each core file in [lines] under [dir] (null: taken out). In our file it is set or taken out; a
      * person's own file is written into (their keys stay, our line goes on top, a copy of theirs is kept the first time),
      * only when there is a line to write. A screen line already theirs, or one they [kept], is written only by the Looks
-     * page's own press ([page]); inside a setup it stays. Only that key is recorded: [recorded] reads a file's record and
+     * page's own press ([page]); inside a setup it stays. Only that key is recorded, and nothing in a file of ours without a record: [recorded] reads a file's record and
      * [remember] (target, values, whole) changes it. Returns the files where the line was written.
      */
     fun writeCoreLevel(
@@ -183,7 +183,8 @@ object ScreenFit {
                 RetroArch.OWN_MARK + "\n" + RetroArchCfg.merge(now, mapOf(KEY to "$on"))
             } else withScreen(now, on)
             com.brumeh.pocketbolts.retroarch.writeOwnFile(f, text)
-            if (on != null) { remember(path, mapOf(KEY to "$on"), false); written += path }
+            // An older setup's file has no record: this line alone would make the tuning beside it look like the person's.
+            if (on != null) { if (!ours || recorded(path) != null) remember(path, mapOf(KEY to "$on"), false); written += path }
             else recorded(path)?.let { remember(path, it - KEY, true) }
         }
         return written
