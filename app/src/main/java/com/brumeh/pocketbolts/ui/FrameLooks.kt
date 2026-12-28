@@ -116,7 +116,7 @@ fun FrameSection(ui: ExtrasUi, vm: ExtrasViewModel, onSnes: (Boolean) -> Unit) {
         val samples = Frames.Style.entries.associateWith { rememberFrame(it, if (it == Frames.Style.BLACK_LENS) "gb" else "psx", null, hole, sw, sh, Frames.Strength.VISIBLE) }
         BoxWithConstraints(Modifier.padding(top = 6.dp)) {
             val gap = Dimens.focusGap
-            // Three a row while each keeps 150 dp, two from 120 dp (the fifth then takes the row), else one.
+            // Three a row while each keeps 150 dp, two from 120 dp (one left over takes the row), else one.
             val columns = when {
                 (maxWidth - gap * 2) / 3 >= 150.dp -> 3
                 (maxWidth - gap) / 2 >= 120.dp -> 2
