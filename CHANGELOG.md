@@ -28,6 +28,7 @@
 - Set it up for me never presses Pocket Bolts' own page, ARMSX2's setup gets file access before it looks for the BIOS,
   and PPSSPP's setup works again when the folder it used before was deleted.
 - Long button labels show in full, and a long question in Setup scrolls.
+- AYANEO Pocket S2 (not the Pro) is recognized by name. Added from a user's device report; we have not tested it on one.
 
 ## 0.9.11
 

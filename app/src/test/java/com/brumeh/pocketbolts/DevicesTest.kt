@@ -24,6 +24,19 @@ class DevicesTest {
         assertNull(catalog.find(DeviceInfo("Pixel", "panther", "panther", "x")))
     }
 
+    @Test fun pocketS2AndS2ProAreToldApart() {
+        // Each name alone, too: device and product must both tell them apart.
+        listOf("PocketS2" to "AYANEO_PocketS2", "PocketS2" to "x", "x" to "AYANEO_PocketS2").forEach { (device, product) ->
+            assertEquals("pocket_s2", catalog.find(DeviceInfo("Pocket S2", device, product, "01.00_20250805_private_user"))?.id)
+        }
+        listOf("PocketS2Pro" to "AYANEO_PocketS2_Pro", "PocketS2Pro" to "x", "x" to "AYANEO_PocketS2_Pro").forEach { (device, product) ->
+            assertEquals("pocket_s2_pro", catalog.find(DeviceInfo("Pocket S2 Pro", device, product, "x"))?.id)
+        }
+        val s2 = catalog.profiles.single { it.id == "pocket_s2" }
+        assertTrue(s2.landscape)
+        assertNull("no source gives its stick count", s2.sticks)
+    }
+
     @Test fun pocketMicroIsNotTakenForItsSiblings() {
         assertEquals("pocket_micro", catalog.find(DeviceInfo("Pocket Micro", "Pocket_Micro", "Pocket_Micro", "x"))?.id)
         assertEquals("pocket_micro_classic", catalog.find(DeviceInfo("Pocket Micro Classic", "Pocket_Micro_Classic", "Pocket_Micro_Classic", "x"))?.id)
