@@ -331,7 +331,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     }
                     // An older setup left RetroArch loading the automatic state: an older save can come back after a forced close.
                     if (ui.autoLoadOn) {
-                        AutoLoadNotice(idle, !ui.access.hasShell, failed(Ran.AUTO_LOAD), { ran = Ran.AUTO_LOAD; vm.autoLoadOff() }, vm::keepAutoLoad)
+                        AutoLoadNotice(idle, !ui.access.hasShell, failed(Ran.AUTO_LOAD), { ran = Ran.AUTO_LOAD; vm.autoLoadOff() }, { vm.keepAutoLoad(failed(Ran.AUTO_LOAD) != null) })
                         Spacer(Modifier.size(8.dp))
                     }
                     // Earlier saves or states left in RetroArch's own folder after "Use the new folders": said here once.

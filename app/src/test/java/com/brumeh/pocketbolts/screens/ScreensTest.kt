@@ -2654,6 +2654,22 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         assertTrue("its reason stayed", !shows(said(limit())))
     }
 
+    /** An error from another page or step is not the notice's: keeping the state leaves it to be read. */
+    @Test fun noticeKeptLeavesAnotherError() = notice {
+        noticeIn(false)
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        ui.value = ui.value.copy(error = limit())
+        frames(1500)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals(text("autoload_keep"), focused()?.label)
+        // While the button is cut the first A only brings it in.
+        if (!focused()!!.whole) press(KeyEvent.KEYCODE_BUTTON_A)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertTrue("the notice stayed", !shows(text("autoload_title")))
+        assertEquals(limit(), ui.value.error)
+        assertTrue("the error is gone from the page", shows(said(limit())))
+    }
+
     @Test fun noticeKeepFirstA() = notice { noticeKeepFirstA(false) }
 
     @Test fun noticeKeepFirstANoAccess() = notice(root = false) { noticeKeepFirstA(true) }
