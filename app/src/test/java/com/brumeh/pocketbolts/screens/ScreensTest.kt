@@ -1785,6 +1785,20 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         check("setup_access_go", "recommended_choose")
     }
 
+    /** A setup that ended: its card with the title and one focused button, both whole. */
+    @Test fun aFinishedSetupHasTheFocusOnItsCard() = device(cfg = "x = \"1\"\n") {
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        val before = ui.value
+        goTo("recommended_go")
+        ui.value = before.copy(busy = text("busy_setting_up"))
+        frames(1000)
+        ui.value = before.copy(picks = listOf("36 cores", "/storage/emulated/0/ROMs"), coresDone = true, foldersApplied = true, shadersApplied = true, looksApplied = true, profileApplied = true)
+        frames(1500)
+        assertEquals(text("picked_controls"), focused()?.label)
+        assertTrue("cut: ${focused()}", focused()!!.whole)
+        inView(text("picked_title"))
+    }
+
     @Test fun setupReady() = device(cfgBackup = true) {
         arrived()
         check("recommended_go", "recommended_choose", "cores_install", "profile_apply", "profile_restore", "open")

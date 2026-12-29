@@ -522,7 +522,8 @@ private fun Modifier.cutGuard(): Modifier {
 @Composable
 private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen, String) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone, String) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester, tiles: Tiles) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+        val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 170).dp
+        Column(Modifier.fillMaxWidth().focusBand(room).padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
             Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
             Text(ui.picks.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
             // Equal widths, two a row (one when a word would not fit); the optional sign-in takes the last row.
@@ -541,15 +542,20 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen, String) -> Unit,
                 // Optional: a sign-in cannot be part of the automatic setup.
                 stringResource(R.string.picked_achievements) to Screen.ACHIEVEMENTS,
             )
+            // Where a finished setup, and arrival, put the focus: what is left to do, else the first (the older-save card's, while it shows).
+            val main = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+            val lead = buttons.firstOrNull { it.second in next } ?: buttons.first()
+            com.brumeh.pocketbolts.ui.PageEntry(main, on = idle && !ui.autoLoadOn)
             ButtonGroup(buttons.map { it.first }) {
-                buttons.forEach { (label, to) ->
+                buttons.forEach { b ->
+                    val (label, to) = b
                     AppButton(label, {
                         when (to) {
                             null -> onSystems()
                             Screen.EMULATORS -> ui.standaloneTodo?.let { onEmulator(it, "picked:${to.name}") }
                             else -> onOpen(to, "picked:${to.name}")
                         }
-                    }, Modifier.weight(1f).then(if (to == null) Modifier.focusRequester(systemsFocus) else Modifier.tile(tiles, "picked:${to.name}")), enabled = idle, primary = to in next)
+                    }, Modifier.weight(1f).then(if (to == null) Modifier.focusRequester(systemsFocus) else Modifier.tile(tiles, "picked:${to.name}")).then(if (b == lead) Modifier.focusRequester(main) else Modifier), enabled = idle, primary = to in next)
                 }
             }
         }
