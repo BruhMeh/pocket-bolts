@@ -71,12 +71,10 @@ private fun PreviewBlock(preview: @Composable () -> Unit, rest: @Composable andr
  */
 @Composable
 private fun EndAction(text: String, onClick: () -> Unit, ui: ExtrasUi, error: com.brumeh.pocketbolts.Failure?, told: Boolean, done: String?, note: String? = null) {
-    // The reason alone: the access buttons are on top.
-    val blocked = missing(Need.RA_CFG, Need.FILES, Need.RETROARCH)
-    blocked?.let { WarnLine(it, Modifier.textStop()) }
-    if (told) ActionStatus(ui.busy, ui.progress, error, done.takeIf { ui.busy == null && error == null }, gated = blocked != null)
+    val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
+    if (told) ActionStatus(ui.busy, ui.progress, error, done.takeIf { ui.busy == null && error == null }, gated = blocked)
     note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    AppButton(text, onClick, enabled = ui.busy == null && blocked == null, primary = true, around = 180.dp)
+    AppButton(text, onClick, enabled = ui.busy == null && !blocked, primary = true, around = 180.dp)
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

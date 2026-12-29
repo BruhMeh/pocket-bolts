@@ -2202,6 +2202,49 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         }
     }
 
+    /** Opens Filters, or Looks from it, and goes down to Apply at the end of the options: its label. */
+    private fun Handheld.applyAtTheEnd(looks: Boolean): String {
+        if (looks) press(KeyEvent.KEYCODE_BUTTON_R1) else { rail(FILTERS_DOWN); press(KeyEvent.KEYCODE_BUTTON_A) }
+        until("the page opens") { focused()?.rail == false }
+        settle()
+        val apply = text(if (looks) "looks_apply" else "shaders_download")
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        repeat(60) { if (focused()?.label != apply) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        assertEquals("Down ends on Apply", apply, focused()?.label)
+        return apply
+    }
+
+    /** One column, where the end of the options has its own Apply. */
+    private val stacked = size !in setOf(Size.MICRO, Size.PAM, Size.WIDE)
+
+    /** RetroArch's folder allowed and no shell: Bolts can't see a game open, and the Apply at the end says so too. */
+    @Test fun applyAtTheEndSaysToCloseTheGameWithoutAShell() = device(root = false, cfg = AUTO_LOAD, setupPrefs = foldersSet) {
+        if (!stacked) return@device
+        filesAccess(true)
+        for (looks in listOf(false, true)) {
+            applyAtTheEnd(looks)
+            assertTrue("on: ${focused()}", focused()!!.enabled && focused()!!.whole)
+            assertTrue("not by the button", shows(text("close_game_no_access")) && whole(text("close_game_no_access")))
+        }
+    }
+
+    /** No access at all: the end offers the same two buttons as the top, and each is reached. */
+    @Test fun applyAtTheEndOffersTheAccesses() = device(root = false, setupPrefs = foldersSet) {
+        if (!stacked) return@device
+        filesAccess(false)
+        for (looks in listOf(false, true)) {
+            if (looks) press(KeyEvent.KEYCODE_BUTTON_R1) else { rail(FILTERS_DOWN); press(KeyEvent.KEYCODE_BUTTON_A) }
+            until("the page opens") { focused()?.rail == false }
+            settle()
+            // Past the offers on top, down to the page's end.
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 40)
+            assertEquals("the last stop", text("files_access_allow"), focused()?.label)
+            val offers = page().filter { it.whole && it.label in listOf(text("ra_folder_allow"), text("files_access_allow")) }.map { it.label }
+            assertEquals(listOf(text("ra_folder_allow"), text("files_access_allow")), offers)
+            assertTrue("the reason", whole(text("gate_allow_below")))
+        }
+    }
+
     companion object {
         const val AUTO_LOAD = "savestate_auto_load = \"true\"\n"
 
