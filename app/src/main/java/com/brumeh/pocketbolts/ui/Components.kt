@@ -175,12 +175,17 @@ fun ScreenFrame(
                     }
                 }
                 if (wide) {
-                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(
-                            Modifier.width(sideWidth).fillMaxHeight().pane().dpadScroll(sideState).verticalScroll(sideState).padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
-                        ) { side!!() }
-                        list(Modifier.weight(1f))
+                    // A failure from the side column, which is too narrow for its words: over both, always in view.
+                    val failed = remember { mutableStateOf<com.brumeh.pocketbolts.Failure?>(null) }
+                    Column(Modifier.fillMaxSize()) {
+                        failed.value?.let { androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp)) { ErrorNote(it) } }
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(
+                                Modifier.width(sideWidth).fillMaxHeight().pane().dpadScroll(sideState).verticalScroll(sideState).padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
+                            ) { androidx.compose.runtime.CompositionLocalProvider(LocalPageError provides failed) { side!!() } }
+                            list(Modifier.weight(1f))
+                        }
                     }
                 } else list(Modifier.fillMaxSize())
             }

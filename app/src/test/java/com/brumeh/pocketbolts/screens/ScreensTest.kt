@@ -1635,6 +1635,36 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         }
     }
 
+    /** Filters and Looks failed: the reason is as wide as the page, not the column beside the preview or the options, with the button in view. */
+    @Test fun aFailedLookIsSaidAtThePagesWidth() = device {
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.ExtrasViewModel::class.java]
+        val flow = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.ExtrasUi>>(vm, "_ui")
+        val hint = com.brumeh.pocketbolts.R.string.err_no_space_hint
+        // Looks is one below Filters, where the rail is by then.
+        for ((down, page, button) in listOf(Triple(FILTERS_DOWN, com.brumeh.pocketbolts.ui.ExtrasViewModel.FILTERS, "shaders_download"), Triple(1, com.brumeh.pocketbolts.ui.ExtrasViewModel.LOOKS, "looks_apply"))) {
+            rail(down)
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            settle()
+            goTo(button)
+            // Past the time in which a new page takes no click.
+            frames(600)
+            // Pressed, not let go: the real action would download the shaders. Then the states of a run that fails.
+            activity.window.decorView.dispatchKeyEvent(android.os.SystemClock.uptimeMillis().let { KeyEvent(it, it, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A, 0) })
+            flow.value = flow.value.copy(busy = text("busy_applying_looks"))
+            settle()
+            flow.value = flow.value.copy(busy = null, error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_space_missing, hint, "1.5 GB"), failedOn = page)
+            settle()
+            assertEquals(text(button), focused()?.label)
+            assertTrue("the button: ${focused()}", focused()!!.whole)
+            val (shown, full) = place(activity.getString(hint))
+            assertTrue("the reason: $shown of $full", whole(activity.getString(hint)))
+            // One line, or more than half the window's width.
+            assertTrue("narrow: $full", lines(activity.getString(hint)).size == 1 || full.width > activity.window.decorView.width / 2)
+            flow.value = flow.value.copy(error = null, failedOn = null)
+            settle()
+        }
+    }
+
     /** "Apply recommended" stands on one line, on two at most with large text. */
     @Test fun applyRecommendedIsAShortLabel() = device {
         openArmsx2()

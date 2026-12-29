@@ -29,6 +29,7 @@
   fewer columns.
 - Set it up for me never presses Pocket Bolts' own page, ARMSX2's setup gets file access before it looks for the BIOS,
   and PPSSPP's setup works again when the folder it used before was deleted.
+- Filters and Looks: when it fails, the reason takes the whole width of the page instead of a narrow column.
 - What an action does, why it stopped or what it did now shows by the button you pressed, in view as it ends: saving,
   importing and undoing a backup, an emulator's setup and settings, BIOS copies and Systems and cores.
 - Small screens: names and versions no longer break in the middle of a word in Updates, Systems and cores and Hotkeys, a

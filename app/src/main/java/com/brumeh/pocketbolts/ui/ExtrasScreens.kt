@@ -51,17 +51,22 @@ import com.brumeh.pocketbolts.ui.theme.OkColor
 import com.brumeh.pocketbolts.ui.theme.WarnColor
 
 /**
- * A screen's preview with its caption and buttons. Stacked (the side column is the page's full
- * width: DMG, VERT) they sit beside each other, so the preview leaves no empty space to its right.
+ * A screen's preview with its caption, then its button and what that says. Stacked (the side column is the page's full
+ * width: DMG, VERT) the caption sits beside the preview, which leaves no empty space to its right; the button and its
+ * messages keep the full width, as a failure in what is left beside the preview broke its words over nine lines.
  */
 @Composable
-private fun PreviewBlock(preview: @Composable () -> Unit, rest: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun PreviewBlock(preview: @Composable () -> Unit, caption: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit, action: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     androidx.compose.foundation.layout.BoxWithConstraints {
         val gap = com.brumeh.pocketbolts.ui.theme.Dimens.gap
-        if (maxWidth >= 400.dp) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            preview()
-            androidx.compose.foundation.layout.Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(gap)) { rest() }
-        } else androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(gap)) { preview(); rest() }
+        val beside = maxWidth >= 400.dp
+        androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            if (beside) Row(Modifier.padding(bottom = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - gap), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                preview()
+                androidx.compose.foundation.layout.Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(gap)) { caption() }
+            } else { preview(); caption() }
+            action()
+        }
     }
 }
 
@@ -77,7 +82,7 @@ fun ShadersScreen(vm: ExtrasViewModel) {
         side = { PreviewBlock({
             // Forty on the Game Boy Color line: grid filters draw lines between the pixels.
             GamePreview("forty", grid = gbc != null && gbc.preset != null)
-        }) {
+        }, {
             Text(stringResource(R.string.shaders_gbc_preview, stringResource(gbc?.label ?: R.string.style_off)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // Retro Crisis is for strong chips; where it is picked, GPU-rendered cores get crt-easymode (ShaderPlan.forCore).
             if (vm.tier < com.brumeh.pocketbolts.retroarch.Tier.HIGH) {
@@ -85,6 +90,7 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             } else if (listOf("psx", "n64", "dreamcast").any { ui.choice[it]?.preset?.contains("retro crisis") == true }) {
                 Text(stringResource(R.string.shaders_hw_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }, {
             // retroarch.cfg through the shell or RetroArch's folder grant; presets need file access.
             val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS }, gated = blocked)
@@ -93,7 +99,7 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             }
             if (!ui.packsInstalled) Text(stringResource(R.string.shaders_size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (ui.shadersApplied) ResultLine(stringResource(R.string.shaders_done), ui.busy, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS })
-        } },
+        }) },
     ) {
         item {
             val labels = ShaderStyle.entries.map { stringResource(it.label) }
@@ -302,14 +308,21 @@ fun ResultLine(text: String, busy: String?, error: com.brumeh.pocketbolts.Failur
     if (busy == null && error == null) Text(text, color = OkColor)
 }
 
+/** Set in a page's side column: a failure there shows over both columns, at the page's full width ([ScreenFrame]). */
+val LocalPageError = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<com.brumeh.pocketbolts.Failure?>?> { null }
+
 /**
  * A failed action, in its place above its button: what failed (error colour, with an icon so it
  * is not told by colour alone) and what to do. It takes no focus, so A on the button retries, and
- * scrolls itself into view.
+ * scrolls itself into view. From a side column it goes to [LocalPageError].
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ErrorNote(failure: com.brumeh.pocketbolts.Failure) {
+    LocalPageError.current?.let { page ->
+        androidx.compose.runtime.DisposableEffect(failure) { page.value = failure; onDispose { page.value = null } }
+        return
+    }
     val requester = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     androidx.compose.runtime.LaunchedEffect(failure) { requester.bringIntoView() }
     Row(Modifier.bringIntoViewRequester(requester).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -337,17 +350,18 @@ fun LooksScreen(vm: ExtrasViewModel) {
         stringResource(R.string.step_looks),
         stringResource(R.string.looks_intro),
         stringResource(R.string.ui_hint_cycle),
-        side = { PreviewBlock({ LooksPreview(ui, vm, snes) }) {
+        side = { PreviewBlock({ LooksPreview(ui, vm, snes) }, {
             Text(
                 snesCaption(ui, snes) ?: (stringResource(R.string.looks_gb_detail) + if (ui.palette.perGame) " " + stringResource(R.string.looks_gb_per_game) else ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }, {
             val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
             Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS }, gated = blocked)
             AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null && !blocked, primary = true)
             if (ui.looksApplied) ResultLine(stringResource(R.string.done_short), ui.busy, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS })
-        } },
+        }) },
     ) {
         item {
             Text(stringResource(R.string.looks_shape), style = MaterialTheme.typography.titleMedium)
