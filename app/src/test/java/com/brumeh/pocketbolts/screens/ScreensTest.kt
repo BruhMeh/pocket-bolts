@@ -1715,6 +1715,22 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
     private inline fun <reified V : androidx.lifecycle.ViewModel> Handheld.model(): V = androidx.lifecycle.ViewModelProvider(activity)[V::class.java]
     private fun <T> state(owner: Any, field: String = "_ui") = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<T>>(owner, field)
 
+    /** Hotkeys with nothing mapped: its button leads to the one that starts the mapping. */
+    @Test fun hotkeysWithNoMappingLeadsToIt() = device {
+        rail(CONTROLS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        goTo("hk_edit")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the page says it") { shows(text("hk_needs_profile")) }
+        settle()
+        arrived("hk_map")
+        // Past the time a new page takes no A.
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        arrived("controls_start")
+    }
+
     /** "Copy to the emulators", far down the BIOS page: what it does and why it failed are said there. */
     @Test fun copyingToTheEmulatorsSaysHowItWent() = device {
         rail(BIOS_DOWN)

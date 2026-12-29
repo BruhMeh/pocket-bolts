@@ -65,14 +65,24 @@ private fun Info(text: String) = Row(horizontalArrangement = Arrangement.spacedB
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi) {
+fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi, onMap: () -> Unit) {
     val leave = rememberConfirm()
     androidx.activity.compose.BackHandler { if (ui.changes > 0 && !leave.open) leave.ask() else if (!leave.open) vm.close() }
     val title = stringResource(R.string.hk_page)
     val saved = ui.saved
     if (saved == null) {
-        ScreenFrame(title, null, stringResource(R.string.ui_hint_back)) {
-            item { Panel { if (ui.loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) else Info(stringResource(R.string.hk_needs_profile)) } }
+        ScreenFrame(title, null, stringResource(if (ui.loading) R.string.ui_hint_back else R.string.hint_bar)) {
+            item {
+                Panel {
+                    if (ui.loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else {
+                        Info(stringResource(R.string.hk_needs_profile))
+                        val map = remember { FocusRequester() }
+                        PageEntry(map)
+                        AppButton(stringResource(R.string.hk_map), onMap, Modifier.focusRequester(map), primary = true)
+                    }
+                }
+            }
         }
         return
     }

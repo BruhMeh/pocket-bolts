@@ -273,6 +273,7 @@
     <string name="hk_defaults_detail">Suas combinações se perdem quando você salvar.</string>
     <string name="hk_hotkey_took">%1$s usava %2$s: ficou sem botão. Edite as hotkeys para dar um.</string>
     <string name="hk_needs_profile">Mapeie os botões em Controles e salve antes: as hotkeys usam os botões que você mapeou.</string>
+    <string name="hk_map">Mapear botões</string>
     <plurals name="hk_save_n">
         <item quantity="one">Salvar hotkeys (%1$d mudança)</item>
         <item quantity="many">Salvar hotkeys (%1$d mudanças)</item>
