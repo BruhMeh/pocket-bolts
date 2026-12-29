@@ -491,8 +491,9 @@ class Handheld(
     }
 
     /** The lines of the text [text], or of the one it ends; true: that line is on screen, not cut. */
-    fun lines(text: String): List<Boolean> {
-        val n = node(text)
+    fun lines(text: String): List<Boolean> = lines(node(text))
+
+    private fun lines(n: SemanticsNode): List<Boolean> {
         val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         n.config[SemanticsActions.GetTextLayoutResult].action!!(laid)
         val shown = n.boundsInRoot
@@ -643,14 +644,27 @@ class Handheld(
 
     private fun words(f: Failure) = activity.getString(f.title, f.arg.orEmpty())
 
-    /** Whether [s] shows all the page has room for: its end is in view, over the focused control, and no more of it (but 16 dp) than the list misses for both is cut. */
-    private fun noRoomFor(s: Said): Boolean {
-        val f = focused()?.takeIf { it.whole } ?: return false
-        val density = s.node.layoutInfo.density.density
-        val page = generateSequence(s.node) { it.parent }.firstOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }?.boundsInRoot ?: return false
-        val top = s.node.positionInRoot.y
-        val missing = f.full.bottom + com.brumeh.pocketbolts.ui.FocusLook.REACH * density - top - page.height
-        return missing > 0 && f.full.top >= top + s.height && s.shown.bottom >= top + s.height - 1 && s.height - s.shown.height <= missing + 16 * density
+    /**
+     * Whether [n], a text cut at the list's top, shows all there is room for over its button, the next control under it in that list: its
+     * last line is in view, the button is focused and whole, and no more is cut (but 16 dp) than the list misses for the text, the button and its ring.
+     */
+    private fun noRoomFor(n: SemanticsNode): Boolean {
+        val density = n.layoutInfo.density.density
+        val list = generateSequence(n) { it.parent }.firstOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null } ?: return false
+        fun below(c: SemanticsNode): List<SemanticsNode> = c.children.flatMap { listOf(it) + below(it) }.filter { it.config.getOrNull(SemanticsActions.OnClick) != null && it.positionInRoot.y >= n.positionInRoot.y + n.size.height }
+        val button = below(list).minByOrNull { it.positionInRoot.y } ?: return false
+        val missing = button.positionInRoot.y + button.size.height + com.brumeh.pocketbolts.ui.FocusLook.REACH * density - n.positionInRoot.y - list.boundsInRoot.height
+        return lines(n).last() && button.config.getOrNull(SemanticsProperties.Focused) == true && button.boundsInRoot.height >= button.size.height - 1 &&
+            missing > 0 && n.size.height - n.boundsInRoot.height <= missing + 16 * density
+    }
+    fun noRoomFor(text: String) = noRoomFor(node(text))
+
+    /** Scrolls the list [text] is in until the whole of it is over the list's top, the focus left where it is. */
+    fun scrollPast(text: String) {
+        val n = node(text)
+        val list = generateSequence(n) { it.parent }.first { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+        list.config[SemanticsActions.ScrollBy].action!!(0f, n.positionInRoot.y + n.size.height - list.boundsInRoot.top + 1)
+        settle()
     }
 
     /**
@@ -685,7 +699,7 @@ class Handheld(
             val warnings = known.flatMap(::fields).filter { it.first == "warn" }.flatMap { it.second as List<*> }
             if (large && said.any { it.text in warnings && it.inView(false) }) return@forEach
             // A result that names this test's own folder is longer than on a handheld: its end will do.
-            if (lines.none { it.inView(large || raDir.name in r) || large && noRoomFor(it) }) fault("$screen: the result is not in view: \"$r\" " + (lines.joinToString { "${it.shown} of ${it.height}" }.ifEmpty { "not on the page" }))
+            if (lines.none { it.inView(large || raDir.name in r) || large && noRoomFor(it.node) }) fault("$screen: the result is not in view: \"$r\" " + (lines.joinToString { "${it.shown} of ${it.height}" }.ifEmpty { "not on the page" }))
         }
     }
 

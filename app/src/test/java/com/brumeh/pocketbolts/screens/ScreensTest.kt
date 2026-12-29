@@ -2087,8 +2087,8 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         }
     }
 
-    /** Large text on a small page leaves the reason over Update all no room: going up with the D-pad reads it from its first line on. */
-    @Test fun updateAllsReasonIsReadGoingUp() = device {
+    /** Update all pressed, its last app fails: the reason said over the button, which has the focus again. */
+    private fun Handheld.updateAllFails(): String {
         val vm = model<com.brumeh.pocketbolts.emulators.EmulatorsViewModel>()
         val ui = state<com.brumeh.pocketbolts.emulators.EmulatorsUi>(vm)
         val all = listOf(null, com.brumeh.pocketbolts.emulators.Standalone.ARMSX2, com.brumeh.pocketbolts.emulators.Standalone.PPSSPP, com.brumeh.pocketbolts.emulators.Standalone.DOLPHIN)
@@ -2114,12 +2114,30 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             updateSummary = activity.getString(com.brumeh.pocketbolts.R.string.upd_summary, 3, 1))
         frames(1500)
         val reason = "${all.last().label}: ${said(error)}"
-        val read = lines(reason).toMutableList()
-        repeat(3) {
-            press(KeyEvent.KEYCODE_DPAD_UP)
-            lines(reason).forEachIndexed { l, seen -> if (seen) read[l] = true }
+        assertEquals(activity.getString(com.brumeh.pocketbolts.R.string.upd_all, 1), focused()?.label)
+        return reason
+    }
+
+    /** Large text on a small page leaves the reason no room: what to do is in view when the run ends, and one Up shows the whole reason, from its app's name on. */
+    @Test fun updateAllsReasonIsReadWithOneUp() = device {
+        val reason = updateAllFails()
+        val hint = text("err_github_limit_hint")
+        assertTrue("what to do is cut: ${lines(hint)}", lines(hint).all { it })
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        assertTrue("after one Up: ${lines(reason)}", lines(reason).all { it })
+    }
+
+    /** The check of what an action says never takes a reason out of view for one with no room: not with its button focused, nor with the focus below. */
+    @Test fun aReasonOutOfViewIsNotOneWithNoRoom() = device {
+        val reason = updateAllFails()
+        scrollPast(reason)
+        assertTrue("the reason shows: ${lines(reason)}", lines(reason).none { it })
+        assertTrue("out of view, yet let through", !noRoomFor(reason))
+        repeat(4) {
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            // Far down the list no longer holds it.
+            if (shows(reason)) assertTrue("the focus below its button, yet let through: ${focused()}", !noRoomFor(reason))
         }
-        assertTrue("lines of the reason never seen: $read", read.all { it })
     }
 
     @Test fun emulatorsSamePageDoubleA() = device { samePageDoubleA(EMULATORS_DOWN, "nav_emulators") }
