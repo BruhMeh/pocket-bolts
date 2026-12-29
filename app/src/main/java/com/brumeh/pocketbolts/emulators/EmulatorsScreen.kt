@@ -485,9 +485,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
                 gate?.let { WarnLine(it, Modifier.textStop()) }
             }
             val all = updating == ALL_ROWS
-            ActionStatus(ui.busy.takeIf { all }, ui.progress, error.takeIf { all }, ui.updateSummary)
+            // The summary counts the failures; the first one's reason is here too, as its row can be far down the list.
+            ActionStatus(ui.busy.takeIf { all }, ui.progress, (error ?: ui.rowErrors.values.firstOrNull()?.takeIf { idle }).takeIf { all }, ui.updateSummary)
             if (newer.isNotEmpty()) {
-                AppButton(stringResource(R.string.upd_all, newer.size), { update(ALL_ROWS, newer) }, Modifier.fillMaxWidth().focusRequester(first), primary = true, enabled = idle && gate == null)
+                AppButton(stringResource(R.string.upd_all, newer.size), { update(ALL_ROWS, newer) }, Modifier.fillMaxWidth().focusRequester(first), primary = true, enabled = idle && gate == null, around = 220.dp)
             }
         }
     }
