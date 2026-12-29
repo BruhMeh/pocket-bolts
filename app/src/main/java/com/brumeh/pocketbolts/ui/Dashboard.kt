@@ -106,8 +106,11 @@ fun SectionRail(selected: Screen, expanded: Boolean, onSelect: (Screen) -> Unit,
             if (railFocused[0]) focus.clearFocus()
         } else if (expanded) runCatching { requesters.getValue(selected).requestFocus() }
     }
-    // B closes the open rail as Right does. Composed only while it is open, so it goes before the page's own ways back.
-    if (expanded) androidx.activity.compose.BackHandler { if (!focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)) focus.clearFocus() }
+    // B closes the open rail as Right does. Composed only while it is open, so it goes before the page's own ways back; and again
+    // with each section (L1/R1), whose page may come with one of its own.
+    if (expanded) androidx.compose.runtime.key(selected) {
+        androidx.activity.compose.BackHandler { if (!focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)) focus.clearFocus() }
+    }
     // The rail fits its height: 42 dp items, shrinking to 36 dp (padding 12 → 8 dp) on short screens
     // so the last section is never cut at rest; under that it scrolls.
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxHeight()) {
