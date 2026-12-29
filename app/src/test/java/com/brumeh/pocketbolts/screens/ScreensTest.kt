@@ -1948,6 +1948,16 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         inView(text("picked_title"))
     }
 
+    /** A finished setup opened after our picks changed: the notice above its card keeps the focus. */
+    @Test fun aFinishedSetupWithNewPicksOpensOnTheNotice() = device(
+        cfg = "x = \"1\"\n", settingsDone = true,
+        setupPrefs = foldersSet + oldPicks + mapOf("looks_applied" to true, "looks_profile_checked" to true, "curation_applied" to "{\"_power\":\"LOW\",\"nes\":\"RETROARCH|old|\"}"),
+    ) {
+        until("the finished setup") { shows(text("picked_title")) }
+        settle()
+        arrived("curation_apply")
+    }
+
     @Test fun setupReady() = device(cfgBackup = true) {
         arrived()
         check("recommended_go", "recommended_choose", "cores_install", "profile_apply", "profile_restore", "open")

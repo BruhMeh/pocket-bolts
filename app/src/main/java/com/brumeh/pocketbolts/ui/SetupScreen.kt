@@ -351,7 +351,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                         ui.padCheck != null -> Unit
                         // Set up everything's folders question, in its card whichever card showed before.
                         asking -> everything()
-                        ui.autoDone -> Picked(ui, idle, onOpen, onEmulator, { onSystems(null) }, systemsButton, tiles)
+                        ui.autoDone -> Picked(ui, idle, news.isNotEmpty(), onOpen, onEmulator, { onSystems(null) }, systemsButton, tiles)
                         !ui.manual -> everything()
                         done == total -> AllSet()
                     }
@@ -539,7 +539,7 @@ private fun Modifier.cutGuard(): Modifier {
 /** After the setup: what was picked, a way to change each part, and what still needs the user. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen, String) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone, String) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester, tiles: Tiles) {
+private fun Picked(ui: SetupUi, idle: Boolean, notice: Boolean, onOpen: (Screen, String) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone, String) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester, tiles: Tiles) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 170).dp
         Column(Modifier.fillMaxWidth().focusBand(room).padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
@@ -561,10 +561,10 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen, String) -> Unit,
                 // Optional: a sign-in cannot be part of the automatic setup.
                 stringResource(R.string.picked_achievements) to Screen.ACHIEVEMENTS,
             )
-            // Where a finished setup, and arrival, put the focus: what is left to do, else the first (the older-save card's, while it shows).
+            // Where a finished setup, and arrival, put the focus: what is left to do, else the first (a notice's above, while it shows).
             val main = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
             val lead = buttons.firstOrNull { it.second in next } ?: buttons.first()
-            com.brumeh.pocketbolts.ui.PageEntry(main, on = idle && !ui.autoLoadOn)
+            com.brumeh.pocketbolts.ui.PageEntry(main, on = idle && !ui.autoLoadOn && !notice)
             ButtonGroup(buttons.map { it.first }) {
                 buttons.forEach { b ->
                     val (label, to) = b
