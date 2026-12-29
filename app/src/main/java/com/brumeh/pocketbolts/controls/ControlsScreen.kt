@@ -214,7 +214,8 @@ fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.l
                     ) {
                         HotkeyAction.entries.forEach { a ->
                             val role = ui.combos[a] ?: return@forEach
-                            Text(stringResource(R.string.hk_combo_line, keyName(role), stringResource(a.label)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            // Android ends no line after a hyphen by itself: "Fast-forward" broke inside a word in large text.
+                            Text(stringResource(R.string.hk_combo_line, keyName(role), stringResource(a.label)).replace("-", "-\u200B"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         }
                     }
                     // The core's own fast-forward on R2, not one of our binds.
