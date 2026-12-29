@@ -643,6 +643,16 @@ class Handheld(
 
     private fun words(f: Failure) = activity.getString(f.title, f.arg.orEmpty())
 
+    /** Whether [s] shows all the page has room for: its end is in view, over the focused control, and no more of it (but 16 dp) than the list misses for both is cut. */
+    private fun noRoomFor(s: Said): Boolean {
+        val f = focused()?.takeIf { it.whole } ?: return false
+        val density = s.node.layoutInfo.density.density
+        val page = generateSequence(s.node) { it.parent }.firstOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }?.boundsInRoot ?: return false
+        val top = s.node.positionInRoot.y
+        val missing = f.full.bottom + com.brumeh.pocketbolts.ui.FocusLook.REACH * density - top - page.height
+        return missing > 0 && f.full.top >= top + s.height && s.shown.bottom >= top + s.height - 1 && s.height - s.shown.height <= missing + 16 * density
+    }
+
     /**
      * Notices what an action that ended says: a new result in a page's state (a list may not even hold a line far off
      * screen), or a new green line once nothing runs any more ("Done", which no state holds). It must be in view with no key pressed.
@@ -675,7 +685,7 @@ class Handheld(
             val warnings = known.flatMap(::fields).filter { it.first == "warn" }.flatMap { it.second as List<*> }
             if (large && said.any { it.text in warnings && it.inView(false) }) return@forEach
             // A result that names this test's own folder is longer than on a handheld: its end will do.
-            if (lines.none { it.inView(large || raDir.name in r) }) fault("$screen: the result is not in view: \"$r\" " + (lines.joinToString { "${it.shown} of ${it.height}" }.ifEmpty { "not on the page" }))
+            if (lines.none { it.inView(large || raDir.name in r) || large && noRoomFor(it) }) fault("$screen: the result is not in view: \"$r\" " + (lines.joinToString { "${it.shown} of ${it.height}" }.ifEmpty { "not on the page" }))
         }
     }
 
