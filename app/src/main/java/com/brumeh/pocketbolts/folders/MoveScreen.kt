@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -85,10 +86,10 @@ internal fun oldFolders(context: Context, roots: Collection<String>, places: Map
         else shown.zip(lists).joinToString("; ") { (g, list) -> "${places[g.first] ?: g.first}: $list" }
 }
 
-/** Not enough room on [place]: what is missing first (never 0, as needed is over free here), then needed and free. */
-internal fun spaceShort(context: Context, place: String, needed: Long, free: Long): String {
+/** Not enough room: what is missing first (never 0, as needed is over free here), then needed and free. */
+internal fun spaceShort(context: Context, needed: Long, free: Long): String {
     val size = { b: Long -> Formatter.formatShortFileSize(context, b) }
-    return context.getString(R.string.move_space_short, place, size(needed - free), size(needed), size(free))
+    return context.getString(R.string.move_space_short, size(needed - free), size(needed), size(free))
 }
 
 /** "SD card · EVO 256" or "Internal storage" for the volume [path] is on; the path itself when it is on none. */
@@ -313,11 +314,13 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
         (s.target ?: others.singleOrNull()?.path)?.let { if (s.phase == Phase.IDLE) runner.measure(it, s.kinds) }
     }
     var tile by remember { mutableStateOf(if (choose) 1 else 0) }
+    val summary = remember { FocusRequester() }
+    // The picked place's row leaves the page with the focus: Summary takes it.
+    val toSummary = { tile = 0; runCatching { summary.requestFocus() }; Unit }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        uri?.let(Folders::pathOf)?.let { runner.measure(it, s.kinds); tile = 0 }
+        uri?.let(Folders::pathOf)?.let { runner.measure(it, s.kinds); toSummary() }
     }
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { runner.request(context, MoveRunner.Action.RUN) }
-    val summary = remember { FocusRequester() }
     val where = remember { FocusRequester() }
     ScreenFrame(
         title, null, hint,
@@ -360,30 +363,13 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                         return@Panel
                     }
                     Text(stringResource(R.string.move_summary_title, size(scan.bytes), place), style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        s.kinds.sortedBy { it.ordinal }.filter { (s.sizes[it] ?: 0) > 0 }.map { k -> stringResource(R.string.move_kind_size, kindName(k), size(s.sizes[k] ?: 0)) }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (s.targetHasFiles) WarnLine(stringResource(R.string.move_target_has_files, place), Modifier.textStop())
                     val roomy = s.free >= scan.needed
                     if (roomy) Text(stringResource(R.string.move_space_ok, size(scan.needed), size(s.free)), color = OkColor, style = MaterialTheme.typography.bodySmall)
-                    else WarnLine(spaceShort(LocalContext.current, place, scan.needed, s.free), Modifier.textStop())
+                    else WarnLine(spaceShort(LocalContext.current, scan.needed, s.free), Modifier.textStop(), style = MaterialTheme.typography.bodySmall)
+                    // Read before copying: a stop above the button, clear of its focus ring.
+                    if (s.targetHasFiles) WarnLine(stringResource(R.string.move_target_has_files), Modifier.padding(bottom = 6.dp).textStop(), style = MaterialTheme.typography.bodySmall)
                     if (scan.big.isNotEmpty()) WarnLine(pluralStringResource(R.plurals.move_fat32, scan.big.size, scan.big.size), Modifier.textStop())
                     battery()?.let { WarnLine(stringResource(R.string.move_battery_low, it), Modifier.textStop()) }
-                    Text(stringResource(R.string.move_copy_first), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(R.string.move_apps_line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    // The games folder kept at the folders question is not Bolts' to move.
-                    val ctx = androidx.compose.ui.platform.LocalContext.current
-                    romsKept?.takeIf(folders::leaves)?.let { Text(stringResource(R.string.move_kept_games, questionPlace(it, volumes) { rel -> ctx.getString(R.string.folders_sd, rel) }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    // Apps Bolts cannot repoint alone are named before the copy starts.
-                    val guided = GUIDED.filter { runner.installed(it.pkg) }
-                    val yours = listOfNotNull("ES-DE".takeIf { runner.installed(RenamerViewModel.ESDE_PKG) }) + IN_APP.filter { runner.installed(it.pkg) }.map { it.label }
-                    // PPSSPP by where its memory stick really is: one that moves, or is not found, is said in its own row.
-                    val own = (GUIDED + IN_APP).filter { ownFolder(it) != null && runner.installed(it.pkg) && (it != Standalone.PPSSPP || MoveSteps.ppssppMoves(s.ppsspp, s.pairs) == "") }
-                    if (guided.isNotEmpty()) Text(stringResource(R.string.move_apps_guided, guided.joinToString(", ") { it.label }), style = MaterialTheme.typography.bodySmall)
-                    if (yours.isNotEmpty()) WarnLine(stringResource(R.string.move_apps_you, yours.joinToString(", ")), Modifier.textStop())
-                    if (own.isNotEmpty()) Text(stringResource(R.string.move_own_saves, own.joinToString(", ") { it.label }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(R.string.move_closed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val blocked = missing(Need.SHELL, Need.RETROARCH)
                     blocked?.let { WarnLine(it, Modifier.textStop()) }
                     AppButton(
@@ -396,12 +382,32 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                         // Disabled while the close-the-game question waits, as Continue: Cancel gives the focus back here.
                         enabled = roomy && blocked == null && scan.files > 0 && !CloseGame.waiting,
                     )
+                    // What moves and what happens to it: after the button, which it pushed off small screens. Each text is a stop, as no control follows.
+                    Text(
+                        s.kinds.sortedBy { it.ordinal }.filter { (s.sizes[it] ?: 0) > 0 }.map { k -> stringResource(R.string.move_kind_size, kindName(k), size(s.sizes[k] ?: 0)) }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (s.targetHasFiles) Text(stringResource(R.string.move_same_name), style = MaterialTheme.typography.bodySmall, modifier = Modifier.textStop())
+                    Text(stringResource(R.string.move_copy_first), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.textStop())
+                    Text(stringResource(R.string.move_apps_line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.textStop())
+                    // The games folder kept at the folders question is not Bolts' to move.
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    romsKept?.takeIf(folders::leaves)?.let { Text(stringResource(R.string.move_kept_games, questionPlace(it, volumes) { rel -> ctx.getString(R.string.folders_sd, rel) }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.textStop()) }
+                    // Apps Bolts cannot repoint alone are named before the copy starts.
+                    val guided = GUIDED.filter { runner.installed(it.pkg) }
+                    val yours = listOfNotNull("ES-DE".takeIf { runner.installed(RenamerViewModel.ESDE_PKG) }) + IN_APP.filter { runner.installed(it.pkg) }.map { it.label }
+                    // PPSSPP by where its memory stick really is: one that moves, or is not found, is said in its own row.
+                    val own = (GUIDED + IN_APP).filter { ownFolder(it) != null && runner.installed(it.pkg) && (it != Standalone.PPSSPP || MoveSteps.ppssppMoves(s.ppsspp, s.pairs) == "") }
+                    if (guided.isNotEmpty()) Text(stringResource(R.string.move_apps_guided, guided.joinToString(", ") { it.label }), style = MaterialTheme.typography.bodySmall, modifier = Modifier.textStop())
+                    if (yours.isNotEmpty()) WarnLine(stringResource(R.string.move_apps_you, yours.joinToString(", ")), Modifier.textStop())
+                    if (own.isNotEmpty()) Text(stringResource(R.string.move_own_saves, own.joinToString(", ") { it.label }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.textStop())
+                    Text(stringResource(R.string.move_closed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.textStop())
                 }
             }
             1 -> {
                 others.forEach { v ->
                     item(key = v.path) {
-                        ChoiceTile(s.target == v.path, { runner.measure(v.path, s.kinds); tile = 0 }, Modifier.fillMaxWidth()) {
+                        ChoiceTile(s.target == v.path, { runner.measure(v.path, s.kinds); toSummary() }, Modifier.fillMaxWidth()) {
                             Text(placeLabel(v.path, volumes), style = MaterialTheme.typography.titleSmall)
                             Text(stringResource(R.string.move_free, size(freeAt(v.path))), style = MaterialTheme.typography.bodySmall)
                         }

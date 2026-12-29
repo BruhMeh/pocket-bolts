@@ -1172,7 +1172,7 @@
     <string name="move_free">%1$s free</string>
     <string name="move_summary_title">Move %1$s to %2$s</string>
     <string name="move_space_ok">Needs %1$s · %2$s free there</string>
-    <string name="move_space_short">Not enough room on %1$s: %2$s short. It needs %3$s and has %4$s free. Untick something or free some space.</string>
+    <string name="move_space_short">Not enough room: %1$s short. It needs %2$s and there is %3$s free. Untick something or free some space.</string>
     <string name="move_copy_first">Bolts copies first and checks the copy. Your old folders stay until you delete them.</string>
     <string name="move_apps_line">Bolts points RetroArch at the new place, playlists too.</string>
     <string name="move_kept_games">Your own games folder (%1$s) stays where it is: you kept it at the folders question, and RetroArch keeps using it.</string>
@@ -1253,7 +1253,8 @@
     </plurals>
     <string name="move_check_again">Check again</string>
     <string name="move_nothing">Nothing to move: the chosen folders on %1$s hold no files.</string>
-    <string name="move_target_has_files">%1$s already has files in these folders. Yours are added to them; nothing there is replaced.</string>
+    <string name="move_target_has_files">Files are there already. Yours are added, nothing is replaced.</string>
+    <string name="move_same_name">If a file there has the same name as yours, it stays and yours is not copied.</string>
     <!-- Settings Bolts would change, by the names RetroArch's menu gives them. -->
     <string name="setting_video_driver">Video driver</string>
     <string name="setting_video_refresh_rate">Refresh rate</string>
