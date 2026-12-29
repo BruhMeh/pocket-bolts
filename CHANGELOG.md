@@ -34,7 +34,7 @@
 - Set it up for me never presses Pocket Bolts' own page, ARMSX2's setup gets file access before it looks for the BIOS,
   and PPSSPP's setup works again when the folder it used before was deleted.
 - What an action does, why it stopped or what it did now shows by the button you pressed, in view as it ends: saving,
-  importing and undoing a backup, an emulator's setup and settings, BIOS copies and Systems and cores.
+  importing and undoing a backup, an emulator's setup and settings, BIOS copies, Folders and Systems and cores.
 - Small screens: names and versions no longer break in the middle of a word in Updates, Systems and cores and Hotkeys, a
   backup's sections show their whole names, and an emulator's page opens with the reason its buttons are off.
 - Rename games and Duplicates show whole file names, so the volumes, regions and revisions of one game can be told apart.
