@@ -2245,6 +2245,30 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         }
     }
 
+    /** Applied before, then Apply at the end and Cancel at the close-the-game question: nothing was written, so nothing says Done. */
+    @Test fun cancelAtTheEndSaysNothingWasDone() = device(
+        cfg = "x = \"1\"\n",
+        setupPrefs = foldersSet + mapOf("shaders_applied" to true, "looks_applied" to true, com.brumeh.pocketbolts.shaders.ShaderPlan.KEY_PLAN to com.brumeh.pocketbolts.shaders.ShaderPlan.PLAN),
+    ) {
+        if (!stacked) return@device
+        FakeShell.activities = retroArchOpen
+        val saved = activity.getSharedPreferences("setup", 0)
+        for (looks in listOf(false, true)) {
+            applyAtTheEnd(looks)
+            assertTrue("applied before", extras().ui.value.let { if (looks) it.looksApplied else it.shadersApplied })
+            val writes = cfgWrites()
+            frames(1000)
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            until("the close-the-game question") { shows(text("close_game_ask")) }
+            press(KeyEvent.KEYCODE_BUTTON_B)
+            until("the question closed") { !shows(text("close_game_ask")) && extras().ui.value.busy == null }
+            settle()
+            assertEquals(writes, cfgWrites())
+            assertTrue("a result with nothing done", !shows(text(if (looks) "done_short" else "shaders_done")))
+            assertTrue("the earlier one still counts in Setup", saved.getBoolean(if (looks) "looks_applied" else "shaders_applied", false))
+        }
+    }
+
     companion object {
         const val AUTO_LOAD = "savestate_auto_load = \"true\"\n"
 
