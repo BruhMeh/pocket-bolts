@@ -28,16 +28,16 @@ class MoveTextsTest {
     @Test fun roomSaysWhatIsMissingAndNeverZero() {
         val gb = 1_000_000_000L
         // 1.2 GB short.
-        assertEquals("Not enough room on SD card: 1.2 GB short. It needs 4.2 GB and has 3.0 GB free. Untick something or free some space.",
-            spaceShort(context, "SD card", 4_200_000_000, 3 * gb))
+        assertEquals("Not enough room: 1.2 GB short. It needs 4.2 GB and there is 3.0 GB free. Untick something or free some space.",
+            spaceShort(context, 4_200_000_000, 3 * gb))
         // A few MB short: needed and free round to the same number, the missing amount still shows.
-        val few = spaceShort(context, "SD card", 2 * gb + 5_000_000, 2 * gb)
-        assertTrue(few, few.contains(": 5.0 MB short. It needs 2.0 GB and has 2.0 GB free."))
+        val few = spaceShort(context, 2 * gb + 5_000_000, 2 * gb)
+        assertTrue(few, few.contains(": 5.0 MB short. It needs 2.0 GB and there is 2.0 GB free."))
         // Under 1 MB short.
-        val tiny = spaceShort(context, "SD card", 2 * gb + 300_000, 2 * gb)
+        val tiny = spaceShort(context, 2 * gb + 300_000, 2 * gb)
         assertTrue(tiny, tiny.contains(": 300 kB short."))
         // One byte short is still not 0.
-        assertFalse(spaceShort(context, "SD card", 2 * gb + 1, 2 * gb).contains(": 0 "))
+        assertFalse(spaceShort(context, 2 * gb + 1, 2 * gb).contains(": 0 "))
     }
 
     private fun put(root: File, rel: String) = File(root, rel).apply { parentFile!!.mkdirs(); writeText(rel.repeat(20)) }

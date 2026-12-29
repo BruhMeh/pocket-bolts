@@ -1212,7 +1212,7 @@
     <string name="move_free">%1$s livres</string>
     <string name="move_summary_title">Mover %1$s para %2$s</string>
     <string name="move_space_ok">Precisa de %1$s · %2$s livres lá</string>
-    <string name="move_space_short">Não cabe em %1$s: faltam %2$s. Precisa de %3$s e há %4$s livres. Desmarque algo ou libere espaço.</string>
+    <string name="move_space_short">Não cabe: faltam %1$s. Precisa de %2$s e há %3$s livres. Desmarque algo ou libere espaço.</string>
     <string name="move_copy_first">O Bolts copia primeiro e confere a cópia. Suas pastas antigas ficam até você apagá-las.</string>
     <string name="move_apps_line">O Bolts aponta o RetroArch para o novo lugar, playlists também.</string>
     <string name="move_kept_games">A sua pasta de jogos (%1$s) fica onde está: você a manteve na pergunta das pastas, e o RetroArch continua usando ela.</string>

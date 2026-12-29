@@ -2157,6 +2157,63 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(copy, focused()?.label)
     }
 
+    /** Move my library opens on whether the library fits: that and Copy in view; what follows the button is all read with Down. */
+    @Test fun moveSaysTheRoomFirst() = device(setupPrefs = foldersSet) {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        for (pkg in listOf(com.brumeh.pocketbolts.folders.RenamerViewModel.ESDE_PKG, com.brumeh.pocketbolts.emulators.Standalone.ARMSX2.pkg, com.brumeh.pocketbolts.emulators.Standalone.DOLPHIN.pkg, com.brumeh.pocketbolts.emulators.Standalone.AZAHAR.pkg))
+            org.robolectric.Shadows.shadowOf(app.packageManager).installPackage(android.content.pm.PackageInfo().apply { packageName = pkg; applicationInfo = android.content.pm.ApplicationInfo().also { it.packageName = pkg } })
+        open(FOLDERS)
+        mover.state
+        frames(500)
+        val bytes = 230L shl 30
+        val scan = com.brumeh.pocketbolts.folders.LibraryMove.Scan(4218, bytes, emptyList())
+        val ready = com.brumeh.pocketbolts.folders.MoveRunner.State(
+            phase = com.brumeh.pocketbolts.folders.MoveRunner.Phase.READY, target = "/storage/1A2B-3C4D/Emulation library/Games",
+            scan = scan, free = 400L shl 30, targetHasFiles = true, sizes = com.brumeh.pocketbolts.folders.MoveRunner.Kind.entries.associateWith { bytes / 4 },
+        )
+        val short = ready.copy(free = 12L shl 30)
+        fun size(b: Long) = android.text.format.Formatter.formatShortFileSize(activity, b)
+        val fits = activity.getString(com.brumeh.pocketbolts.R.string.move_space_ok, size(scan.needed), size(ready.free))
+        val missing = com.brumeh.pocketbolts.folders.spaceShort(activity, scan.needed, short.free)
+        val copy = activity.getString(com.brumeh.pocketbolts.R.string.move_copy, size(bytes))
+        mover._state.value = ready
+        settle()
+        goTo("move_choose")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        assertTrue("the room is not in view", whole(fits))
+        assertTrue("Copy is not in view: ${page()}", page().any { it.label == copy && it.whole && it.enabled })
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals("one press to Copy", copy, focused()?.label)
+        // Every line under the button is on screen at some press.
+        val texts = listOf("move_copy_first", "move_apps_line", "move_closed").map(::text) +
+            activity.getString(com.brumeh.pocketbolts.R.string.move_target_has_files, ready.target) +
+            activity.getString(com.brumeh.pocketbolts.R.string.move_apps_guided, "Dolphin, ARMSX2")
+        val unseen = texts.flatMap { t -> lines(t).indices.map { "$t line ${it + 1}" } }.toMutableSet()
+        fun look() = texts.forEach { t -> lines(t).forEachIndexed { i, seen -> if (seen) unseen -= "$t line ${i + 1}" } }
+        look()
+        repeat(12) { press(KeyEvent.KEYCODE_DPAD_DOWN); look(); assertTrue("cut: ${focused()}", focused() != null) }
+        assertEquals("lines Down never shows", emptySet<String>(), unseen)
+        repeat(14) { if (focused()?.label != copy) press(KeyEvent.KEYCODE_DPAD_UP) }
+        assertEquals(copy, focused()?.label)
+        assertTrue("cut: ${focused()}", focused()!!.whole)
+        // Too little room, on opening and after a place is picked.
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        repeat(4) { press(KeyEvent.KEYCODE_DPAD_UP) }
+        mover._state.value = short
+        settle()
+        assertTrue("the lack of room is not in view", whole(missing))
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("measured") { mover.state.value.phase != com.brumeh.pocketbolts.folders.MoveRunner.Phase.MEASURING }
+        mover._state.value = short.copy(target = mover.state.value.target)
+        settle()
+        assertTrue("the lack of room is not in view after a pick", whole(missing))
+        assertTrue("Copy is on", page().none { it.label == copy && it.enabled })
+        assertEquals("focus on Summary", text("dup_summary"), focused()?.label?.substringBefore("\n")?.take(text("dup_summary").length))
+    }
+
     companion object {
         const val AUTO_LOAD = "savestate_auto_load = \"true\"\n"
 

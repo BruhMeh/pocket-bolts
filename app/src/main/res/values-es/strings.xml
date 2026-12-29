@@ -1212,7 +1212,7 @@
     <string name="move_free">%1$s libres</string>
     <string name="move_summary_title">Mover %1$s a %2$s</string>
     <string name="move_space_ok">Necesita %1$s · %2$s libres allí</string>
-    <string name="move_space_short">No cabe en %1$s: faltan %2$s. Necesita %3$s y hay %4$s libres. Desmarca algo o libera espacio.</string>
+    <string name="move_space_short">No cabe: faltan %1$s. Necesita %2$s y hay %3$s libres. Desmarca algo o libera espacio.</string>
     <string name="move_copy_first">Bolts copia primero y revisa la copia. Tus carpetas antiguas se quedan hasta que las borres.</string>
     <string name="move_apps_line">Bolts apunta RetroArch al nuevo lugar, también las listas.</string>
     <string name="move_kept_games">Tu carpeta de juegos (%1$s) se queda donde está: la conservaste en la pregunta de las carpetas, y RetroArch sigue usándola.</string>
