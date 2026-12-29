@@ -1686,6 +1686,80 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(text("emufile_place"), focused()?.label)
     }
 
+    private fun Handheld.emuUi() = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.emulators.EmulatorsUi>>(
+        androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.emulators.EmulatorsViewModel::class.java], "_ui")
+
+    /** ARMSX2 updates; meanwhile another system is opened; it ends. */
+    private fun Handheld.runAndOpenAnother() {
+        openArmsx2()
+        goTo("emu_guided")
+        val ui = emuUi()
+        val e = com.brumeh.pocketbolts.emulators.Standalone.ARMSX2
+        ui.value = ui.value.cleared().copy(busy = text("busy_applying"), busyFor = e)
+        frames(1000)
+        repeat(4) { if (focused()?.label?.startsWith("PlayStation 2") != true) press(KeyEvent.KEYCODE_DPAD_LEFT) }
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertTrue("another system: ${focused()}", !shows("ARMSX2 3.0.6") && focused() != null)
+        ui.value = ui.value.copy(busy = null, busyFor = null)
+        frames(1500)
+        assertTrue("focus on the page after: ${focused()}", focused()?.rail == false)
+    }
+
+    /** The run's status line left with its card: the next page must not wait for it. */
+    @Test fun leavingEmulatorsByTheRailAfterARun() = device {
+        runAndOpenAnother()
+        rail(FILTERS_DOWN - EMULATORS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        frames(1500)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertTrue("Shaders by the rail: ${focused()}", focused()?.rail == false)
+    }
+
+    /** Setup, then L1 round the end of the sections: each page opens with a focused control. */
+    @Test fun leavingEmulatorsByL1AfterARun() = device {
+        runAndOpenAnother()
+        val lost = mutableListOf<Int>()
+        repeat(8) { tap(KeyEvent.KEYCODE_BUTTON_L1); frames(500); runCatching { until("focus") { focused() != null } }.onFailure { _ -> lost += it + 1 } }
+        assertEquals("pages opened with nothing focused", emptyList<Int>(), lost)
+    }
+
+    @Test fun leavingBiosAfterACopy() = device {
+        rail(BIOS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("BIOS opens") { focused()?.rail == false }
+        settle()
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.ExtrasUi>>(
+            androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.ExtrasViewModel::class.java], "_ui")
+        val file = com.brumeh.pocketbolts.bios.EmuFile(
+            com.brumeh.pocketbolts.bios.EmuFileKind.PS1_BIOS, com.brumeh.pocketbolts.emulators.Standalone.DUCKSTATION, com.brumeh.pocketbolts.bios.EmuFileState.READY, "/nowhere/scph5501.bin", "/nowhere/else/scph5501.bin",
+        )
+        ui.value = ui.value.copy(emuFiles = listOf(file))
+        frames(500)
+        goTo("emufile_place")
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("it runs and ends") { ui.value.busy == null }
+        frames(1500)
+        assertTrue("after the copy: ${focused()}", focused() != null)
+        val lost = mutableListOf<Int>()
+        repeat(6) { tap(KeyEvent.KEYCODE_BUTTON_L1); frames(500); runCatching { until("focus") { focused() != null } }.onFailure { _ -> lost += it + 1 } }
+        assertEquals("pages opened with nothing focused", emptyList<Int>(), lost)
+    }
+
+    /** The page left and opened again while an emulator's action runs: what runs is said on screen. */
+    @Test fun aRunIsSeenWhenThePageIsOpenedAgain() = device {
+        openArmsx2()
+        val ui = emuUi()
+        val e = com.brumeh.pocketbolts.emulators.Standalone.ARMSX2
+        ui.value = ui.value.cleared().copy(busy = text("busy_applying"), busyFor = e)
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_L1)
+        tap(KeyEvent.KEYCODE_BUTTON_R1)
+        frames(2000)
+        assertTrue("on Emulators: ${page()}", page().any { it.label.startsWith("PlayStation 2") })
+        assertTrue("what runs, focus ${focused()}", shows(text("busy_applying")) && whole(text("busy_applying")))
+    }
+
     /** An installed emulator's card: every button is as tall as its label needs, no more. */
     @Test fun anInstalledEmulatorsButtonsAreAsTallAsTheirLabels() = device {
         openArmsx2()

@@ -423,15 +423,14 @@ fun ConfirmBlock(
     // gives the page focus, and it must land on Cancel, not on the page's first control.
     val entry = LocalPageEntry.current
     androidx.compose.runtime.DisposableEffect(cancel) {
-        // The page's own entry (its primary control) comes back once the confirm closes.
-        val before = entry.value
         entry.value = cancel
         openConfirms.intValue++
         // Opened in place, and closed with focus back on the button that asked: a click waits for a fresh press,
         // so a double A neither answers the question unread nor opens it again.
         PageGuard.changed()
         onDispose {
-            if (entry.value === cancel) entry.value = before
+            // The page's own entry (its primary control) comes back, if it is still there.
+            if (entry.value === cancel) entry.value = liveEntries.lastOrNull()
             openConfirms.intValue--
             PageGuard.changed()
         }
@@ -646,6 +645,9 @@ fun AppMark(size: Dp = 72.dp) {
     )
 }
 
+/** The entries the open page has now, the last one in use ([PageEntry]). */
+private val liveEntries = mutableListOf<androidx.compose.ui.focus.FocusRequester>()
+
 /** How many [ConfirmBlock]s are open: one screen shows at a time, so one count for the app. */
 private val openConfirms = androidx.compose.runtime.mutableIntStateOf(0)
 
@@ -671,10 +673,14 @@ fun PageEntry(requester: androidx.compose.ui.focus.FocusRequester, on: Boolean =
     val entry = LocalPageEntry.current
     val refocus = LocalRefocusPage.current
     androidx.compose.runtime.DisposableEffect(requester, on) {
-        val before = entry.value
+        if (on) liveEntries += requester
         if (on && openConfirms.intValue == 0) entry.value = requester
-        // The page's own entry comes back: with none, a control that waits for its focus would see it pass by the page's top.
-        onDispose { if (entry.value === requester) entry.value = before }
+        // The page's own entry comes back, if it is still there: with none, a control that waits for its focus would see it
+        // pass by the page's top; one that is gone can take no focus, and a D-pad move into the page would crash.
+        onDispose {
+            if (on) liveEntries -= requester
+            if (entry.value === requester) entry.value = liveEntries.lastOrNull()
+        }
     }
     // Enabled after arrival (the page came in busy, every control disabled): nothing took focus then,
     // so the page takes it now. A no-op while anything on the page holds focus.
