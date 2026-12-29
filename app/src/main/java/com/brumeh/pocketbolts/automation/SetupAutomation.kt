@@ -282,6 +282,11 @@ class Screen(private val service: SetupAutomation) {
         return (found.firstNotNullOfOrNull(::clickable) ?: found.firstOrNull())?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
     }
 
+    /** Clicks the control labelled [text] in the window [beside] is in; the same word there as plain text (a button hint) is none. */
+    fun clickInWindowOf(beside: AccessibilityNodeInfo, text: String): Boolean =
+        walk(generateSequence(beside) { it.parent }.last()).filter { matches(it, text, false) }.mapNotNull(::clickable)
+            .firstOrNull { c -> walk(c).none { it == beside } }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+
     /** Scrolls forward the nearest scrollable around the node labelled [text] (a tab row past the screen's edge); false when none moves. */
     fun scrollAround(text: String): Boolean {
         var n = find(text)
