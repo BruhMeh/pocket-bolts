@@ -50,21 +50,26 @@ fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.l
     LaunchedEffect(Unit) { vm.detect(); vm.reload() }
     // Back from the Hotkeys page: the combos may have changed, and focus returns to Edit hotkeys.
     val editHotkeys = com.brumeh.pocketbolts.ui.rememberHeldFocus()
+    // From the Hotkeys page's "Map buttons": the button that starts the mapping, or Save with one already made.
+    val start = com.brumeh.pocketbolts.ui.rememberHeldFocus()
+    val save = com.brumeh.pocketbolts.ui.rememberHeldFocus()
+    val toMap = androidx.compose.runtime.remember { booleanArrayOf(false) }
     val wasOpen = androidx.compose.runtime.remember { booleanArrayOf(false) }
     LaunchedEffect(hk.open) {
         if (hk.open) { wasOpen[0] = true; return@LaunchedEffect }
         if (!wasOpen[0]) return@LaunchedEffect
         wasOpen[0] = false
         vm.reload()
-        editHotkeys.take()
+        val map = toMap[0]
+        toMap[0] = false
+        (if (!map) editHotkeys else if (ui.binds.isEmpty()) start else save).take()
     }
     com.brumeh.pocketbolts.ui.NewPage(hk.open)
     if (hk.open) {
-        HotkeysPage(hotkeys, hk)
+        HotkeysPage(hotkeys, hk, onMap = { toMap[0] = true; hotkeys.close() })
         return
     }
     // When a mapping ends, its buttons go away: focus goes to Save, the next thing to do.
-    val save = com.brumeh.pocketbolts.ui.rememberHeldFocus()
     var mapping by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(ui.asking != null) {
         if (ui.asking != null) mapping = true
@@ -159,11 +164,10 @@ fun ControlsScreen(vm: ControlsViewModel, hotkeys: HotkeysViewModel = androidx.l
                         else stringResource(R.string.controls_test),
                     )
                     // The page's primary action takes focus on arrival, not the sticks' first chip.
-                    val start = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-                    com.brumeh.pocketbolts.ui.PageEntry(start)
+                    com.brumeh.pocketbolts.ui.PageEntry(start.requester)
                     // 16 dp to the switch row below: its focus ring reaches 12 dp out.
                     androidx.compose.foundation.layout.Box(Modifier.padding(bottom = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - 8.dp)) {
-                        AppButton(if (ui.binds.isEmpty()) stringResource(R.string.controls_start) else stringResource(R.string.controls_map_again), vm::start, Modifier.focusRequester(start), primary = true)
+                        AppButton(if (ui.binds.isEmpty()) stringResource(R.string.controls_start) else stringResource(R.string.controls_map_again), vm::start, start.modifier, primary = true)
                     }
                     if (pad.sticks < 2) {
                         Text(

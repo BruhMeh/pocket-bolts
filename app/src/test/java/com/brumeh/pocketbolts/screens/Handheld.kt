@@ -673,9 +673,9 @@ class Handheld(
     /** Green lines, but for the tag on an emulator's tile, which is no result. */
     private fun greens() = said().filter { it.color == OkColor && it.text != text("emu_in_use") }.map { it.text }.toSet()
 
-    /** Top and bottom of the page's list on screen. */
-    fun list(): Rect {
-        fun find(n: SemanticsNode): SemanticsNode? = if (n.config.getOrNull(SemanticsActions.ScrollBy) != null && n.positionInRoot.x > RAIL) n else n.children.firstNotNullOfOrNull(::find)
+    /** Top and bottom of the page's list on screen: the first one past x = [rail] (the first run has no rail). */
+    fun list(rail: Int = RAIL): Rect {
+        fun find(n: SemanticsNode): SemanticsNode? = if (n.config.getOrNull(SemanticsActions.ScrollBy) != null && n.positionInRoot.x > rail) n else n.children.firstNotNullOfOrNull(::find)
         return roots().firstNotNullOf(::find).boundsInRoot
     }
 

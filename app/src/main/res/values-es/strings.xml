@@ -273,6 +273,7 @@
     <string name="hk_defaults_detail">Tus combinaciones se pierden al guardar.</string>
     <string name="hk_hotkey_took">%1$s usaba %2$s: se quedó sin botón. Edita los atajos para darle uno.</string>
     <string name="hk_needs_profile">Mapea los botones en Controles y guarda antes: los atajos usan los botones que mapeaste.</string>
+    <string name="hk_map">Mapear botones</string>
     <plurals name="hk_save_n">
         <item quantity="one">Guardar atajos (%1$d cambio)</item>
         <item quantity="many">Guardar atajos (%1$d cambios)</item>

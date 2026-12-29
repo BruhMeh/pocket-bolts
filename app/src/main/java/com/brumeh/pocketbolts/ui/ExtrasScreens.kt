@@ -115,7 +115,7 @@ fun ShadersScreen(vm: ExtrasViewModel) {
         }, {
             // retroarch.cfg through the shell or RetroArch's folder grant; presets need file access.
             val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
-            if (!atEnd) Busy(ui.busy, ui.progress, error, gated = blocked)
+            if (!atEnd) ActionStatus(ui.busy, ui.progress, error, null, gated = blocked)
             Button(onClick = { atEnd = false; vm.applyShaders() }, enabled = ui.busy == null && !blocked, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && !blocked)) {
                 Text(apply)
             }
@@ -386,7 +386,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
             )
         }, {
             val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
-            if (!atEnd) Busy(ui.busy, ui.progress, error, gated = blocked)
+            if (!atEnd) ActionStatus(ui.busy, ui.progress, error, null, gated = blocked)
             AppButton(stringResource(R.string.looks_apply), { atEnd = false; vm.applyLooks() }, enabled = ui.busy == null && !blocked, primary = true)
             if (ui.looksApplied && !atEnd) ResultLine(stringResource(R.string.done_short), ui.busy, error)
         }) },

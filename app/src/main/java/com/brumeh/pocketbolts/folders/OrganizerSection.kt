@@ -37,11 +37,10 @@ import androidx.compose.ui.unit.dp
 import com.brumeh.pocketbolts.R
 import com.brumeh.pocketbolts.emulators.Standalone
 import com.brumeh.pocketbolts.retroarch.Catalog
-import com.brumeh.pocketbolts.ui.Busy
+import com.brumeh.pocketbolts.ui.ActionStatus
 import com.brumeh.pocketbolts.ui.Panel
 import com.brumeh.pocketbolts.ui.focusRing
 import com.brumeh.pocketbolts.ui.keepsFocus
-import com.brumeh.pocketbolts.ui.theme.OkColor
 import com.brumeh.pocketbolts.ui.theme.WarnColor
 
 private fun systemName(id: String) = Catalog.systems.firstOrNull { it.id == id }?.name ?: Standalone.SYSTEM_NAMES[id] ?: id
@@ -101,8 +100,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
                         AppButton(stringResource(R.string.organizer_scan), { vm.scan(folders) }, scan.modifier, enabled = ui.busy == null && blocked == null, primary = true)
                         if (ui.canUndo) com.brumeh.pocketbolts.ui.ConfirmTrigger(undoRun, stringResource(R.string.organizer_undo), enabled = ui.busy == null && blocked == null)
                     }
-                    Busy(ui.busy, ui.progress, ui.error)
-                    ui.message?.let { if (ui.messageWarn) WarnLine(it) else Text(it, color = OkColor) }
+                    ActionStatus(ui.busy, ui.progress, ui.error, ui.message.takeUnless { ui.messageWarn }, warn = listOfNotNull(ui.message.takeIf { ui.messageWarn }))
                 }
             }
         }

@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,10 +98,6 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
             if (p != null) LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth())
             else LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        ui.error?.let {
-            Spacer(Modifier.size(12.dp))
-            ErrorNote(it)
-        }
         Spacer(Modifier.size(8.dp))
         // Cells of at least 200 dp: 3 columns on 16:9 and 3:2, 2 on 4:3 and near-square screens.
         // Every card of a row is as tall as the tallest, its buttons on the bottom line.
@@ -109,14 +106,21 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
         val firstRunName = stringResource(R.string.step_first_run)
         // The first earlier step a step's button waits for (none while something runs).
         fun first(vararg needs: Pair<Boolean, String>): String? = if (!idle) null else needs.firstOrNull { !it.first }?.second
+        // The button that started the last run here: its failure is said above it, in its card. Null: none did, and an error
+        // from another page's run (Folders, Systems) is said above the cards.
+        var ran by androidx.compose.runtime.remember { mutableStateOf<Ran?>(null) }
+        fun failed(vararg by: Ran) = ui.error.takeIf { ran in by }
         // Each card with its state: true done, false to do, null a tool (no done state).
         val restore = rememberConfirm()
+        val restoreButton = rememberHeldFocus()
+        // Its confirm, which had the focus, is gone when a restore ends.
+        androidx.compose.runtime.LaunchedEffect(idle) { if (idle && failed(Ran.RESTORE) != null) restoreButton.take() }
         val profileActions: @Composable () -> Unit = {
             // Setup cards hold two lines of detail.
-            if (restore.open) ConfirmBlock(restore, stringResource(R.string.confirm_restore_ask), stringResource(R.string.confirm_restore_detail), stringResource(R.string.confirm_restore), vm::restoreConfig)
+            if (restore.open) ConfirmBlock(restore, stringResource(R.string.confirm_restore_ask), stringResource(R.string.confirm_restore_detail), stringResource(R.string.confirm_restore), { ran = Ran.RESTORE; vm.restoreConfig() })
             else {
-                if (!ui.profileApplied) Action(R.string.profile_apply, idle && access && ra.firstRunDone, vm::applyProfile)
-                if (ra.hasBackup) ConfirmTrigger(restore, stringResource(R.string.profile_restore), enabled = idle)
+                if (!ui.profileApplied) Action(R.string.profile_apply, idle && access && ra.firstRunDone, { ran = Ran.PROFILE; vm.applyProfile() })
+                if (ra.hasBackup) ConfirmTrigger(restore, stringResource(R.string.profile_restore), enabled = idle, modifier = restoreButton.modifier)
             }
         }
         val steps: List<Pair<Boolean?, @Composable (Modifier) -> Unit>> = listOf(
@@ -154,11 +158,12 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     done = ra.version != null,
                     first = if (ra.version == null) first(access to accessName) else null,
                     warn = ra.version == null,
+                    error = failed(Ran.RETROARCH),
                     actions = if (ra.version != null) null else ({
-                        Action(R.string.retroarch_install, idle && access, { vm.installRetroArch() })
+                        Action(R.string.retroarch_install, idle && access, { ran = Ran.RETROARCH; vm.installRetroArch() })
                         // The nightly takes cores only through root.
                         if (ui.access.hasRoot) {
-                            OutlinedButton(onClick = { vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
+                            OutlinedButton(onClick = { ran = Ran.RETROARCH; vm.installRetroArch(nightly = true) }, enabled = idle, modifier = Modifier.focusRing().keepsFocus(idle)) {
                                 Text(stringResource(R.string.retroarch_nightly))
                             }
                         }
@@ -172,7 +177,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     stringResource(if (ra.firstRunDone) R.string.first_run_done else R.string.first_run_todo),
                     done = ra.firstRunDone,
                     first = if (!ra.firstRunDone) first(access to accessName, (ra.version != null) to raName) else null,
-                    actions = if (ra.firstRunDone) null else ({ Action(R.string.first_run_action, idle && access && ra.version != null, vm::firstRun) }),
+                    error = failed(Ran.FIRST_RUN),
+                    actions = if (ra.firstRunDone) null else ({ Action(R.string.first_run_action, idle && access && ra.version != null, { ran = Ran.FIRST_RUN; vm.firstRun() }) }),
                 )
             },
             ui.coresDone to { m ->
@@ -182,11 +188,12 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     stringResource(R.string.cores_detail, vm.cores.size),
                     done = ui.coresDone,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
+                    error = failed(Ran.CORES),
                 ) {
                     Action(
                         if (ui.coresDone) R.string.cores_reinstall else R.string.cores_install,
                         idle && access && ra.firstRunDone && (ra.canSideload || ui.access.hasRoot),
-                        vm::installCores,
+                        { ran = Ran.CORES; vm.installCores() },
                     )
                 }
             },
@@ -249,6 +256,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     stringResource(if (ui.profileApplied) R.string.profile_applied else R.string.profile_todo),
                     done = ui.profileApplied,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
+                    error = failed(Ran.PROFILE, Ran.RESTORE),
                     // Done: only the way back stays.
                     actions = if (ui.profileApplied && !ra.hasBackup) null else ({ profileActions() }),
                 )
@@ -318,12 +326,12 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     // An update moved our picks for systems the user left alone: never applied silently.
                     val news = androidx.compose.runtime.remember(ui) { vm.noticeChanges() }
                     if (news.isNotEmpty()) {
-                        CurationNotice(news, vm.systemPicks().changedCount(), idle, onApplyNew) { onSystems((news.firstOrNull { it.added } ?: news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
+                        CurationNotice(news, vm.systemPicks().changedCount(), idle, { ran = Ran.NOTICE; onApplyNew() }) { onSystems((news.firstOrNull { it.added } ?: news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
                         Spacer(Modifier.size(8.dp))
                     }
                     // An older setup left RetroArch loading the automatic state: an older save can come back after a forced close.
                     if (ui.autoLoadOn) {
-                        AutoLoadNotice(idle, !ui.access.hasShell, vm::autoLoadOff, vm::keepAutoLoad)
+                        AutoLoadNotice(idle, !ui.access.hasShell, { ran = Ran.NOTICE; vm.autoLoadOff() }, vm::keepAutoLoad)
                         Spacer(Modifier.size(8.dp))
                     }
                     // Earlier saves or states left in RetroArch's own folder after "Use the new folders": said here once.
@@ -332,13 +340,21 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                         Text(stringResource(R.string.folders_left_note), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                         androidx.compose.runtime.LaunchedEffect(Unit) { vm.leftNoteSeen() }
                     }
+                    val asking = ui.keepAsk?.setup == true || ui.settingsAsk?.setup == true
+                    val recommended = ui.padCheck == null && (asking || (!ui.autoDone && !ui.manual))
+                    // Under the notice whose button failed, or here with no button of this page to blame, or when the card of
+                    // Set up everything is not shown.
+                    (ui.error.takeIf { ran == null || ran == Ran.NOTICE } ?: failed(Ran.EVERYTHING).takeUnless { recommended })?.let { ErrorNote(it); Spacer(Modifier.size(8.dp)) }
+                    val everything: @Composable () -> Unit = {
+                        Recommended(access, idle, { ran = Ran.EVERYTHING; onRecommended() }, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm, failed(Ran.EVERYTHING))
+                    }
                     when {
                         // The run's two-press check (above) takes the place of this card while the run lasts.
                         ui.padCheck != null -> Unit
                         // Set up everything's folders question, in its card whichever card showed before.
-                        ui.keepAsk?.setup == true || ui.settingsAsk?.setup == true -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
-                        ui.autoDone -> Picked(ui, idle, onOpen, onEmulator, { onSystems(null) }, systemsButton, tiles)
-                        !ui.manual -> Recommended(access, idle, onRecommended, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm)
+                        asking -> everything()
+                        ui.autoDone -> Picked(ui, idle, news.isNotEmpty(), onOpen, onEmulator, { onSystems(null) }, systemsButton, tiles)
+                        !ui.manual -> everything()
                         done == total -> AllSet()
                     }
                 }
@@ -360,9 +376,9 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
 }
 
 @Composable
-private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onChoose: () -> Unit, changed: Int, chooseFocus: androidx.compose.ui.focus.FocusRequester, ui: SetupUi, vm: SetupViewModel) {
+private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onChoose: () -> Unit, changed: Int, chooseFocus: androidx.compose.ui.focus.FocusRequester, ui: SetupUi, vm: SetupViewModel, error: com.brumeh.pocketbolts.Failure?) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().focusBand().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.recommended_title), style = MaterialTheme.typography.titleMedium)
             // Short screens (DMG, VERT, Air Mini) get one short line, so more step tiles show.
             val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 520
@@ -384,15 +400,20 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
                 // Leaving Setup: the question goes and nothing runs.
                 androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (vm.ui.value.keepAsk?.setup == true) vm.clearKeepAsk() } }
                 com.brumeh.pocketbolts.folders.KeepFoldersBlock(keep, ask, ui.volumes, vm)
-            } else Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                AppButton(stringResource(R.string.recommended_go), onRecommended, Modifier.focusRequester(go), enabled = idle && access && moving == null, primary = true)
-                // Setup's primary control: where arrival, and the page taking focus back, put it (the older-save card's, while it shows).
-                com.brumeh.pocketbolts.ui.PageEntry(go, on = idle && access && moving == null && !ui.autoLoadOn)
-                AppButton(stringResource(R.string.recommended_choose), onChoose, Modifier.focusRequester(chooseFocus), enabled = idle)
-                // Before the first read (access unknown, Set up everything disabled) arrival stays at the top, here, not on a step below.
-                com.brumeh.pocketbolts.ui.PageEntry(chooseFocus, on = !ui.loaded)
-                // B on the question: focus back on Set up everything.
-                androidx.compose.runtime.LaunchedEffect(Unit) { if (keep.refocus) { keep.refocus = false; runCatching { go.requestFocus() } } }
+            } else {
+                error?.let { ErrorNote(it) }
+                val ready = idle && access && moving == null
+                Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                    AppButton(stringResource(R.string.recommended_go), onRecommended, Modifier.focusRequester(go), enabled = ready, primary = true, around = ERROR_ROOM)
+                    // Setup's primary control: where arrival, and the page taking focus back, put it (the older-save card's, while it shows).
+                    com.brumeh.pocketbolts.ui.PageEntry(go, on = ready && !ui.autoLoadOn)
+                    AppButton(stringResource(R.string.recommended_choose), onChoose, Modifier.focusRequester(chooseFocus), enabled = idle)
+                    // Before the first read (access unknown), and with Set up everything off, arrival stays at the top, here, with
+                    // the reason in view, not on a step below.
+                    com.brumeh.pocketbolts.ui.PageEntry(chooseFocus, on = !ui.loaded || (idle && !ready && !ui.autoLoadOn))
+                    // B on the question: focus back on Set up everything.
+                    androidx.compose.runtime.LaunchedEffect(Unit) { if (keep.refocus) { keep.refocus = false; runCatching { go.requestFocus() } } }
+                }
             }
         }
     }
@@ -520,9 +541,10 @@ private fun Modifier.cutGuard(): Modifier {
 /** After the setup: what was picked, a way to change each part, and what still needs the user. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen, String) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone, String) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester, tiles: Tiles) {
+private fun Picked(ui: SetupUi, idle: Boolean, notice: Boolean, onOpen: (Screen, String) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone, String) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester, tiles: Tiles) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.fillMaxWidth().padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+        val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 170).dp
+        Column(Modifier.fillMaxWidth().focusBand(room).padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
             Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
             Text(ui.picks.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
             // Equal widths, two a row (one when a word would not fit); the optional sign-in takes the last row.
@@ -541,25 +563,36 @@ private fun Picked(ui: SetupUi, idle: Boolean, onOpen: (Screen, String) -> Unit,
                 // Optional: a sign-in cannot be part of the automatic setup.
                 stringResource(R.string.picked_achievements) to Screen.ACHIEVEMENTS,
             )
+            // Where a finished setup, and arrival, put the focus: what is left to do, else the first (a notice's above, while it shows).
+            val main = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+            val lead = buttons.firstOrNull { it.second in next } ?: buttons.first()
+            com.brumeh.pocketbolts.ui.PageEntry(main, on = idle && !ui.autoLoadOn && !notice)
             ButtonGroup(buttons.map { it.first }) {
-                buttons.forEach { (label, to) ->
+                buttons.forEach { b ->
+                    val (label, to) = b
                     AppButton(label, {
                         when (to) {
                             null -> onSystems()
                             Screen.EMULATORS -> ui.standaloneTodo?.let { onEmulator(it, "picked:${to.name}") }
                             else -> onOpen(to, "picked:${to.name}")
                         }
-                    }, Modifier.weight(1f).then(if (to == null) Modifier.focusRequester(systemsFocus) else Modifier.tile(tiles, "picked:${to.name}")), enabled = idle, primary = to in next)
+                    }, Modifier.weight(1f).then(if (to == null) Modifier.focusRequester(systemsFocus) else Modifier.tile(tiles, "picked:${to.name}")).then(if (b == lead) Modifier.focusRequester(main) else Modifier), enabled = idle, primary = to in next)
                 }
             }
         }
     }
 }
 
+/** Setup's buttons that start a run. */
+private enum class Ran { EVERYTHING, NOTICE, RETROARCH, FIRST_RUN, CORES, PROFILE, RESTORE }
+
+/** Kept in view above a button that comes back from a failed run: its reason, on a narrow card. */
+private val ERROR_ROOM = 200.dp
+
 /** One step as a tile: state at the top, then what it is, then its buttons. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Step(modifier: Modifier, title: String, detail: String, done: Boolean?, warn: Boolean = false, first: String? = null, actions: (@Composable () -> Unit)?) {
+private fun Step(modifier: Modifier, title: String, detail: String, done: Boolean?, warn: Boolean = false, first: String? = null, error: com.brumeh.pocketbolts.Failure? = null, actions: (@Composable () -> Unit)?) {
     val tint = when {
         done == true -> OkColor
         warn -> WarnColor
@@ -578,6 +611,7 @@ private fun Step(modifier: Modifier, title: String, detail: String, done: Boolea
         }
         // A step waiting for an earlier one says which, muted: in a checklist that is the normal order.
         first?.let { Text(stringResource(R.string.setup_first, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        error?.let { ErrorNote(it) }
     }
 }
 
@@ -607,7 +641,7 @@ private fun DoneHeading(count: Int, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Action(label: Int, enabled: Boolean, onClick: () -> Unit, tiles: Tiles? = null, tile: String? = null) {
-    AppButton(stringResource(label), onClick, if (tiles != null && tile != null) Modifier.tile(tiles, tile) else Modifier, enabled = enabled, primary = true)
+    AppButton(stringResource(label), onClick, if (tiles != null && tile != null) Modifier.tile(tiles, tile) else Modifier, enabled = enabled, primary = true, around = ERROR_ROOM)
 }
 
 /** Setup's buttons that open a section, by id: each one's held focus, and which are composed now (the step rows are lazy). */

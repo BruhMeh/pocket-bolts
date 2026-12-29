@@ -40,6 +40,7 @@ import com.brumeh.pocketbolts.R
 import com.brumeh.pocketbolts.retroarch.Catalog
 import com.brumeh.pocketbolts.retroarch.Tier
 import com.brumeh.pocketbolts.ui.WarnLine
+import com.brumeh.pocketbolts.ui.ActionStatus
 import com.brumeh.pocketbolts.ui.Busy
 import com.brumeh.pocketbolts.ui.ChoiceTile
 import com.brumeh.pocketbolts.ui.AppButton
@@ -89,12 +90,20 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
     val shown = androidx.compose.runtime.remember { intArrayOf(open) }
     // The pick just made, said under the chips until another system opens.
     var picked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    // The Updates button pressed last: a row's id, or ALL_ROWS. What it does and how it ended show by it.
+    var updating by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    LaunchedEffect(idle) {
+        // Everything updated, Update all is gone: the focus goes to the Updates tile.
+        if (!idle || updating != ALL_ROWS || ui.updates.any { it.newer }) return@LaunchedEffect
+        repeat(3) { androidx.compose.runtime.withFrameNanos { } }
+        runCatching { updatesTile.requestFocus() }
+    }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Whether the pane is longer than the screen: only then can text under a card's buttons be out of view.
     val scrolls by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { listState.canScrollForward || listState.canScrollBackward } }
     LaunchedEffect(open) {
         val another = open != shown[0]
-        if (another) { shown[0] = open; vm.clearDone(); picked = null; vm.next = null }
+        if (another) { shown[0] = open; vm.clearDone(); picked = null; vm.next = null; updating = null }
         // Any pane: the Updates tile and the cards' buttons read the same check, at most an hour old.
         vm.checkUpdates(EmulatorsViewModel.HOUR_MS)
         if (open == DRIVERS) vm.readDrivers()
@@ -223,8 +232,9 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
         val topDone = ui.done?.takeIf { ui.doneFor == null }
         // The PS3 firmware download shows its progress on the ARMSX3 card instead.
         // An emulator card's own error shows on that card, beside its buttons.
-        val topError = ui.error?.takeIf { ui.errorFor == null }
-        val topBusy = ui.busy?.takeUnless { ui.ps3.downloading || (open != DRIVERS && open != UPDATES && ui.busyFor in emulators) }
+        val here = open == UPDATES && updating != null
+        val topError = ui.error?.takeIf { ui.errorFor == null && !here }
+        val topBusy = ui.busy?.takeUnless { here || ui.ps3.downloading || (open != DRIVERS && open != UPDATES && ui.busyFor in emulators) }
         if (topBusy != null || topError != null || topDone != null) item {
             Column {
                 Busy(topBusy, ui.progress, topError)
@@ -234,7 +244,7 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
         // The installed apps and folders not read yet (a slow card): the page's busy bar, no card that could say "not installed".
         if (!ui.loaded) item { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) }
         else if (open == DRIVERS) driversPane(ui, vm.drivers, idle, vm, firstAction, driversTop)
-        else if (open == UPDATES) updatesPane(ui, idle, updateGate, vm, firstAction) else {
+        else if (open == UPDATES) updatesPane(ui, idle, updateGate, updating, { at, rows -> updating = at; vm.updateRows(rows) }, firstAction) else {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
                 // The words of Systems and cores: the row completes a sentence, so it reads as a choice, not as tabs.
@@ -299,6 +309,9 @@ private enum class CardPress { TOP, APPLY, RESTORE }
 
 /** The Updates tile's index in place of a system's. */
 private const val UPDATES = -1
+
+/** Update all, where a row's id would be. */
+private const val ALL_ROWS = ""
 
 /** The GPU drivers tile's index in place of a system's. */
 private const val DRIVERS = -2
@@ -450,8 +463,12 @@ fun NewerDot(modifier: Modifier = Modifier) = androidx.compose.foundation.layout
  * all as a one-at-a-time queue. Not installed apps are on their system's card instead.
  */
 private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
-    ui: EmulatorsUi, idle: Boolean, gate: String?, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester,
+    ui: EmulatorsUi, idle: Boolean, gate: String?, updating: String?, update: (String, List<UpdateRow>) -> Unit,
+    first: androidx.compose.ui.focus.FocusRequester,
 ) {
+    // A run that stopped as a whole says so by the button that started it.
+    val error = ui.error?.takeIf { ui.errorFor == null }
+
     item {
         Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
             Text(stringResource(R.string.upd_tile), style = MaterialTheme.typography.titleSmall)
@@ -462,19 +479,32 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             ui.checkError?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
-            ui.updateSummary?.let { Text(it, color = OkColor) }
             val newer = ui.updates.filter { it.newer }
             if (newer.isNotEmpty()) {
                 // Above the button: a disabled button takes no D-pad focus, so its reason must be in view.
                 gate?.let { WarnLine(it, Modifier.textStop()) }
-                AppButton(stringResource(R.string.upd_all, newer.size), { vm.updateRows(newer) }, Modifier.fillMaxWidth().focusRequester(first), primary = true, enabled = idle && gate == null)
+            }
+            val all = updating == ALL_ROWS
+            ActionStatus(ui.busy.takeIf { all }, ui.progress, error.takeIf { all }, ui.updateSummary)
+            if (newer.isNotEmpty()) {
+                AppButton(stringResource(R.string.upd_all, newer.size), { update(ALL_ROWS, newer) }, Modifier.fillMaxWidth().focusRequester(first), primary = true, enabled = idle && gate == null)
             }
         }
     }
     ui.updates.forEach { r ->
         item(key = "upd_" + r.id) {
-            // No Update button to press (current, or disabled without system access): the row itself is a stop.
-            com.brumeh.pocketbolts.ui.Panel(Modifier.fillMaxWidth().textStop(!(r.newer && idle && gate == null))) {
+            val mine = r.id == updating
+            // Updated, its button is gone: the focus goes to the row.
+            val row = com.brumeh.pocketbolts.ui.rememberHeldFocus()
+            // Only when seen running: a row that scrolls back into the list later takes nothing.
+            val ran = androidx.compose.runtime.remember { booleanArrayOf(false) }
+            LaunchedEffect(idle) {
+                if (!idle) ran[0] = mine
+                else if (ran[0]) { ran[0] = false; if (!r.newer) row.take() }
+            }
+            // No Update button to press (current, or disabled without system access): the row itself is a stop. Not while it
+            // updates: its progress line holds the focus then, and the button gets it back.
+            com.brumeh.pocketbolts.ui.Panel(Modifier.fillMaxWidth().then(row.modifier).textStop(!(r.newer && (idle || mine) && gate == null))) {
                 val texts: @Composable () -> Unit = {
                     Text(r.label, style = MaterialTheme.typography.titleMedium)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -495,22 +525,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
                         )
                     }
                 }
-                val button: @Composable (Modifier) -> Unit = { m ->
-                    if (r.newer) AppButton(stringResource(R.string.emu_update), { vm.updateRows(listOf(r)) }, m, enabled = idle && gate == null)
+                val button: @Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit = { m, around ->
+                    if (r.newer) AppButton(stringResource(R.string.emu_update), { update(r.id, listOf(r)) }, m, enabled = idle && gate == null, around = around)
                 }
+                val status: @Composable () -> Unit = { ActionStatus(ui.busy.takeIf { mine }, ui.progress, ui.rowErrors[r.id] ?: error.takeIf { mine }, null) }
                 // Too narrow for both (Block, DMG, VERT; more with large text): the button gets a row of its own, as on the
                 // emulator cards. Beside it a name or a version broke inside a word.
                 val both = with(androidx.compose.ui.platform.LocalDensity.current) { 260.sp.toDp() }
                 androidx.compose.foundation.layout.BoxWithConstraints {
                     if (maxWidth < both) Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
                         Column { texts() }
-                        button(Modifier.fillMaxWidth())
-                    } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
-                        Column(Modifier.weight(1f)) { texts() }
-                        button(Modifier)
+                        status()
+                        button(Modifier.fillMaxWidth(), 220.dp)
+                    } else Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+                            Column(Modifier.weight(1f)) { texts() }
+                            button(Modifier, 112.dp)
+                        }
+                        status()
                     }
                 }
-                ui.rowErrors[r.id]?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
             }
         }
     }
@@ -624,7 +658,7 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                 val at = if (pressed == CardPress.RESTORE && e !in ui.restorable) CardPress.APPLY else pressed
                 val runs = ui.busyFor == e && fw?.downloading != true
                 val state: @Composable () -> Unit = {
-                    com.brumeh.pocketbolts.ui.ActionStatus(
+                    ActionStatus(
                         ui.busy?.takeIf { runs }, ui.progress, ui.error?.takeIf { ui.errorFor == e }, ui.done?.takeIf { ui.doneFor == e }, gated = needsAccess,
                     )
                 }

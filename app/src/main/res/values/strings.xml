@@ -272,6 +272,7 @@
     <string name="hk_defaults_detail">Your own combos are lost when you save.</string>
     <string name="hk_hotkey_took">%1$s had %2$s: it has no button now. Edit hotkeys to give it one.</string>
     <string name="hk_needs_profile">Map your buttons on Controls and save first: hotkeys go on the buttons you mapped.</string>
+    <string name="hk_map">Map buttons</string>
     <plurals name="hk_save_n">
         <item quantity="one">Save hotkeys (%1$d change)</item>
         <item quantity="other">Save hotkeys (%1$d changes)</item>
