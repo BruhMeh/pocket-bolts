@@ -1913,7 +1913,8 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
     }
 
     @Test fun setupNoAccess() = device(root = false, retroArch = false) {
-        arrived()
+        arrived("recommended_choose")
+        listOf("recommended_title", "recommended_needs_access").forEach { assertTrue("$it is cut", whole(text(it))) }
         check("setup_access_go", "recommended_choose")
     }
 

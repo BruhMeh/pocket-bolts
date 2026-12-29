@@ -376,7 +376,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
 @Composable
 private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onChoose: () -> Unit, changed: Int, chooseFocus: androidx.compose.ui.focus.FocusRequester, ui: SetupUi, vm: SetupViewModel, error: com.brumeh.pocketbolts.Failure?) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().focusBand().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.recommended_title), style = MaterialTheme.typography.titleMedium)
             // Short screens (DMG, VERT, Air Mini) get one short line, so more step tiles show.
             val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 520
@@ -406,8 +406,9 @@ private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Uni
                     // Setup's primary control: where arrival, and the page taking focus back, put it (the older-save card's, while it shows).
                     com.brumeh.pocketbolts.ui.PageEntry(go, on = ready && !ui.autoLoadOn)
                     AppButton(stringResource(R.string.recommended_choose), onChoose, Modifier.focusRequester(chooseFocus), enabled = idle)
-                    // Before the first read (access unknown, Set up everything disabled) arrival stays at the top, here, not on a step below.
-                    com.brumeh.pocketbolts.ui.PageEntry(chooseFocus, on = !ui.loaded)
+                    // Before the first read (access unknown), and with Set up everything off, arrival stays at the top, here, with
+                    // the reason in view, not on a step below.
+                    com.brumeh.pocketbolts.ui.PageEntry(chooseFocus, on = !ui.loaded || (idle && !ready && !ui.autoLoadOn))
                     // B on the question: focus back on Set up everything.
                     androidx.compose.runtime.LaunchedEffect(Unit) { if (keep.refocus) { keep.refocus = false; runCatching { go.requestFocus() } } }
                 }
