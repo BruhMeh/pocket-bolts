@@ -188,6 +188,8 @@ fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 
     var height by remember { mutableStateOf(0) }
     var width by remember { mutableStateOf(0) }
     val extra = with(androidx.compose.ui.platform.LocalDensity.current) { around.toPx() }
+    val reach = with(androidx.compose.ui.platform.LocalDensity.current) { FocusLook.REACH.dp.toPx() }
+    val page = LocalPageList.current
     // Keyed on enabled only: clearing lost must not restart (and so cancel) this before the scroll.
     androidx.compose.runtime.LaunchedEffect(enabled) {
         // Back from its own run, or enabled by a gate whose access button held focus and left.
@@ -195,7 +197,10 @@ fun Modifier.keepsFocus(enabled: Boolean, around: androidx.compose.ui.unit.Dp = 
         requester.requestFocus()
         // After the focus move's own scroll and the note's, so this band (note, button and its ring) wins.
         repeat(2) { androidx.compose.runtime.withFrameNanos { } }
-        view.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -extra, width.toFloat(), height + extra))
+        // No more than the list has over the button and its ring, or the button itself would be cut.
+        val room = page.value?.layoutInfo?.viewportSize?.height?.let { (it - height - reach).coerceAtLeast(0f) } ?: extra
+        val shown = minOf(extra, room)
+        view.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -shown, width.toFloat(), height + shown))
         lost = false
     }
     // Removed while it held focus or waited for it (a card replaced when its run ends): nothing on

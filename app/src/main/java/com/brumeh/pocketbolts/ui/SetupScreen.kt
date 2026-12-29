@@ -603,7 +603,7 @@ private fun Picked(ui: SetupUi, idle: Boolean, notice: Boolean, error: com.brume
 private enum class Ran { EVERYTHING, NEWS, AUTO_LOAD, RETROARCH, FIRST_RUN, CORES, PROFILE, RESTORE }
 
 /** Kept in view above a button that comes back from a failed run: its reason, on a narrow card. */
-private val ERROR_ROOM = 200.dp
+private val ERROR_ROOM = 320.dp
 
 /** One step as a tile: state at the top, then what it is, then its buttons. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -627,7 +627,7 @@ private fun Step(modifier: Modifier, title: String, detail: String, done: Boolea
         }
         // A step waiting for an earlier one says which, muted: in a checklist that is the normal order.
         first?.let { Text(stringResource(R.string.setup_first, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        error?.let { ErrorNote(it) }
+        error?.let { ErrorNote(it, narrow = true) }
     }
 }
 

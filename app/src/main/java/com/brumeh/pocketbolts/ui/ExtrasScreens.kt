@@ -341,25 +341,26 @@ val LocalPageError = androidx.compose.runtime.staticCompositionLocalOf<androidx.
  * A failed action, in its place above its button: what failed (error colour, with an icon so it
  * is not told by colour alone) and what to do. It takes no focus, so A on the button retries, and
  * scrolls itself into view. From a side column it goes to [LocalPageError].
+ * [narrow], on a tile: what to do starts under the icon, for fewer lines.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun ErrorNote(failure: com.brumeh.pocketbolts.Failure) {
+fun ErrorNote(failure: com.brumeh.pocketbolts.Failure, narrow: Boolean = false) {
     LocalPageError.current?.let { page ->
         androidx.compose.runtime.DisposableEffect(failure) { page.value = failure; onDispose { if (page.value === failure) page.value = null } }
         return
     }
     val requester = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     androidx.compose.runtime.LaunchedEffect(failure) { requester.bringIntoView() }
-    Row(Modifier.bringIntoViewRequester(requester).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        androidx.compose.material3.Icon(
-            androidx.compose.material.icons.Icons.Rounded.ErrorOutline, contentDescription = null,
-            modifier = Modifier.padding(top = 1.dp).size(18.dp), tint = MaterialTheme.colorScheme.error,
-        )
-        Column {
+    Column(Modifier.bringIntoViewRequester(requester).padding(vertical = 4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Rounded.ErrorOutline, contentDescription = null,
+                modifier = Modifier.padding(top = 1.dp).size(18.dp), tint = MaterialTheme.colorScheme.error,
+            )
             Text(stringResource(failure.title, failure.arg.orEmpty()), color = MaterialTheme.colorScheme.error, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            failure.hint?.let { Text(stringResource(it)) }
         }
+        failure.hint?.let { Text(stringResource(it), Modifier.padding(start = if (narrow) 0.dp else 24.dp)) }
     }
 }
 
