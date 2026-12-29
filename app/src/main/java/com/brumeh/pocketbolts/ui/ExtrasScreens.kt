@@ -358,7 +358,7 @@ fun ErrorNote(failure: com.brumeh.pocketbolts.Failure, narrow: Boolean = false) 
                 androidx.compose.material.icons.Icons.Rounded.ErrorOutline, contentDescription = null,
                 modifier = Modifier.padding(top = 1.dp).size(18.dp), tint = MaterialTheme.colorScheme.error,
             )
-            Text(stringResource(failure.title, failure.arg.orEmpty()), color = MaterialTheme.colorScheme.error, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            Text(failure.about?.let { "$it: " }.orEmpty() + stringResource(failure.title, failure.arg.orEmpty()), color = MaterialTheme.colorScheme.error, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
         }
         failure.hint?.let { Text(stringResource(it), Modifier.padding(start = if (narrow) 0.dp else 24.dp)) }
     }

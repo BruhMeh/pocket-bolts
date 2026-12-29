@@ -485,8 +485,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
                 gate?.let { WarnLine(it, Modifier.textStop()) }
             }
             val all = updating == ALL_ROWS
-            // The summary counts the failures; the first one's reason is here too, as its row can be far down the list.
-            ActionStatus(ui.busy.takeIf { all }, ui.progress, (error ?: ui.rowErrors.values.firstOrNull()?.takeIf { idle }).takeIf { all }, ui.updateSummary)
+            // The summary counts the failures; the first one's reason is here too, with its app's name, as its row can be far down the list.
+            val first = ui.rowErrors.entries.firstOrNull()?.takeIf { idle }?.let { (id, why) -> why.copy(about = ui.updates.firstOrNull { it.id == id }?.label) }
+            ActionStatus(ui.busy.takeIf { all }, ui.progress, (error ?: first).takeIf { all }, ui.updateSummary)
             if (newer.isNotEmpty()) {
                 AppButton(stringResource(R.string.upd_all, newer.size), { update(ALL_ROWS, newer) }, Modifier.fillMaxWidth().focusRequester(first), primary = true, enabled = idle && gate == null, around = com.brumeh.pocketbolts.ui.ERROR_ROOM)
             }
