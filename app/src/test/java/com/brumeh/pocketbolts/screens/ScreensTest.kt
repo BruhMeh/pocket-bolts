@@ -2546,6 +2546,8 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             val offers = page().filter { it.whole && it.label in listOf(text("ra_folder_allow"), text("files_access_allow")) }.map { it.label }
             assertEquals(listOf(text("ra_folder_allow"), text("files_access_allow")), offers)
             assertTrue("the reason", whole(text("gate_allow_below")))
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            assertEquals("still the last stop", text("files_access_allow"), focused()?.label)
         }
     }
 
