@@ -132,7 +132,7 @@ fun BiosScreen(vm: ExtrasViewModel) {
         stringResource(R.string.hint_bar),
         top = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ProgressRing(found, ui.bios.size, stringResource(R.string.ui_bios_found, found, ui.bios.size), color = OkColor)
+                if (ui.bios.isNotEmpty()) ProgressRing(found, ui.bios.size, stringResource(R.string.ui_bios_found, found, ui.bios.size), color = OkColor)
                 Text(stringResource(R.string.step_bios), style = MaterialTheme.typography.headlineSmall)
             }
         },
@@ -154,7 +154,8 @@ fun BiosScreen(vm: ExtrasViewModel) {
             ) {
                 val copyIn = ui.bios.any { it.state == BiosState.FOUND_ELSEWHERE }
                 if (copyIn) AppButton(stringResource(R.string.bios_copy_in), { placing = false; vm.copyBiosIn() }, Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null, primary = true)
-                AppButton(stringResource(R.string.look_again), { placing = false; vm.scanBios() }, if (copyIn) Modifier else Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null)
+                // The list is empty until the first look: not "again".
+                AppButton(stringResource(if (ui.bios.isEmpty()) R.string.bios_look else R.string.look_again), { placing = false; vm.scanBios() }, if (copyIn) Modifier else Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null)
             }
         }
         // Not focus stops while a scan runs: the first action is disabled then, and focus would fall to a

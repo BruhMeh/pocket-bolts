@@ -37,6 +37,7 @@
 - "Apply recommended settings" on an emulator's page is now "Apply recommended".
 - The lists at the left of Emulators, Systems and cores, Duplicates, Rename games and Move my library show whole names.
 - Long button labels show in full, and a long question in Setup scrolls.
+- Clearer words: BIOS files no longer shows a count before it has looked, and Controls says "Map buttons" instead of "Start".
 - AYANEO Pocket S2 (not the Pro) is recognized by name. Added from a user's device report; we have not tested it on one.
 
 ## 0.9.11

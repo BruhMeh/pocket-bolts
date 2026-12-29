@@ -192,9 +192,9 @@
     <string name="controls_previous">Previous</string>
     <string name="controls_no_left">My device has no left stick</string>
     <string name="controls_no_right">My device has no right stick</string>
-    <string name="controls_intro">Press Start to map your buttons. You press each button once, by its position.</string>
+    <string name="controls_intro">Choose Map buttons, then press each button once, by its position.</string>
     <string name="controls_test">Press any button to test it: it lights up on the drawing.</string>
-    <string name="controls_start">Start</string>
+    <string name="controls_start">Map buttons</string>
     <string name="controls_map_again">Map again</string>
     <string name="controls_sticks">Analog sticks</string>
     <string name="sticks_none">None</string>
@@ -359,6 +359,7 @@
     <string name="shaders_size">About 55 MB from libretro and Retro Crisis, once.</string>
     <string name="shaders_done">Done. RetroArch loads these filters for each system.</string>
     <string name="bios_intro">Some systems need the console\'s own BIOS. Files are recognised by their content, wherever they are and whatever they are called. BIOS folder: %1$s</string>
+    <string name="bios_look">Look for BIOS files</string>
     <string name="bios_copy_in">Copy them to the BIOS folder</string>
     <string name="bios_found">Found: %1$s</string>
     <string name="bios_found_elsewhere">Found in %1$s, not in the BIOS folder</string>
@@ -779,9 +780,9 @@
     <string name="ach_hardcore">Hardcore mode</string>
     <string name="ach_hardcore_detail">Applies the next time you start a game. Achievements count double, but save states, rewind and slow motion are blocked. Turned on in an emulator RetroAchievements has not approved, your unlocks are recorded as casual. ARMSX2 is switched inside ARMSX2.</string>
     <string name="ach_on">Achievements on</string>
-    <string name="ach_not_yet">Not set yet: Apply again</string>
-    <string name="ach_missing">No settings file: open %1$s once, then Apply again</string>
-    <string name="ach_stale">Turned off since the last apply (its data was cleared or changed): Apply again</string>
+    <string name="ach_not_yet">Not set yet</string>
+    <string name="ach_missing">No settings file: open %1$s once before applying</string>
+    <string name="ach_stale">Turned off since the last apply (its data was cleared or changed)</string>
     <string name="ach_inside">%1$s keeps its sign-in to itself: sign in inside %1$s</string>
     <string name="ach_failed">Could not set. %1$s</string>
     <string name="ach_signing_in">Signing in…</string>
@@ -1021,8 +1022,8 @@
     <string name="power_warn_lower">Below this chip\'s power: everything runs, but this chip can take better picks, like more accurate cores and rewind.</string>
     <string name="power_follow">Systems you left on our picks follow %1$s\'s picks and settings; the ones you changed stay as they are.</string>
     <plurals name="recommended_yours">
-        <item quantity="one">Your pick for 1 system, ours for the rest.</item>
-        <item quantity="other">Your picks for %1$d systems, ours for the rest.</item>
+        <item quantity="one">1 system differs from our picks</item>
+        <item quantity="other">%1$d systems differ from our picks</item>
     </plurals>
     <plurals name="systems_changed_count">
         <item quantity="one">1 system changed by you</item>
