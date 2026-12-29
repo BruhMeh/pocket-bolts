@@ -2294,7 +2294,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             // Large text on the smallest page: from its first line to the button's end it can be taller than the page itself.
             val room = (focused()!!.full.bottom - full.top - list().height) / activity.resources.displayMetrics.density
             println("REASON $size $lang x$scale $button: $over dp of its title out of view, $room dp taller than the page")
-            assertTrue("the reason's first line is cut: $shown of $full", over <= 4 || scale > 1f && room > 0)
+            assertTrue("the reason's first line is cut: $shown of $full", over <= if (scale > 1f) maxOf(room, 0f) + 16 else 4f)
             reasonsEnd()
             assertEquals("the reason takes room from the page", page, list())
         }
