@@ -1293,7 +1293,8 @@
     </plurals>
     <string name="move_check_again">Conferir de novo</string>
     <string name="move_nothing">Nada para mover: as pastas escolhidas em %1$s não têm arquivos.</string>
-    <string name="move_target_has_files">%1$s já tem arquivos nestas pastas. Os seus são somados a eles; nada lá é substituído.</string>
+    <string name="move_target_has_files">Já há arquivos lá. Os seus se somam, nada é substituído.</string>
+    <string name="move_same_name">Se um arquivo de lá tem o mesmo nome que o seu, ele fica e o seu não é copiado.</string>
     <!-- Settings Bolts would change, by the names RetroArch's menu gives them. -->
     <string name="setting_video_driver">Driver de vídeo</string>
     <string name="setting_video_refresh_rate">Taxa de atualização</string>

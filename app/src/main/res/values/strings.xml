@@ -1253,7 +1253,8 @@
     </plurals>
     <string name="move_check_again">Check again</string>
     <string name="move_nothing">Nothing to move: the chosen folders on %1$s hold no files.</string>
-    <string name="move_target_has_files">%1$s already has files in these folders. Yours are added to them; nothing there is replaced.</string>
+    <string name="move_target_has_files">Files are there already. Yours are added, nothing is replaced.</string>
+    <string name="move_same_name">If a file there has the same name as yours, it stays and yours is not copied.</string>
     <!-- Settings Bolts would change, by the names RetroArch's menu gives them. -->
     <string name="setting_video_driver">Video driver</string>
     <string name="setting_video_refresh_rate">Refresh rate</string>

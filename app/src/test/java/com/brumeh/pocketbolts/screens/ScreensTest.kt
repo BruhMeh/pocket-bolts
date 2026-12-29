@@ -2169,9 +2169,11 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         val scan = com.brumeh.pocketbolts.folders.LibraryMove.Scan(4218, bytes, emptyList())
         val ready = com.brumeh.pocketbolts.folders.MoveRunner.State(
             phase = com.brumeh.pocketbolts.folders.MoveRunner.Phase.READY, target = "/storage/1A2B-3C4D/Emulation library/Games",
-            scan = scan, free = 400L shl 30, targetHasFiles = true, sizes = com.brumeh.pocketbolts.folders.MoveRunner.Kind.entries.associateWith { bytes / 4 },
+            scan = scan, free = 400L shl 30, sizes = com.brumeh.pocketbolts.folders.MoveRunner.Kind.entries.associateWith { bytes / 4 },
         )
-        val short = ready.copy(free = 12L shl 30)
+        val withFiles = ready.copy(targetHasFiles = true)
+        val short = withFiles.copy(free = 12L shl 30)
+        val notice = text("move_target_has_files")
         fun size(b: Long) = android.text.format.Formatter.formatShortFileSize(activity, b)
         val fits = activity.getString(com.brumeh.pocketbolts.R.string.move_space_ok, size(scan.needed), size(ready.free))
         val missing = com.brumeh.pocketbolts.folders.spaceShort(activity, scan.needed, short.free)
@@ -2185,9 +2187,21 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue("Copy is not in view: ${page()}", page().any { it.label == copy && it.whole && it.enabled })
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         assertEquals("one press to Copy", copy, focused()?.label)
+        // Files there already: said above Copy, passed on the way to it or on screen with it.
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        repeat(4) { press(KeyEvent.KEYCODE_DPAD_UP) }
+        mover._state.value = withFiles
+        settle()
+        assertTrue("the room is not in view with files there", whole(fits))
+        var read = whole(notice)
+        var presses = 1
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        while (focused()?.label != copy && presses < 5) { read = read || whole(notice); press(KeyEvent.KEYCODE_DPAD_DOWN); presses++ }
+        assertEquals(copy, focused()?.label)
+        assertTrue("$presses presses to Copy", presses <= 2)
+        assertTrue("the files there are not said before Copy", read || whole(notice))
         // Every line under the button is on screen at some press.
-        val texts = listOf("move_copy_first", "move_apps_line", "move_closed").map(::text) +
-            activity.getString(com.brumeh.pocketbolts.R.string.move_target_has_files, ready.target) +
+        val texts = listOf("move_same_name", "move_copy_first", "move_apps_line", "move_closed").map(::text) +
             activity.getString(com.brumeh.pocketbolts.R.string.move_apps_guided, "Dolphin, ARMSX2")
         val unseen = texts.flatMap { t -> lines(t).indices.map { "$t line ${it + 1}" } }.toMutableSet()
         fun look() = texts.forEach { t -> lines(t).forEachIndexed { i, seen -> if (seen) unseen -= "$t line ${i + 1}" } }
@@ -2198,11 +2212,24 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(copy, focused()?.label)
         assertTrue("cut: ${focused()}", focused()!!.whole)
         // Too little room, on opening and after a place is picked.
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        repeat(4) { press(KeyEvent.KEYCODE_DPAD_UP) }
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        settle()
         mover._state.value = short
         settle()
-        assertTrue("the lack of room is not in view", whole(missing))
+        goTo("move_choose")
+        // Past the wait a new page puts before its first click.
+        frames(600)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        // With large text and a long folder name the advice at its end is one press away; what is missing is always first.
+        assertTrue("the lack of room is not in view", if (scale == 1f) whole(missing) else lines(missing).take(2).all { it })
+        read = whole(notice)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertTrue("the lack of room is cut", whole(missing))
+        repeat(3) { read = read || whole(notice); press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        assertTrue("the files there are not said when it does not fit", read)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        repeat(4) { press(KeyEvent.KEYCODE_DPAD_UP) }
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         press(KeyEvent.KEYCODE_BUTTON_A)

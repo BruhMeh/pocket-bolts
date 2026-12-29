@@ -364,7 +364,9 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                     Text(stringResource(R.string.move_summary_title, size(scan.bytes), place), style = MaterialTheme.typography.titleSmall)
                     val roomy = s.free >= scan.needed
                     if (roomy) Text(stringResource(R.string.move_space_ok, size(scan.needed), size(s.free)), color = OkColor, style = MaterialTheme.typography.bodySmall)
-                    else WarnLine(spaceShort(LocalContext.current, scan.needed, s.free), Modifier.textStop())
+                    else WarnLine(spaceShort(LocalContext.current, scan.needed, s.free), Modifier.textStop(), style = MaterialTheme.typography.bodySmall)
+                    // Read before copying: a stop above the button.
+                    if (s.targetHasFiles) WarnLine(stringResource(R.string.move_target_has_files), Modifier.textStop(), style = MaterialTheme.typography.bodySmall)
                     if (scan.big.isNotEmpty()) WarnLine(pluralStringResource(R.plurals.move_fat32, scan.big.size, scan.big.size), Modifier.textStop())
                     battery()?.let { WarnLine(stringResource(R.string.move_battery_low, it), Modifier.textStop()) }
                     val blocked = missing(Need.SHELL, Need.RETROARCH)
@@ -384,7 +386,7 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                         s.kinds.sortedBy { it.ordinal }.filter { (s.sizes[it] ?: 0) > 0 }.map { k -> stringResource(R.string.move_kind_size, kindName(k), size(s.sizes[k] ?: 0)) }.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    if (s.targetHasFiles) WarnLine(stringResource(R.string.move_target_has_files, place), Modifier.textStop())
+                    if (s.targetHasFiles) Text(stringResource(R.string.move_same_name), style = MaterialTheme.typography.bodySmall, modifier = Modifier.textStop())
                     Text(stringResource(R.string.move_copy_first), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.textStop())
                     Text(stringResource(R.string.move_apps_line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.textStop())
                     // The games folder kept at the folders question is not Bolts' to move.
