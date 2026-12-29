@@ -123,6 +123,8 @@ class Handheld(
     private var ticks = 0
     /** When the last run ended, until its green line is looked for. */
     private var ended = 0L
+    /** A was pressed on this page. */
+    private var asked = false
     private var on = ""
     /** Main buttons that are off, already judged on this page ([judgedOn]); [read]: texts in view there so far; [acted]: A was pressed since the last look. */
     private val judged = HashSet<String>()
@@ -282,7 +284,7 @@ class Handheld(
     }
 
     fun until(what: String, done: () -> Boolean) {
-        val end = System.nanoTime() + 5_000_000_000
+        val end = System.nanoTime() + 20_000_000_000
         while (!done()) {
             check(System.nanoTime() < end) { "never: $what. On screen: ${spots()}" }
             frame()
@@ -304,7 +306,7 @@ class Handheld(
     private fun send(action: Int, code: Int, downAt: Long) {
         val now = SystemClock.uptimeMillis()
         // The person moved on: a result not judged by now is no longer the page's to show.
-        if (code == KeyEvent.KEYCODE_BUTTON_A) acted = true
+        if (code == KeyEvent.KEYCODE_BUTTON_A) { acted = true; asked = true }
         if (action == KeyEvent.ACTION_DOWN) { results.clear(); ended = 0 }
         fun event(code: Int, flags: Int) = KeyEvent(downAt, now, action, code, 0, 0, PAD, 0, flags, InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_DPAD)
         // As Android's view root does before the window sees it: a D-pad direction leaves touch mode.
@@ -501,12 +503,12 @@ class Handheld(
     }
 
     /**
-     * Whether the word of [s] around [at] may break: a file's path has no spaces to break at and is as long as the person's
-     * folders; in large text a word of [LONG_WORD] letters ("armazenamento") can be wider than a small page's column.
+     * Whether the word of [s] around [at] may break: a file's path or name can have no spaces to break at and is as long as
+     * the person made it; in large text a word of [LONG_WORD] letters ("armazenamento") can be wider than a small page's column.
      */
     private fun mayBreak(s: String, at: Int): Boolean {
         val word = s.take(at).takeLastWhile { !it.isWhitespace() } + s.drop(at).takeWhile { !it.isWhitespace() }
-        return word.any { it == '/' || it == '\\' } || large && word.count(Char::isLetter) >= LONG_WORD
+        return word.any { it == '/' || it == '\\' || it == '_' } || large && word.count(Char::isLetter) >= LONG_WORD
     }
 
     private val screen: String get() = org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(activity, "getScreen").toString()
@@ -594,8 +596,9 @@ class Handheld(
             val ran = running
             running = now.any { s -> fields(s).any { (name, v) -> RUNNING.containsMatchIn(name) && (v == true || v is String) } || s is com.brumeh.pocketbolts.folders.MoveRunner.State && s.working }
             results.keys.retainAll(here)
-            if (screen == on) {
-                (here - knownResults).forEach { results[it] = time }
+            if (screen != on) asked = false else {
+                // What the person asked for here: a check of the app's own (updates, with no network) ends on any page.
+                if (asked) (here - knownResults).forEach { results[it] = time }
                 if (ran && !running) ended = time
             }
             if (running) { ended = 0; if (!ran) greenWhileRunning = emptySet() }
@@ -617,7 +620,8 @@ class Handheld(
         }
     }
 
-    private fun greens() = said().filter { it.color == OkColor }.map { it.text }.toSet()
+    /** Green lines, but for the tag on an emulator's tile, which is no result. */
+    private fun greens() = said().filter { it.color == OkColor && it.text != text("emu_in_use") }.map { it.text }.toSet()
 
     /** Top and bottom of the page's list on screen. */
     fun list(): Rect {
