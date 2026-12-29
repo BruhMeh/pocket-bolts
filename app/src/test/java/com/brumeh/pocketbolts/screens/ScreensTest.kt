@@ -3,6 +3,7 @@ package com.brumeh.pocketbolts.screens
 import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToIndex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -1659,6 +1660,33 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
             assertTrue("focus ${focused()}", focused()!!.label == text(if (failed) "emu_restore" else "emu_apply_recommended") && focused()!!.whole)
         }
     }
+
+    private fun limit() = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_github_limit, com.brumeh.pocketbolts.R.string.err_github_limit_hint, "16:26")
+    private fun Handheld.said(f: com.brumeh.pocketbolts.Failure) = activity.getString(f.title, f.arg.orEmpty())
+
+    /** [text] whole on screen; large text on a small page: the end of it at least, where the button is. */
+    private fun Handheld.inView(text: String) {
+        val (shown, full) = place(text)
+        assertTrue("$text: $shown of $full, focus ${focused()}", whole(text) || (scale > 1f && shown.height > 0 && shown.bottom >= full.bottom - 1))
+    }
+
+    /** Waits for a run's end with the screen's clock stopped: a state set after it is still that press's run to the screen. */
+    private fun ends(done: () -> Boolean) {
+        val end = System.nanoTime() + 5_000_000_000
+        while (!done()) {
+            check(System.nanoTime() < end) { "it never ends" }
+            Thread.sleep(2)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+    }
+
+    /** The end of [limit]'s reason, right above its button. */
+    private fun Handheld.reasonsEnd() = place(text("err_github_limit_hint")).let { (shown, full) ->
+        assertTrue("the reason's end is off: $shown of $full", shown.height > 0 && shown.bottom >= full.bottom - 1)
+    }
+
+    private inline fun <reified V : androidx.lifecycle.ViewModel> Handheld.model(): V = androidx.lifecycle.ViewModelProvider(activity)[V::class.java]
+    private fun <T> state(owner: Any, field: String = "_ui") = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<T>>(owner, field)
 
     /** "Copy to the emulators", far down the BIOS page: what it does and why it failed are said there. */
     @Test fun copyingToTheEmulatorsSaysHowItWent() = device {
