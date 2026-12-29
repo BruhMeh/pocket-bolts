@@ -26,7 +26,7 @@ class ConfirmTest {
         val src = File("src/main/java/com/brumeh/pocketbolts")
         val actions = listOf(
             "achievements/AchievementsScreen.kt" to "vm::signOut",
-            "ui/SetupScreen.kt" to "vm::restoreConfig",
+            "ui/SetupScreen.kt" to "restoreConfig",
             "backup/BackupScreen.kt" to "vm.undo(",
             "folders/OrganizerSection.kt" to "vm::undo",
         )
