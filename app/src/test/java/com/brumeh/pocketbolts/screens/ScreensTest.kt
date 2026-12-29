@@ -1742,6 +1742,30 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
 
     @Test fun emulatorsSamePageDoubleA() = device { samePageDoubleA(EMULATORS_DOWN, "nav_emulators") }
 
+    /** Organize ROMs, undone: what it does shows by its button while it runs. */
+    @Test fun undoingOrganizeShowsItsProgress() = device(setupPrefs = foldersSet) {
+        val vm = model<com.brumeh.pocketbolts.folders.OrganizerViewModel>()
+        val ui = state<com.brumeh.pocketbolts.folders.OrganizerUi>(vm)
+        open(FOLDERS)
+        ui.value = ui.value.copy(canUndo = true)
+        settle()
+        goTo("organizer_undo")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        goTo("confirm_undo")
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("it ends") { ui.value.busy == null }
+        ui.value = ui.value.copy(busy = text("organizer_undoing"), message = null, error = null, canUndo = true)
+        frames(1000)
+        assertTrue("running: ${place(text("organizer_undoing"))}", whole(text("organizer_undoing")))
+        vm.focusResult = true
+        ui.value = ui.value.copy(busy = null, message = "8 files", canUndo = false)
+        frames(1500)
+        assertTrue("done: ${place("8 files")}", whole("8 files"))
+        assertEquals(text("organizer_scan"), focused()?.label)
+    }
+
     @Test fun foldersDoubleA() = device {
         doubleA(FOLDERS_DOWN)
         until("A creates the folders") { FakeShell.commands.any { it.startsWith("mkdir") } }
