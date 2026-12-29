@@ -362,8 +362,8 @@ class SeedlessGuide(private val context: Context, private val screen: Screen, pr
 class Joey64Guide(private val context: Context, private val screen: Screen, private val onStep: (String) -> Unit) {
     private val picker = FolderPicker(context, screen)
 
-    /** Joey64 did not ask about reports and its Send reports could not be turned off here: still on. */
-    var reportsLeftOn = false
+    /** What is left for the person after the run, as a stop reason: Send reports still on, or a New controller window still open. */
+    var left: String? = null
         private set
 
     /** False when Joey64 opened past its first run with nothing to answer; a New controller window or reports question left open is answered. */
@@ -408,13 +408,12 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
         // is taken (its hint row also says Skip). A built-in pad that reports external (the Konkr Pocket Advance's) gets the New controller card over
         // the library: Player 1, since its Not now leaves a new pad with no player, and in a game a seen pad with none is unused.
         // Once only, and only if that row is there: a second card can be for a controller the person connected, and is left to them.
-        // Up to 0.2.19 Player 1 closes the card; from 0.3.0 it only marks the row and the card's Done closes it, so the first
-        // card is still the one open until Done was pressed.
+        // Up to 0.2.19 Player 1 closes the card; from 0.3.0 the card opens with a player chosen, whose row takes no press, and
+        // its Done closes it.
         val player1 = t("controls_player_n").replace("%1${'$'}d", "1")
         // Set up before, the first look is enough: the library had its time to ask while the first run was waited for.
         var quiet = if (before) QUIET else 0
-        var picked = false
-        var closed = false
+        var answered = false
         repeat(40) {
             delay(1_000)
             val pad = newPad(t) != null
@@ -425,19 +424,19 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
             when (afterSkips(question, skip, library, quiet, pad, update)) {
                 After.LATER -> later(t)
                 After.PLAYER_1 -> {
-                    if (!picked) { picked = screen.click(player1); delay(500) }
-                    if (picked && !closed) closed = newPad(t)?.let { screen.clickInWindowOf(it, t("hint_done")) } ?: false
+                    if (!answered) answered = newPad(t)?.let { screen.clickInWindowOf(it, t("hint_done")) } == true || screen.click(player1)
                 }
                 After.ANSWER -> if (screen.click(t("reports_no_thanks"))) { delay(1_000); return true }
                 After.SKIP -> if (!screen.click(t("import_skip"))) screen.click(t("ra_setup_skip"))
-                After.NO_QUESTION -> { if (before) return picked; reportsLeftOn = !reportsOff(t); return true }
+                After.NO_QUESTION -> { if (before) return answered; if (!reportsOff(t)) left = REPORTS_ON; return true }
                 After.WAIT -> {}
             }
             quiet = if (library && !question && !skip && !pad && !update) quiet + 1 else 0
         }
         // Nothing known for the whole wait: its folders are set, so the settings are applied and the person told how to turn reports off.
-        trace("Joey64: no reports question and no library seen")
-        reportsLeftOn = true
+        val open = newPad(t) != null
+        trace(if (open) "Joey64: its New controller window is still open" else "Joey64: no reports question and no library seen")
+        left = if (open) "Joey64's setup did not finish" else REPORTS_ON
         return true
     }
 
@@ -482,6 +481,7 @@ class Joey64Guide(private val context: Context, private val screen: Screen, priv
     internal companion object {
         /** Seconds the library shows with no question before the guide takes it that none comes. */
         const val QUIET = 4
+        private const val REPORTS_ON = "no 'Send reports' in Joey64"
 
         /**
          * What ends the wait after the data folder: Joey64's update question ([update]: Later, the wait goes on; the reports

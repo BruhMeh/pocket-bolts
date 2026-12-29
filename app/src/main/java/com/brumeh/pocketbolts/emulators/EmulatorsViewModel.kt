@@ -476,7 +476,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
             // The emulator was already as the guide would leave it: said in green, not as a stop.
             var already = false
             var firmwareRefused = false
-            var joeyReports = false
+            var joeyLeft: String? = null
             when (e) {
                 Standalone.AZAHAR, Standalone.AZAHAR_RF -> com.brumeh.pocketbolts.automation.AzaharGuide(app, screen, onStep, e.pkg)
                     .run(azaharUser(e), "$roms/n3ds".takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } }) {
@@ -509,7 +509,7 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 Standalone.JOEY64 -> {
                     val guide = com.brumeh.pocketbolts.automation.Joey64Guide(app, screen, onStep)
                     already = !guide.run(games, Joey64.DATA) { throw com.brumeh.pocketbolts.Told(str(R.string.emu_joey64_no_games, games)) }
-                    joeyReports = guide.reportsLeftOn
+                    joeyLeft = guide.left
                 }
                 Standalone.EDEN -> firmwareRefused = !com.brumeh.pocketbolts.automation.EdenGuide(app, screen, onStep)
                     .run(keys!!, switchFiles[com.brumeh.pocketbolts.bios.EmuFileKind.SWITCH_FIRMWARE], games.takeIf { withContext(Dispatchers.IO) { java.io.File(it).isDirectory } })
@@ -561,8 +561,8 @@ class EmulatorsViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { com.brumeh.pocketbolts.ui.writeEsdeLabels(app, bolts.retroArch, prefs, p, mine, only = mine) }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; android.util.Log.w("Emulators", "ES-DE label after ${e.name}", it) }
             }
-            // Its settings are in; reports are not off, which the person has to know (the steps say where).
-            if (joeyReports) throw com.brumeh.pocketbolts.automation.GuidedSetupStopped("no 'Send reports' in Joey64")
+            // Its settings are in; its reports are still on or its window still open, which the person has to know.
+            joeyLeft?.let { throw com.brumeh.pocketbolts.automation.GuidedSetupStopped(it) }
             if (firmwareRefused) throw com.brumeh.pocketbolts.Told(str(R.string.emu_guided_firmware_refused, e.label))
             _ui.update { it.copy(done = when {
                 already -> str(R.string.emu_guided_already, e.label)

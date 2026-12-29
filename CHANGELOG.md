@@ -34,8 +34,8 @@
 - Set it up for me never presses Pocket Bolts' own page, ARMSX2's setup gets file access before it looks for the BIOS,
   and PPSSPP's setup works again when the folder it used before was deleted.
 - Joey64 0.3.0: Set it up for me goes past its "New controller" window, which now needs Done, and finds About in its new
-  place in Joey64's Settings when it has to turn Send reports off. If an earlier setup left that window or the reports
-  question open, running Set it up for me again answers them.
+  place in Joey64's Settings when it has to turn Send reports off. If an earlier setup stopped at the reports
+  question, running Set it up for me again answers it.
 - What an action does, why it stopped or what it did now shows by the button you pressed, in view as it ends: saving,
   importing and undoing a backup, an emulator's setup and settings, BIOS copies, Folders and Systems and cores.
 - Small screens: names and versions no longer break in the middle of a word in Updates, Systems and cores and Hotkeys, a

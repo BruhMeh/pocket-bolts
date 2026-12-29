@@ -43,6 +43,8 @@ class Joey64GuideTest {
             packageName = Joey64.PKG
             this.text = text
             children.forEach { shadowOf(this).addChild(it) }
+            // Nothing takes a press but what [on] gives one.
+            shadowOf(this).setOnPerformActionListener { _, _ -> false }
         }
 
         private fun on(n: AccessibilityNodeInfo, action: Int, act: () -> Unit) = n.also {
@@ -53,6 +55,9 @@ class Joey64GuideTest {
         private fun row(vararg words: String, act: () -> Unit) =
             on(node(*words.map { node(text = it) }.toTypedArray()).apply { isClickable = true }, AccessibilityNodeInfo.ACTION_CLICK) { pressed += words[0]; act() }
 
+        /** The one already chosen: Compose gives a selected radio button or tab no click. */
+        private fun selected(vararg words: String) = node(*texts(*words)).apply { isCheckable = true; isChecked = true }
+
         private fun window(vararg children: AccessibilityNodeInfo): AccessibilityWindowInfo = AccessibilityWindowInfo.obtain().also {
             shadowOf(it).setType(AccessibilityWindowInfo.TYPE_APPLICATION)
             shadowOf(it).setRoot(node(*children))
@@ -60,19 +65,24 @@ class Joey64GuideTest {
 
         private fun texts(vararg t: String) = t.map { node(text = it) }.toTypedArray()
 
+        /** Over the reports question, which is in the same window under it. */
         private fun card() = window(
+            *(if (question) question() else emptyArray()),
             node(
                 node(text = if (new) "New controller" else "New controller: Pad"),
-                // 0.3.0 only marks the row.
-                row("Player 1", "Free") { if (!new) cards-- }, row("Player 2", "Free") { if (!new) cards-- },
+                // 0.3.0 opens with a player chosen, and a press only marks another row.
+                if (new) selected("Player 1", "AYANEO Controller") else row("Player 1", "Free") { cards-- },
+                *(2..4).map { row("Player $it", "Free") { if (!new) cards-- } }.toTypedArray(),
                 *(if (new) arrayOf(row("Done") { cards-- }) else emptyArray()),
                 row("Not now") { cards-- },
             ),
             node(*texts("A", "Pick", *(if (new) arrayOf("Start", "Done") else emptyArray()), "B", "Not now")),
         )
 
+        private fun question() = arrayOf(row("Send reports") { question = false }, row("No thanks") { question = false; reports = "Off" })
+
         private fun settings(): Array<AccessibilityNodeInfo> {
-            val tabs = (if (new) listOf("General", "Video", "Saves") else listOf("Appearance", "Saves", "About")).map { t -> row(t) { page = t } }
+            val tabs = (if (new) listOf("General", "Video", "Saves") else listOf("Appearance", "Saves", "About")).map { t -> if (t == page) selected(t) else row(t) { page = t } }
             val about = arrayOf(*texts("N64 for Android"), row("Send reports", "$reports ›") { dialog = true })
             val list = when (page) {
                 // About is the last row of General's list, below the fold.
@@ -87,8 +97,8 @@ class Joey64GuideTest {
         fun draw() {
             val top = when {
                 cards > 0 -> card()
-                question -> window(row("Send reports") { question = false }, row("No thanks") { question = false; reports = "Off" })
-                dialog -> window(row("Off", "Joey64 sends nothing.") { reports = "Off"; dialog = false }, row("On") { dialog = false })
+                question -> window(*question())
+                dialog -> window(row("Off", "Joey64 sends nothing.") { reports = "Off"; dialog = false }, selected("On"))
                 else -> null
             }
             // A Done of the page under the window is not the window's.
@@ -126,15 +136,15 @@ class Joey64GuideTest {
         val joey = Joey(new = false, cards = 1, question = true)
         assertEquals(true, finish(joey.new))
         assertEquals(listOf("Player 1", "No thanks"), joey.pressed)
-        assertEquals(false, guide.reportsLeftOn)
+        assertEquals(null, guide.left)
     }
 
     @Test fun theNewCardNeedsItsOwnDone() {
         val joey = Joey(new = true, cards = 1, question = true)
         assertEquals(true, finish(joey.new))
-        assertEquals(listOf("Player 1", "Done", "No thanks"), joey.pressed)
+        assertEquals(listOf("Done", "No thanks"), joey.pressed)
         assertEquals(0, joey.cards)
-        assertEquals(false, guide.reportsLeftOn)
+        assertEquals(null, guide.left)
     }
 
     /** The second card is for a controller the person connected: theirs to answer, and the first one is closed. */
@@ -142,8 +152,9 @@ class Joey64GuideTest {
         for (new in listOf(false, true)) {
             val joey = Joey(new, cards = 2)
             finish(new)
-            assertEquals("new=$new", listOf("Player 1") + listOfNotNull("Done".takeIf { new }), joey.pressed)
+            assertEquals("new=$new", listOf(if (new) "Done" else "Player 1"), joey.pressed)
             assertEquals("new=$new", 1, joey.cards)
+            assertEquals("new=$new", "Joey64's setup did not finish", guide.left)
         }
     }
 
@@ -152,18 +163,18 @@ class Joey64GuideTest {
             val joey = Joey(new)
             assertEquals("new=$new", true, finish(new))
             assertEquals("new=$new, ${joey.pressed}", "Off", joey.reports)
-            assertEquals("new=$new", false, guide.reportsLeftOn)
+            assertEquals("new=$new", null, guide.left)
         }
     }
 
     @Test fun whatAnEarlierRunLeftOpenIsAnswered() {
         val card = Joey(new = true, cards = 1, question = true)
         assertEquals(true, again())
-        assertEquals(listOf("Player 1", "Done", "No thanks"), card.pressed)
+        assertEquals(listOf("Done", "No thanks"), card.pressed)
         val question = Joey(new = true, question = true)
         assertEquals(true, again())
         assertEquals(listOf("No thanks"), question.pressed)
-        assertEquals(false, guide.reportsLeftOn)
+        assertEquals(null, guide.left)
     }
 
     /** Set up before with nothing open: nothing pressed, its Send reports as the person has it. */
@@ -173,7 +184,7 @@ class Joey64GuideTest {
             assertEquals("new=$new", false, again())
             assertEquals("new=$new", emptyList<String>(), joey.pressed)
             assertEquals("new=$new", "On", joey.reports)
-            assertEquals("new=$new", false, guide.reportsLeftOn)
+            assertEquals("new=$new", null, guide.left)
         }
     }
 }
