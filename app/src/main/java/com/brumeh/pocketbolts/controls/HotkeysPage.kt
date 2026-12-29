@@ -175,7 +175,7 @@ private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys)
         // 16 dp under the header, a focus stop of its own.
         BoxWithConstraints(Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap)) {
             // Fewer where a word of a key's or an action's name would not fit on a line (large text on the small screens).
-            val keyNames = Role.entries.map { keyName(it) } + stringResource(R.string.hk_none)
+            val keyNames = Hotkeys.GRID.flatMap { it.second }.filter { it in saved.binds }.map { keyName(it) } + stringResource(R.string.hk_none)
             val owners = HotkeyAction.entries.map { stringResource(it.label) } + stringResource(R.string.hk_this_one) + stringResource(R.string.hk_is_hotkey)
             val perRow = minOf(
                 tilesPerRow(maxWidth, keyNames, MaterialTheme.typography.titleSmall, keyColumns(maxWidth), side = KEY_SIDE),
