@@ -79,7 +79,8 @@ class LibraryMoveService : Service() {
         )
         .apply { if (action == Action.RUN) setProgress(100, percent, false) else setProgress(0, 0, true) }
         .setOngoing(true)
-        .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+        // As the app's icon: the window already open comes back, not a second one over it.
+        .setContentIntent(PendingIntent.getActivity(this, 0, packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP) ?: Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
         .build()
 
     companion object {

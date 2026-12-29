@@ -210,9 +210,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                     }
                 }
                 if (shortPage) Text(stringResource(R.string.emu_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // Arrival lands on the open system (or Updates), not on "Systems and cores" above them;
-                // opened for one emulator, on its card.
-                (if (next != null && ui.loaded) firstAction else sideTile())?.let { com.brumeh.pocketbolts.ui.PageEntry(it) }
+                // Arrival lands on the open system (or Updates), not on "Systems and cores" above them.
+                sideTile()?.let { com.brumeh.pocketbolts.ui.PageEntry(it) }
             }
         },
         // The systems beside the cards on near-square pages too (DMG, VERT): stacked, the cards
@@ -271,6 +270,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
         emulators.forEach { e ->
             val (inUse, ours) = PickTags.of(e.name, ui.preferred[system], ui.ours[system])
             item(key = e.name) {
+                // Opened for one emulator, arrival lands on its card: entry only while the list holds the card.
+                if (e == next) com.brumeh.pocketbolts.ui.PageEntry(firstAction)
                 EmulatorCard(e, inUse, ours, ui = ui, idle = idle, vm = vm, first = if (e == (next ?: emulators.first())) firstAction else null, textStop = scrolls)
             }
         }

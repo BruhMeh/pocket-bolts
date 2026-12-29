@@ -25,6 +25,8 @@
 - Folders and Move my library say when RetroArch keeps using your own games folder.
 - Controls: a double tap no longer confirms an action, the focus stays where it was after a touch, B in a side pane goes
   back to its list, and GameCube, Wii and PS2 can be turned on and off with the D-pad.
+- Going from the side menu back into a page no longer closes the app when the button the page opened on had scrolled away,
+  and the library move's notification brings back the open window instead of a second one.
 - Set it up for me never presses Pocket Bolts' own page, ARMSX2's setup gets file access before it looks for the BIOS,
   and PPSSPP's setup works again when the folder it used before was deleted.
 - What an action does, why it stopped or what it did now shows by the button you pressed, in view as it ends: saving,

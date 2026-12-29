@@ -109,7 +109,9 @@ class Handheld(
     /** RetroArch's folder for this test, deleted at the end; its config folder inside (frames go beside it, in overlays). */
     private val raDir: File = kotlin.io.path.createTempDirectory("ra").toFile()
     val configDir: File = File(raDir, "config").apply { mkdirs() }
-    private val controller: org.robolectric.android.controller.ActivityController<MainActivity>
+    private var controller: org.robolectric.android.controller.ActivityController<MainActivity>
+    /** The first window, stopped under a second one ([secondActivity]). */
+    private var older: org.robolectric.android.controller.ActivityController<MainActivity>? = null
     val activity: MainActivity get() = controller.get()
 
     init {
@@ -205,7 +207,28 @@ class Handheld(
         settle()
     }
 
+    /** A second MainActivity over this one, as the library move's notification opens it: the first is stopped, not destroyed. */
+    fun secondActivity() {
+        val first = controller
+        older = first
+        first.windowFocusChanged(false).pause()
+        controller = Robolectric.buildActivity(MainActivity::class.java)
+        org.robolectric.shadows.ShadowChoreographer.setPaused(false)
+        controller.setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        frames(100)
+        // Robolectric tells the first window's root only.
+        runCatching { controller.windowFocusChanged(true) }.onFailure { activity.window.decorView.dispatchWindowFocusChanged(true) }
+        first.stop()
+        until("the second window has focus") { focused() != null }
+        settle()
+    }
+
+    fun destroyOlder() { older!!.destroy(); older = null; settle() }
+
     override fun close() {
+        older?.destroy()
         controller.pause().stop().destroy()
         shadowOf(Looper.getMainLooper()).idle()
         raDir.deleteRecursively()
@@ -331,7 +354,7 @@ class Handheld(
             is android.view.ViewGroup -> (0 until v.childCount).flatMap { under(v.getChildAt(it)) }
             else -> emptyList()
         }
-        return android.view.inspector.WindowInspector.getGlobalWindowViews().flatMap(::under)
+        return (if (older != null) listOf(activity.window.decorView) else android.view.inspector.WindowInspector.getGlobalWindowViews()).flatMap(::under)
     }
 
     /** Every control and D-pad stop in the tree now, in reading order. A control below the list's edge is there too, but not whole. */

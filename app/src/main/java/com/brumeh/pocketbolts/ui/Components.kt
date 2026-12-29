@@ -430,7 +430,7 @@ fun ConfirmBlock(
         PageGuard.changed()
         onDispose {
             // The page's own entry (its primary control) comes back, if it is still there.
-            if (entry.value === cancel) entry.value = liveEntries.lastOrNull()
+            if (entry.value === cancel) entry.value = liveEntries.lastOrNull { it.first === entry }?.second
             openConfirms.intValue--
             PageGuard.changed()
         }
@@ -645,8 +645,8 @@ fun AppMark(size: Dp = 72.dp) {
     )
 }
 
-/** The entries the open page has now, the last one in use ([PageEntry]). */
-private val liveEntries = mutableListOf<androidx.compose.ui.focus.FocusRequester>()
+/** The entries each window's open page has now, with that window's own [LocalPageEntry], the last one in use ([PageEntry]). */
+private val liveEntries = mutableListOf<Pair<Any, androidx.compose.ui.focus.FocusRequester>>()
 
 /** How many [ConfirmBlock]s are open: one screen shows at a time, so one count for the app. */
 private val openConfirms = androidx.compose.runtime.mutableIntStateOf(0)
@@ -673,13 +673,13 @@ fun PageEntry(requester: androidx.compose.ui.focus.FocusRequester, on: Boolean =
     val entry = LocalPageEntry.current
     val refocus = LocalRefocusPage.current
     androidx.compose.runtime.DisposableEffect(requester, on) {
-        if (on) liveEntries += requester
+        if (on) liveEntries += entry to requester
         if (on && openConfirms.intValue == 0) entry.value = requester
         // The page's own entry comes back, if it is still there: with none, a control that waits for its focus would see it
         // pass by the page's top; one that is gone can take no focus, and a D-pad move into the page would crash.
         onDispose {
-            if (on) liveEntries -= requester
-            if (entry.value === requester) entry.value = liveEntries.lastOrNull()
+            if (on) liveEntries -= entry to requester
+            if (entry.value === requester) entry.value = liveEntries.lastOrNull { it.first === entry }?.second
         }
     }
     // Enabled after arrival (the page came in busy, every control disabled): nothing took focus then,

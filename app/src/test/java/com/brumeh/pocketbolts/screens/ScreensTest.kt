@@ -1665,6 +1665,62 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         listOf(names[0], old[0], "ROMs/gba/unsorted downloads", text("dup_stays"), text("dup_goes")).forEach { assertEquals("shortened: $it", false, shortened(it)) }
     }
 
+    // --- a page's entry: only a control this window still has ---
+
+    /** From the side menu, Right enters each page: L1 from Setup back to Controls, which keeps L1 for itself. */
+    private fun Handheld.rightEntersEveryPage() {
+        val lost = mutableListOf<String>()
+        repeat(10) {
+            press(KeyEvent.KEYCODE_BUTTON_L1)
+            repeat(4) { if (focused()?.rail != true) press(KeyEvent.KEYCODE_DPAD_LEFT) }
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            if (focused()?.rail != false) lost += "page ${it + 1}: ${focused()}"
+        }
+        assertEquals(emptyList<String>(), lost)
+    }
+
+    /** The window under it stays on Emulators, whose entry is always on. */
+    @Test fun aSecondWindowKeepsItsOwnEntries() = device {
+        rail(EMULATORS_DOWN); press(KeyEvent.KEYCODE_BUTTON_A)
+        secondActivity()
+        rightEntersEveryPage()
+    }
+
+    @Test fun theOlderWindowGoesAndPagesStillOpen() = device {
+        rail(EMULATORS_DOWN); press(KeyEvent.KEYCODE_BUTTON_A)
+        secondActivity()
+        // Filters has no entry of its own.
+        rail(FILTERS_DOWN); press(KeyEvent.KEYCODE_BUTTON_A)
+        destroyOlder()
+        rightEntersEveryPage()
+    }
+
+    /** Opened for one emulator from Setup, its card scrolled out of the list: the side menu and back. */
+    @Test fun anEntryScrolledOutOfTheListIsNotGoneBackTo() = device {
+        for (pkg in listOf("me.magnum.melondualds", "com.seedlessds.app")) org.robolectric.Shadows.shadowOf(activity.packageManager).installPackage(android.content.pm.PackageInfo().apply {
+            packageName = pkg; versionName = if (pkg == "com.seedlessds.app") "7.7" else "1.0"
+            applicationInfo = android.content.pm.ApplicationInfo().also { it.packageName = pkg; it.flags = android.content.pm.ApplicationInfo.FLAG_INSTALLED }
+        })
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.emulators.EmulatorsViewModel::class.java]
+        // As the emulator's tile on Setup does it.
+        vm.showNext(com.brumeh.pocketbolts.emulators.Standalone.forSystem("nds", vm.offerTier).first())
+        val go = activity.javaClass.declaredMethods.first { it.name == "go" }.apply { isAccessible = true }
+        go.invoke(activity, go.parameterTypes[0].enumConstants!!.first { "$it" == "EMULATORS" }, null)
+        frames(1000)
+        vm.refresh()
+        until("cards") { shows("WatermelonDS") }
+        settle()
+        repeat(4) { if (focused()?.rail == true) press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        assertTrue("arrival on the card, not on the system's tile: ${focused()}", focused().let { it != null && !it.rail && !it.label.startsWith("Nintendo DS") })
+        // SeedlessDS comes first on this chip: its version tells its card.
+        assertTrue("the first card is there", shows("7.7"))
+        repeat(25) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        if (size == Size.BLOCK || size == Size.VERT) assertEquals("the first card is still in the list", false, shows("7.7"))
+        repeat(4) { if (focused()?.rail != true) press(KeyEvent.KEYCODE_DPAD_LEFT) }
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertTrue("back in the page: ${focused()}", focused()?.rail == false)
+    }
+
     /** Restore my settings, confirmed: the same lines, by the buttons at the card's end. */
     @Test fun restoringAnEmulatorsSettingsSaysHowItWent() = device {
         openArmsx2()

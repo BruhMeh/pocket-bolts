@@ -296,7 +296,8 @@ class MainActivity : ComponentActivity() {
         focusProperties {
             enter = { dir ->
                 if (dir == androidx.compose.ui.focus.FocusDirection.Enter) androidx.compose.ui.focus.FocusRequester.Default
-                else entry.value ?: androidx.compose.ui.focus.FocusRequester.Default
+                // An entry whose control is gone would crash the move: any call on it throws, and freeFocus does nothing else here.
+                else entry.value?.takeIf { runCatching { it.freeFocus() }.isSuccess } ?: androidx.compose.ui.focus.FocusRequester.Default
             }
         }
 
