@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -365,8 +366,8 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                     val roomy = s.free >= scan.needed
                     if (roomy) Text(stringResource(R.string.move_space_ok, size(scan.needed), size(s.free)), color = OkColor, style = MaterialTheme.typography.bodySmall)
                     else WarnLine(spaceShort(LocalContext.current, scan.needed, s.free), Modifier.textStop(), style = MaterialTheme.typography.bodySmall)
-                    // Read before copying: a stop above the button.
-                    if (s.targetHasFiles) WarnLine(stringResource(R.string.move_target_has_files), Modifier.textStop(), style = MaterialTheme.typography.bodySmall)
+                    // Read before copying: a stop above the button, clear of its focus ring.
+                    if (s.targetHasFiles) WarnLine(stringResource(R.string.move_target_has_files), Modifier.padding(bottom = 6.dp).textStop(), style = MaterialTheme.typography.bodySmall)
                     if (scan.big.isNotEmpty()) WarnLine(pluralStringResource(R.plurals.move_fat32, scan.big.size, scan.big.size), Modifier.textStop())
                     battery()?.let { WarnLine(stringResource(R.string.move_battery_low, it), Modifier.textStop()) }
                     val blocked = missing(Need.SHELL, Need.RETROARCH)
