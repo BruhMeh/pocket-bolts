@@ -2087,6 +2087,59 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         }
     }
 
+    /** Update all pressed, its last app fails: the reason said over the button, which has the focus again. */
+    private fun Handheld.updateAllFails(): String {
+        val vm = model<com.brumeh.pocketbolts.emulators.EmulatorsViewModel>()
+        val ui = state<com.brumeh.pocketbolts.emulators.EmulatorsUi>(vm)
+        val all = listOf(null, com.brumeh.pocketbolts.emulators.Standalone.ARMSX2, com.brumeh.pocketbolts.emulators.Standalone.PPSSPP, com.brumeh.pocketbolts.emulators.Standalone.DOLPHIN)
+            .map { com.brumeh.pocketbolts.emulators.UpdateRow(it, it?.label ?: "RetroArch", "2.4.1", "2.5.0", newer = true, store = false) }
+        val error = limit()
+        vm.openGroup = -1
+        rail(EMULATORS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("nothing runs") { ui.value.busy == null }
+        val base = ui.value.copy(updates = all, rowErrors = emptyMap(), updated = emptySet(), updateSummary = null, error = null, checkedAt = 1L, loaded = true)
+        ui.value = base
+        settle()
+        val button = activity.getString(com.brumeh.pocketbolts.R.string.upd_all, all.size)
+        repeat(2) { if ((focused()?.full?.left ?: 0f) < activity.window.decorView.width * 0.27f) press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        repeat(12) { if (focused()?.label != button) press(KeyEvent.KEYCODE_DPAD_UP) }
+        assertEquals(button, focused()?.label)
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        ends { ui.value.busy == null && (ui.value.rowErrors.isNotEmpty() || ui.value.error != null) }
+        ui.value = base.copy(busy = activity.getString(com.brumeh.pocketbolts.R.string.upd_running, 1, 4, "RetroArch"))
+        frames(1000)
+        ui.value = base.copy(updates = all.dropLast(1).map { it.copy(installed = "2.5.0", newer = false) } + all.last(), rowErrors = mapOf(all.last().id to error),
+            updateSummary = activity.getString(com.brumeh.pocketbolts.R.string.upd_summary, 3, 1))
+        frames(1500)
+        val reason = "${all.last().label}: ${said(error)}"
+        assertEquals(activity.getString(com.brumeh.pocketbolts.R.string.upd_all, 1), focused()?.label)
+        return reason
+    }
+
+    /** Large text on a small page leaves the reason no room: what to do is in view when the run ends, and one Up shows the whole reason, from its app's name on. */
+    @Test fun updateAllsReasonIsReadWithOneUp() = device {
+        val reason = updateAllFails()
+        val hint = text("err_github_limit_hint")
+        assertTrue("what to do is cut: ${lines(hint)}", lines(hint).all { it })
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        assertTrue("after one Up: ${lines(reason)}", lines(reason).all { it })
+    }
+
+    /** The check of what an action says never takes a reason out of view for one with no room: not with its button focused, nor with the focus below. */
+    @Test fun aReasonOutOfViewIsNotOneWithNoRoom() = device {
+        val reason = updateAllFails()
+        scrollPast(reason)
+        assertTrue("the reason shows: ${lines(reason)}", lines(reason).none { it })
+        assertTrue("out of view, yet let through", !noRoomFor(reason))
+        repeat(4) {
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            // Far down the list no longer holds it.
+            if (shows(reason)) assertTrue("the focus below its button, yet let through: ${focused()}", !noRoomFor(reason))
+        }
+    }
+
     @Test fun emulatorsSamePageDoubleA() = device { samePageDoubleA(EMULATORS_DOWN, "nav_emulators") }
 
     /** Organize ROMs, undone: what it does shows by its button while it runs. */
