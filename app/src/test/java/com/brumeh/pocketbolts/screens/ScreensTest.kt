@@ -487,6 +487,18 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         assertEquals(emptySet<String>(), kept())
     }
 
+    /** Keep these, then the run fails: what was kept is counted all the same, as Systems says it under the failure. */
+    @Test fun settingsKeptBeforeARunThatFailsAreCounted() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        vm.askSettings(com.brumeh.pocketbolts.ui.SettingsAsk(
+            listOf(com.brumeh.pocketbolts.retroarch.KeepCheck.Changed(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG, "audio_latency", "32", "128")), setup = true,
+        )) { throw java.net.UnknownHostException() }
+        vm.answerSettings(true)
+        until("the run fails") { vm.ui.value.error != null && vm.ui.value.busy == null }
+        assertEquals(setOf("audio_latency"), kept())
+        assertEquals(1, vm.ui.value.keptSettings)
+    }
+
     /** Core options of systems that are off (PlayStation by choice, DOS by default): Apply writes them, so the question lists them. */
     @Test fun coreOptionsOfSystemsThatAreOffAreAskedAboutAndKept() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks + ("skip_psx" to "1")) {
         writeOpt("SwanStation/SwanStation.opt", "swanstation_GPU_PGXPEnable = \"false\"\n")

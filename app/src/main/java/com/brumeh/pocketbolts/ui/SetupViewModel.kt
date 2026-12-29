@@ -482,8 +482,8 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             replaceNext = if (keep) emptySet() else ask.changes.map { "${it.file}|${it.key}" }.toSet()
-            try { then(keep) } finally { replaceNext = emptySet() }
-            refreshKeptNow()
+            // Counted also when the run fails: the marks are written by then, and Systems says them under the failure.
+            try { then(keep) } finally { replaceNext = emptySet(); refreshKeptNow() }
         }
     }
 
