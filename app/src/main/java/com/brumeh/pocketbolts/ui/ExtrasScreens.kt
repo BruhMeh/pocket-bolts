@@ -352,7 +352,7 @@ fun ErrorNote(failure: com.brumeh.pocketbolts.Failure, narrow: Boolean = false) 
     }
     val requester = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     androidx.compose.runtime.LaunchedEffect(failure) { requester.bringIntoView() }
-    Column(Modifier.bringIntoViewRequester(requester).padding(vertical = 4.dp)) {
+    Column(Modifier.bringIntoViewRequester(requester).padding(top = 4.dp, bottom = if (narrow) 0.dp else 4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             androidx.compose.material3.Icon(
                 androidx.compose.material.icons.Icons.Rounded.ErrorOutline, contentDescription = null,

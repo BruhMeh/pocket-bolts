@@ -112,6 +112,9 @@ class FocusMarginSpec(private val margin: Float) : androidx.compose.foundation.g
 /** Kept around a focused control when it is scrolled into view (the theme's FocusMarginSpec). */
 val FOCUS_MARGIN = 64.dp
 
+/** Kept above a button that comes back from a failed run ([keepsFocus]), as far as the list has it: a long reason on a narrow card. */
+val ERROR_ROOM = 320.dp
+
 /** How far below a [focusBand]'s top a focused control may end and still bring the band in: the band and both margins fit a 400 dp pane. */
 val FOCUS_BAND = 240.dp
 
