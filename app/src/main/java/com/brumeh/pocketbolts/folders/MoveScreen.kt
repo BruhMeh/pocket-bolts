@@ -51,6 +51,7 @@ import com.brumeh.pocketbolts.ui.Need
 import com.brumeh.pocketbolts.ui.PageEntry
 import com.brumeh.pocketbolts.ui.Panel
 import com.brumeh.pocketbolts.ui.ScreenFrame
+import com.brumeh.pocketbolts.ui.TileName
 import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.missing
 import com.brumeh.pocketbolts.ui.rememberConfirm
@@ -334,8 +335,8 @@ fun MovePage(runner: MoveRunner, s: MoveRunner.State, folders: Folders, volumes:
                 )
                 tiles.forEachIndexed { i, (name, line) ->
                     ChoiceTile(tile == i, { tile = i }, (if (i == 0) Modifier.focusRequester(summary) else if (i == 1) Modifier.focusRequester(where) else Modifier).onFocusChanged { if (it.isFocused) tile = i }) {
-                        Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        TileName(name)
+                        if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 PageEntry(if (choose) where else summary)

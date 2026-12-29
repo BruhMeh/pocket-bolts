@@ -126,9 +126,9 @@ class Told(message: String, cause: Throwable? = null) : IllegalStateException(me
 /**
  * What the user sees after a failed action: what failed ([title]) and what to do ([hint]), with
  * [arg] for the `%1$s` in the title. Raw exception text never shows; it goes to the log and the
- * device report.
+ * device report. [about]: the app it is about, named first where the place doesn't tell.
  */
-data class Failure(@StringRes val title: Int, @StringRes val hint: Int? = null, val arg: String? = null) {
+data class Failure(@StringRes val title: Int, @StringRes val hint: Int? = null, val arg: String? = null, val about: String? = null) {
     companion object {
         /**
          * The texts for [t], by type. [shellStopped]: a shell was there when the action started

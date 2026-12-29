@@ -394,9 +394,9 @@ class Handheld(
         return out
     }
 
-    private fun roots(): List<SemanticsNode> {
+    private fun roots(merged: Boolean = true): List<SemanticsNode> {
         fun under(v: android.view.View): List<SemanticsNode> = when (v) {
-            is androidx.compose.ui.platform.ViewRootForTest -> listOf(v.semanticsOwner.rootSemanticsNode)
+            is androidx.compose.ui.platform.ViewRootForTest -> listOf(if (merged) v.semanticsOwner.rootSemanticsNode else v.semanticsOwner.unmergedRootSemanticsNode)
             is android.view.ViewGroup -> (0 until v.childCount).flatMap { under(v.getChildAt(it)) }
             else -> emptyList()
         }
@@ -460,6 +460,15 @@ class Handheld(
         it.boundsInRoot to Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()))
     }
 
+    /** What the outside ring of the focused control goes around: the control with any padding given to it, which the ring takes in. */
+    fun ringed(): Rect {
+        fun find(n: SemanticsNode): SemanticsNode? = if (n.config.getOrNull(SemanticsProperties.Focused) == true) n else n.children.firstNotNullOfOrNull(::find)
+        val c = roots().firstNotNullOf(::find).layoutInfo.getModifierInfo().first().coordinates
+        val half = Offset(c.size.width / 2f, c.size.height / 2f)
+        val centre = c.localToRoot(half)
+        return Rect(centre - half, centre + half)
+    }
+
     /** Whether the label [text] lost its end (an ellipsis): its spot can be whole on screen and still be cut. */
     fun ellipsized(text: String): Boolean {
         val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
@@ -493,6 +502,28 @@ class Handheld(
     /** Texts on the page broken inside a word, as "SeedlessD|S". */
     fun brokenWords(): List<String> = said().flatMap { it.broken }
 
+    /** Texts that end in dots or break inside a word, each line of a tile or a button by itself: a control as a whole answers only for its first text. [long]: long words too. */
+    fun cutTexts(long: Boolean = false): List<String> {
+        val out = mutableListOf<String>()
+        fun look(n: SemanticsNode) {
+            val t = mutableListOf<androidx.compose.ui.text.TextLayoutResult>().also { n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(it) }.firstOrNull()
+            if (t != null) {
+                if ((0 until t.lineCount).any(t::isLineEllipsized)) out += t.layoutInput.text.text + " ..."
+                out += breaks(t, long)
+            }
+            n.children.forEach(::look)
+        }
+        roots(merged = false).forEach(::look)
+        return out
+    }
+
+    /** Where [t]'s lines end inside a word. */
+    private fun breaks(t: androidx.compose.ui.text.TextLayoutResult, long: Boolean = false): List<String> {
+        val s = t.layoutInput.text.text
+        return (1 until t.lineCount).map(t::getLineStart)
+            .filter { it in 1 until s.length && s[it - 1].isLetterOrDigit() && s[it].isLetterOrDigit() && (long || !mayBreak(s, it)) }.map { s.take(it) + "|" + s.drop(it) }
+    }
+
     // --- what every page is checked for as it settles ---
 
     private fun fault(what: String) {
@@ -520,9 +551,7 @@ class Handheld(
             if (ask != null && text != null) {
                 val (color, broken) = laidOut.getOrPut(listOf(n.id, text, n.size)) {
                     val t = mutableListOf<androidx.compose.ui.text.TextLayoutResult>().also { ask(it) }.firstOrNull() ?: return@getOrPut Color.Unspecified to emptyList()
-                    val s = t.layoutInput.text.text
-                    t.layoutInput.style.color to (1 until t.lineCount).map(t::getLineStart)
-                        .filter { it in 1 until s.length && s[it - 1].isLetterOrDigit() && s[it].isLetterOrDigit() && !mayBreak(s, it) }.map { s.take(it) + "|" + s.drop(it) }
+                    t.layoutInput.style.color to breaks(t)
                 }
                 out += Said(text, color, broken, n)
             }
@@ -653,9 +682,9 @@ class Handheld(
     /** Green lines, but for the tag on an emulator's tile, which is no result. */
     private fun greens() = said().filter { it.color == OkColor && it.text != text("emu_in_use") }.map { it.text }.toSet()
 
-    /** Top and bottom of the page's list on screen. */
-    fun list(): Rect {
-        fun find(n: SemanticsNode): SemanticsNode? = if (n.config.getOrNull(SemanticsActions.ScrollBy) != null && n.positionInRoot.x > RAIL) n else n.children.firstNotNullOfOrNull(::find)
+    /** Top and bottom of the page's list on screen: the first one past x = [rail] (the first run has no rail). */
+    fun list(rail: Int = RAIL): Rect {
+        fun find(n: SemanticsNode): SemanticsNode? = if (n.config.getOrNull(SemanticsActions.ScrollBy) != null && n.positionInRoot.x > rail) n else n.children.firstNotNullOfOrNull(::find)
         return roots().firstNotNullOf(::find).boundsInRoot
     }
 

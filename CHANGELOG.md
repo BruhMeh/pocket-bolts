@@ -31,15 +31,25 @@
   back to its list, and GameCube, Wii and PS2 can be turned on and off with the D-pad.
 - Going from the side menu back into a page no longer closes the app when the button the page opened on had scrolled away,
   and the library move's notification brings back the open window instead of a second one.
+- Hotkeys shows the whole names of actions and keys, and which action a key already has; with large text the keys take
+  fewer columns.
 - Set it up for me never presses Pocket Bolts' own page, ARMSX2's setup gets file access before it looks for the BIOS,
   and PPSSPP's setup works again when the folder it used before was deleted.
+- Filters and Looks: when it fails, the reason takes the whole width of the page instead of a narrow column.
 - What an action does, why it stopped or what it did now shows by the button you pressed, in view as it ends: saving,
   importing and undoing a backup, an emulator's setup and settings, BIOS copies, Folders and Systems and cores.
+  Set up everything, Updates, undoing Organize, Filters, Looks and the RetroAchievements sign-in do the same.
 - Small screens: names and versions no longer break in the middle of a word in Updates, Systems and cores and Hotkeys, a
   backup's sections show their whole names, and an emulator's page opens with the reason its buttons are off.
 - Rename games and Duplicates show whole file names, so the volumes, regions and revisions of one game can be told apart.
+- Small screens: the selected button is whole after an error, in long questions and on the first pages, Setup without system
+  access opens at its top with the reason, and a finished setup selects what is left to do.
+- B with the side menu open closes the menu instead of leaving the page or the app, and Hotkeys without mapped buttons has
+  a button that leads to the mapping.
 - "Apply recommended settings" on an emulator's page is now "Apply recommended".
+- The lists at the left of Emulators, Systems and cores, Duplicates, Rename games and Move my library show whole names.
 - Long button labels show in full, and a long question in Setup scrolls.
+- Clearer words: BIOS files no longer shows a count before it has looked, and Controls says "Map buttons" instead of "Start".
 - AYANEO Pocket S2 (not the Pro) is recognized by name. Added from a user's device report; we have not tested it on one.
 
 ## 0.9.11

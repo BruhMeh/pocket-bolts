@@ -3,6 +3,7 @@ package com.brumeh.pocketbolts.screens
 import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToIndex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -867,7 +868,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         val f = java.io.File(activity.cacheDir, "test-${System.nanoTime()}.zip")
         java.util.zip.ZipOutputStream(f.outputStream()).use { z ->
             fun put(name: String, text: String) { z.putNextEntry(java.util.zip.ZipEntry(name)); z.write(text.toByteArray()); z.closeEntry() }
-            val manifest = com.brumeh.pocketbolts.backup.Manifest(app = "0.9.11", device = "Other", created = "2026-12-20T10:00:00",
+            val manifest = com.brumeh.pocketbolts.backup.Manifest(app = "0.9.11", device = "AYANEO Pocket Micro Classic", created = "2026-12-20T10:00:00",
                 prefs = prefs.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) })
             put(com.brumeh.pocketbolts.backup.Backup.MANIFEST, kotlinx.serialization.json.Json.encodeToString(com.brumeh.pocketbolts.backup.Manifest.serializer(), manifest))
             put(com.brumeh.pocketbolts.backup.Backup.CFG, "sort_savefiles_by_content_enable = \"false\"\nsort_savestates_by_content_enable = \"false\"\nvideo_smooth = \"true\"\n")
@@ -954,6 +955,8 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         goTo("backup_import")
         settle()
         assertEquals(emptyList<String>(), names.filter { shows(it) && ellipsized(it) })
+        // The page's title, with the backup's date and time.
+        assertEquals(emptyList<String>(), cutTexts().filter { "10:00:00" in it })
         assertEquals(emptyList<String>(), brokenWords())
     }
 
@@ -1408,6 +1411,18 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         assertTrue("still whole once picked: ${focused()}", focused()!!.whole)
     }
 
+    /** The longest undo question: Cancel is whole with its ring, whatever of the text the page has no room for. */
+    @Test fun aLongUndoQuestionHasItsCancelWhole() = device(undoImport = true) {
+        open(BACKUP)
+        goTo("backup_undo")
+        state<com.brumeh.pocketbolts.backup.BackupUi>(backup()).let { it.value = it.value.copy(undoChanged = 38) }
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        frames(1000)
+        assertEquals(text("cancel"), focused()?.label)
+        val end = focused()!!.full.bottom + 12 * activity.resources.displayMetrics.density
+        assertTrue("cut: ${focused()} in ${list()}", focused()!!.whole && end <= list().bottom + 1)
+    }
+
     @Test fun backupUndoConfirm() = device(undoImport = true) {
         open(BACKUP)
         confirms("backup_undo")
@@ -1425,6 +1440,35 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             assertTrue("B does not go back to Setup", shows(text("setup_title")))
             assertTrue("no focus after B", focused()?.rail == false)
         }
+    }
+
+    /** B with the rail open only closes it: the page under it stays, with the focus, and the next B is the page's own. */
+    @Test fun bClosesTheRailBeforeThePage() = device {
+        rail(2)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        assertTrue("the app closed", !activity.isFinishing && shows(text("setup_title")))
+        arrived()
+        open(FOLDERS)
+        rail(1)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        assertTrue("B left the page", !shows(text("setup_title")))
+        arrived()
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        assertTrue("B on the page goes to Setup", shows(text("setup_title")))
+    }
+
+    /** The same over a page opened inside a section, which has its own way back. */
+    @Test fun bClosesTheRailBeforeAPageInsideASection() = device(setupPrefs = foldersSet) {
+        val ui = state<com.brumeh.pocketbolts.folders.RenamerUi>(model<com.brumeh.pocketbolts.folders.RenamerViewModel>())
+        open(FOLDERS)
+        ui.value = ui.value.copy(open = true)
+        frames(1000)
+        rail(0)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        assertTrue("B left the page", ui.value.open)
+        assertTrue("the rail is still open: ${focused()}", focused()?.rail != true)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        assertTrue("B on the page closes it", !ui.value.open)
     }
 
     @Test fun folders() = device {
@@ -1494,6 +1538,13 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         rail(EMULATORS_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A)
         settle()
+        // The drivers tile with no pick for the chip: no word of its line is wider than the tile, in large text either.
+        val ui = state<com.brumeh.pocketbolts.emulators.EmulatorsUi>(vm)
+        ui.value = ui.value.copy(gpu = null, loaded = true)
+        settle()
+        val line = text("drv_tile_unknown")
+        assertTrue("the tile doesn't say it", shows(line))
+        assertEquals(emptyList<String>(), cutTexts(long = true).filter { it.replace("|", "") == line })
         val rows = listOf(
             Triple(com.brumeh.pocketbolts.emulators.Standalone.DOLPHIN, "2609b", "2612"),
             Triple(com.brumeh.pocketbolts.emulators.Standalone.SEEDLESSDS, "1.0.3", "1.0.4"),
@@ -1510,6 +1561,17 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             settle()
         }
+    }
+
+    /** The systems at the left, on the two pages that list them: "Game Boy Adv..." could be either of two. */
+    @Test fun theSideListShowsWholeNames() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
+        rail(EMULATORS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        assertEquals(emptyList<String>(), cutTexts())
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        openSystems()
+        assertEquals(emptyList<String>(), cutTexts())
     }
 
     @Test fun noWordBreaksInAChoiceWithATag() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
@@ -1560,7 +1622,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             flow.value = com.brumeh.pocketbolts.controls.HotkeysUi(open = true, saved = saved, selected = a)
             settle()
             assertTrue("not on the page: $a", page().isNotEmpty())
-            assertEquals("$a", emptyList<String>(), brokenWords())
+            assertEquals("$a", emptyList<String>(), cutTexts())
         }
     }
 
@@ -1622,6 +1684,36 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         }
     }
 
+    /** Filters and Looks failed: the reason is as wide as the page, not the column beside the preview or the options, with the button in view. */
+    @Test fun aFailedLookIsSaidAtThePagesWidth() = device {
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.ExtrasViewModel::class.java]
+        val flow = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.ExtrasUi>>(vm, "_ui")
+        val hint = com.brumeh.pocketbolts.R.string.err_no_space_hint
+        // Looks is one below Filters, where the rail is by then.
+        for ((down, page, button) in listOf(Triple(FILTERS_DOWN, com.brumeh.pocketbolts.ui.ExtrasViewModel.FILTERS, "shaders_download"), Triple(1, com.brumeh.pocketbolts.ui.ExtrasViewModel.LOOKS, "looks_apply"))) {
+            rail(down)
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            settle()
+            goTo(button)
+            // Past the time in which a new page takes no click.
+            frames(600)
+            // Pressed, not let go: the real action would download the shaders. Then the states of a run that fails.
+            activity.window.decorView.dispatchKeyEvent(android.os.SystemClock.uptimeMillis().let { KeyEvent(it, it, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A, 0) })
+            flow.value = flow.value.copy(busy = text("busy_applying_looks"))
+            settle()
+            flow.value = flow.value.copy(busy = null, error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_space_missing, hint, "1.5 GB"), failedOn = page)
+            settle()
+            assertEquals(text(button), focused()?.label)
+            assertTrue("the button: ${focused()}", focused()!!.whole)
+            val (shown, full) = place(activity.getString(hint))
+            assertTrue("the reason: $shown of $full", whole(activity.getString(hint)))
+            // One line, or more than half the window's width.
+            assertTrue("narrow: $full", lines(activity.getString(hint)).size == 1 || full.width > activity.window.decorView.width / 2)
+            flow.value = flow.value.copy(error = null, failedOn = null)
+            settle()
+        }
+    }
+
     /** "Apply recommended" stands on one line, on two at most with large text. */
     @Test fun applyRecommendedIsAShortLabel() = device {
         openArmsx2()
@@ -1680,6 +1772,22 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         until("the copies") { shows(old[0]) }
         settle()
         listOf(names[0], old[0], "ROMs/gba/unsorted downloads", text("dup_stays"), text("dup_goes")).forEach { assertEquals("shortened: $it", false, shortened(it)) }
+        assertEquals(emptyList<String>(), cutTexts().filter { it.replace("|", "") == text("dup_has_save") })
+    }
+
+    /** What to do with the copies: both answers whole. */
+    @Test fun theDuplicatesAnswersShowWhole() = device(setupPrefs = mapOf("roms" to "/storage/emulated/0/ROMs", "folders_applied" to true)) {
+        rail(FOLDERS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        val finder = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.folders.DuplicatesViewModel::class.java]
+        val found = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.folders.DuplicatesUi>>(finder, "_ui")
+        val copies = listOf("a.zip", "b.zip").map { com.brumeh.pocketbolts.folders.Copy("/storage/emulated/0/ROMs/gba/$it", listOf(com.brumeh.pocketbolts.folders.Part("/storage/emulated/0/ROMs/gba/$it", 8L shl 20, 0)), "gba") }
+        found.value = found.value.copy(open = true, tile = null, groups = listOf(com.brumeh.pocketbolts.folders.Group(copies, 0)))
+        until("Duplicates") { shows(text("dup_summary")) }
+        settle()
+        goTo("dup_to_holding")
+        assertTrue("whole: ${focused()}", focused()!!.whole)
+        assertEquals(emptyList<String>(), cutTexts().filter { text("dup_to_holding").take(8) in it || text("dup_delete_now") in it })
     }
 
     // --- a page's entry: only a control this window still has ---
@@ -1768,6 +1876,55 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             assertTrue("$said: $shown of $full, focus ${focused()}", whole(said) || (scale > 1f && shown.height >= full.height * 0.4f && shown.bottom >= full.bottom - 1))
             assertTrue("focus ${focused()}", focused()!!.label == text(if (failed) "emu_restore" else "emu_apply_recommended") && focused()!!.whole)
         }
+    }
+
+    private fun limit() = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_github_limit, com.brumeh.pocketbolts.R.string.err_github_limit_hint, "16:26")
+    private fun Handheld.said(f: com.brumeh.pocketbolts.Failure) = activity.getString(f.title, f.arg.orEmpty())
+
+    /** [text] whole on screen; large text on a small page: the end of it at least, where the button is. */
+    private fun Handheld.inView(text: String) {
+        val (shown, full) = place(text)
+        assertTrue("$text: $shown of $full, focus ${focused()}", whole(text) || (scale > 1f && shown.height > 0 && shown.bottom >= full.bottom - 1))
+    }
+
+    /** Waits for a run's end with the screen's clock stopped: a state set after it is still that press's run to the screen. */
+    private fun ends(done: () -> Boolean) {
+        val end = System.nanoTime() + 5_000_000_000
+        while (!done()) {
+            check(System.nanoTime() < end) { "it never ends" }
+            Thread.sleep(2)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+    }
+
+    /** The end of [limit]'s reason, right above its button. */
+    private fun Handheld.reasonsEnd() = place(text("err_github_limit_hint")).let { (shown, full) ->
+        assertTrue("the reason's end is off: $shown of $full", shown.height > 0 && shown.bottom >= full.bottom - 1)
+    }
+
+    private inline fun <reified V : androidx.lifecycle.ViewModel> Handheld.model(): V = androidx.lifecycle.ViewModelProvider(activity)[V::class.java]
+    private fun <T> state(owner: Any, field: String = "_ui") = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<T>>(owner, field)
+
+    /** Hotkeys with nothing mapped: its button leads to the one that starts the mapping. */
+    @Test fun hotkeysWithNoMappingLeadsToIt() = device {
+        rail(CONTROLS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        goTo("hk_edit")
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the page says it") { shows(text("hk_needs_profile")) }
+        settle()
+        arrived("hk_map")
+        assertTrue("cut: ${focused()}", focused()!!.whole && whole(text("hk_needs_profile")))
+        val dp = activity.resources.displayMetrics.density
+        val ringed = ringed()
+        assertEquals("the ring is not around the button", focused()!!.full.height, ringed.height, 1f)
+        val gap = ringed.top - com.brumeh.pocketbolts.ui.FocusLook.REACH * dp - place(text("hk_needs_profile")).second.bottom
+        assertTrue("the ring is at the text: $gap px", gap >= 4 * dp - 1)
+        // Past the time a new page takes no A.
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        arrived("controls_start")
     }
 
     /** "Copy to the emulators", far down the BIOS page: what it does and why it failed are said there. */
@@ -1874,23 +2031,171 @@ open class ScreensTest(private val size: Size, private val lang: String, private
     @Test fun anInstalledEmulatorsButtonsAreAsTallAsTheirLabels() = device {
         openArmsx2()
         val seen = HashMap<String, Float>()
-        fun look() = page().filter { it.clickable && !it.rail }.forEach { seen[it.label] = maxOf(seen[it.label] ?: 0f, it.full.height / activity.resources.displayMetrics.density) }
+        // Beside the tiles: those are as tall as their texts.
+        val tiles = page().first { it.clickable && it.label.startsWith("PlayStation 2") }.full.right
+        fun look() = page().filter { it.clickable && it.full.left > tiles }.forEach { seen[it.label] = maxOf(seen[it.label] ?: 0f, it.full.height / activity.resources.displayMetrics.density) }
         look()
         repeat(6) { press(KeyEvent.KEYCODE_DPAD_DOWN); look() }
         assertTrue("its card: $seen", text("emu_guided") in seen)
         assertEquals(emptyMap<String, Float>(), seen.filter { it.value > 100f * scale })
     }
 
+    /** Updates: one row's Update and Update all say what they do by their button, and the focus is never lost at the end. */
+    @Test fun updatesSayHowTheyGoByTheirButton() = device {
+        val vm = model<com.brumeh.pocketbolts.emulators.EmulatorsViewModel>()
+        val ui = state<com.brumeh.pocketbolts.emulators.EmulatorsUi>(vm)
+        val all = listOf(null, com.brumeh.pocketbolts.emulators.Standalone.ARMSX2, com.brumeh.pocketbolts.emulators.Standalone.PPSSPP, com.brumeh.pocketbolts.emulators.Standalone.DOLPHIN)
+            .map { com.brumeh.pocketbolts.emulators.UpdateRow(it, it?.label ?: "RetroArch", "2.4.1", "2.5.0", newer = true, store = false) }
+        val done = all.map { it.copy(installed = "2.5.0", newer = false) }
+        val error = limit()
+        vm.openGroup = -1
+        rail(EMULATORS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        for (one in listOf(true, false)) for (failed in listOf(true, false)) {
+            until("nothing runs") { ui.value.busy == null }
+            val base = ui.value.copy(updates = all, rowErrors = emptyMap(), updated = emptySet(), updateSummary = null, error = null, checkedAt = 1L, loaded = true)
+            // The second run is a retry: pressed with the first one's reason still there.
+            if (failed) ui.value = base
+            settle()
+            val button = if (one) text("emu_update") else activity.getString(com.brumeh.pocketbolts.R.string.upd_all, ui.value.updates.count { it.newer })
+            // Into the updates, from the tiles beside them; a first press may only bring the focus back.
+            repeat(2) { if ((focused()?.full?.left ?: 0f) < activity.window.decorView.width * 0.27f) press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            repeat(12) { if (focused()?.label != button) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+            repeat(12) { if (focused()?.label != button) press(KeyEvent.KEYCODE_DPAD_UP) }
+            assertEquals(button, focused()?.label)
+            frames(1000)
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            ends { ui.value.busy == null && (ui.value.rowErrors.isNotEmpty() || ui.value.error != null) }
+            val busy = activity.getString(com.brumeh.pocketbolts.R.string.upd_running, 1, 4, "RetroArch")
+            ui.value = base.copy(busy = busy)
+            frames(1000)
+            assertTrue("$one running: ${place(busy)}", whole(busy))
+            val sum = activity.getString(com.brumeh.pocketbolts.R.string.upd_summary, 3, 1)
+            ui.value = when {
+                one && failed -> base.copy(rowErrors = mapOf(all[0].id to error))
+                one -> base.copy(updates = done.take(1) + all.drop(1), updated = setOf(all[0].id))
+                failed -> base.copy(updates = done.dropLast(1) + all.last(), rowErrors = mapOf(all.last().id to error), updateSummary = sum)
+                else -> base.copy(updates = done, updated = done.map { it.id }.toSet(), updateSummary = sum)
+            }
+            frames(1500)
+            val f = focused()
+            assertTrue("one=$one failed=$failed: focus $f", f != null && !f.rail && f.whole)
+            if (one && failed) { assertEquals(button, f!!.label); inView(said(error)) }
+            if (!one) inView(sum)
+            // Only the one over the button names the app.
+            if (!one && failed) inView("${all.last().label}: ${said(error)}")
+        }
+    }
+
     @Test fun emulatorsSamePageDoubleA() = device { samePageDoubleA(EMULATORS_DOWN, "nav_emulators") }
+
+    /** Organize ROMs, undone: what it does shows by its button while it runs. */
+    @Test fun undoingOrganizeShowsItsProgress() = device(setupPrefs = foldersSet) {
+        val vm = model<com.brumeh.pocketbolts.folders.OrganizerViewModel>()
+        val ui = state<com.brumeh.pocketbolts.folders.OrganizerUi>(vm)
+        open(FOLDERS)
+        ui.value = ui.value.copy(canUndo = true)
+        settle()
+        goTo("organizer_undo")
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        goTo("confirm_undo")
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("it ends") { ui.value.busy == null }
+        ui.value = ui.value.copy(busy = text("organizer_undoing"), message = null, error = null, canUndo = true)
+        frames(1000)
+        assertTrue("running: ${place(text("organizer_undoing"))}", whole(text("organizer_undoing")))
+        vm.focusResult = true
+        ui.value = ui.value.copy(busy = null, message = "8 files", canUndo = false)
+        frames(1500)
+        assertTrue("done: ${place("8 files")}", whole("8 files"))
+        assertEquals(text("organizer_scan"), focused()?.label)
+    }
 
     @Test fun foldersDoubleA() = device {
         doubleA(FOLDERS_DOWN)
         until("A creates the folders") { FakeShell.commands.any { it.startsWith("mkdir") } }
     }
 
+    /** A sign-in that failed: the focus on the password, the whole reason with it. */
+    @Test fun aFailedSignInShowsItsWholeReason() = device {
+        open(ACHIEVEMENTS)
+        val ui = state<com.brumeh.pocketbolts.achievements.AchievementsUi>(model<com.brumeh.pocketbolts.achievements.AchievementsViewModel>())
+        until("read") { ui.value.busy == null }
+        ui.value = ui.value.copy(login = null)
+        settle()
+        for (n in 0..1) rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[n].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString("test")) }
+        goTo("ach_sign_in")
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("it runs and ends") { ui.value.busy == null && ui.value.error != null }
+        // Pressed again, as far as the screen can tell: the run, then its failure.
+        ui.value = ui.value.copy(busy = text("ach_signing_in"), error = null)
+        frames(1000)
+        assertTrue("running: ${place(text("ach_signing_in"))}", whole(text("ach_signing_in")))
+        ui.value = ui.value.copy(busy = null, error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_ra_sign_in, com.brumeh.pocketbolts.R.string.err_ra_sign_in_hint))
+        frames(1500)
+        listOf("err_ra_sign_in", "err_ra_sign_in_hint").forEach { assertTrue("$it: ${place(text(it))}", whole(text(it))) }
+        assertTrue("focus ${focused()}", focused()?.whole == true && focused()?.rail == false)
+    }
+
     @Test fun biosDoubleA() = device { doubleA(BIOS_DOWN) }
 
+    /** Filters and Looks, failed: the button that was pressed has the focus again, whole, with the end of the reason above it. */
+    @Test fun aFailedFiltersOrLooksKeepsItsButton() = device(cfg = "x = \"1\"\n") {
+        for ((down, button, on) in listOf(Triple(FILTERS_DOWN, "shaders_download", com.brumeh.pocketbolts.ui.ExtrasViewModel.FILTERS), Triple(FILTERS_DOWN + 1, "looks_apply", com.brumeh.pocketbolts.ui.ExtrasViewModel.LOOKS))) {
+            rail(0)
+            repeat(12) { if (focused()?.label != text("nav_setup")) press(KeyEvent.KEYCODE_DPAD_UP) }
+            press(KeyEvent.KEYCODE_DPAD_DOWN, down)
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            settle()
+            goTo(button)
+            frames(1000)
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            val ui = state<com.brumeh.pocketbolts.ui.ExtrasUi>(extras())
+            until("it runs and ends") { ui.value.busy == null }
+            val busy = text("busy_installing_shaders")
+            ui.value = ui.value.copy(busy = busy, error = null)
+            frames(1000)
+            assertTrue("running: ${place(busy)}", whole(busy))
+            ui.value = ui.value.copy(busy = null, error = limit(), failedOn = on)
+            frames(1500)
+            assertEquals(text(button), focused()?.label)
+            assertTrue("cut: ${focused()}", focused()!!.whole)
+            reasonsEnd()
+        }
+    }
+
     @Test fun backupDoubleA() = device { doubleA(BACKUP_DOWN) }
+
+    /** First run: Welcome's button with its ring, and Access after a failed install, the button whole under the reason. */
+    @Test fun theFirstRunsButtonsAreWhole() = device(root = false, retroArch = false) {
+        fun show(accessOnly: Boolean) {
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(activity, "setAccessOnly", org.robolectric.util.ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, accessOnly))
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(activity, "setOnboarding", org.robolectric.util.ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true))
+            frames(1000)
+        }
+        val ring = 12 * activity.resources.displayMetrics.density
+        show(false)
+        assertEquals(text("ob_continue"), focused()?.label)
+        val page = list(rail = -1)
+        assertTrue("its ring is cut: ${focused()} in $page", focused()!!.full.bottom + ring <= page.bottom + 1)
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(activity, "setOnboarding", org.robolectric.util.ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, false))
+        settle()
+        show(true)
+        val install = state<com.brumeh.pocketbolts.shell.ShizukuSetupState>((activity.application as com.brumeh.pocketbolts.PocketBoltsApp).shizukuInstaller, "_state")
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("the install ends") { install.value is com.brumeh.pocketbolts.shell.ShizukuSetupState.Failed }
+        install.value = com.brumeh.pocketbolts.shell.ShizukuSetupState.Downloading(0.4f)
+        frames(700)
+        val error = limit()
+        install.value = com.brumeh.pocketbolts.shell.ShizukuSetupState.Failed(error)
+        frames(1500)
+        assertEquals(text("ob_s1_do"), focused()?.label)
+        assertTrue("cut: ${focused()}", focused()!!.whole && focused()!!.full.bottom + ring <= list(rail = -1).bottom + 1)
+        inView(said(error))
+    }
 
     @Test fun setupNothingDone() = device(retroArch = false) {
         arrived()
@@ -1898,13 +2203,112 @@ open class ScreensTest(private val size: Size, private val lang: String, private
     }
 
     @Test fun setupNoAccess() = device(root = false, retroArch = false) {
-        arrived()
+        arrived("recommended_choose")
+        listOf("recommended_title", "recommended_needs_access").forEach { assertTrue("$it is cut", whole(text(it))) }
         check("setup_access_go", "recommended_choose")
+    }
+
+    /** A setup that ended: its card with the title and one focused button, both whole. */
+    @Test fun aFinishedSetupHasTheFocusOnItsCard() = device(cfg = "x = \"1\"\n") {
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        val before = ui.value
+        goTo("recommended_go")
+        ui.value = before.copy(busy = text("busy_setting_up"))
+        frames(1000)
+        ui.value = before.copy(picks = listOf("36 cores", "/storage/emulated/0/ROMs"), coresDone = true, foldersApplied = true, shadersApplied = true, looksApplied = true, profileApplied = true)
+        frames(1500)
+        assertEquals(text("picked_controls"), focused()?.label)
+        assertTrue("cut: ${focused()}", focused()!!.whole)
+        inView(text("picked_title"))
+    }
+
+    /** Set up everything that fails with every step done: the reason is in the card that took its place. */
+    @Test fun aFinishedSetupSaysWhyInItsCard() = device(cfg = "x = \"1\"\n") {
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        val before = ui.value
+        goTo("recommended_go")
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("it runs and ends") { ui.value.busy == null }
+        ui.value = before.copy(busy = text("busy_setting_up"))
+        frames(1000)
+        ui.value = before.copy(error = limit(), picks = listOf("36 cores", "/storage/emulated/0/ROMs"), coresDone = true, foldersApplied = true, shadersApplied = true, looksApplied = true, profileApplied = true)
+        frames(1500)
+        assertTrue("cut: ${focused()}", focused()!!.whole)
+        inView(said(limit()))
+        reasonsEnd()
+        assertTrue("above the card", place(said(limit())).second.top > place(text("picked_title")).second.top)
+    }
+
+    /** A finished setup opened after our picks changed: the notice above its card keeps the focus. */
+    @Test fun aFinishedSetupWithNewPicksOpensOnTheNotice() = device(
+        cfg = "x = \"1\"\n", settingsDone = true,
+        setupPrefs = foldersSet + oldPicks + mapOf("looks_applied" to true, "looks_profile_checked" to true, "curation_applied" to "{\"_power\":\"LOW\",\"nes\":\"RETROARCH|old|\"}"),
+    ) {
+        until("the finished setup") { shows(text("picked_title")) }
+        settle()
+        arrived("curation_apply")
+        // Applying them fails: why, in the notice, with the button to try again.
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        val before = ui.value
+        val prefs = activity.getSharedPreferences("setup", 0)
+        val old = prefs.getString("curation_applied", null)
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("it runs and ends") { ui.value.busy == null }
+        // This run may have applied them: the news is there again, as after one that failed.
+        prefs.edit().putString("curation_applied", old).commit()
+        ui.value = before.copy(busy = text("busy_setting_up"))
+        frames(700)
+        ui.value = before.copy(error = limit())
+        frames(1500)
+        assertEquals(text("curation_apply"), focused()?.label)
+        assertTrue("cut: ${focused()}", focused()!!.whole)
+        inView(said(limit()))
+        reasonsEnd()
+        assertTrue("not in the notice", place(said(limit())).second.top > place(text("curation_title")).second.top)
     }
 
     @Test fun setupReady() = device(cfgBackup = true) {
         arrived()
         check("recommended_go", "recommended_choose", "cores_install", "profile_apply", "profile_restore", "open")
+    }
+
+    /** A run of Setup that fails: the reason above the button that was pressed, which has the focus; a step's, over the list, always in view. */
+    @Test fun setupSaysWhyByTheButtonThatFailed() = device(cfg = "x = \"1\"\n") {
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        val error = limit()
+        for (button in listOf("recommended_go", "cores_install")) {
+            goTo(button)
+            frames(1000)
+            val page = list()
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            until("$button runs and ends") { ui.value.busy == null }
+            val idle = ui.value.copy(error = null, keepAsk = null, settingsAsk = null, coresDone = false)
+            ui.value = idle.copy(busy = text("busy_setting_up"))
+            frames(700)
+            ui.value = idle.copy(error = error)
+            frames(1500)
+            assertEquals(text(button), focused()?.label)
+            assertTrue("cut: ${focused()}", focused()!!.whole)
+            if (button == "recommended_go") {
+                inView(said(error))
+                reasonsEnd()
+                assertEquals("the reason takes room from the page", page, list())
+            } else {
+                assertTrue("cut: ${place(said(error))}", whole(said(error)) && whole(text("err_github_limit_hint")))
+                assertTrue("not over the list", place(text("err_github_limit_hint")).second.bottom <= list().top)
+            }
+        }
+    }
+
+    /** An error no button of Setup caused (its state is shared with Folders and Systems) blames none: it is above the cards. */
+    @Test fun anErrorFromAnotherPageIsAboveSetupsCards() = device(cfg = "x = \"1\"\n") {
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        val error = limit()
+        ui.value = ui.value.copy(error = error)
+        frames(1500)
+        assertTrue("in a card", place(said(error)).second.bottom <= place(text("recommended_title")).second.top)
     }
 
     @Test fun setupRestoreConfirm() = device(cfgBackup = true) {
@@ -2226,6 +2630,46 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             press(KeyEvent.KEYCODE_BUTTON_A)
         }
         assertEquals(listOf(keep), clicked)
+    }
+
+    /** Turning it off fails: why, in the notice; and gone with it when the state is kept on. */
+    @Test fun noticeSaysWhyUntilItIsKept() = notice {
+        noticeIn(false)
+        frames(1000)
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        val before = ui.value
+        // While the button is cut the first A only brings it in.
+        if (!focused()!!.whole) press(KeyEvent.KEYCODE_BUTTON_A)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        ends { ui.value.busy == null }
+        ui.value = before.copy(busy = text("busy_setting_up"))
+        frames(700)
+        ui.value = before.copy(error = limit())
+        frames(1500)
+        assertEquals(text("autoload_off"), focused()?.label)
+        assertTrue("cut: ${focused()}", focused()!!.whole)
+        reasonsEnd()
+        assertTrue("not in the notice", place(said(limit())).second.top > place(text("autoload_title")).second.top)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertTrue("the notice stayed", !shows(text("autoload_title")))
+        assertTrue("its reason stayed", !shows(said(limit())))
+    }
+
+    /** An error from another page or step is not the notice's: keeping the state leaves it to be read. */
+    @Test fun noticeKeptLeavesAnotherError() = notice {
+        noticeIn(false)
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        ui.value = ui.value.copy(error = limit())
+        frames(1500)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals(text("autoload_keep"), focused()?.label)
+        // While the button is cut the first A only brings it in.
+        if (!focused()!!.whole) press(KeyEvent.KEYCODE_BUTTON_A)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertTrue("the notice stayed", !shows(text("autoload_title")))
+        assertEquals(limit(), ui.value.error)
+        assertTrue("the error is gone from the page", shows(said(limit())))
     }
 
     @Test fun noticeKeepFirstA() = notice { noticeKeepFirstA(false) }
@@ -2604,6 +3048,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         /** Sections before Setup with L1. */
         const val BACKUP = 2
         const val LOOKS = 6
+        const val ACHIEVEMENTS = 3
         const val FOLDERS = 5
         const val KEPT = "/storage/1A2B-3C4D/Games"
         /** Places under Setup in the rail. */

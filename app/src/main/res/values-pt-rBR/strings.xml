@@ -193,9 +193,9 @@
     <string name="controls_previous">Anterior</string>
     <string name="controls_no_left">Meu aparelho não tem analógico esquerdo</string>
     <string name="controls_no_right">Meu aparelho não tem analógico direito</string>
-    <string name="controls_intro">Aperte Iniciar para mapear seus botões. Você aperta cada botão uma vez, pela posição.</string>
+    <string name="controls_intro">Escolha Mapear botões e aperte cada botão uma vez, pela posição.</string>
     <string name="controls_test">Aperte qualquer botão para testar: ele acende no desenho.</string>
-    <string name="controls_start">Iniciar</string>
+    <string name="controls_start">Mapear botões</string>
     <string name="controls_map_again">Mapear de novo</string>
     <string name="controls_sticks">Analógicos</string>
     <string name="sticks_none">Nenhum</string>
@@ -273,6 +273,7 @@
     <string name="hk_defaults_detail">Suas combinações se perdem quando você salvar.</string>
     <string name="hk_hotkey_took">%1$s usava %2$s: ficou sem botão. Edite as hotkeys para dar um.</string>
     <string name="hk_needs_profile">Mapeie os botões em Controles e salve antes: as hotkeys usam os botões que você mapeou.</string>
+    <string name="hk_map">Mapear botões</string>
     <plurals name="hk_save_n">
         <item quantity="one">Salvar hotkeys (%1$d mudança)</item>
         <item quantity="many">Salvar hotkeys (%1$d mudanças)</item>
@@ -363,6 +364,7 @@
     <string name="shaders_size">Cerca de 55 MB da libretro e do Retro Crisis, uma vez só.</string>
     <string name="shaders_done">Feito. O RetroArch carrega estes filtros para cada sistema.</string>
     <string name="bios_intro">Alguns sistemas precisam da BIOS do próprio console. Os arquivos são reconhecidos pelo conteúdo, onde quer que estejam e qualquer que seja o nome. Pasta de BIOS: %1$s</string>
+    <string name="bios_look">Procurar BIOS</string>
     <string name="bios_copy_in">Copiar para a pasta de BIOS</string>
     <string name="bios_found">Encontrada: %1$s</string>
     <string name="bios_found_elsewhere">Encontrada em %1$s, fora da pasta de BIOS</string>
@@ -814,9 +816,9 @@
     <string name="ach_hardcore">Modo hardcore</string>
     <string name="ach_hardcore_detail">Vale a partir do próximo jogo aberto. As conquistas valem o dobro, mas save state, rewind e câmera lenta ficam bloqueados. Ligado num emulador que o RetroAchievements não aprovou, os desbloqueios contam como casual. No ARMSX2 o modo é ligado dentro do ARMSX2.</string>
     <string name="ach_on">Conquistas ligadas</string>
-    <string name="ach_not_yet">Ainda não configurado: Aplicar de novo</string>
-    <string name="ach_missing">Sem arquivo de configuração: abra o %1$s uma vez e depois Aplicar de novo</string>
-    <string name="ach_stale">Desligado desde a última aplicação (os dados foram apagados ou mudados): Aplicar de novo</string>
+    <string name="ach_not_yet">Ainda não configurado</string>
+    <string name="ach_missing">Sem arquivo de configuração: abra o %1$s uma vez antes de aplicar</string>
+    <string name="ach_stale">Desligado desde a última aplicação (os dados foram apagados ou mudados)</string>
     <string name="ach_inside">O %1$s guarda o login só para ele: entre na conta dentro do %1$s</string>
     <string name="ach_failed">Não foi possível configurar. %1$s</string>
     <string name="ach_signing_in">Entrando…</string>
@@ -1056,9 +1058,9 @@
     <string name="power_warn_lower">Abaixo da potência deste chip: tudo roda, mas este chip aguenta escolhas melhores, como cores mais precisos e rewind.</string>
     <string name="power_follow">Os sistemas que você deixou no indicado seguem as escolhas e configurações de potência %1$s; os que você mudou ficam como estão.</string>
     <plurals name="recommended_yours">
-        <item quantity="one">Sua escolha em 1 sistema, as nossas no resto.</item>
-        <item quantity="many">Suas escolhas em %1$d sistemas, as nossas no resto.</item>
-        <item quantity="other">Suas escolhas em %1$d sistemas, as nossas no resto.</item>
+        <item quantity="one">1 sistema diferente das nossas escolhas</item>
+        <item quantity="many">%1$d sistemas diferentes das nossas escolhas</item>
+        <item quantity="other">%1$d sistemas diferentes das nossas escolhas</item>
     </plurals>
     <plurals name="systems_changed_count">
         <item quantity="one">1 sistema mudado por você</item>

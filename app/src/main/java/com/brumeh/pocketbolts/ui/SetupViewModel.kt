@@ -198,10 +198,10 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
         retroArch.applyConfig(com.brumeh.pocketbolts.retroarch.AutoLoad.KEYS.associateWith { "false" }, taken = com.brumeh.pocketbolts.retroarch.AutoLoad.KEYS.toSet())
     }
 
-    /** Keeps the automatic state on: remembered, and later writes of the profile and imports leave both keys alone. */
-    fun keepAutoLoad() {
+    /** Keeps the automatic state on: remembered, and later writes of the profile and imports leave both keys alone. [failed]: the error showing is of turning it off, and goes with the notice. */
+    fun keepAutoLoad(failed: Boolean) {
         prefs.edit().putBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, true).apply()
-        _ui.update { it.copy(autoLoadOn = false) }
+        _ui.update { it.copy(autoLoadOn = false, error = if (failed) null else it.error) }
     }
 
     fun installRetroArch(nightly: Boolean = false) = run(getApplication<Application>().getString(R.string.busy_dl_retroarch)) {
