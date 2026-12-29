@@ -124,7 +124,7 @@ class Handheld(
     /** When the last run ended, until its green line is looked for. */
     private var ended = 0L
     /** A was pressed on this page. */
-    private var asked = false
+    private var askedOn: String? = null
     private var on = ""
     /** Main buttons that are off, already judged on this page ([judgedOn]); [read]: texts in view there so far; [acted]: A was pressed since the last look. */
     private val judged = HashSet<String>()
@@ -306,7 +306,7 @@ class Handheld(
     private fun send(action: Int, code: Int, downAt: Long) {
         val now = SystemClock.uptimeMillis()
         // The person moved on: a result not judged by now is no longer the page's to show.
-        if (code == KeyEvent.KEYCODE_BUTTON_A) { acted = true; asked = true }
+        if (code == KeyEvent.KEYCODE_BUTTON_A) { acted = true; askedOn = screen }
         if (action == KeyEvent.ACTION_DOWN) { results.clear(); ended = 0 }
         fun event(code: Int, flags: Int) = KeyEvent(downAt, now, action, code, 0, 0, PAD, 0, flags, InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_DPAD)
         // As Android's view root does before the window sees it: a D-pad direction leaves touch mode.
@@ -522,14 +522,14 @@ class Handheld(
         said.flatMap { it.broken }.forEach { fault("$screen: a word broken: $it") }
         val off = mainButtonsOff()
         // Another page, or another card after an A: its buttons are new.
-        if (judgedOn != screen) judged.clear() else if (acted) judged.retainAll(off.map { it.first }.toSet())
+        if (judgedOn != screen) judged.clear() else if (acted) judged.retainAll(off.map { (label, b) -> "$label#${b.id}" }.toSet())
         if (judgedOn != screen || acted) read.clear()
         judgedOn = screen
         acted = false
         read += said.filter { it.inView(large) }.map { it.text }
         if (running) return
         for ((label, b) in off) {
-            if (b.boundsInRoot.height < b.size.height - 1 || label in SELF_EXPLAINED.map(::text) || !judged.add(label)) continue
+            if (b.boundsInRoot.height < b.size.height - 1 || label in SELF_EXPLAINED.map(::text) || !judged.add("$label#${b.id}")) continue
             // In amber or red; or the buttons above it that give the missing access, which say it themselves; on Setup's step
             // cards, a grey line above the button names the step to do first.
             val offers = listOf(text("setup_access_go"), text("ra_folder_allow"), text("files_access_allow"))
@@ -596,11 +596,9 @@ class Handheld(
             val ran = running
             running = now.any { s -> fields(s).any { (name, v) -> RUNNING.containsMatchIn(name) && (v == true || v is String) } || s is com.brumeh.pocketbolts.folders.MoveRunner.State && s.working }
             results.keys.retainAll(here)
-            if (screen != on) asked = false else {
-                // What the person asked for here: a check of the app's own (updates, with no network) ends on any page.
-                if (asked) (here - knownResults).forEach { results[it] = time }
-                if (ran && !running) ended = time
-            }
+            // What the person asked for here: a check of the app's own (updates, with no network) ends on any page.
+            if (askedOn == screen) (here - knownResults).forEach { results[it] = time }
+            if (screen == on && ran && !running) ended = time
             if (running) { ended = 0; if (!ran) greenWhileRunning = emptySet() }
             knownResults = here
             on = screen
@@ -646,6 +644,7 @@ class Handheld(
         val root = activity.window.decorView
         // The view root enters touch mode on a real touch; a touch sent to the views alone does not.
         touchMode(true)
+        askedOn = screen
         val t = android.os.SystemClock.uptimeMillis()
         root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0))
         frames(60)
