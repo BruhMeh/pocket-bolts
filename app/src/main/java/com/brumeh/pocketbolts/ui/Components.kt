@@ -297,6 +297,17 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
     }
 }
 
+/** The name on a tile of a side list, over as many lines as it needs: cut, two systems could read the same. */
+@Composable
+fun TileName(text: String) = Text(breakable(text), style = MaterialTheme.typography.titleSmall)
+
+/** The line under a [TileName], whole too. */
+@Composable
+fun TileLine(text: String, color: Color = Color.Unspecified, modifier: Modifier = Modifier) = Text(breakable(text), modifier, color, style = MaterialTheme.typography.bodySmall)
+
+/** Android ends no line after a hyphen by itself, and a name longer than the tile ("Mupen64Plus-Next") would break inside a word. */
+private fun breakable(name: String) = name.replace("-", "-\u200B")
+
 /**
  * How many [ChoiceTile]s (at most [max]) fit side by side in [maxWidth] so the longest word of
  * [labels], set in [style], fits on one line: a label wraps at its spaces and slashes (or a zero-width space, after a

@@ -45,6 +45,8 @@ import com.brumeh.pocketbolts.ui.Need
 import com.brumeh.pocketbolts.ui.PageEntry
 import com.brumeh.pocketbolts.ui.Panel
 import com.brumeh.pocketbolts.ui.ScreenFrame
+import com.brumeh.pocketbolts.ui.TileLine
+import com.brumeh.pocketbolts.ui.TileName
 import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.missing
 import com.brumeh.pocketbolts.ui.rememberConfirm
@@ -181,13 +183,13 @@ fun RenamerPage(vm: RenamerViewModel, ui: RenamerUi, folders: Folders) {
                 verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
             ) {
                 ChoiceTile(ui.tile == null, { vm.openTile(null) }, Modifier.focusRequester(summary).onFocusChanged { if (it.isFocused) vm.openTile(null) }.focusProperties { if (ui.tile == null && canAct) right = act }) {
-                    Text(stringResource(R.string.dup_summary), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(pluralStringResource(R.plurals.ren_summary_tile, chosen.size, chosen.size, followCounts(chosen.map { it.plan }).values.sum()), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TileName(stringResource(R.string.dup_summary))
+                    TileLine(pluralStringResource(R.plurals.ren_summary_tile, chosen.size, chosen.size, followCounts(chosen.map { it.plan }).values.sum()))
                 }
                 consoles.forEach { (system, indices) ->
                     ChoiceTile(ui.tile == system, { vm.openTile(system); jump = true }, Modifier.focusRequester(tiles.getValue(system)).onFocusChanged { if (it.isFocused) vm.openTile(system) }) {
-                        Text(DuplicatesViewModel.systemName(system), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(pluralStringResource(R.plurals.ren_console_tile, indices.size, indices.size), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        TileName(DuplicatesViewModel.systemName(system))
+                        TileLine(pluralStringResource(R.plurals.ren_console_tile, indices.size, indices.size))
                     }
                 }
                 PageEntry(summary, !ui.running)

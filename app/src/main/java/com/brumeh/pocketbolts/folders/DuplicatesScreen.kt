@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.brumeh.pocketbolts.R
 import com.brumeh.pocketbolts.ui.AppButton
@@ -55,6 +54,8 @@ import com.brumeh.pocketbolts.ui.Need
 import com.brumeh.pocketbolts.ui.PageEntry
 import com.brumeh.pocketbolts.ui.Panel
 import com.brumeh.pocketbolts.ui.ScreenFrame
+import com.brumeh.pocketbolts.ui.TileLine
+import com.brumeh.pocketbolts.ui.TileName
 import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.missing
 import com.brumeh.pocketbolts.ui.focusRing
@@ -200,14 +201,14 @@ fun DuplicatesPage(vm: DuplicatesViewModel, ui: DuplicatesUi, roms: String) {
                 // Its button is one press away: Right goes straight to it.
                 // The right pane follows focus; A on a console also jumps to its first game.
                 ChoiceTile(ui.tile == null, { vm.openTile(null) }, Modifier.focusRequester(summary).onFocusChanged { if (it.isFocused) vm.openTile(null) }.focusProperties { if (ui.tile == null && canAct) right = act }) {
-                    Text(stringResource(R.string.dup_summary), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(pluralStringResource(R.plurals.dup_summary_tile, going.size, going.size, size(going.sumOf { it.size })), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TileName(stringResource(R.string.dup_summary))
+                    TileLine(pluralStringResource(R.plurals.dup_summary_tile, going.size, going.size, size(going.sumOf { it.size })))
                 }
                 consoles.forEach { (system, indices) ->
                     ChoiceTile(ui.tile == system, { vm.openTile(system); jump = true }, Modifier.focusRequester(tiles.getValue(system)).onFocusChanged { if (it.isFocused) vm.openTile(system) }) {
-                        Text(consoleName(system), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        TileName(consoleName(system))
                         val bytes = indices.sumOf { i -> groups[i].going.sumOf { it.size } }
-                        Text(pluralStringResource(R.plurals.dup_console_tile, indices.size, indices.size, size(bytes)), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        TileLine(pluralStringResource(R.plurals.dup_console_tile, indices.size, indices.size, size(bytes)))
                     }
                 }
                 PageEntry(summary, !ui.busy)

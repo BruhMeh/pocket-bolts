@@ -1514,6 +1514,17 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         }
     }
 
+    /** The systems at the left, on the two pages that list them: "Game Boy Adv..." could be either of two. */
+    @Test fun theSideListShowsWholeNames() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
+        rail(EMULATORS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        assertEquals(emptyList<String>(), cutTexts())
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        openSystems()
+        assertEquals(emptyList<String>(), cutTexts())
+    }
+
     @Test fun noWordBreaksInAChoiceWithATag() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
         openSystems()
         val name = "Nintendo DS"

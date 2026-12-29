@@ -51,6 +51,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.style.TextOverflow
 import com.brumeh.pocketbolts.ui.ScreenFrame
+import com.brumeh.pocketbolts.ui.TileLine
+import com.brumeh.pocketbolts.ui.TileName
 import com.brumeh.pocketbolts.ui.focusBand
 import com.brumeh.pocketbolts.ui.focusRing
 import com.brumeh.pocketbolts.ui.keepsFocus
@@ -160,40 +162,39 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                 // It leaves the page: a button, not a tile.
                 AppButton(stringResource(R.string.systems_title), onSystems, Modifier.fillMaxWidth())
                 ChoiceTile(open == UPDATES, { open = UPDATES; jump = true }, Modifier.focusRequester(updatesTile)) {
-                    Text(stringResource(R.string.upd_tile), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TileName(stringResource(R.string.upd_tile))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (ui.newerCount > 0) {
                             NewerDot()
                             androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
                         }
-                        Text(
+                        TileLine(
                             when {
                                 ui.newerCount > 0 -> androidx.compose.ui.res.pluralStringResource(R.plurals.upd_tile_count, ui.newerCount, ui.newerCount)
                                 ui.checkedAt == 0L || ui.checkError != null -> stringResource(R.string.upd_not_checked)
                                 else -> stringResource(R.string.upd_tile_none)
                             },
-                            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
                 // The driver for this GPU, as each emulator's own download offers it.
                 ChoiceTile(open == DRIVERS, { open = DRIVERS; jump = true }, Modifier.focusRequester(driversTile)) {
-                    Text(stringResource(R.string.drv_tile), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (ui.loaded) Text(
+                    TileName(stringResource(R.string.drv_tile))
+                    if (ui.loaded) TileLine(
                         ui.gpu?.let { g ->
                             if (g.hasPick(ui.versions.filterValues { it != null }.keys.map { it.name })) stringResource(R.string.drv_tile_line, g.family, g.name)
                             else stringResource(R.string.drv_tile_system, g.name)
                         } ?: stringResource(R.string.drv_tile_unknown),
-                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 groups.forEachIndexed { i, g ->
                     val chosen = ui.preferred[g.first()]
                     val pick = Standalone.entries.firstOrNull { it.name == chosen }
                     ChoiceTile(i == open, { open = i; jump = true }, Modifier.focusRequester(tiles[i]).then(if (i == open) Modifier.bringIntoViewRequester(openTile) else Modifier)) {
-                        Text(title(g), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        TileName(title(g))
                         // The version is on the card; here the state is an icon, as on the Setup steps and BIOS tiles.
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Beside its icon, or under it where a long name does not fit (large text).
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             // Until the first read nothing is claimed: no state, no pick.
                             if (pick != null && ui.loaded) {
                                 val installed = ui.versions[pick] != null
@@ -201,11 +202,10 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                                     if (installed) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
                                     contentDescription = stringResource(if (installed) R.string.emu_state_installed else R.string.emu_state_not_installed),
                                     tint = if (installed) OkColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(16.dp).align(Alignment.CenterVertically),
                                 )
-                                androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
                             }
-                            if (ui.loaded) Text(pick?.label ?: "RetroArch", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (ui.loaded) TileLine(pick?.label ?: "RetroArch")
                         }
                     }
                 }
