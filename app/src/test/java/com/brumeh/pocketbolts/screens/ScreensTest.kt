@@ -2535,8 +2535,13 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             if (looks) press(KeyEvent.KEYCODE_BUTTON_R1) else { rail(FILTERS_DOWN); press(KeyEvent.KEYCODE_BUTTON_A) }
             until("the page opens") { focused()?.rail == false }
             settle()
-            // Past the offers on top, down to the page's end.
-            press(KeyEvent.KEYCODE_DPAD_DOWN, 40)
+            // Past the same offers on top, down to the last stop, where one more Down only scrolls on.
+            var seen = 0
+            for (i in 1..60) {
+                val from = focused()?.label
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                if (from != focused()?.label && focused()?.label == text("files_access_allow") && ++seen == 2) break
+            }
             assertEquals("the last stop", text("files_access_allow"), focused()?.label)
             val offers = page().filter { it.whole && it.label in listOf(text("ra_folder_allow"), text("files_access_allow")) }.map { it.label }
             assertEquals(listOf(text("ra_folder_allow"), text("files_access_allow")), offers)
