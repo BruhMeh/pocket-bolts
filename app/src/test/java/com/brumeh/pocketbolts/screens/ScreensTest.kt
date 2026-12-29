@@ -334,13 +334,15 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         until("marked as the person's") { "audio_latency" in kept() }
         settle()
         assertTrue("savestate_max_keep" in kept())
-        // While the press runs and once it ends: the first row under "Use Bolts' values", whole, never that button.
+        // While the press runs: the first row under "Use Bolts' values", whole. Once it ends, here with a standalone's
+        // install failed (no network): Apply changes, with the reason. Never that button.
         settle()
-        assertTrue("on the power row: ${focused()}", focused()!!.label.startsWith(text("power_title")) && focused()!!.whole)
         val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        fun place() = if (vm.ui.value.error != null) text("systems_apply") else text("power_title")
+        assertTrue("on ${place()}: ${focused()}", focused()!!.label.startsWith(place()) && focused()!!.whole)
         until("the press ends") { vm.ui.value.busy == null }
         settle()
-        assertTrue("on the power row: ${focused()}", focused()!!.label.startsWith(text("power_title")))
+        assertTrue("on ${place()}: ${focused()}", focused()!!.label.startsWith(place()))
         assertTrue("whole: ${focused()}", focused()!!.whole)
         // The press wrote retroarch.cfg (the profile step; a later standalone install has no network here) and left both kept
         // settings as the person had them.
