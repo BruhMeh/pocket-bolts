@@ -326,12 +326,12 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     // An update moved our picks for systems the user left alone: never applied silently.
                     val news = androidx.compose.runtime.remember(ui) { vm.noticeChanges() }
                     if (news.isNotEmpty()) {
-                        CurationNotice(news, vm.systemPicks().changedCount(), idle, { ran = Ran.NOTICE; onApplyNew() }) { onSystems((news.firstOrNull { it.added } ?: news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
+                        CurationNotice(news, vm.systemPicks().changedCount(), idle, failed(Ran.NEWS), { ran = Ran.NEWS; onApplyNew() }) { onSystems((news.firstOrNull { it.added } ?: news.firstOrNull { !it.settingsOnly } ?: news.first()).system) }
                         Spacer(Modifier.size(8.dp))
                     }
                     // An older setup left RetroArch loading the automatic state: an older save can come back after a forced close.
                     if (ui.autoLoadOn) {
-                        AutoLoadNotice(idle, !ui.access.hasShell, { ran = Ran.NOTICE; vm.autoLoadOff() }, vm::keepAutoLoad)
+                        AutoLoadNotice(idle, !ui.access.hasShell, failed(Ran.AUTO_LOAD), { ran = Ran.AUTO_LOAD; vm.autoLoadOff() }, vm::keepAutoLoad)
                         Spacer(Modifier.size(8.dp))
                     }
                     // Earlier saves or states left in RetroArch's own folder after "Use the new folders": said here once.
@@ -342,9 +342,15 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     }
                     val asking = ui.keepAsk?.setup == true || ui.settingsAsk?.setup == true
                     val recommended = ui.padCheck == null && (asking || (!ui.autoDone && !ui.manual))
-                    // Under the notice whose button failed, or here with no button of this page to blame, or when the card of
-                    // Set up everything is not shown.
-                    (ui.error.takeIf { ran == null || ran == Ran.NOTICE } ?: failed(Ran.EVERYTHING).takeUnless { recommended })?.let { ErrorNote(it); Spacer(Modifier.size(8.dp)) }
+                    // Here with no button of this page to blame, or when the card of the one pressed is not shown.
+                    val gone = when (ran) {
+                        null -> true
+                        Ran.NEWS -> news.isEmpty()
+                        Ran.AUTO_LOAD -> !ui.autoLoadOn
+                        Ran.EVERYTHING -> !recommended
+                        else -> false
+                    }
+                    ui.error?.takeIf { gone }?.let { ErrorNote(it); Spacer(Modifier.size(8.dp)) }
                     val everything: @Composable () -> Unit = {
                         Recommended(access, idle, { ran = Ran.EVERYTHING; onRecommended() }, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm, failed(Ran.EVERYTHING))
                     }
@@ -428,7 +434,7 @@ fun systemName(id: String) = com.brumeh.pocketbolts.retroarch.Catalog.systems.fi
 
 /** Our picks changed in an update: what moved (at most three by name), and the two ways on. */
 @Composable
-private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.CurationChange>, yours: Int, idle: Boolean, onApply: () -> Unit, onReview: () -> Unit) {
+private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.CurationChange>, yours: Int, idle: Boolean, error: com.brumeh.pocketbolts.Failure?, onApply: () -> Unit, onReview: () -> Unit) {
     val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Card(
@@ -450,8 +456,9 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
             // "too" only after picks that moved.
             if (settings.isNotEmpty()) Text(stringResource(if (moved.isEmpty()) R.string.curation_settings_only else R.string.curation_settings, settings.joinToString(", ") { systemName(it.system) }))
             if (yours > 0) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.curation_yours, yours, yours), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            error?.let { ErrorNote(it) }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                AppButton(stringResource(R.string.curation_apply), onApply, Modifier.focusRequester(focus), enabled = idle, primary = true)
+                AppButton(stringResource(R.string.curation_apply), onApply, Modifier.focusRequester(focus), enabled = idle, primary = true, around = ERROR_ROOM)
                 AppButton(stringResource(R.string.curation_review), onReview, enabled = idle)
             }
         }
@@ -462,11 +469,12 @@ private fun CurationNotice(changes: List<com.brumeh.pocketbolts.systems.Curation
  * Same look as [CurationNotice]: why an older save can come back, and the choice. [noShell]: Bolts can't see whether a game is open.
  * Turn it off is the page's first focus while it shows, and nobody lands on it without the card's title: focused, the whole card comes
  * into view (from its first line when it is taller than the list). Down from the card's last text brings the buttons in instead, the
- * title read already. An A on either button while it is below the list's edge only brings it in.
+ * title read already. An A on either button while it is below the list's edge only brings it in. Turned off and failed: the reason
+ * and the buttons under it come into view.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, onKeep: () -> Unit) {
+private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, error: com.brumeh.pocketbolts.Failure?, onOff: () -> Unit, onKeep: () -> Unit) {
     val off = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     val whole = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val buttons = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -502,19 +510,25 @@ private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, onOff: () -> Unit, o
             Text(stringResource(R.string.autoload_why), stop)
             Text(stringResource(R.string.autoload_cost), stop, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (noShell) com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.autoload_no_access), stop)
-            Row(
+            val failed by androidx.compose.runtime.rememberUpdatedState(error != null)
+            // After what the focus coming back to the button scrolls.
+            androidx.compose.runtime.LaunchedEffect(error) { if (error != null) { repeat(4) { androidx.compose.runtime.withFrameNanos { } }; buttons.bringIntoView() } }
+            Column(
                 // Focus coming to either button: after the focus move's own scroll, the card from its top, whole where it fits
                 // (arrival, Up from below); from the card's own texts, the buttons.
                 Modifier.padding(top = 8.dp).bringIntoViewRequester(buttons).onFocusChanged { f ->
                     // The loss and this gain come in one pass of focus events: 200 ms is far more than one move takes, far less than two.
                     val down = f.hasFocus && !held[0] && tall && android.os.SystemClock.uptimeMillis() - textLeft[0] < 200
                     held[0] = f.hasFocus
-                    if (f.hasFocus) scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; (if (down) buttons else whole).bringIntoView() }
+                    if (f.hasFocus) scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; (if (down || failed) buttons else whole).bringIntoView() }
                 },
-                horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                AppButton(stringResource(R.string.autoload_off), onOff, Modifier.focusRequester(off).cutGuard(), enabled = idle, primary = true)
-                AppButton(stringResource(R.string.autoload_keep), onKeep, Modifier.cutGuard(), enabled = idle)
+                error?.let { ErrorNote(it) }
+                Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                    AppButton(stringResource(R.string.autoload_off), onOff, Modifier.focusRequester(off).cutGuard(), enabled = idle, primary = true)
+                    AppButton(stringResource(R.string.autoload_keep), onKeep, Modifier.cutGuard(), enabled = idle)
+                }
             }
         }
     }
@@ -584,7 +598,7 @@ private fun Picked(ui: SetupUi, idle: Boolean, notice: Boolean, onOpen: (Screen,
 }
 
 /** Setup's buttons that start a run. */
-private enum class Ran { EVERYTHING, NOTICE, RETROARCH, FIRST_RUN, CORES, PROFILE, RESTORE }
+private enum class Ran { EVERYTHING, NEWS, AUTO_LOAD, RETROARCH, FIRST_RUN, CORES, PROFILE, RESTORE }
 
 /** Kept in view above a button that comes back from a failed run: its reason, on a narrow card. */
 private val ERROR_ROOM = 200.dp
