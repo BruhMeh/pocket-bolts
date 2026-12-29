@@ -106,8 +106,9 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
         val firstRunName = stringResource(R.string.step_first_run)
         // The first earlier step a step's button waits for (none while something runs).
         fun first(vararg needs: Pair<Boolean, String>): String? = if (!idle) null else needs.firstOrNull { !it.first }?.second
-        // The button that started the last run: its failure is said above it, in its card.
-        var ran by androidx.compose.runtime.remember { mutableStateOf(Ran.EVERYTHING) }
+        // The button that started the last run here: its failure is said above it, in its card. Null: none did, and an error
+        // from another page's run (Folders, Systems) is said above the cards.
+        var ran by androidx.compose.runtime.remember { mutableStateOf<Ran?>(null) }
         fun failed(vararg by: Ran) = ui.error.takeIf { ran in by }
         // Each card with its state: true done, false to do, null a tool (no done state).
         val restore = rememberConfirm()
@@ -341,8 +342,9 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     }
                     val asking = ui.keepAsk?.setup == true || ui.settingsAsk?.setup == true
                     val recommended = ui.padCheck == null && (asking || (!ui.autoDone && !ui.manual))
-                    // Under the notice whose button failed, or here when the card of Set up everything is not shown.
-                    (failed(Ran.NOTICE) ?: failed(Ran.EVERYTHING).takeUnless { recommended })?.let { ErrorNote(it); Spacer(Modifier.size(8.dp)) }
+                    // Under the notice whose button failed, or here with no button of this page to blame, or when the card of
+                    // Set up everything is not shown.
+                    (ui.error.takeIf { ran == null || ran == Ran.NOTICE } ?: failed(Ran.EVERYTHING).takeUnless { recommended })?.let { ErrorNote(it); Spacer(Modifier.size(8.dp)) }
                     val everything: @Composable () -> Unit = {
                         Recommended(access, idle, { ran = Ran.EVERYTHING; onRecommended() }, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm, failed(Ran.EVERYTHING))
                     }

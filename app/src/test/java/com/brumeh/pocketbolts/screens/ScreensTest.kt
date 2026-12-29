@@ -1986,6 +1986,15 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         }
     }
 
+    /** An error no button of Setup caused (its state is shared with Folders and Systems) blames none: it is above the cards. */
+    @Test fun anErrorFromAnotherPageIsAboveSetupsCards() = device(cfg = "x = \"1\"\n") {
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        val error = limit()
+        ui.value = ui.value.copy(error = error)
+        frames(1500)
+        assertTrue("in a card", place(said(error)).second.bottom <= place(text("recommended_title")).second.top)
+    }
+
     @Test fun setupRestoreConfirm() = device(cfgBackup = true) {
         confirms("profile_restore")
     }
