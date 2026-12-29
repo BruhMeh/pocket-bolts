@@ -78,7 +78,7 @@ fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi, onMap: () -> Unit) {
                         Info(stringResource(R.string.hk_needs_profile))
                         val map = remember { FocusRequester() }
                         PageEntry(map)
-                        AppButton(stringResource(R.string.hk_map), onMap, Modifier.focusRequester(map), primary = true)
+                        AppButton(stringResource(R.string.hk_map), onMap, Modifier.padding(top = Dimens.focusGap - Dimens.gap).focusRequester(map), primary = true)
                     }
                 }
             }
