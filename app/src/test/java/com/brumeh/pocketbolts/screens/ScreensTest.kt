@@ -1684,6 +1684,21 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         listOf(names[0], old[0], "ROMs/gba/unsorted downloads", text("dup_stays"), text("dup_goes")).forEach { assertEquals("shortened: $it", false, shortened(it)) }
     }
 
+    /** What to do with the copies: both answers whole. */
+    @Test fun theDuplicatesAnswersShowWhole() = device(setupPrefs = mapOf("roms" to "/storage/emulated/0/ROMs", "folders_applied" to true)) {
+        rail(FOLDERS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        val finder = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.folders.DuplicatesViewModel::class.java]
+        val found = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.folders.DuplicatesUi>>(finder, "_ui")
+        val copies = listOf("a.zip", "b.zip").map { com.brumeh.pocketbolts.folders.Copy("/storage/emulated/0/ROMs/gba/$it", listOf(com.brumeh.pocketbolts.folders.Part("/storage/emulated/0/ROMs/gba/$it", 8L shl 20, 0)), "gba") }
+        found.value = found.value.copy(open = true, tile = null, groups = listOf(com.brumeh.pocketbolts.folders.Group(copies, 0)))
+        until("Duplicates") { shows(text("dup_summary")) }
+        settle()
+        goTo("dup_to_holding")
+        assertTrue("whole: ${focused()}", focused()!!.whole)
+        assertEquals(emptyList<String>(), cutTexts().filter { text("dup_to_holding").take(8) in it || text("dup_delete_now") in it })
+    }
+
     /** Restore my settings, confirmed: the same lines, by the buttons at the card's end. */
     @Test fun restoringAnEmulatorsSettingsSaysHowItWent() = device {
         openArmsx2()
