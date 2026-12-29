@@ -319,6 +319,7 @@ private fun SummaryPanel(vm: DuplicatesViewModel, ui: DuplicatesUi, groups: List
 }
 
 /** One game: its copies, the one that stays as the selection, and Keep all last. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: String, first: com.brumeh.pocketbolts.ui.HeldFocus?) {
     Panel {
@@ -355,9 +356,10 @@ private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: St
                             Text(c.path.substringAfterLast('/'), style = MaterialTheme.typography.titleSmall)
                             Text(c.path.substringBeforeLast('/').removePrefix(top), style = MaterialTheme.typography.bodySmall)
                             Text(stringResource(if (staying) R.string.dup_stays else R.string.dup_goes), style = MaterialTheme.typography.bodySmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                            // Its own line: on the DMG it was cut on the line above.
-                            if (c.hasSave) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(14.dp))
+                            // Its own line: on the DMG it was cut on the line above. The words go under the icon where they do not
+                            // fit beside it: in large text the longest one broke inside.
+                            if (c.hasSave) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(14.dp).align(Alignment.CenterVertically))
                                 Text(stringResource(R.string.dup_has_save), style = MaterialTheme.typography.bodySmall)
                             }
                         }

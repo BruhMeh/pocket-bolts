@@ -1723,6 +1723,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         until("the copies") { shows(old[0]) }
         settle()
         listOf(names[0], old[0], "ROMs/gba/unsorted downloads", text("dup_stays"), text("dup_goes")).forEach { assertEquals("shortened: $it", false, shortened(it)) }
+        assertEquals(emptyList<String>(), cutTexts().filter { it.replace("|", "") == text("dup_has_save") })
     }
 
     /** What to do with the copies: both answers whole. */
