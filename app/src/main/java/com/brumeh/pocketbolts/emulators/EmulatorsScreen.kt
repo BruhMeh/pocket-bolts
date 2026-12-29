@@ -495,7 +495,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
             val mine = r.id == updating
             // Updated, its button is gone: the focus goes to the row.
             val row = com.brumeh.pocketbolts.ui.rememberHeldFocus()
-            LaunchedEffect(idle) { if (idle && mine && !r.newer) row.take() }
+            // Only when seen running: a row that scrolls back into the list later takes nothing.
+            val ran = androidx.compose.runtime.remember { booleanArrayOf(false) }
+            LaunchedEffect(idle) {
+                if (!idle) ran[0] = mine
+                else if (ran[0]) { ran[0] = false; if (!r.newer) row.take() }
+            }
             // No Update button to press (current, or disabled without system access): the row itself is a stop. Not while it
             // updates: its progress line holds the focus then, and the button gets it back.
             com.brumeh.pocketbolts.ui.Panel(Modifier.fillMaxWidth().then(row.modifier).textStop(!(r.newer && (idle || mine) && gate == null))) {
