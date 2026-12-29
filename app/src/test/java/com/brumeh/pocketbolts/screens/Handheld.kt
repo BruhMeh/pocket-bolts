@@ -10,18 +10,22 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import com.brumeh.pocketbolts.Failure
 import com.brumeh.pocketbolts.MainActivity
 import com.brumeh.pocketbolts.retroarch.RaFolder
 import com.brumeh.pocketbolts.retroarch.RetroArch
 import com.brumeh.pocketbolts.shell.ProcessShell
 import com.brumeh.pocketbolts.shell.ShellResult
 import com.brumeh.pocketbolts.shell.XsuShell
+import com.brumeh.pocketbolts.ui.theme.OkColor
+import com.brumeh.pocketbolts.ui.theme.WarnColor
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -109,6 +113,32 @@ class Handheld(
     /** RetroArch's folder for this test, deleted at the end; its config folder inside (frames go beside it, in overlays). */
     private val raDir: File = kotlin.io.path.createTempDirectory("ra").toFile()
     val configDir: File = File(raDir, "config").apply { mkdirs() }
+    // Before init, which already looks at the first page.
+    private val large = scale > 1f
+    private var ready = false
+    private var running = false
+    private var known: List<Any> = emptyList()
+    private var knownResults = emptySet<String>()
+    private var greenWhileRunning = emptySet<String>()
+    private var ticks = 0
+    /** When the last run ended, until its green line is looked for. */
+    private var ended = 0L
+    /** A was pressed on this page. */
+    private var askedOn: String? = null
+    private var on = ""
+    /** Main buttons that are off, already judged on this page ([judgedOn]); [read]: texts in view there so far; [acted]: A was pressed since the last look. */
+    private val judged = HashSet<String>()
+    private val read = HashSet<String>()
+    private var judgedOn = ""
+    private var acted = false
+    /** Results just shown and the time each came; judged [RESULT_MS] later, unless a key comes first. */
+    private val results = LinkedHashMap<String, Long>()
+    /** Colour and broken words by node, text and size: laying every text out again on each look would take most of a test's time. */
+    private val laidOut = HashMap<List<Any>, Pair<Color, List<String>>>()
+
+    /** What a person would see wrong on the pages this test went through, each with its picture; the test fails with them. */
+    val faults = LinkedHashMap<String, File?>()
+
     private var controller: org.robolectric.android.controller.ActivityController<MainActivity>
     /** The first window, stopped under a second one ([secondActivity]). */
     private var older: org.robolectric.android.controller.ActivityController<MainActivity>? = null
@@ -180,6 +210,7 @@ class Handheld(
             // Else every frame a view asks for moves Android's clock on its own, away from Compose's.
             org.robolectric.shadows.ShadowChoreographer.setPaused(true)
             org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(FRAME))
+            ready = true
             until("the first page has focus") { focused() != null }
             settle()
         } catch (e: Throwable) {
@@ -243,9 +274,13 @@ class Handheld(
     fun frame() {
         rule.mainClock.advanceTimeByFrame()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FRAME))
+        outcomes()
     }
 
-    fun frames(ms: Long) = repeat(((ms + FRAME - 1) / FRAME).toInt()) { frame() }
+    fun frames(ms: Long) {
+        repeat(((ms + FRAME - 1) / FRAME).toInt()) { frame() }
+        if (ms >= 1000) look()
+    }
 
     /**
      * Until the screen has looked the same for [quiet] frames, give or take [STILL] px: a page whose two scroll rules
@@ -259,7 +294,8 @@ class Handheld(
             Thread.sleep(1)
             val now = spots()
             if (still(last, now)) same++ else { same = 0; last = now }
-            if (same >= quiet) return
+            // A result just shown gets its time first (RESULT_MS): a test's next key would take the page away from it.
+            if (same >= quiet && results.isEmpty() && ended == 0L) return look()
         }
         error("the screen never settles: $last")
     }
@@ -271,7 +307,7 @@ class Handheld(
     }
 
     fun until(what: String, done: () -> Boolean) {
-        val end = System.nanoTime() + 5_000_000_000
+        val end = System.nanoTime() + 20_000_000_000
         while (!done()) {
             check(System.nanoTime() < end) { "never: $what. On screen: ${spots()}" }
             frame()
@@ -292,6 +328,9 @@ class Handheld(
      */
     private fun send(action: Int, code: Int, downAt: Long) {
         val now = SystemClock.uptimeMillis()
+        // The person moved on: a result not judged by now is no longer the page's to show.
+        if (code == KeyEvent.KEYCODE_BUTTON_A) { acted = true; askedOn = screen }
+        if (action == KeyEvent.ACTION_DOWN) { results.clear(); ended = 0 }
         fun event(code: Int, flags: Int) = KeyEvent(downAt, now, action, code, 0, 0, PAD, 0, flags, InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_DPAD)
         // As Android's view root does before the window sees it: a D-pad direction leaves touch mode.
         if (action == KeyEvent.ACTION_DOWN && code in DIRECTIONS && inTouchMode) touchMode(false)
@@ -445,21 +484,165 @@ class Handheld(
     }
 
     /** Texts on the page broken inside a word, as "SeedlessD|S". */
-    fun brokenWords(): List<String> {
-        val out = mutableListOf<String>()
+    fun brokenWords(): List<String> = said().flatMap { it.broken }
+
+    // --- what every page is checked for as it settles ---
+
+    private fun fault(what: String) {
+        if (what in faults) return
+        faults[what] = if (faults.size < 5) File("build/screens/fault-${System.nanoTime()}.png").also(::picture) else null
+    }
+
+    /** A text on the page: its colour, where a word of it breaks, and the node that shows it. */
+    private class Said(val text: String, val color: Color, val broken: List<String>, val node: SemanticsNode) {
+        val shown get() = node.boundsInRoot
+        val height get() = node.size.height
+        /**
+         * Whole, but for the empty space over its first line (4 dp), or, for large text a small page has no room for, its
+         * end next to the button: 40% of it, as the tests of the cards' actions ask.
+         */
+        fun inView(large: Boolean) = shown.width >= node.size.width - 1 && (shown.height >= height - 4 * node.layoutInfo.density.density ||
+            large && shown.height >= height * 0.4f && shown.bottom >= node.positionInRoot.y + height - 1)
+    }
+
+    private fun said(): List<Said> {
+        val out = mutableListOf<Said>()
         fun look(n: SemanticsNode) {
-            val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-            n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(laid)
-            laid.forEach { t ->
-                val s = t.layoutInput.text.text
-                (1 until t.lineCount).map(t::getLineStart).filter { it in 1 until s.length && s[it - 1].isLetterOrDigit() && s[it].isLetterOrDigit() }
-                    .forEach { out += s.take(it) + "|" + s.drop(it) }
+            val ask = n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
+            val text = n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+            if (ask != null && text != null) {
+                val (color, broken) = laidOut.getOrPut(listOf(n.id, text, n.size)) {
+                    val t = mutableListOf<androidx.compose.ui.text.TextLayoutResult>().also { ask(it) }.firstOrNull() ?: return@getOrPut Color.Unspecified to emptyList()
+                    val s = t.layoutInput.text.text
+                    t.layoutInput.style.color to (1 until t.lineCount).map(t::getLineStart)
+                        .filter { it in 1 until s.length && s[it - 1].isLetterOrDigit() && s[it].isLetterOrDigit() && !mayBreak(s, it) }.map { s.take(it) + "|" + s.drop(it) }
+                }
+                out += Said(text, color, broken, n)
             }
             n.children.forEach(::look)
         }
         roots().forEach(::look)
         return out
     }
+
+    /**
+     * Whether the word of [s] around [at] may break: a file's path or name can have no spaces to break at and is as long as
+     * the person made it; in large text a word of [LONG_WORD] letters ("armazenamento") can be wider than a small page's column.
+     */
+    private fun mayBreak(s: String, at: Int): Boolean {
+        val word = s.take(at).takeLastWhile { !it.isWhitespace() } + s.drop(at).takeWhile { !it.isWhitespace() }
+        return word.any { it == '/' || it == '\\' || it == '_' } || large && word.count(Char::isLetter) >= LONG_WORD
+    }
+
+    private val screen: String get() = org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(activity, "getScreen").toString()
+
+    /**
+     * The page at rest: no word broken, and each main button that is off shown with its reason. A button is judged the first
+     * time it is whole at rest, and a reason read on the way to it counts: only an A or another page starts anew.
+     */
+    private fun look() {
+        val said = said()
+        said.flatMap { it.broken }.forEach { fault("$screen: a word broken: $it") }
+        val off = mainButtonsOff()
+        // Another page, or another card after an A: its buttons are new.
+        if (judgedOn != screen) judged.clear() else if (acted) judged.retainAll(off.map { (label, b) -> "$label#${b.id}" }.toSet())
+        if (judgedOn != screen || acted) read.clear()
+        judgedOn = screen
+        acted = false
+        read += said.filter { it.inView(large) }.map { it.text }
+        if (running) return
+        for ((label, b) in off) {
+            if (b.boundsInRoot.height < b.size.height - 1 || label in SELF_EXPLAINED.map(::text) || !judged.add("$label#${b.id}")) continue
+            // In amber or red; or the buttons above it that give the missing access, which say it themselves; on Setup's step
+            // cards, a grey line above the button names the step to do first.
+            val offers = listOf(text("setup_access_go"), text("ra_folder_allow"), text("files_access_allow"))
+            val first = text("setup_first").substringBefore('%')
+            val reasons = said.filter { it.color == WarnColor || it.color == ERROR || it.text in offers || it.text.startsWith(first) && kotlin.math.abs(it.node.positionInRoot.x - b.positionInRoot.x) <= STILL }
+            if (reasons.none { it.text in read }) fault("$screen: \"$label\" is off and its reason is not in view: " +
+                reasons.joinToString { "${it.text.take(60)} ${it.shown} of ${it.height}" }.ifEmpty { "none on the page" })
+        }
+    }
+
+    /** The page's filled buttons that are off, by their label, on screen or not. */
+    private fun mainButtonsOff(): List<Pair<String, SemanticsNode>> {
+        val out = mutableListOf<Pair<String, SemanticsNode>>()
+        fun visit(n: SemanticsNode) {
+            if (n.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Button && n.config.getOrNull(SemanticsProperties.Disabled) != null &&
+                n.layoutInfo.getModifierInfo().any { filled(it.modifier) }
+            ) out += n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }.orEmpty() to n
+            n.children.forEach(::visit)
+        }
+        roots().forEach(::visit)
+        return out
+    }
+
+    /** Material's filled button draws a background, the outlined one a clear one: nothing else in the tree tells them apart. */
+    private fun filled(m: androidx.compose.ui.Modifier) = m.javaClass.simpleName == "BackgroundElement" &&
+        Color(org.robolectric.util.ReflectionHelpers.getField<Long>(m, "color").toULong()).alpha > 0
+
+    /** The app's states: each page's view model's, and the library move's. */
+    @Suppress("RestrictedApi")
+    private fun states(): List<Any> {
+        val store = activity.viewModelStore
+        val flows = store.keys().mapNotNull { store[it] }.plus((app as com.brumeh.pocketbolts.PocketBoltsApp).mover).flatMap { vm ->
+            vm.javaClass.declaredFields.filter { kotlinx.coroutines.flow.MutableStateFlow::class.java.isAssignableFrom(it.type) }.map { it.isAccessible = true; it.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<*> }
+        }
+        return flows.mapNotNull { it.value }.filter { it.javaClass.name.startsWith("com.brumeh.pocketbolts.") }
+    }
+
+    private fun fields(state: Any) = state.javaClass.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.isAccessible = true; it.name to it.get(state) }
+
+    /** What a state says an action did or why it failed, one entry per result. */
+    private fun resultsIn(state: Any, nested: Boolean = false): List<String> = fields(state).flatMap { (name, v) ->
+        when {
+            v is Failure -> listOf(words(v))
+            v is Map<*, *> -> v.values.filterIsInstance<Failure>().map(::words)
+            v is String && RESULT.containsMatchIn(name) -> listOf(v)
+            !nested && v != null && v.javaClass.name.startsWith("com.brumeh.pocketbolts.") && !v.javaClass.isEnum -> resultsIn(v, true)
+            else -> emptyList()
+        }
+    }
+
+    private fun words(f: Failure) = activity.getString(f.title, f.arg.orEmpty())
+
+    /**
+     * Notices what an action that ended says: a new result in a page's state (a list may not even hold a line far off
+     * screen), or a new green line once nothing runs any more ("Done", which no state holds). It must be in view with no key pressed.
+     */
+    private fun outcomes() {
+        if (!ready) return
+        val now = states()
+        val time = SystemClock.uptimeMillis()
+        if (now.size != known.size || now.indices.any { now[it] !== known[it] }) {
+            known = now
+            val here = now.flatMap(::resultsIn).toSet()
+            val ran = running
+            running = now.any { s -> fields(s).any { (name, v) -> RUNNING.containsMatchIn(name) && (v == true || v is String) } || s is com.brumeh.pocketbolts.folders.MoveRunner.State && s.working }
+            results.keys.retainAll(here)
+            // What the person asked for here: a check of the app's own (updates, with no network) ends on any page.
+            if (askedOn == screen) (here - knownResults).forEach { results[it] = time }
+            if (screen == on && ran && !running) ended = time
+            if (running) { ended = 0; if (!ran) greenWhileRunning = emptySet() }
+            knownResults = here
+            on = screen
+        }
+        if (running && ticks++ % 8 == 7) greenWhileRunning = greens()
+        val due = results.filterValues { time - it >= RESULT_MS }.keys.toMutableSet()
+        if (ended > 0 && time - ended >= RESULT_MS) { ended = 0; due += greens() - greenWhileRunning }
+        results -= due
+        if (screen == on) due.forEach { r ->
+            val said = said()
+            val lines = said.filter { r in it.text }
+            // In large text its own warning, said under it, can be as tall as the page: then that one is what is in view.
+            val warnings = known.flatMap(::fields).filter { it.first == "warn" }.flatMap { it.second as List<*> }
+            if (large && said.any { it.text in warnings && it.inView(false) }) return@forEach
+            // A result that names this test's own folder is longer than on a handheld: its end will do.
+            if (lines.none { it.inView(large || raDir.name in r) }) fault("$screen: the result is not in view: \"$r\" " + (lines.joinToString { "${it.shown} of ${it.height}" }.ifEmpty { "not on the page" }))
+        }
+    }
+
+    /** Green lines, but for the tag on an emulator's tile, which is no result. */
+    private fun greens() = said().filter { it.color == OkColor && it.text != text("emu_in_use") }.map { it.text }.toSet()
 
     /** Top and bottom of the page's list on screen. */
     fun list(): Rect {
@@ -484,6 +667,7 @@ class Handheld(
         val root = activity.window.decorView
         // The view root enters touch mode on a real touch; a touch sent to the views alone does not.
         touchMode(true)
+        askedOn = screen
         val t = android.os.SystemClock.uptimeMillis()
         root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0))
         frames(60)
@@ -555,6 +739,16 @@ class Handheld(
         const val PAD = 1
         const val RAIL = 60
         const val STILL = 2f
+        /** Main buttons whose page says why they are off without a reason line: the empty name and password above; nothing changed yet. */
+        private val SELF_EXPLAINED = listOf("ach_sign_in", "hk_save")
+        const val LONG_WORD = 12
+        /** Time a page gets to bring a new result into view: its scroll and the focus coming back take less. */
+        const val RESULT_MS = 500L
+        /** The theme's error colour, which only its private colour scheme holds. */
+        private val ERROR = Color(0xFFFF6B6B)
+        /** Names of the states' own fields: what an action did, and that one runs. */
+        private val RESULT = Regex("(?i)done$|message$|summary$")
+        private val RUNNING = Regex("(?i)busy$|running$|scanning$|loading$|working$|updating$|downloading$|comparing$|recognizing$|stopping$")
         // keyCodeToString gives numbers here.
         private val NAMES = mapOf(19 to "UP", 20 to "DOWN", 21 to "LEFT", 22 to "RIGHT", 96 to "A", 97 to "B", 102 to "L1", 103 to "R1")
         private val ARROWS = listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_LEFT)

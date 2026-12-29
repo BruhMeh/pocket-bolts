@@ -267,6 +267,15 @@ private fun <T> Options(items: List<T>, selected: (T) -> Boolean, focus: FocusRe
 @Composable
 private fun SectionTitle(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.titleSmall, modifier = modifier)
 
+/** The pane's title, with "Changed by you" at its right, or under it where both don't fit: it never breaks the title's word. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PaneTitle(text: String, changed: Boolean) =
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text, style = MaterialTheme.typography.titleMedium)
+        if (changed) StateTag(stringResource(R.string.systems_changed), StateKind.CHANGED)
+    }
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun SystemPane(picks: Picks, system: String, name: String, news: com.brumeh.pocketbolts.systems.CurationChange?, first: FocusRequester, edit: (Picks.() -> Unit) -> Unit, onReset: () -> Unit) {
@@ -277,10 +286,7 @@ private fun SystemPane(picks: Picks, system: String, name: String, news: com.bru
     val switchRow = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (changed) StateTag(stringResource(R.string.systems_changed), StateKind.CHANGED)
-        }
+        PaneTitle(name, changed)
         news?.let { Text(if (it.added) stringResource(R.string.systems_new_system) else stringResource(R.string.systems_new_detail, pickName(it.was)), color = com.brumeh.pocketbolts.ui.theme.OkColor) }
         if (!on) Text(stringResource(R.string.systems_skipped), color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Dimmed while skipped; still choosable, so switching back on keeps them. Each part dims on its own:
@@ -351,10 +357,7 @@ private fun PowerPane(picks: Picks, first: FocusRequester, choose: (Tier) -> Uni
     val labels = mapOf(Tier.LOW to R.string.power_low, Tier.MID to R.string.power_medium, Tier.HIGH to R.string.power_high, Tier.MAX to R.string.power_max)
     val details = mapOf(Tier.LOW to R.string.power_low_detail, Tier.MID to R.string.power_medium_detail, Tier.HIGH to R.string.power_high_detail, Tier.MAX to R.string.power_max_detail)
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.power_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            if (picks.chosen != null) StateTag(stringResource(R.string.systems_changed), StateKind.CHANGED)
-        }
+        PaneTitle(stringResource(R.string.power_title), picks.chosen != null)
         val forChip = stringResource(R.string.power_for_chip)
         Options(Tier.entries, { it == picks.power }, first) { t, m ->
             Option(t == picks.power, stringResource(labels.getValue(t)), stringResource(details.getValue(t)), forChip.takeIf { t == picks.chip }, m) { choose(t) }

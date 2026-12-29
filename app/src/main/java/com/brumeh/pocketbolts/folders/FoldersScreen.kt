@@ -34,6 +34,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
@@ -171,7 +172,17 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
               }
             }
             item {
-                Column(Modifier.bringIntoViewRequester(applyArea), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The focus was in here while the folders were made: it comes back to the button, with what was done in view.
+                var held by remember { mutableStateOf(false) }
+                androidx.compose.runtime.LaunchedEffect(ui.busy == null) {
+                    if (ui.busy != null || !held) return@LaunchedEffect
+                    held = false
+                    androidx.compose.runtime.withFrameNanos { }
+                    runCatching { apply.requestFocus() }
+                    androidx.compose.runtime.withFrameNanos { }
+                    applyArea.bringIntoView()
+                }
+                Column(Modifier.bringIntoViewRequester(applyArea).onFocusChanged { if (ui.busy != null) held = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
                     // Another volume picked while the saved folders hold games: applying makes new, empty folders there.
                     val leftBehind = remember(saved?.roms, folders.roms) { saved != null && saved.roms != folders.roms && java.io.File(saved.roms).list()?.isNotEmpty() == true }
@@ -182,6 +193,8 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                     // The page's primary action takes focus on arrival while it can run.
                     androidx.compose.runtime.DisposableEffect(Unit) { applyComposed[0] = true; onDispose { applyComposed[0] = false } }
                     com.brumeh.pocketbolts.ui.PageEntry(apply, ui.busy == null && blocked == null)
+                    com.brumeh.pocketbolts.ui.ActionStatus(ui.busy, ui.progress, ui.error,
+                        stringResource(if (ui.romsKept != null) R.string.folders_done_kept else R.string.folders_done).takeIf { ui.foldersApplied && ui.busy == null && ui.error == null })
                     // Folders RetroArch uses now would be replaced: asked in place before anything is written.
                     val keep = com.brumeh.pocketbolts.ui.rememberConfirm()
                     val ask = ui.keepAsk?.takeUnless { it.setup }
@@ -196,7 +209,6 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                     }
                     // Back from the question without an answer: focus returns to Create folders.
                     if (ask == null) androidx.compose.runtime.LaunchedEffect(Unit) { if (keep.refocus) { keep.refocus = false; runCatching { apply.requestFocus() } } }
-                    if (ui.foldersApplied) com.brumeh.pocketbolts.ui.ResultLine(stringResource(if (ui.romsKept != null) R.string.folders_done_kept else R.string.folders_done), ui.busy, ui.error)
                     // Kept in RetroArch's own folder, or left there: where the files are and how to move them, nothing promised.
                     val inRetroArch = listOfNotNull(stringResource(R.string.label_saves).takeIf { folders.saves == Folders.DEFAULT_PLACES["savefile_directory"] },
                         stringResource(R.string.label_states).takeIf { folders.states == Folders.DEFAULT_PLACES["savestate_directory"] })
@@ -208,8 +220,6 @@ fun FoldersScreen(vm: SetupViewModel, organizer: OrganizerViewModel, duplicates:
                         if (keptThere.size == 2) stringResource(R.string.folders_and, keptThere[0], keptThere[1]) else keptThere[0]), color = muted, modifier = Modifier.textStop())
                     androidx.compose.runtime.LaunchedEffect(Unit) { vm.checkLeft() }
                     if (ui.leftNote && inRetroArch.isEmpty() && ui.busy == null) Text(stringResource(R.string.folders_left_note), color = muted, modifier = Modifier.textStop())
-                    ui.busy?.let { Text(it) }
-                    ui.error?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
                 }
             }
             saved?.let { moveItems(mover, move, it, ui.volumes, backToMove, { backToMove = false }, moveComposed) { moveOpen = true } }
