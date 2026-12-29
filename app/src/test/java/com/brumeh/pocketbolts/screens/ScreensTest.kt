@@ -2250,6 +2250,26 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         inView(said(error))
     }
 
+    /** Welcome on a known model opens at its button, ring whole, with no more of its heading scrolled away than the page has to. */
+    @Test fun welcomeOpensWithItsHeading() = device(root = false, retroArch = false) {
+        org.robolectric.shadows.ShadowBuild.setModel("AYANEO Pocket MICRO 2")
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(activity, "setOnboarding", org.robolectric.util.ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true))
+        frames(1000)
+        val dp = activity.resources.displayMetrics.density
+        assertEquals(text("ob_continue"), focused()?.label)
+        assertTrue("its ring is cut: ${focused()} in ${list(rail = -1)}", focused()!!.full.bottom + 12 * dp <= list(rail = -1).bottom + 1)
+        // Up to this many dp of the heading are out of view where page and button do not fit together; whole everywhere else.
+        val most = when ("$size $lang $scale") {
+            "BLOCK pt-rBR 1.0" -> 14f
+            "MICRO en 1.3", "PAM es 1.3" -> 5f
+            "MICRO pt-rBR 1.3" -> 34f
+            "MICRO es 1.3" -> 58f
+            else -> if (scale > 1f && size in setOf(Size.BLOCK, Size.DMG, Size.VERT)) 58f else 0f
+        }
+        val (shown, full) = place(text("ob_can_do"))
+        assertTrue("the heading is cut by ${(full.height - shown.height) / dp} dp, at most $most", full.height - shown.height <= most * dp + 1)
+    }
+
     @Test fun setupNothingDone() = device(retroArch = false) {
         arrived()
         check("retroarch_install", "retroarch_nightly", "recommended_go", "recommended_choose")

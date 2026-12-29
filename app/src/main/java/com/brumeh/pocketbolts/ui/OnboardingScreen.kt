@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -99,12 +98,14 @@ fun OnboardingScreen(vm: SetupViewModel, accessOnly: Boolean, onRecommended: () 
             else -> step = Step.ACCESS
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 12.dp)) {
         // Measured outside the scroll, where the height is the page's: two columns from
         // width ≥ 0.85 × height (PAM, DMG, VERT, Pocket S), stacked below that.
         BoxWithConstraints(Modifier.weight(1f)) {
             val wide = maxWidth >= maxHeight * 0.85f
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // The bottom 12 dp hold a last button's focus ring, which the page's edge would cut. On Welcome they come from the
+            // empty margins, 4 dp over the page and 8 dp over the hint bar, so a tall page scrolls no further for them.
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // With the content, above the title: only the hint bar stays fixed.
                 if (!accessOnly) StepDots(step.ordinal)
                 when (step) {
@@ -112,11 +113,10 @@ fun OnboardingScreen(vm: SetupViewModel, accessOnly: Boolean, onRecommended: () 
                     Step.ACCESS -> Access(vm, ui.access, wide) { if (accessOnly) onDone() else step = Step.READY }
                     Step.READY -> Ready(ui.access, onRecommended = { onRecommended(); finish() }, onManual = { vm.chooseManually(); finish() }, onSetup = finish)
                 }
-                // Room for a last button's focus ring, which the page's edge would cut.
-                Spacer(Modifier.height(4.dp))
             }
         }
-        HintBar(stringResource(R.string.ob_hint), Modifier.padding(top = 8.dp))
+        // The other steps go on below the button: their text keeps its distance from the hints.
+        HintBar(stringResource(R.string.ob_hint), Modifier.padding(top = if (step == Step.WELCOME) 0.dp else 8.dp))
     }
 }
 
