@@ -1783,6 +1783,28 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         until("A creates the folders") { FakeShell.commands.any { it.startsWith("mkdir") } }
     }
 
+    /** A sign-in that failed: the focus on the password, the whole reason with it. */
+    @Test fun aFailedSignInShowsItsWholeReason() = device {
+        open(ACHIEVEMENTS)
+        val ui = state<com.brumeh.pocketbolts.achievements.AchievementsUi>(model<com.brumeh.pocketbolts.achievements.AchievementsViewModel>())
+        until("read") { ui.value.busy == null }
+        ui.value = ui.value.copy(login = null)
+        settle()
+        for (n in 0..1) rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[n].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString("test")) }
+        goTo("ach_sign_in")
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("it runs and ends") { ui.value.busy == null && ui.value.error != null }
+        // Pressed again, as far as the screen can tell: the run, then its failure.
+        ui.value = ui.value.copy(busy = text("ach_signing_in"), error = null)
+        frames(1000)
+        assertTrue("running: ${place(text("ach_signing_in"))}", whole(text("ach_signing_in")))
+        ui.value = ui.value.copy(busy = null, error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_ra_sign_in, com.brumeh.pocketbolts.R.string.err_ra_sign_in_hint))
+        frames(1500)
+        listOf("err_ra_sign_in", "err_ra_sign_in_hint").forEach { assertTrue("$it: ${place(text(it))}", whole(text(it))) }
+        assertTrue("focus ${focused()}", focused()?.whole == true && focused()?.rail == false)
+    }
+
     @Test fun biosDoubleA() = device { doubleA(BIOS_DOWN) }
 
     @Test fun backupDoubleA() = device { doubleA(BACKUP_DOWN) }
@@ -2256,6 +2278,7 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         /** Sections before Setup with L1. */
         const val BACKUP = 2
         const val LOOKS = 6
+        const val ACHIEVEMENTS = 3
         const val FOLDERS = 5
         const val KEPT = "/storage/1A2B-3C4D/Games"
         /** Places under Setup in the rail. */

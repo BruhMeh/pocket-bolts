@@ -54,6 +54,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.pocketbolts.R
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import com.brumeh.pocketbolts.ui.ActionStatus
 import com.brumeh.pocketbolts.ui.Busy
 import com.brumeh.pocketbolts.ui.Panel
 import com.brumeh.pocketbolts.ui.ScreenFrame
@@ -90,7 +92,7 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                 val login = ui.login
                 if (login == null || ui.expired) {
                     if (ui.expired) WarnLine(stringResource(R.string.ach_expired))
-                    SignInForm(login?.user.orEmpty(), enabled = ui.busy == null, failed = ui.error.takeIf { !ui.inGames }, onSignIn = vm::signIn)
+                    SignInForm(login?.user.orEmpty(), ui.busy.takeIf { !ui.inGames }, enabled = ui.busy == null, failed = ui.error.takeIf { !ui.inGames }, onSignIn = vm::signIn)
                 } else {
                     Text(stringResource(R.string.ach_signed_in, login.user, login.score, login.softcore), style = MaterialTheme.typography.titleMedium)
                     // RetroArch's row needs only its cfg (shell or folder grant); a standalone's row shows its own reason.
@@ -104,8 +106,8 @@ fun AchievementsScreen(vm: AchievementsViewModel) {
                         AppButton(stringResource(R.string.ach_apply_again), vm::applyAgain, Modifier.focusRequester(apply), enabled = ui.busy == null && !blocked)
                         com.brumeh.pocketbolts.ui.ConfirmTrigger(signOut, stringResource(R.string.ach_sign_out), enabled = ui.busy == null)
                     }
+                    if (!ui.inGames) Busy(ui.busy, null, ui.error)
                 }
-                if (!ui.inGames) Busy(ui.busy, null, ui.error)
                 // What is kept and what goes to RetroAchievements.
                 Text(stringResource(R.string.ach_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -231,12 +233,20 @@ private fun PadTextField(modifier: Modifier = Modifier, field: @Composable (Modi
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SignInForm(initialUser: String, enabled: Boolean, failed: com.brumeh.pocketbolts.Failure?, onSignIn: (String, String) -> Unit) {
+private fun SignInForm(initialUser: String, busy: String?, enabled: Boolean, failed: com.brumeh.pocketbolts.Failure?, onSignIn: (String, String) -> Unit) {
     // The password is cleared on Sign in, which disables the button: after a failure, focus goes
     // to the password field so the D-pad has somewhere to be and A types it again.
     val password = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(failed) { if (failed != null) password.requestFocus() }
+    val retry = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(failed) {
+        if (failed == null) return@LaunchedEffect
+        password.requestFocus()
+        // After the focus move's own scroll: the field with the whole reason under it.
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        retry.bringIntoView()
+    }
     var user by rememberSaveable { mutableStateOf(initialUser) }
     // Not saveable: the password never outlives this screen.
     var secret by androidx.compose.runtime.remember { mutableStateOf("") }
@@ -244,13 +254,16 @@ private fun SignInForm(initialUser: String, enabled: Boolean, failed: com.brumeh
     // The fields and Sign in 16 dp apart, as their focus rings need.
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
         PadTextField { m -> OutlinedTextField(user, { user = it }, m, label = { Text(stringResource(R.string.ach_user)) }, singleLine = true) }
-        PadTextField(Modifier.focusRequester(password)) { m ->
-            OutlinedTextField(
-                secret, { secret = it }, m,
-                label = { Text(stringResource(R.string.ach_password)) }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            )
+        Column(Modifier.bringIntoViewRequester(retry), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+            PadTextField(Modifier.focusRequester(password)) { m ->
+                OutlinedTextField(
+                    secret, { secret = it }, m,
+                    label = { Text(stringResource(R.string.ach_password)) }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                )
+            }
+            ActionStatus(busy, null, failed, null)
         }
         Button(
             onClick = { onSignIn(user, secret); secret = "" },
