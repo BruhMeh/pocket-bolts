@@ -487,6 +487,18 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         assertEquals(emptySet<String>(), kept())
     }
 
+    /** Keep these, then the run fails: what was kept is counted all the same, as Systems says it under the failure. */
+    @Test fun settingsKeptBeforeARunThatFailsAreCounted() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.SetupViewModel::class.java]
+        vm.askSettings(com.brumeh.pocketbolts.ui.SettingsAsk(
+            listOf(com.brumeh.pocketbolts.retroarch.KeepCheck.Changed(com.brumeh.pocketbolts.retroarch.WrittenRecord.CFG, "audio_latency", "32", "128")), setup = true,
+        )) { throw java.net.UnknownHostException() }
+        vm.answerSettings(true)
+        until("the run fails") { vm.ui.value.error != null && vm.ui.value.busy == null }
+        assertEquals(setOf("audio_latency"), kept())
+        assertEquals(1, vm.ui.value.keptSettings)
+    }
+
     /** Core options of systems that are off (PlayStation by choice, DOS by default): Apply writes them, so the question lists them. */
     @Test fun coreOptionsOfSystemsThatAreOffAreAskedAboutAndKept() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks + ("skip_psx" to "1")) {
         writeOpt("SwanStation/SwanStation.opt", "swanstation_GPU_PGXPEnable = \"false\"\n")
@@ -3126,6 +3138,21 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             assertTrue("done", shows(text(if (looks) "done_short" else "shaders_done")))
             // The turn took the focus off the button, so its result can be below the view: here only that the page says it.
             faults.keys.removeIf { it !in before && "the result is not in view" in it }
+        }
+    }
+
+    /** The status line of another page's run (a BIOS search) holds the focus on arrival; the run over, the page's first control has it. */
+    @Test fun aRunFromAnotherPageThatEndsHereLeavesTheFocusOnThePage() = device(cfg = "x = \"1\"\n") {
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.ExtrasUi>>(extras(), "_ui")
+        ui.value = ui.value.copy(busy = text("busy_looking_bios"))
+        open(LOOKS)
+        for (apply in listOf("looks_apply", "shaders_download")) {
+            if (apply == "shaders_download") { ui.value = ui.value.copy(busy = text("busy_looking_bios")); press(KeyEvent.KEYCODE_BUTTON_L1) }
+            assertTrue("running", shows(text("busy_looking_bios")))
+            ui.value = ui.value.copy(busy = null)
+            settle()
+            assertEquals(text(apply), focused()?.label)
+            assertTrue("cut: ${focused()}", focused()!!.whole)
         }
     }
 
