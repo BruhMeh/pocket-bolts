@@ -25,6 +25,8 @@
 - Folders and Move my library say when RetroArch keeps using your own games folder.
 - Controls: a double tap no longer confirms an action, the focus stays where it was after a touch, B in a side pane goes
   back to its list, and GameCube, Wii and PS2 can be turned on and off with the D-pad.
+- Hotkeys shows the whole names of actions and keys, and which action a key already has; with large text the keys take
+  fewer columns.
 - Set it up for me never presses Pocket Bolts' own page, ARMSX2's setup gets file access before it looks for the BIOS,
   and PPSSPP's setup works again when the folder it used before was deleted.
 - What an action does, why it stopped or what it did now shows by the button you pressed, in view as it ends: saving,

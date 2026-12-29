@@ -4,9 +4,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
@@ -30,10 +28,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.brumeh.pocketbolts.R
 import com.brumeh.pocketbolts.ui.AppButton
+import com.brumeh.pocketbolts.ui.CardGrid
 import com.brumeh.pocketbolts.ui.ChoiceTile
 import com.brumeh.pocketbolts.ui.ConfirmBlock
 import com.brumeh.pocketbolts.ui.ConfirmTrigger
@@ -43,6 +41,7 @@ import com.brumeh.pocketbolts.ui.Panel
 import com.brumeh.pocketbolts.ui.ScreenFrame
 import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.rememberConfirm
+import com.brumeh.pocketbolts.ui.tilesPerRow
 import com.brumeh.pocketbolts.ui.theme.Dimens
 import com.brumeh.pocketbolts.ui.theme.OkColor
 
@@ -107,8 +106,8 @@ fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi) {
                     HotkeyAction.entries.filter { it.group == g }.forEach { a ->
                         val m = Modifier.focusRequester(tiles.getValue(a)).onFocusChanged { if (it.isFocused) vm.select(a) }
                         ChoiceTile(ui.selected == a, { vm.select(a) }, if (a == HotkeyAction.MENU) m.then(first.modifier) else m) {
-                            Text(stringResource(a.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(comboText(ui.combos[a]), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(a.label), style = MaterialTheme.typography.titleSmall)
+                            Text(comboText(ui.combos[a]), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -175,7 +174,13 @@ private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys)
 
         // 16 dp under the header, a focus stop of its own.
         BoxWithConstraints(Modifier.padding(top = com.brumeh.pocketbolts.ui.theme.Dimens.focusGap - Dimens.gap)) {
-            val perRow = keyColumns(maxWidth)
+            // Fewer where a word of a key's or an action's name would not fit on a line (large text on the small screens).
+            val keyNames = Role.entries.map { keyName(it) } + stringResource(R.string.hk_none)
+            val owners = HotkeyAction.entries.map { stringResource(it.label) } + stringResource(R.string.hk_this_one) + stringResource(R.string.hk_is_hotkey)
+            val perRow = minOf(
+                tilesPerRow(maxWidth, keyNames, MaterialTheme.typography.titleSmall, keyColumns(maxWidth), side = KEY_SIDE),
+                tilesPerRow(maxWidth, owners, MaterialTheme.typography.bodySmall, keyColumns(maxWidth), side = KEY_SIDE),
+            )
             val cell = keyCell(maxWidth, perRow)
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) {
                 // One cell of the grids below, not a fraction of the width: those cells lose the gaps.
@@ -185,10 +190,7 @@ private fun ActionPane(vm: HotkeysViewModel, ui: HotkeysUi, saved: SavedHotkeys)
                     val here = roles.filter { it in saved.binds }
                     if (here.isEmpty()) return@forEach
                     Text(stringResource(heading), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(Dimens.focusGap), maxItemsInEachRow = perRow) {
-                        here.forEach { KeyTile(it, ui, saved, Modifier.weight(1f).focusRequester(keys.getValue(it)), vm) }
-                        repeat((perRow - here.size % perRow) % perRow) { Spacer(Modifier.weight(1f)) }
-                    }
+                    CardGrid(here, perRow) { role, m -> KeyTile(role, ui, saved, m.focusRequester(keys.getValue(role)), vm) }
                 }
             }
         }
@@ -209,8 +211,8 @@ private fun KeyTile(role: Role?, ui: HotkeysUi, saved: SavedHotkeys, modifier: M
     // Dimmed by its text, not the whole tile, so the focus ring keeps its full colour.
     val dim = owner != null || isHotkey || !pickable
     val color = if (dim) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f) else androidx.compose.ui.graphics.Color.Unspecified
-    ChoiceTile(mine, { vm.pick(role) }, modifier.heightIn(min = 52.dp), enabled = pickable && !ui.busy) {
-        Text(role?.let { keyName(it) } ?: stringResource(R.string.hk_none), style = MaterialTheme.typography.titleSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    ChoiceTile(mine, { vm.pick(role) }, modifier.heightIn(min = 52.dp), enabled = pickable && !ui.busy, side = KEY_SIDE) {
+        Text(role?.let { keyName(it) } ?: stringResource(R.string.hk_none), style = MaterialTheme.typography.titleSmall, color = color)
         val second = when {
             mine -> stringResource(R.string.hk_this_one)
             isHotkey -> stringResource(R.string.hk_is_hotkey)
@@ -218,9 +220,12 @@ private fun KeyTile(role: Role?, ui: HotkeysUi, saved: SavedHotkeys, modifier: M
             role == null -> stringResource(R.string.hk_no_button)
             else -> null
         }
-        second?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        second?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = color) }
     }
 }
+
+/** A key tile's padding at its sides: half a tile's, so two a row hold an action's words on the small screens. */
+private val KEY_SIDE = 8.dp
 
 /** Key tiles a row in [width]: each at least 100 dp, [Dimens.focusGap] apart; two to four. */
 internal fun keyColumns(width: androidx.compose.ui.unit.Dp): Int = ((width + Dimens.focusGap) / (100.dp + Dimens.focusGap)).toInt().coerceIn(2, 4)

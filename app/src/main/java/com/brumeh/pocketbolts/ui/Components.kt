@@ -274,7 +274,7 @@ private fun isConfirm(k: Key) = k == Key.ButtonA || k == Key.DirectionCenter || 
 /** A choice as a tile: violet and outlined when it is the one in use. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, dim: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, dim: Boolean = false, side: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides com.brumeh.pocketbolts.ui.theme.ChipRipple) {
     Card(
@@ -292,21 +292,22 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
         ),
     ) {
         // Fills a grid row's height (CardRow), content centred: the tile is the control.
-        Column(Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = Dimens.tile).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center, content = content)
+        Column(Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = Dimens.tile).padding(horizontal = side, vertical = 8.dp), verticalArrangement = Arrangement.Center, content = content)
     }
     }
 }
 
 /**
  * How many [ChoiceTile]s (at most [max]) fit side by side in [maxWidth] so the longest word of
- * [labels], set in [style], fits on one line: a label wraps at its spaces, never inside a word.
+ * [labels], set in [style], fits on one line: a label wraps at its spaces and slashes (or a zero-width space, after a
+ * hyphen, where Android breaks no line by itself), never inside a word.
  */
 @Composable
-fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, style: androidx.compose.ui.text.TextStyle, max: Int, gap: androidx.compose.ui.unit.Dp = Dimens.focusGap): Int {
+fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, style: androidx.compose.ui.text.TextStyle, max: Int, gap: androidx.compose.ui.unit.Dp = Dimens.focusGap, side: Dp = 16.dp): Int {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val word = labels.flatMap { it.split(' ') }.maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width } ?: return max
-    // The tile's 16 dp padding on each side, plus a little for rounding.
-    val need = with(androidx.compose.ui.platform.LocalDensity.current) { word.toDp() } + 34.dp
+    val word = labels.flatMap { it.split(' ', '/', '\u200B') }.maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width } ?: return max
+    // The tile's padding on each side, plus a little for rounding.
+    val need = with(androidx.compose.ui.platform.LocalDensity.current) { word.toDp() } + side * 2 + 2.dp
     return (max downTo 2).firstOrNull { n -> (maxWidth - gap * (n - 1)) / n >= need } ?: 1
 }
 

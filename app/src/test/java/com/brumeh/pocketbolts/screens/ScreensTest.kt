@@ -1562,7 +1562,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             flow.value = com.brumeh.pocketbolts.controls.HotkeysUi(open = true, saved = saved, selected = a)
             settle()
             assertTrue("not on the page: $a", page().isNotEmpty())
-            assertEquals("$a", emptyList<String>(), brokenWords())
+            assertEquals("$a", emptyList<String>(), cutTexts())
         }
     }
 

@@ -219,10 +219,10 @@
     <string name="hk_a_quit">Quit RetroArch</string>
     <string name="hk_a_save">Save state</string>
     <string name="hk_a_load">Load state</string>
-    <string name="hk_a_ff">Fast-forward on/off</string>
+    <string name="hk_a_ff">Fast-\u200Bforward on/off</string>
     <string name="hk_a_rewind">Rewind</string>
     <string name="hk_a_fps">Show FPS</string>
-    <string name="hk_a_ff_hold">Fast-forward while held</string>
+    <string name="hk_a_ff_hold">Fast-\u200Bforward while held</string>
     <string name="hk_a_slow">Slow motion on/off</string>
     <string name="hk_a_pause">Pause</string>
     <string name="hk_a_slot_up">Next slot</string>
