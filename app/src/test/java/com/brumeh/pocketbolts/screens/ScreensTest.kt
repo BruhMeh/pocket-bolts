@@ -1852,7 +1852,60 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
 
     @Test fun biosDoubleA() = device { doubleA(BIOS_DOWN) }
 
+    /** Filters and Looks, failed: the button that was pressed has the focus again, whole, with the end of the reason above it. */
+    @Test fun aFailedFiltersOrLooksKeepsItsButton() = device(cfg = "x = \"1\"\n") {
+        for ((down, button, on) in listOf(Triple(FILTERS_DOWN, "shaders_download", com.brumeh.pocketbolts.ui.ExtrasViewModel.FILTERS), Triple(FILTERS_DOWN + 1, "looks_apply", com.brumeh.pocketbolts.ui.ExtrasViewModel.LOOKS))) {
+            rail(0)
+            repeat(12) { if (focused()?.label != text("nav_setup")) press(KeyEvent.KEYCODE_DPAD_UP) }
+            press(KeyEvent.KEYCODE_DPAD_DOWN, down)
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            settle()
+            goTo(button)
+            frames(1000)
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            val ui = state<com.brumeh.pocketbolts.ui.ExtrasUi>(extras())
+            until("it runs and ends") { ui.value.busy == null }
+            val busy = text("busy_installing_shaders")
+            ui.value = ui.value.copy(busy = busy, error = null)
+            frames(1000)
+            assertTrue("running: ${place(busy)}", whole(busy))
+            ui.value = ui.value.copy(busy = null, error = limit(), failedOn = on)
+            frames(1500)
+            assertEquals(text(button), focused()?.label)
+            assertTrue("cut: ${focused()}", focused()!!.whole)
+            reasonsEnd()
+        }
+    }
+
     @Test fun backupDoubleA() = device { doubleA(BACKUP_DOWN) }
+
+    /** First run: Welcome's button with its ring, and Access after a failed install, the button whole under the reason. */
+    @Test fun theFirstRunsButtonsAreWhole() = device(root = false, retroArch = false) {
+        fun show(accessOnly: Boolean) {
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(activity, "setAccessOnly", org.robolectric.util.ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, accessOnly))
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(activity, "setOnboarding", org.robolectric.util.ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true))
+            frames(1000)
+        }
+        val ring = 12 * activity.resources.displayMetrics.density
+        show(false)
+        assertEquals(text("ob_continue"), focused()?.label)
+        val page = list(rail = -1)
+        assertTrue("its ring is cut: ${focused()} in $page", focused()!!.full.bottom + ring <= page.bottom + 1)
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod<Any>(activity, "setOnboarding", org.robolectric.util.ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, false))
+        settle()
+        show(true)
+        val install = state<com.brumeh.pocketbolts.shell.ShizukuSetupState>((activity.application as com.brumeh.pocketbolts.PocketBoltsApp).shizukuInstaller, "_state")
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("the install ends") { install.value is com.brumeh.pocketbolts.shell.ShizukuSetupState.Failed }
+        install.value = com.brumeh.pocketbolts.shell.ShizukuSetupState.Downloading(0.4f)
+        frames(700)
+        val error = limit()
+        install.value = com.brumeh.pocketbolts.shell.ShizukuSetupState.Failed(error)
+        frames(1500)
+        assertEquals(text("ob_s1_do"), focused()?.label)
+        assertTrue("cut: ${focused()}", focused()!!.whole && focused()!!.full.bottom + ring <= list(rail = -1).bottom + 1)
+        inView(said(error))
+    }
 
     @Test fun setupNothingDone() = device(retroArch = false) {
         arrived()

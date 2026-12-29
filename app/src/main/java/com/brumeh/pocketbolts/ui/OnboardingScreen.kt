@@ -112,6 +112,8 @@ fun OnboardingScreen(vm: SetupViewModel, accessOnly: Boolean, onRecommended: () 
                     Step.ACCESS -> Access(vm, ui.access, wide) { if (accessOnly) onDone() else step = Step.READY }
                     Step.READY -> Ready(ui.access, onRecommended = { onRecommended(); finish() }, onManual = { vm.chooseManually(); finish() }, onSetup = finish)
                 }
+                // Room for a last button's focus ring, which the page's edge would cut.
+                Spacer(Modifier.height(4.dp))
             }
         }
         HintBar(stringResource(R.string.ob_hint), Modifier.padding(top = 8.dp))
@@ -249,24 +251,28 @@ private fun Access(vm: SetupViewModel, b: com.brumeh.pocketbolts.shell.BackendsS
             Text(stringResource(R.string.ob_step_of, current + 1, titles.size).uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(titles[current]), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(hows[current]), style = MaterialTheme.typography.bodyMedium)
-            if (current == 0) InstallProgress(setup)
-            ButtonGroup(listOf(stringResource(dos[current]), stringResource(R.string.ob_skip))) {
-                AppButton(
-                    stringResource(dos[current]),
-                    {
-                        when (current) {
-                            0 -> vm.installShizuku()
-                            1 -> open(context, Settings.ACTION_DEVICE_INFO_SETTINGS)
-                            2 -> open(context, Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-                            3 -> vm.openShizuku()
-                            else -> vm.requestShizukuPermission()
-                        }
-                    },
-                    Modifier.weight(1f).focusRequester(action),
-                    primary = true,
-                    enabled = !(current == 0 && busy),
-                )
-                AppButton(stringResource(R.string.ob_skip), onDone, Modifier.weight(1f).focusRequester(skip))
+            // A failed install comes back to its button: whole, with as much of the reason above it as the page holds.
+            val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 80).dp
+            Column(Modifier.focusBand(room, partly = true), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+                if (current == 0) InstallProgress(setup)
+                ButtonGroup(listOf(stringResource(dos[current]), stringResource(R.string.ob_skip))) {
+                    AppButton(
+                        stringResource(dos[current]),
+                        {
+                            when (current) {
+                                0 -> vm.installShizuku()
+                                1 -> open(context, Settings.ACTION_DEVICE_INFO_SETTINGS)
+                                2 -> open(context, Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                                3 -> vm.openShizuku()
+                                else -> vm.requestShizukuPermission()
+                            }
+                        },
+                        Modifier.weight(1f).focusRequester(action),
+                        primary = true,
+                        enabled = !(current == 0 && busy),
+                    )
+                    AppButton(stringResource(R.string.ob_skip), onDone, Modifier.weight(1f).focusRequester(skip))
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
@@ -398,7 +404,6 @@ private fun Ready(b: com.brumeh.pocketbolts.shell.BackendsStatus, onRecommended:
     } else {
         AppButton(stringResource(R.string.ob_go_setup), onSetup, Modifier.focusRequester(first), primary = true)
     }
-    Spacer(Modifier.height(4.dp))
 }
 
 private fun globalOn(context: Context, name: String) =

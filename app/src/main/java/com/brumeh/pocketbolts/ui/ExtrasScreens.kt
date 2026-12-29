@@ -87,7 +87,7 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             }
             // retroarch.cfg through the shell or RetroArch's folder grant; presets need file access.
             val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
-            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS }, gated = blocked)
+            ActionStatus(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS }, null, gated = blocked)
             Button(onClick = vm::applyShaders, enabled = ui.busy == null && !blocked, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && !blocked)) {
                 Text(if (ui.packsInstalled) stringResource(R.string.shaders_apply) else stringResource(R.string.shaders_download))
             }
@@ -338,7 +338,7 @@ fun LooksScreen(vm: ExtrasViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
-            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS }, gated = blocked)
+            ActionStatus(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS }, null, gated = blocked)
             AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null && !blocked, primary = true)
             if (ui.looksApplied) ResultLine(stringResource(R.string.done_short), ui.busy, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS })
         } },
