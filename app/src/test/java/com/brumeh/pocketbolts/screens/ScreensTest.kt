@@ -822,6 +822,18 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         }
     }
 
+    /** The harness's own check: a run that ends on a wait's last frame leaves its busy line and the disabled buttons drawn until the next one. */
+    @Test fun aRunEndingOnAWaitsLastFrameIsNotJudgedOnThePageBeforeIt() = device {
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        ui.value = ui.value.copy(busy = text("busy_setting_up"))
+        frames(500)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ ui.value = ui.value.copy(busy = null) }, 1000)
+        frames(1000)
+        assertTrue("the run ended before or after the last frame", ui.value.busy == null && shows(text("busy_setting_up")))
+        settle()
+        assertTrue("its line stayed", !shows(text("busy_setting_up")))
+    }
+
     @Test fun aQuickSecondAOnApplyLeavesTheQuestionOpen() = device(cfg = profileCfg(chosen), settingsDone = true, setupPrefs = oldPicks) {
         openSystems()
         for (gap in listOf(100L, 200L, 300L, 387L).flatMap { g -> List(5) { g } }) {

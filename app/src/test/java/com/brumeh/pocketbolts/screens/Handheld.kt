@@ -117,6 +117,8 @@ class Handheld(
     private val large = scale > 1f
     private var ready = false
     private var running = false
+    /** The run ended in the last frame: the page still shows it, its busy line over the disabled buttons, until the next one. */
+    private var ending = false
     private var known: List<Any> = emptyList()
     private var knownResults = emptySet<String>()
     private var greenWhileRunning = emptySet<String>()
@@ -279,9 +281,11 @@ class Handheld(
     // --- time ---
 
     fun frame() {
+        val ran = running
         rule.mainClock.advanceTimeByFrame()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FRAME))
         outcomes()
+        ending = ran && !running
     }
 
     fun frames(ms: Long) {
@@ -589,7 +593,7 @@ class Handheld(
         judgedOn = screen
         acted = false
         read += said.filter { it.inView(large) }.map { it.text }
-        if (running) return
+        if (running || ending) return
         for ((label, b) in off) {
             if (b.boundsInRoot.height < b.size.height - 1 || label in SELF_EXPLAINED.map(::text) || label in noneToPlace || !judged.add("$label#${b.id}")) continue
             // In amber or red; or the buttons above it that give the missing access, which say it themselves; on Setup's step

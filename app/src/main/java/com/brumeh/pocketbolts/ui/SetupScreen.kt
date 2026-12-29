@@ -527,7 +527,14 @@ private fun AutoLoadNotice(idle: Boolean, noShell: Boolean, error: com.brumeh.po
                     // The loss and this gain come in one pass of focus events: 200 ms is far more than one move takes, far less than two.
                     val down = f.hasFocus && !held[0] && tall && android.os.SystemClock.uptimeMillis() - textLeft[0] < 200
                     held[0] = f.hasFocus
-                    if (f.hasFocus) scope.launch { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; (if (down || failed) buttons else whole).bringIntoView() }
+                    if (f.hasFocus) scope.launch {
+                        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+                        val target = if (down || failed) buttons else whole
+                        target.bringIntoView()
+                        // Asked while the focus move's scroll has the card just at the list's top, it counts as there already and
+                        // that scroll goes on past it: asked again until the list rests.
+                        while (held[0] && list.value?.isScrollInProgress == true) { androidx.compose.runtime.withFrameNanos { }; target.bringIntoView() }
+                    }
                 },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
