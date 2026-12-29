@@ -98,6 +98,15 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
             if (p != null) LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth())
             else LinearProgressIndicator(Modifier.fillMaxWidth())
         }
+        // The button that started the last run here: its failure is said above it, in its card, and a step's, whose card is
+        // too narrow for it, here over the list. Null: none did, and an error from another page's run (Folders, Systems) is
+        // said above the cards.
+        var ran by androidx.compose.runtime.remember { mutableStateOf<Ran?>(null) }
+        fun failed(vararg by: Ran) = ui.error.takeIf { ran in by }
+        failed(Ran.RETROARCH, Ran.FIRST_RUN, Ran.CORES, Ran.PROFILE, Ran.RESTORE)?.let {
+            Spacer(Modifier.size(12.dp))
+            ErrorNote(it)
+        }
         Spacer(Modifier.size(8.dp))
         // Cells of at least 200 dp: 3 columns on 16:9 and 3:2, 2 on 4:3 and near-square screens.
         // Every card of a row is as tall as the tallest, its buttons on the bottom line.
@@ -106,10 +115,6 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
         val firstRunName = stringResource(R.string.step_first_run)
         // The first earlier step a step's button waits for (none while something runs).
         fun first(vararg needs: Pair<Boolean, String>): String? = if (!idle) null else needs.firstOrNull { !it.first }?.second
-        // The button that started the last run here: its failure is said above it, in its card. Null: none did, and an error
-        // from another page's run (Folders, Systems) is said above the cards.
-        var ran by androidx.compose.runtime.remember { mutableStateOf<Ran?>(null) }
-        fun failed(vararg by: Ran) = ui.error.takeIf { ran in by }
         // Each card with its state: true done, false to do, null a tool (no done state).
         val restore = rememberConfirm()
         val restoreButton = rememberHeldFocus()
@@ -158,7 +163,6 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     done = ra.version != null,
                     first = if (ra.version == null) first(access to accessName) else null,
                     warn = ra.version == null,
-                    error = failed(Ran.RETROARCH),
                     actions = if (ra.version != null) null else ({
                         Action(R.string.retroarch_install, idle && access, { ran = Ran.RETROARCH; vm.installRetroArch() })
                         // The nightly takes cores only through root.
@@ -177,7 +181,6 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     stringResource(if (ra.firstRunDone) R.string.first_run_done else R.string.first_run_todo),
                     done = ra.firstRunDone,
                     first = if (!ra.firstRunDone) first(access to accessName, (ra.version != null) to raName) else null,
-                    error = failed(Ran.FIRST_RUN),
                     actions = if (ra.firstRunDone) null else ({ Action(R.string.first_run_action, idle && access && ra.version != null, { ran = Ran.FIRST_RUN; vm.firstRun() }) }),
                 )
             },
@@ -188,7 +191,6 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     stringResource(R.string.cores_detail, vm.cores.size),
                     done = ui.coresDone,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                    error = failed(Ran.CORES),
                 ) {
                     Action(
                         if (ui.coresDone) R.string.cores_reinstall else R.string.cores_install,
@@ -256,7 +258,6 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     stringResource(if (ui.profileApplied) R.string.profile_applied else R.string.profile_todo),
                     done = ui.profileApplied,
                     first = first(access to accessName, ra.firstRunDone to firstRunName),
-                    error = failed(Ran.PROFILE, Ran.RESTORE),
                     // Done: only the way back stays.
                     actions = if (ui.profileApplied && !ra.hasBackup) null else ({ profileActions() }),
                 )
@@ -605,7 +606,7 @@ private enum class Ran { EVERYTHING, NEWS, AUTO_LOAD, RETROARCH, FIRST_RUN, CORE
 /** One step as a tile: state at the top, then what it is, then its buttons. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Step(modifier: Modifier, title: String, detail: String, done: Boolean?, warn: Boolean = false, first: String? = null, error: com.brumeh.pocketbolts.Failure? = null, actions: (@Composable () -> Unit)?) {
+private fun Step(modifier: Modifier, title: String, detail: String, done: Boolean?, warn: Boolean = false, first: String? = null, actions: (@Composable () -> Unit)?) {
     val tint = when {
         done == true -> OkColor
         warn -> WarnColor
@@ -624,7 +625,6 @@ private fun Step(modifier: Modifier, title: String, detail: String, done: Boolea
         }
         // A step waiting for an earlier one says which, muted: in a checklist that is the normal order.
         first?.let { Text(stringResource(R.string.setup_first, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        error?.let { ErrorNote(it, narrow = true) }
     }
 }
 
@@ -654,7 +654,7 @@ private fun DoneHeading(count: Int, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Action(label: Int, enabled: Boolean, onClick: () -> Unit, tiles: Tiles? = null, tile: String? = null) {
-    AppButton(stringResource(label), onClick, if (tiles != null && tile != null) Modifier.tile(tiles, tile) else Modifier, enabled = enabled, primary = true, around = ERROR_ROOM)
+    AppButton(stringResource(label), onClick, if (tiles != null && tile != null) Modifier.tile(tiles, tile) else Modifier, enabled = enabled, primary = true)
 }
 
 /** Setup's buttons that open a section, by id: each one's held focus, and which are composed now (the step rows are lazy). */

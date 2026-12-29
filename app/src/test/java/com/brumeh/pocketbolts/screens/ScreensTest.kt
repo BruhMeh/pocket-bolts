@@ -2274,7 +2274,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         check("recommended_go", "recommended_choose", "cores_install", "profile_apply", "profile_restore", "open")
     }
 
-    /** A run of Setup that fails: the reason above the button that was pressed, which has the focus, scrolling with the page. */
+    /** A run of Setup that fails: the reason above the button that was pressed, which has the focus; a step's, over the list, always in view. */
     @Test fun setupSaysWhyByTheButtonThatFailed() = device(cfg = "x = \"1\"\n") {
         val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
         val error = limit()
@@ -2291,15 +2291,14 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             frames(1500)
             assertEquals(text(button), focused()?.label)
             assertTrue("cut: ${focused()}", focused()!!.whole)
-            // From its first line (but for the empty space over it, 4 dp) to its end, next to the button.
-            val (shown, full) = place(said(error))
-            val over = (full.height - shown.height) / activity.resources.displayMetrics.density
-            // Large text on the smallest page: from its first line to the button's end it can be taller than the page itself.
-            val room = (focused()!!.full.bottom - full.top - list().height) / activity.resources.displayMetrics.density
-            println("REASON $size $lang x$scale $button: $over dp of its title out of view, $room dp taller than the page")
-            assertTrue("the reason's first line is cut: $shown of $full", over <= if (scale > 1f) maxOf(room, 0f) + 16 else 4f)
-            reasonsEnd()
-            assertEquals("the reason takes room from the page", page, list())
+            if (button == "recommended_go") {
+                inView(said(error))
+                reasonsEnd()
+                assertEquals("the reason takes room from the page", page, list())
+            } else {
+                assertTrue("cut: ${place(said(error))}", whole(said(error)) && whole(text("err_github_limit_hint")))
+                assertTrue("not over the list", place(text("err_github_limit_hint")).second.bottom <= list().top)
+            }
         }
     }
 
