@@ -144,6 +144,7 @@
     <string name="busy_reading_file">Lendo o arquivo</string>
     <string name="backup_not_kept">Não importado: %1$s. Não deu para guardar uma cópia do arquivo que já estava aqui, então ele ficou como estava.</string>
     <string name="backup_imported">Importado.</string>
+    <string name="busy_importing">Importando</string>
     <string name="busy_undoing">Desfazendo a importação</string>
     <string name="backup_undone">A importação foi desfeita.</string>
     <string name="backup_undone_left">A importação foi desfeita, menos estes arquivos, que ficaram como estavam porque não deu para fazer ou repor uma cópia: %1$s. Desfaça de novo para tentar outra vez.</string>
@@ -479,7 +480,7 @@
     <string name="emu_your_games">sua pasta de jogos</string>
     <string name="emu_armsx1_steps">Na primeira configuração do ARMSX1: em App Data Folder escolha Custom folder e a pasta ARMSX1 no armazenamento interno (os memory cards ficam nela mesmo se reinstalar), depois escolha a pasta de BIOS (%1$s) e a pasta de jogos (%2$s) e toque em Let’s Go.</string>
     <string name="emu_duck_steps">Nas configurações do DuckStation, adicione a pasta de jogos (%2$s) e a pasta de BIOS (%1$s). O ES-DE abre os jogos por essa pasta, então use exatamente ela.</string>
-    <string name="emu_apply_recommended">Aplicar configurações recomendadas</string>
+    <string name="emu_apply_recommended">Aplicar recomendadas</string>
     <string name="emu_applied">Feito. O %1$s usa as configurações recomendadas.</string>
     <string name="emu_restore">Restaurar minhas configurações</string>
     <string name="confirm_emu_restore_ask">Deixar o %1$s como estava antes do Bolts?</string>

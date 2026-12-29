@@ -31,9 +31,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.brumeh.pocketbolts.ui.Busy
 import com.brumeh.pocketbolts.ui.Panel
 import com.brumeh.pocketbolts.ui.ScreenFrame
+import com.brumeh.pocketbolts.ui.focusBand
 import com.brumeh.pocketbolts.ui.focusRing
 import com.brumeh.pocketbolts.ui.keepsFocus
 import com.brumeh.pocketbolts.ui.theme.OkColor
@@ -53,9 +53,16 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
     val idle = ui.busy == null
     val preview = ui.preview
     // A file opened from the picker replaces Save and Load: the page takes the focus again (Import where it is on screen,
-    // else its first control), so the D-pad never comes back to nothing focused.
+    // else its first control), so the D-pad never comes back to nothing focused. Again when a run ends with nothing to say
+    // (an undo stopped at the question to close the game).
     val refocus = com.brumeh.pocketbolts.ui.LocalRefocusPage.current
-    androidx.compose.runtime.LaunchedEffect(preview != null) { androidx.compose.runtime.withFrameNanos { }; refocus() }
+    androidx.compose.runtime.LaunchedEffect(preview != null, idle) { androidx.compose.runtime.withFrameNanos { }; if (idle) refocus() }
+    // A result already there when the page opens is not news: the page opens at its top.
+    var news by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!idle) }
+    androidx.compose.runtime.LaunchedEffect(idle) { if (!idle) news = true }
+
+    // One section a row on a narrow page: half of it cut the names of what the import replaces.
+    val perRow = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= PREVIEW_TWO) 2 else 1
 
     // Save and Load side by side; a loaded file replaces them with what it holds.
     ScreenFrame(
@@ -68,6 +75,7 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
                 // Save and Load side by side when the pane is wide enough, equal heights, buttons on the bottom line.
                 androidx.compose.foundation.layout.BoxWithConstraints {
                     val two = maxWidth >= 576.dp
+                    val pane = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 116).dp
                     // Right from Save goes to Load beside it, not up to the nearest chip; Left from Load back to Save.
                     val saveFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
                     val loadFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
@@ -87,7 +95,10 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
                     val chipsSide = chipsSideBySide(chipWidth, stringResource(R.string.backup_settings_only), stringResource(R.string.backup_full))
                     com.brumeh.pocketbolts.ui.CardGrid(listOf(true, false), columns) { isSave, m ->
                         if (isSave) {
-                            Panel(m, actions = {
+                            // Saved or failed, the page arrives here, as in the Load card.
+                            val told = news && ui.inSave && idle && (ui.done ?: ui.error) != null
+                            com.brumeh.pocketbolts.ui.PageEntry(saveFocus, on = told && !saveBlocked)
+                            Panel(if (told) m.focusBand(pane, partly = true) else m, actions = {
                                 Button(
                                     onClick = {
                                         asked = (if (ui.full) 1 else 0) or (if (ui.signIns) 2 else 0)
@@ -123,7 +134,10 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
                             androidx.compose.runtime.LaunchedEffect(undoImport.open) { if (undoImport.open) vm.countChanged() }
                             val undoDetail = stringResource(R.string.confirm_undo_import_detail) +
                                 ui.undoChanged?.takeIf { it > 0 }?.let { " " + androidx.compose.ui.res.pluralStringResource(R.plurals.confirm_undo_import_changed, it, it) }.orEmpty()
-                            Panel(m, actions = {
+                            // After an import or its undo the page arrives here, with what it did and its warnings above the button in view.
+                            val told = news && !ui.inSave && idle && (ui.done ?: ui.error) != null
+                            com.brumeh.pocketbolts.ui.PageEntry(loadFocus, on = told && loadBlocked == null)
+                            Panel(if (told) m.focusBand(pane, partly = true) else m, actions = {
                                 if (undoImport.open) com.brumeh.pocketbolts.ui.ConfirmBlock(undoImport, stringResource(R.string.confirm_undo_import_ask), undoDetail, stringResource(R.string.confirm_undo), { vm.undo(undoLooks) })
                                 else {
                                     OutlinedButton(onClick = { load.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = idle && loadBlocked == null, modifier = Modifier.focusRing().keepsFocus(idle && loadBlocked == null).focusRequester(loadFocus)
@@ -143,7 +157,7 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
                 }
             }
         } else {
-            items(preview.sections.entries.toList().chunked(2)) { pair ->
+            items(preview.sections.entries.toList().chunked(perRow)) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                     pair.forEach { (section, detail) ->
                         Panel(Modifier.widthIn(min = 280.dp).weight(1f)) {
@@ -160,7 +174,7 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
                             }
                         }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    if (pair.size < perRow) Spacer(Modifier.weight(1f))
                 }
             }
             item {
@@ -181,13 +195,12 @@ fun BackupScreen(vm: BackupViewModel, undoLooks: suspend (redraw: Boolean) -> Un
     }
 }
 
+/** From this screen width two sections of a loaded file fit a row: 280 dp each, their gap and the rail. */
+private const val PREVIEW_TWO = 700
+
 /** The running action, its failure or what it did, in the card of that action. */
 @Composable
-private fun Status(ui: BackupUi, gated: Boolean = false) {
-    Busy(ui.busy, ui.progress, ui.error, gated)
-    ui.done?.let { Text(it, color = OkColor) }
-    ui.warn.forEach { WarnLine(it) }
-}
+private fun Status(ui: BackupUi, gated: Boolean = false) = com.brumeh.pocketbolts.ui.ActionStatus(ui.busy, ui.progress, ui.error, ui.done, gated, ui.warn)
 
 /**
  * Whether the two backup kinds fit side by side in [width]: each half holds the wider label on one line with a selected

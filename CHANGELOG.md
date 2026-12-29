@@ -25,8 +25,16 @@
 - Folders and Move my library say when RetroArch keeps using your own games folder.
 - Controls: a double tap no longer confirms an action, the focus stays where it was after a touch, B in a side pane goes
   back to its list, and GameCube, Wii and PS2 can be turned on and off with the D-pad.
+- Going from the side menu back into a page no longer closes the app when the button the page opened on had scrolled away,
+  and the library move's notification brings back the open window instead of a second one.
 - Set it up for me never presses Pocket Bolts' own page, ARMSX2's setup gets file access before it looks for the BIOS,
   and PPSSPP's setup works again when the folder it used before was deleted.
+- What an action does, why it stopped or what it did now shows by the button you pressed, in view as it ends: saving,
+  importing and undoing a backup, an emulator's setup and settings, BIOS copies and Systems and cores.
+- Small screens: names and versions no longer break in the middle of a word in Updates, Systems and cores and Hotkeys, a
+  backup's sections show their whole names, and an emulator's page opens with the reason its buttons are off.
+- Rename games and Duplicates show whole file names, so the volumes, regions and revisions of one game can be told apart.
+- "Apply recommended settings" on an emulator's page is now "Apply recommended".
 - Long button labels show in full, and a long question in Setup scrolls.
 - AYANEO Pocket S2 (not the Pro) is recognized by name. Added from a user's device report; we have not tested it on one.
 

@@ -122,6 +122,8 @@ fun BiosScreen(vm: ExtrasViewModel) {
         androidx.compose.runtime.withFrameNanos { }
         refocus()
     }
+    // The last press was "Copy to the emulators", far down the page: what it does or why it failed is said there.
+    var placing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val found = ui.bios.count { it.state == BiosState.OK }
     ScreenFrame(
         stringResource(R.string.step_bios),
@@ -138,15 +140,16 @@ fun BiosScreen(vm: ExtrasViewModel) {
             // Looking and copying in use this app's own file access; a shell is only needed to grant it.
             val blocked = missing(Need.FILES)
             blocked?.let { WarnLine(it, Modifier.textStop()) }
-            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS }, gated = blocked != null)
+            val error = ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS }
+            if (!placing) Busy(ui.busy, ui.progress, error, gated = blocked != null)
             // Actions first, then the tiles and rows (focus stops of their own). The first action is the
             // page's entry, so arrival and the refocus after a scan land on it, not on a tile.
             val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
             com.brumeh.pocketbolts.ui.PageEntry(first, ui.busy == null && blocked == null)
             Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 val copyIn = ui.bios.any { it.state == BiosState.FOUND_ELSEWHERE }
-                if (copyIn) AppButton(stringResource(R.string.bios_copy_in), vm::copyBiosIn, Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null, primary = true)
-                AppButton(stringResource(R.string.look_again), vm::scanBios, if (copyIn) Modifier else Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null)
+                if (copyIn) AppButton(stringResource(R.string.bios_copy_in), { placing = false; vm.copyBiosIn() }, Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null, primary = true)
+                AppButton(stringResource(R.string.look_again), { placing = false; vm.scanBios() }, if (copyIn) Modifier else Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null)
             }
         }
         // Not focus stops while a scan runs: the first action is disabled then, and focus would fall to a
@@ -160,7 +163,8 @@ fun BiosScreen(vm: ExtrasViewModel) {
                     // The emulators' folders are only reachable through the shell.
                     val blocked = missing(Need.SHELL)
                     blocked?.let { WarnLine(it, Modifier.textStop()) }
-                    AppButton(stringResource(R.string.emufile_place), vm::placeEmulatorFiles, enabled = ui.busy == null && blocked == null, primary = true)
+                    if (placing) ActionStatus(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.BIOS }, null, gated = blocked != null)
+                    AppButton(stringResource(R.string.emufile_place), { placing = true; vm.placeEmulatorFiles() }, enabled = ui.busy == null && blocked == null, primary = true, around = 180.dp)
                 }
             }
         }
@@ -262,6 +266,23 @@ fun Busy(busy: String?, progress: Float?, error: com.brumeh.pocketbolts.Failure?
     // One state line at a time: while the amber gate shows, a note that only says access is
     // missing (or Shizuku stopped) would repeat it.
     error?.takeUnless { gated && it.title in ACCESS_TITLES }?.let { ErrorNote(it) }
+}
+
+/**
+ * What an action does, why it failed or what it did: right above the button that started it, which is off while it runs.
+ * This holds the focus meanwhile, which would else go to the page's first control and leave the progress off screen;
+ * with no ring, as there is nothing to press.
+ */
+@Composable
+fun ActionStatus(busy: String?, progress: Float?, error: com.brumeh.pocketbolts.Failure?, done: String?, gated: Boolean = false, warn: List<String> = emptyList()) {
+    if (busy == null && error == null && done == null && warn.isEmpty()) return
+    val running = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    PageEntry(running, on = busy != null)
+    Column(Modifier.focusRequester(running).focusable(busy != null), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Busy(busy, progress, error, gated)
+        done?.let { Text(it, color = OkColor) }
+        warn.forEach { WarnLine(it) }
+    }
 }
 
 private val ACCESS_TITLES = setOf(R.string.emu_needs_access, R.string.err_shizuku_stopped)

@@ -140,10 +140,10 @@ fun marginScroll(offset: Float, size: Float, containerSize: Float, margin: Float
  * a confirm's question with its buttons, a reason line with what it is about. When a control inside
  * gains focus and ends within [reach] of this container's top, the band from the top down to the
  * control is brought into view, one frame after the focus move's own scroll (which keeps the margin
- * around the control alone).
+ * around the control alone). Past [reach] nothing more happens, or with [partly] the last [reach] of the band is.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-fun Modifier.focusBand(reach: androidx.compose.ui.unit.Dp = FOCUS_BAND): Modifier = composed {
+fun Modifier.focusBand(reach: androidx.compose.ui.unit.Dp = FOCUS_BAND, partly: Boolean = false): Modifier = composed {
     val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val reachPx = with(androidx.compose.ui.platform.LocalDensity.current) { reach.toPx() }
@@ -161,8 +161,9 @@ fun Modifier.focusBand(reach: androidx.compose.ui.unit.Dp = FOCUS_BAND): Modifie
             scope.launch {
                 androidx.compose.runtime.withFrameNanos { }
                 if (!c.isAttached || !self.isAttached) return@launch
-                val bottom = bandBottom(self.localBoundingBoxOf(c, clipBounds = false).bottom, reachPx) ?: return@launch
-                requester.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, self.size.width.toFloat(), bottom))
+                val end = self.localBoundingBoxOf(c, clipBounds = false).bottom
+                val bottom = if (partly) end else bandBottom(end, reachPx) ?: return@launch
+                requester.bringIntoView(androidx.compose.ui.geometry.Rect(0f, (bottom - reachPx).coerceAtLeast(0f), self.size.width.toFloat(), bottom))
             }
         }
 }

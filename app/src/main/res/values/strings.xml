@@ -143,6 +143,7 @@
     <string name="busy_reading_file">Reading the file</string>
     <string name="backup_not_kept">Not imported: %1$s. A copy of the file already here could not be kept, so it was left as it was.</string>
     <string name="backup_imported">Imported.</string>
+    <string name="busy_importing">Importing</string>
     <string name="busy_undoing">Undoing the import</string>
     <string name="backup_undone">The import was undone.</string>
     <string name="backup_undone_left">The import was undone, except for these files, left as they were because a copy could not be made or put back: %1$s. Undo again to try once more.</string>
@@ -474,7 +475,7 @@
     <string name="emu_your_games">your games folder</string>
     <string name="emu_armsx1_steps">In ARMSX1’s first setup: for App Data Folder choose Custom folder and pick the ARMSX1 folder in internal storage (your memory cards stay there across reinstalls), then pick the BIOS folder (%1$s) and the games folder (%2$s), then Let’s Go.</string>
     <string name="emu_duck_steps">In DuckStation’s settings, add the games folder (%2$s) and the BIOS folder (%1$s). ES-DE starts games from that folder, so use that exact one.</string>
-    <string name="emu_apply_recommended">Apply recommended settings</string>
+    <string name="emu_apply_recommended">Apply recommended</string>
     <string name="emu_applied">Done. %1$s uses the recommended settings.</string>
     <string name="emu_restore">Restore my settings</string>
     <string name="confirm_emu_restore_ask">Put %1$s back as it was before Bolts?</string>

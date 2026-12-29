@@ -107,14 +107,17 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
     // B: focus back on Apply changes. An answer: on the first row under "Use Bolts' values" (never on it) as the page comes
     // back, and again when the press ends.
     val powerView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val applyView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     LaunchedEffect(answered, idle, ui.busy, ui.progress != null, ui.keptSettings) {
         if (!answered) return@LaunchedEffect
         if (keep.refocus) { keep.refocus = false; answered = false; androidx.compose.runtime.withFrameNanos { }; runCatching { applyFocus.requestFocus() }; return@LaunchedEffect }
+        // Failed: on Apply changes, with the reason under it whole.
+        val failed = idle && vm.ui.value.error != null
         androidx.compose.runtime.withFrameNanos { }
-        runCatching { powerTile.requestFocus() }
+        runCatching { (if (failed) applyFocus else powerTile).requestFocus() }
         // The press's lines above it grow after the focus move's own scroll: whole again once they are laid out.
         repeat(2) { androidx.compose.runtime.withFrameNanos { } }
-        runCatching { powerView.bringIntoView() }
+        runCatching { (if (failed) applyView else powerView).bringIntoView() }
         if (idle) answered = false
     }
     // B in the pane goes back to the open row first; a second B leaves the page.
@@ -138,12 +141,14 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
                 if (!firstDone || vm.picksPending() || !idle || ui.error != null) {
                     val gate = missing(Need.SHELL)?.let { stringResource(R.string.systems_needs_access) } ?: missing(Need.MOVE)
                     gate?.let { WarnLine(it, Modifier.textStop()) }
-                    AppButton(
-                        stringResource(if (firstDone) R.string.systems_apply else R.string.recommended_go),
-                        if (firstDone) onApply else onSetUp,
-                        Modifier.fillMaxWidth().focusRequester(applyFocus), primary = true, enabled = idle && gate == null,
-                    )
-                    Busy(ui.busy, ui.progress, ui.error, gated = gate != null)
+                    Column(Modifier.bringIntoViewRequester(applyView), verticalArrangement = Arrangement.spacedBy(Dimens.focusGap)) {
+                        AppButton(
+                            stringResource(if (firstDone) R.string.systems_apply else R.string.recommended_go),
+                            if (firstDone) onApply else onSetUp,
+                            Modifier.fillMaxWidth().focusRequester(applyFocus), primary = true, enabled = idle && gate == null,
+                        )
+                        Busy(ui.busy, ui.progress, ui.error, gated = gate != null)
+                    }
                 }
                 // Settings kept at the question: Bolts leaves them, until the person takes Bolts' values back here.
                 if (ui.keptSettings > 0) {
@@ -216,16 +221,36 @@ private fun SystemTile(selected: Boolean, title: String, line: String, changed: 
 @Composable
 private fun Option(selected: Boolean, title: String, line: String, tag: String?, modifier: Modifier, dim: Boolean = false, onClick: () -> Unit) {
     ChoiceTile(selected, onClick, modifier, dim = dim) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (selected) {
-                com.brumeh.pocketbolts.ui.CheckMark()
-                androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+        NameAndTag {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selected) {
+                    com.brumeh.pocketbolts.ui.CheckMark()
+                    androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                }
+                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            // Wraps beside the tag rather than cutting the name (DMG: "DOSBox Pure" beside "Our pick").
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             tag?.let { StateTag(it, StateKind.OUR_PICK) }
         }
         Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * A name and, if any, its tag: the tag at the right end, or under the name when both do not fit on one line, so a name
+ * never breaks inside a word. Not a FlowRow: in a tile as tall as its neighbour it asked for one line's height too little.
+ */
+@Composable
+private fun NameAndTag(content: @Composable () -> Unit) = androidx.compose.ui.layout.Layout(content, Modifier.fillMaxWidth()) { parts, constraints ->
+    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+    val beside = parts.sumOf { it.maxIntrinsicWidth(constraints.maxHeight) } + Dimens.gap.roundToPx() <= constraints.maxWidth
+    val placed = parts.map { it.measure(loose) }
+    val height = if (beside) placed.maxOf { it.height } else placed.sumOf { it.height }
+    layout(constraints.maxWidth, height) {
+        var y = 0
+        placed.forEachIndexed { i, p ->
+            if (beside) p.placeRelative(if (i == 0) 0 else constraints.maxWidth - p.width, (height - p.height) / 2)
+            else { p.placeRelative(0, y); y += p.height }
+        }
     }
 }
 

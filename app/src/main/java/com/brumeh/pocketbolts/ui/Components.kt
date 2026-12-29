@@ -355,9 +355,9 @@ fun ButtonRows(content: @Composable () -> Unit) = androidx.compose.ui.layout.Lay
  * outlined. In a group, give each `Modifier.weight(1f)` in a FlowRow of two for equal widths.
  */
 @Composable
-fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true, danger: Boolean = false) {
-    val m = Modifier.focusRing().keepsFocus(enabled).then(modifier).heightIn(min = Dimens.control)
-    val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true, danger: Boolean = false, around: androidx.compose.ui.unit.Dp = 112.dp, side: androidx.compose.ui.unit.Dp = 16.dp) {
+    val m = Modifier.focusRing().keepsFocus(enabled, around).then(modifier).heightIn(min = Dimens.control)
+    val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = side, vertical = 8.dp)
     // A long label on a narrow button wraps, over as many lines as it needs, instead of losing its end.
     val label: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         Text(text, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -423,15 +423,14 @@ fun ConfirmBlock(
     // gives the page focus, and it must land on Cancel, not on the page's first control.
     val entry = LocalPageEntry.current
     androidx.compose.runtime.DisposableEffect(cancel) {
-        // The page's own entry (its primary control) comes back once the confirm closes.
-        val before = entry.value
         entry.value = cancel
         openConfirms.intValue++
         // Opened in place, and closed with focus back on the button that asked: a click waits for a fresh press,
         // so a double A neither answers the question unread nor opens it again.
         PageGuard.changed()
         onDispose {
-            if (entry.value === cancel) entry.value = before
+            // The page's own entry (its primary control) comes back, if it is still there.
+            if (entry.value === cancel) entry.value = liveEntries.lastOrNull { it.first === entry }?.second
             openConfirms.intValue--
             PageGuard.changed()
         }
@@ -452,6 +451,10 @@ fun ConfirmBlock(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         WarnLine(ask, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        // Two answers under a text taller than the page would open out of view, as a page with nothing to press: they go
+        // above it then. The room is the screen less the page's header, the hint bar and the question.
+        val room = with(LocalDensity.current) { (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 190).dp.roundToPx() }
+        androidx.compose.ui.layout.Layout({
         // Whole: what the user is about to lose is never cut short.
         Text(detail, style = MaterialTheme.typography.bodyMedium)
         androidx.compose.ui.layout.Layout({
@@ -468,6 +471,16 @@ fun ConfirmBlock(
             layout(width, height) {
                 if (side) { placed[0].place(0, 0); placed[1].place(cell + gap, 0) }
                 else { placed[0].place(0, 0); placed[1].place(0, placed[0].height + gap) }
+            }
+        }
+        }) { parts, constraints ->
+            val (text, answers) = parts.map { it.measure(constraints.copy(minHeight = 0)) }
+            val above = first != null && text.height + 8.dp.roundToPx() + answers.height > room
+            // Under the answers the text also clears their focus ring.
+            val gap = (if (above) Dimens.focusGap else 8.dp).roundToPx()
+            layout(maxOf(text.width, answers.width), text.height + gap + answers.height) {
+                text.place(0, if (above) answers.height + gap else 0)
+                answers.place(0, if (above) 0 else text.height + gap)
             }
         }
     }
@@ -632,6 +645,9 @@ fun AppMark(size: Dp = 72.dp) {
     )
 }
 
+/** The entries each window's open page has now, with that window's own [LocalPageEntry], the last one in use ([PageEntry]). */
+private val liveEntries = mutableListOf<Pair<Any, androidx.compose.ui.focus.FocusRequester>>()
+
 /** How many [ConfirmBlock]s are open: one screen shows at a time, so one count for the app. */
 private val openConfirms = androidx.compose.runtime.mutableIntStateOf(0)
 
@@ -657,8 +673,14 @@ fun PageEntry(requester: androidx.compose.ui.focus.FocusRequester, on: Boolean =
     val entry = LocalPageEntry.current
     val refocus = LocalRefocusPage.current
     androidx.compose.runtime.DisposableEffect(requester, on) {
+        if (on) liveEntries += entry to requester
         if (on && openConfirms.intValue == 0) entry.value = requester
-        onDispose { if (entry.value === requester) entry.value = null }
+        // The page's own entry comes back, if it is still there: with none, a control that waits for its focus would see it
+        // pass by the page's top; one that is gone can take no focus, and a D-pad move into the page would crash.
+        onDispose {
+            if (on) liveEntries -= entry to requester
+            if (entry.value === requester) entry.value = liveEntries.lastOrNull { it.first === entry }?.second
+        }
     }
     // Enabled after arrival (the page came in busy, every control disabled): nothing took focus then,
     // so the page takes it now. A no-op while anything on the page holds focus.

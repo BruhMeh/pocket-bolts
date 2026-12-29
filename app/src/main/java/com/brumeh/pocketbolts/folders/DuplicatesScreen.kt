@@ -324,7 +324,7 @@ private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: St
         val stays = group.copies[group.stays]
         Text(
             group.game ?: "${stays.path.substringAfterLast('/').substringBeforeLast('.')} · ${size(stays.size)}",
-            style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleMedium,
         )
         if (group.noAmerican) {
             val region = group.names.getOrNull(group.stays)?.regions?.firstOrNull()
@@ -350,15 +350,14 @@ private fun GameCard(vm: DuplicatesViewModel, index: Int, group: Group, roms: St
                             contentDescription = null, modifier = Modifier.size(20.dp),
                         )
                         Column {
-                            Text(c.path.substringAfterLast('/'), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                "${c.path.substringBeforeLast('/').removePrefix(top)} · ${stringResource(if (staying) R.string.dup_stays else R.string.dup_goes)}",
-                                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
+                            // Whole: copies differ only at the end of the name, or by their folder.
+                            Text(c.path.substringAfterLast('/'), style = MaterialTheme.typography.titleSmall)
+                            Text(c.path.substringBeforeLast('/').removePrefix(top), style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(if (staying) R.string.dup_stays else R.string.dup_goes), style = MaterialTheme.typography.bodySmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                             // Its own line: on the DMG it was cut on the line above.
                             if (c.hasSave) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Text(stringResource(R.string.dup_has_save), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                Text(stringResource(R.string.dup_has_save), style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }

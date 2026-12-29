@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brumeh.pocketbolts.R
@@ -50,6 +51,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.style.TextOverflow
 import com.brumeh.pocketbolts.ui.ScreenFrame
+import com.brumeh.pocketbolts.ui.focusBand
 import com.brumeh.pocketbolts.ui.focusRing
 import com.brumeh.pocketbolts.ui.keepsFocus
 import com.brumeh.pocketbolts.ui.theme.OkColor
@@ -208,9 +210,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
                     }
                 }
                 if (shortPage) Text(stringResource(R.string.emu_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // Arrival lands on the open system (or Updates), not on "Systems and cores" above them;
-                // opened for one emulator, on its card.
-                (if (next != null && ui.loaded) firstAction else sideTile())?.let { com.brumeh.pocketbolts.ui.PageEntry(it) }
+                // Arrival lands on the open system (or Updates), not on "Systems and cores" above them.
+                sideTile()?.let { com.brumeh.pocketbolts.ui.PageEntry(it) }
             }
         },
         // The systems beside the cards on near-square pages too (DMG, VERT): stacked, the cards
@@ -223,9 +224,10 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
         // The PS3 firmware download shows its progress on the ARMSX3 card instead.
         // An emulator card's own error shows on that card, beside its buttons.
         val topError = ui.error?.takeIf { ui.errorFor == null }
-        if ((ui.busy != null && !ui.ps3.downloading) || topError != null || topDone != null) item {
+        val topBusy = ui.busy?.takeUnless { ui.ps3.downloading || (open != DRIVERS && open != UPDATES && ui.busyFor in emulators) }
+        if (topBusy != null || topError != null || topDone != null) item {
             Column {
-                Busy(ui.busy, ui.progress, topError)
+                Busy(topBusy, ui.progress, topError)
                 topDone?.let { Text(it, color = OkColor) }
             }
         }
@@ -268,6 +270,8 @@ fun EmulatorsScreen(vm: EmulatorsViewModel, onSystems: () -> Unit) {
         emulators.forEach { e ->
             val (inUse, ours) = PickTags.of(e.name, ui.preferred[system], ui.ours[system])
             item(key = e.name) {
+                // Opened for one emulator, arrival lands on its card: entry only while the list holds the card.
+                if (e == next) com.brumeh.pocketbolts.ui.PageEntry(firstAction)
                 EmulatorCard(e, inUse, ours, ui = ui, idle = idle, vm = vm, first = if (e == (next ?: emulators.first())) firstAction else null, textStop = scrolls)
             }
         }
@@ -289,6 +293,9 @@ internal enum class CardLead {
         }
     }
 }
+
+/** Which of a card's buttons was pressed last: what it does and how it ended show right above it. */
+private enum class CardPress { TOP, APPLY, RESTORE }
 
 /** The Updates tile's index in place of a system's. */
 private const val UPDATES = -1
@@ -384,10 +391,11 @@ private fun DriverCard(e: Standalone, meta: DriverEmulator, pick: String?, ui: E
  * "Restore my settings", last on the card and only while Bolts keeps [e]'s files from before its
  * first change. Disabled with the reason above it when the route a file needs is missing (root for
  * private data, else Shizuku); the confirm opens in place. Once used, the copy is gone, and so is
- * the button: focus goes to Apply recommended settings above it.
+ * the button: focus goes to Apply recommended above it.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, accessSaid: Boolean, vm: EmulatorsViewModel, applyFocus: com.brumeh.pocketbolts.ui.HeldFocus) {
+private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, accessSaid: Boolean, restore: () -> Unit, applyFocus: com.brumeh.pocketbolts.ui.HeldFocus, state: @Composable () -> Unit) {
     val kept = e in ui.restorable
     val had = androidx.compose.runtime.remember { booleanArrayOf(kept) }
     LaunchedEffect(kept) {
@@ -406,11 +414,29 @@ private fun RestoreSettings(e: Standalone, ui: EmulatorsUi, idle: Boolean, acces
     }
     reason?.let { WarnLine(it, Modifier.textStop()) }
     val confirm = com.brumeh.pocketbolts.ui.rememberConfirm()
+    // The confirm that started it is gone when it ends: with the files still kept (it failed), the focus comes back here.
+    val button = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var ran by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(idle) {
+        if (!idle || !ran) return@LaunchedEffect
+        ran = false
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { confirm.origin.requestFocus() }
+        // After the focus move's own scroll and the note's: the button whole, with as much of the note as fits above it.
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        button.bringIntoView()
+    }
     if (confirm.open) com.brumeh.pocketbolts.ui.ConfirmBlock(
         confirm, stringResource(R.string.confirm_emu_restore_ask, e.label), stringResource(R.string.confirm_emu_restore_detail, e.label),
-        stringResource(R.string.confirm_restore), { vm.restoreSettings(e) },
+        stringResource(R.string.confirm_restore), { ran = true; restore() },
     )
-    else com.brumeh.pocketbolts.ui.ConfirmTrigger(confirm, stringResource(R.string.emu_restore), enabled = idle && reason == null && ui.hasShell, modifier = Modifier.fillMaxWidth())
+    else {
+        val pane = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 116).dp
+        Column(Modifier.focusBand(pane, partly = true), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+            state()
+            com.brumeh.pocketbolts.ui.ConfirmTrigger(confirm, stringResource(R.string.emu_restore), enabled = idle && reason == null && ui.hasShell, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(button))
+        }
+    }
 }
 
 /** The small white "something is newer" mark, as on the rail icon: a state, so not the accent. */
@@ -449,28 +475,40 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
         item(key = "upd_" + r.id) {
             // No Update button to press (current, or disabled without system access): the row itself is a stop.
             com.brumeh.pocketbolts.ui.Panel(Modifier.fillMaxWidth().textStop(!(r.newer && idle && gate == null))) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(r.label, style = MaterialTheme.typography.titleMedium)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val current = r.current
-                            if (current) {
-                                androidx.compose.material3.Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = OkColor, modifier = Modifier.size(16.dp))
-                                androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
-                            }
-                            Text(
-                                when {
-                                    r.store -> stringResource(R.string.upd_row_store)
-                                    r.id in ui.updated -> stringResource(R.string.upd_row_done, r.installed)
-                                    r.newer -> stringResource(R.string.upd_row_newer, r.installed, r.latest!!)
-                                    current -> stringResource(R.string.upd_row_current, r.installed)
-                                    else -> stringResource(R.string.emu_installed, r.installed)
-                                },
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                val texts: @Composable () -> Unit = {
+                    Text(r.label, style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val current = r.current
+                        if (current) {
+                            androidx.compose.material3.Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = OkColor, modifier = Modifier.size(16.dp))
+                            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
                         }
+                        Text(
+                            when {
+                                r.store -> stringResource(R.string.upd_row_store)
+                                r.id in ui.updated -> stringResource(R.string.upd_row_done, r.installed)
+                                r.newer -> stringResource(R.string.upd_row_newer, r.installed, r.latest!!)
+                                current -> stringResource(R.string.upd_row_current, r.installed)
+                                else -> stringResource(R.string.emu_installed, r.installed)
+                            },
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    if (r.newer) AppButton(stringResource(R.string.emu_update), { vm.updateRows(listOf(r)) }, enabled = idle && gate == null)
+                }
+                val button: @Composable (Modifier) -> Unit = { m ->
+                    if (r.newer) AppButton(stringResource(R.string.emu_update), { vm.updateRows(listOf(r)) }, m, enabled = idle && gate == null)
+                }
+                // Too narrow for both (Block, DMG, VERT; more with large text): the button gets a row of its own, as on the
+                // emulator cards. Beside it a name or a version broke inside a word.
+                val both = with(androidx.compose.ui.platform.LocalDensity.current) { 260.sp.toDp() }
+                androidx.compose.foundation.layout.BoxWithConstraints {
+                    if (maxWidth < both) Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+                        Column { texts() }
+                        button(Modifier.fillMaxWidth())
+                    } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+                        Column(Modifier.weight(1f)) { texts() }
+                        button(Modifier)
+                    }
                 }
                 ui.rowErrors[r.id]?.let { com.brumeh.pocketbolts.ui.ErrorNote(it) }
             }
@@ -513,7 +551,7 @@ private fun Ps3FirmwareRows(fw: Ps3Fw, ui: EmulatorsUi, idle: Boolean, vm: Emula
     )
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: EmulatorsUi, idle: Boolean, vm: EmulatorsViewModel, first: androidx.compose.ui.focus.FocusRequester? = null, textStop: Boolean = false) {
     val version = ui.versions[e]
@@ -530,7 +568,6 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
                     if (ours) com.brumeh.pocketbolts.ui.StateTag(stringResource(R.string.systems_our_pick), com.brumeh.pocketbolts.ui.StateKind.OUR_PICK)
                 }
             }
-            if (ui.doneFor == e) ui.done?.let { Text(it, color = OkColor) }
             Text(
                 if (version == null) stringResource(R.string.emu_not_installed)
                 else stringResource(R.string.emu_installed, version),
@@ -564,37 +601,61 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
             val lands = { at: CardLead -> if (first != null && at == lead) Modifier.focusRequester(first) else Modifier }
             // Above the buttons: a disabled button takes no D-pad focus, so its reason must be in view.
             // With no button to land on, the reason itself is the focus stop.
-            if (needsAccess) WarnLine(
-                stringResource(R.string.emu_needs_access),
-                if (lead == CardLead.REASON) Modifier.focusRing(12).keepsFocus(true).then(lands(CardLead.REASON)).focusable() else Modifier,
-            )
-            else if (fw != null && fwBlocks && !fw.wanted) WarnLine(stringResource(R.string.ps3fw_need_off))
-            else if (keysMissing) WarnLine(stringResource(R.string.emu_guided_need_keys))
-            // Right above the buttons: when focus comes back to the one that failed, this is in view with it.
-            if (ui.errorFor == e) Busy(null, null, ui.error, gated = needsAccess)
-            if (version != null && e in EmulatorsViewModel.GUIDED) GuidedA11yLines(ui.a11yLeft)
-            // Equal widths, two a row; the primary action first, an odd last one takes the row.
-            // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
-            // The actions 16 dp apart, as their focus rings need; the card's text keeps 8 dp.
-            androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                com.brumeh.pocketbolts.ui.ButtonRows {
-                    if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), primary = true, enabled = idle)
-                    when (val src = e.source) {
-                        is Source.GitHub, is Source.Feed -> if (!current)
-                            AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { vm.install(e) }, lands(CardLead.INSTALL), primary = true, enabled = idle && ui.hasShell)
-                        // The official beta is the newer build (DuckStation): it comes first, the store second.
-                        is Source.Store -> {
-                            if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, lands(CardLead.STORE), primary = true, enabled = idle)
-                            AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) lands(CardLead.STORE) else Modifier), primary = src.betaPage == null, enabled = idle)
-                        }
-                    }
-                    if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { vm.guidedSetup(e) }, guided.modifier, enabled = idle && ui.hasShell && !fwBlocks && !keysMissing)
-                    if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), enabled = idle)
+            // Without access the buttons that need it are grey: focus lands past them, and brings the reason above them into
+            // view too, as much of it as the pane has room for (the screen less the title, the hint bar and the ring's room).
+            val pane = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 116).dp
+            Column(
+                if (needsAccess) Modifier.focusBand(pane, partly = true) else Modifier,
+                verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap),
+            ) {
+                if (needsAccess) WarnLine(
+                    stringResource(R.string.emu_needs_access),
+                    if (lead == CardLead.REASON) Modifier.focusRing(12).keepsFocus(true).then(lands(CardLead.REASON)).focusable() else Modifier,
+                )
+                else if (fw != null && fwBlocks && !fw.wanted) WarnLine(stringResource(R.string.ps3fw_need_off))
+                else if (keysMissing) WarnLine(stringResource(R.string.emu_guided_need_keys))
+                // Without access the reason stays next to the grey buttons: what the setup would turn on is for when it can run.
+                if (version != null && e in EmulatorsViewModel.GUIDED) GuidedA11yLines(ui.a11yLeft, about = !needsAccess)
+                // What the last action does or did, right above the button that started it: in view while it runs and
+                // when the focus comes back to that button ([back]: as much above it as leaves the button in view).
+                val back = pane - 60.dp
+                var pressed by androidx.compose.runtime.remember(e) { androidx.compose.runtime.mutableStateOf(CardPress.TOP) }
+                // Restored, its button is gone: the result goes by the one above, which has the focus then.
+                val at = if (pressed == CardPress.RESTORE && e !in ui.restorable) CardPress.APPLY else pressed
+                val runs = ui.busyFor == e && fw?.downloading != true
+                val state: @Composable () -> Unit = {
+                    com.brumeh.pocketbolts.ui.ActionStatus(
+                        ui.busy?.takeIf { runs }, ui.progress, ui.error?.takeIf { ui.errorFor == e }, ui.done?.takeIf { ui.doneFor == e }, gated = needsAccess,
+                    )
                 }
-                // A row of its own: its label is the longest and wrapped in a half-width cell.
-                val applyFocus = com.brumeh.pocketbolts.ui.rememberHeldFocus()
-                if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { vm.applyRecommended(e) }, applyFocus.modifier.fillMaxWidth(), enabled = idle)
-                RestoreSettings(e, ui, idle, needsAccess, vm, applyFocus)
+                if (at == CardPress.TOP) state()
+                // Equal widths, two a row; the primary action first, an odd last one takes the row.
+                // One a row in a narrow pane (DMG, VERT): half-width cells cut "Set it up for me".
+                // The actions 16 dp apart, as their focus rings need; the card's text keeps 8 dp.
+                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                    com.brumeh.pocketbolts.ui.ButtonRows {
+                        if (current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), primary = true, enabled = idle)
+                        when (val src = e.source) {
+                            is Source.GitHub, is Source.Feed -> if (!current)
+                                AppButton(stringResource(if (version == null) R.string.emu_install else R.string.emu_update), { pressed = CardPress.TOP; vm.install(e) }, lands(CardLead.INSTALL), primary = true, enabled = idle && ui.hasShell, around = back)
+                            // The official beta is the newer build (DuckStation): it comes first, the store second.
+                            is Source.Store -> {
+                                if (src.betaPage != null) AppButton(stringResource(R.string.emu_beta), { vm.openBeta(e) }, lands(CardLead.STORE), primary = true, enabled = idle)
+                                AppButton(stringResource(R.string.emu_play), { vm.openStore(e) }, (if (src.betaPage == null) lands(CardLead.STORE) else Modifier), primary = src.betaPage == null, enabled = idle)
+                            }
+                        }
+                        if (version != null && e in EmulatorsViewModel.GUIDED) AppButton(stringResource(R.string.emu_guided), { pressed = CardPress.TOP; vm.guidedSetup(e) }, guided.modifier, enabled = idle && ui.hasShell && !fwBlocks && !keysMissing, around = back)
+                        if (version != null && !current) AppButton(stringResource(R.string.open), { vm.open(e) }, lands(CardLead.OPEN), enabled = idle)
+                    }
+                    // A row of its own: its label is the longest and wrapped in a half-width cell. Little room at its sides,
+                    // so it stands on one line in the narrowest panes too.
+                    val applyFocus = com.brumeh.pocketbolts.ui.rememberHeldFocus()
+                    if (at == CardPress.APPLY) state()
+                    if (version != null && e in ui.configurable) AppButton(stringResource(R.string.emu_apply_recommended), { pressed = CardPress.APPLY; vm.applyRecommended(e) }, applyFocus.modifier.fillMaxWidth(), enabled = idle, around = back - 40.dp, side = 4.dp)
+                    RestoreSettings(e, ui, idle, needsAccess, { pressed = CardPress.RESTORE; vm.restoreSettings(e) }, applyFocus) {
+                        if (at == CardPress.RESTORE) state()
+                    }
+                }
             }
             // Below the last button: the D-pad scrolls no further than the focused control, so while the
             // pane scrolls this text is a focus stop of its own (small screens: the recommendation line).
@@ -687,9 +748,9 @@ private fun EmulatorCard(e: Standalone, inUse: Boolean, ours: Boolean, ui: Emula
  * ended, whether that service was turned off on this opening or is still on.
  */
 @Composable
-fun GuidedA11yLines(left: com.brumeh.pocketbolts.automation.SetupAutomation.Cleanup?) {
+fun GuidedA11yLines(left: com.brumeh.pocketbolts.automation.SetupAutomation.Cleanup?, about: Boolean = true) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Text(stringResource(R.string.emu_guided_a11y), style = MaterialTheme.typography.bodySmall, color = muted)
+    if (about) Text(stringResource(R.string.emu_guided_a11y), style = MaterialTheme.typography.bodySmall, color = muted)
     when (left) {
         com.brumeh.pocketbolts.automation.SetupAutomation.Cleanup.OFF -> Text(stringResource(R.string.emu_a11y_cleaned), style = MaterialTheme.typography.bodySmall, color = muted)
         com.brumeh.pocketbolts.automation.SetupAutomation.Cleanup.LEFT_ON -> com.brumeh.pocketbolts.ui.WarnLine(stringResource(R.string.emu_a11y_left_on), style = MaterialTheme.typography.bodySmall)
