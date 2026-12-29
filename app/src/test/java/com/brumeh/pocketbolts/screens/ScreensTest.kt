@@ -1424,6 +1424,21 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         }
     }
 
+    /** B with the rail open only closes it: the page under it stays, with the focus, and the next B is the page's own. */
+    @Test fun bClosesTheRailBeforeThePage() = device {
+        rail(2)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        assertTrue("the app closed", !activity.isFinishing && shows(text("setup_title")))
+        arrived()
+        open(FOLDERS)
+        rail(1)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        assertTrue("B left the page", !shows(text("setup_title")))
+        arrived()
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        assertTrue("B on the page goes to Setup", shows(text("setup_title")))
+    }
+
     @Test fun folders() = device {
         open(FOLDERS)
         arrived("folders_apply")
