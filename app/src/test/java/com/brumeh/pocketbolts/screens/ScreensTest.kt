@@ -955,7 +955,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         settle()
         assertEquals(emptyList<String>(), names.filter { shows(it) && ellipsized(it) })
         // The page's title, with the backup's date and time.
-        assertEquals(false, shortened(activity.getString(com.brumeh.pocketbolts.R.string.backup_from, "AYANEO Pocket Micro Classic", "2026-12-20 10:00:00")))
+        assertEquals(emptyList<String>(), cutTexts().filter { "10:00:00" in it })
         assertEquals(emptyList<String>(), brokenWords())
     }
 
