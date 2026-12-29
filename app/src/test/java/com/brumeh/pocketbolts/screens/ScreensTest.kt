@@ -1752,6 +1752,51 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(emptyMap<String, Float>(), seen.filter { it.value > 100f * scale })
     }
 
+    /** Updates: one row's Update and Update all say what they do by their button, and the focus is never lost at the end. */
+    @Test fun updatesSayHowTheyGoByTheirButton() = device {
+        val vm = model<com.brumeh.pocketbolts.emulators.EmulatorsViewModel>()
+        val ui = state<com.brumeh.pocketbolts.emulators.EmulatorsUi>(vm)
+        val all = listOf(null, com.brumeh.pocketbolts.emulators.Standalone.ARMSX2, com.brumeh.pocketbolts.emulators.Standalone.PPSSPP, com.brumeh.pocketbolts.emulators.Standalone.DOLPHIN)
+            .map { com.brumeh.pocketbolts.emulators.UpdateRow(it, it?.label ?: "RetroArch", "2.4.1", "2.5.0", newer = true, store = false) }
+        val done = all.map { it.copy(installed = "2.5.0", newer = false) }
+        val error = limit()
+        vm.openGroup = -1
+        rail(EMULATORS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        for (one in listOf(true, false)) for (failed in listOf(true, false)) {
+            until("nothing runs") { ui.value.busy == null }
+            val base = ui.value.copy(updates = all, rowErrors = emptyMap(), updated = emptySet(), updateSummary = null, error = null, checkedAt = 1L, loaded = true)
+            // One row's second run is a retry: pressed with the first one's reason still there.
+            if (failed || !one) ui.value = base
+            settle()
+            val button = if (one) text("emu_update") else activity.getString(com.brumeh.pocketbolts.R.string.upd_all, all.size)
+            // Into the updates, from the tiles beside them; a first press may only bring the focus back.
+            repeat(2) { if ((focused()?.full?.left ?: 0f) < activity.window.decorView.width * 0.27f) press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            repeat(12) { if (focused()?.label != button) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+            repeat(12) { if (focused()?.label != button) press(KeyEvent.KEYCODE_DPAD_UP) }
+            assertEquals(button, focused()?.label)
+            frames(1000)
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            ends { ui.value.busy == null && (ui.value.rowErrors.isNotEmpty() || ui.value.error != null) }
+            val busy = activity.getString(com.brumeh.pocketbolts.R.string.upd_running, 1, 4, "RetroArch")
+            ui.value = base.copy(busy = busy)
+            frames(1000)
+            assertTrue("$one running: ${place(busy)}", whole(busy))
+            val sum = activity.getString(com.brumeh.pocketbolts.R.string.upd_summary, 3, 1)
+            ui.value = when {
+                one && failed -> base.copy(rowErrors = mapOf(all[0].id to error))
+                one -> base.copy(updates = done.take(1) + all.drop(1), updated = setOf(all[0].id))
+                failed -> base.copy(updates = done.dropLast(1) + all.last(), rowErrors = mapOf(all.last().id to error), updateSummary = sum)
+                else -> base.copy(updates = done, updated = done.map { it.id }.toSet(), updateSummary = sum)
+            }
+            frames(1500)
+            val f = focused()
+            assertTrue("one=$one failed=$failed: focus $f", f != null && !f.rail && f.whole)
+            if (one && failed) { assertEquals(button, f!!.label); inView(said(error)) }
+            if (!one) inView(sum)
+        }
+    }
+
     @Test fun emulatorsSamePageDoubleA() = device { samePageDoubleA(EMULATORS_DOWN, "nav_emulators") }
 
     /** Organize ROMs, undone: what it does shows by its button while it runs. */
