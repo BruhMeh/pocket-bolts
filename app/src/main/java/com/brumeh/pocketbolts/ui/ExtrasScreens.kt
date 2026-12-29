@@ -346,7 +346,7 @@ val LocalPageError = androidx.compose.runtime.staticCompositionLocalOf<androidx.
 @Composable
 fun ErrorNote(failure: com.brumeh.pocketbolts.Failure) {
     LocalPageError.current?.let { page ->
-        androidx.compose.runtime.DisposableEffect(failure) { page.value = failure; onDispose { page.value = null } }
+        androidx.compose.runtime.DisposableEffect(failure) { page.value = failure; onDispose { if (page.value === failure) page.value = null } }
         return
     }
     val requester = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
