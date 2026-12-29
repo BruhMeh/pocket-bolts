@@ -5,6 +5,7 @@ import com.brumeh.pocketbolts.ui.textStop
 import com.brumeh.pocketbolts.ui.WarnLine
 import com.brumeh.pocketbolts.ui.AppButton
 import com.brumeh.pocketbolts.ui.AppChip
+import com.brumeh.pocketbolts.ui.chipWidth
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -70,12 +72,11 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             }
             // The chips, switches and actions 16 dp apart, as their focus rings need.
             androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
-                // One per row on narrow pages: side by side, both labels were cut.
-                androidx.compose.foundation.layout.BoxWithConstraints {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), maxItemsInEachRow = if (maxWidth < 520.dp) 1 else 2) {
-                    AppChip(ui.source == null, { pickError = false; vm.setSource(null) }, stringResource(R.string.organizer_everywhere), Modifier.weight(1f))
-                    AppChip(ui.source != null, { picker.launch(null) }, ui.source?.substringAfterLast('/') ?: stringResource(R.string.organizer_one_folder), Modifier.weight(1f).then(oneFolder.modifier))
-                }
+                val everywhere = stringResource(R.string.organizer_everywhere)
+                val one = ui.source?.substringAfterLast('/') ?: stringResource(R.string.organizer_one_folder)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+                    AppChip(ui.source == null, { pickError = false; vm.setSource(null) }, everywhere, Modifier.width(chipWidth(everywhere)))
+                    AppChip(ui.source != null, { picker.launch(null) }, one, Modifier.width(chipWidth(one)).then(oneFolder.modifier))
                 }
                 if (pickError) Text(stringResource(R.string.folders_pick_error), color = MaterialTheme.colorScheme.error)
                 Toggle(stringResource(R.string.organizer_console_folders), stringResource(R.string.organizer_console_folders_detail), ui.includeConsoleFolders, vm::setIncludeConsoleFolders, warn = true)
@@ -135,7 +136,7 @@ fun LazyListScope.organizerItems(vm: OrganizerViewModel, ui: OrganizerUi, folder
             FlowRow(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
                 f.candidates.forEach { c ->
                     val on = ui.chosen[f.path] == c
-                    AppChip(on, { vm.choose(f.path, if (on) null else c) }, systemName(c))
+                    AppChip(on, { vm.choose(f.path, if (on) null else c) }, systemName(c), Modifier.width(chipWidth(systemName(c))))
                 }
             }
         }

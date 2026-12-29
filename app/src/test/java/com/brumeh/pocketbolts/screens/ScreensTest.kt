@@ -2157,6 +2157,37 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(copy, focused()?.label)
     }
 
+    /** Organize ROMs: a game's consoles stand side by side, each name whole, and choosing one moves none of them. */
+    @Test fun consolesToPickStandSideBySide() = device(setupPrefs = foldersSet) {
+        open(FOLDERS)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.folders.OrganizerViewModel::class.java]
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.folders.OrganizerUi>>(vm, "_ui")
+        val names = listOf("megadrive", "sega32x", "atari2600", "psx").associateWith { id -> com.brumeh.pocketbolts.retroarch.Catalog.systems.firstOrNull { it.id == id }?.name ?: com.brumeh.pocketbolts.emulators.Standalone.SYSTEM_NAMES.getValue(id) }
+        ui.value = ui.value.copy(found = listOf(com.brumeh.pocketbolts.folders.Found("/storage/emulated/0/Download/Some Game (USA).bin", emptyList(), null, names.keys.toList(), 1L shl 20)))
+        settle()
+        val chips = names.values.toList()
+        for (chip in listOf("organizer_everywhere", "organizer_one_folder").map(::text)) { walk(chip); assertEquals(chip, focused()?.label); assertTrue("cut: $chip", !ellipsized(chip)) }
+        repeat(20) { if (focused()?.label != chips[0]) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        // Against the last one: a chosen game's console joins the list above and moves the whole group down.
+        fun places() = chips.map { c -> place(c).second }.let { l -> l.map { Math.round(it.left - l.last().left) to Math.round(it.top - l.last().top) } }
+        val before = places()
+        assertTrue("one a row: $before", before.map { it.second }.distinct().size < chips.size)
+        assertEquals("under one another in the order of the row", before, before.sortedWith(compareBy({ it.second }, { it.first })))
+        // Right along a row, and from its end Down and Left to the next.
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals(chips[1], focused()?.label)
+        for (c in chips) {
+            walk(c)
+            assertEquals(c, focused()?.label)
+            assertTrue("cut: ${focused()}", focused()!!.whole && !ellipsized(c))
+            val at = places()
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            assertEquals("chosen", names.entries.first { it.value == c }.key, ui.value.chosen.values.single())
+            assertTrue("cut once chosen: $c", !ellipsized(c))
+            assertEquals("the chips moved", at, places())
+        }
+    }
+
     companion object {
         const val AUTO_LOAD = "savestate_auto_load = \"true\"\n"
 
