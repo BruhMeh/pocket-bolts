@@ -1643,6 +1643,43 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         assertEquals("the open system moved", before, place("ARMSX2").second.top, 4f)
     }
 
+    /** Names of one series that differ only at the end, on the two pages that pick files by name. */
+    @Test fun renameAndDuplicatesShowWholeFileNames() = device(setupPrefs = mapOf("roms" to "/storage/emulated/0/ROMs", "folders_applied" to true)) {
+        rail(FOLDERS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        val roms = "/storage/emulated/0/ROMs"
+        val names = listOf(1, 2).map { "Star Courier Chronicles - Volume $it (USA) (Rev $it).zip" }
+        val old = listOf(1, 2).map { "star_courier_chronicles_volume_${it}_usa_rev_$it.zip" }
+        val renamer = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.folders.RenamerViewModel::class.java]
+        val rename = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.folders.RenamerUi>>(renamer, "_ui")
+        // One at a time: the list only holds what fits.
+        for (i in names.indices) {
+            rename.value = rename.value.copy(open = true, tile = "gba", games = listOf(i).map {
+                val move = com.brumeh.pocketbolts.folders.Move("$roms/gba/${old[it]}", "$roms/gba/${names[it]}", com.brumeh.pocketbolts.folders.Follow.OTHER)
+                com.brumeh.pocketbolts.folders.RenameGame(move.from, "gba", names[it], com.brumeh.pocketbolts.folders.GamePlan(move, emptyList(), emptyList()), selected = true)
+            })
+            // The page opens on the summary; its console is the tile below.
+            if (i == 0) { until("Rename") { shows(text("ren_title")) }; settle(); press(KeyEvent.KEYCODE_DPAD_DOWN) }
+            until("the game") { shows(names[i].dropLast(4)) }
+            settle()
+            listOf(names[i], activity.getString(com.brumeh.pocketbolts.R.string.ren_was, old[i])).forEach { assertEquals("shortened: $it", false, shortened(it)) }
+        }
+        rename.value = rename.value.copy(open = false)
+        frames(500)
+        val finder = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.folders.DuplicatesViewModel::class.java]
+        val found = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.folders.DuplicatesUi>>(finder, "_ui")
+        val copies = listOf("$roms/gba/${names[0]}", "$roms/gba/unsorted downloads/${old[0]}").map {
+            com.brumeh.pocketbolts.folders.Copy(it, listOf(com.brumeh.pocketbolts.folders.Part(it, 8L shl 20, 0)), "gba", hasSave = true)
+        }
+        found.value = found.value.copy(open = true, tile = "gba", groups = listOf(com.brumeh.pocketbolts.folders.Group(copies, 0)))
+        until("Duplicates") { shows(text("dup_summary")) && !shows(names[1]) }
+        settle()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        until("the copies") { shows(old[0]) }
+        settle()
+        listOf(names[0], old[0], "ROMs/gba/unsorted downloads", text("dup_stays"), text("dup_goes")).forEach { assertEquals("shortened: $it", false, shortened(it)) }
+    }
+
     /** Restore my settings, confirmed: the same lines, by the buttons at the card's end. */
     @Test fun restoringAnEmulatorsSettingsSaysHowItWent() = device {
         openArmsx2()
@@ -1699,6 +1736,80 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         frames(1500)
         assertTrue("the reason: ${place(text("err_copy"))}, focus ${focused()}", whole(text("err_copy")))
         assertEquals(text("emufile_place"), focused()?.label)
+    }
+
+    private fun Handheld.emuUi() = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.emulators.EmulatorsUi>>(
+        androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.emulators.EmulatorsViewModel::class.java], "_ui")
+
+    /** ARMSX2 updates; meanwhile another system is opened; it ends. */
+    private fun Handheld.runAndOpenAnother() {
+        openArmsx2()
+        goTo("emu_guided")
+        val ui = emuUi()
+        val e = com.brumeh.pocketbolts.emulators.Standalone.ARMSX2
+        ui.value = ui.value.cleared().copy(busy = text("busy_applying"), busyFor = e)
+        frames(1000)
+        repeat(4) { if (focused()?.label?.startsWith("PlayStation 2") != true) press(KeyEvent.KEYCODE_DPAD_LEFT) }
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertTrue("another system: ${focused()}", !shows("ARMSX2 3.0.6") && focused() != null)
+        ui.value = ui.value.copy(busy = null, busyFor = null)
+        frames(1500)
+        assertTrue("focus on the page after: ${focused()}", focused()?.rail == false)
+    }
+
+    /** The run's status line left with its card: the next page must not wait for it. */
+    @Test fun leavingEmulatorsByTheRailAfterARun() = device {
+        runAndOpenAnother()
+        rail(FILTERS_DOWN - EMULATORS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        frames(1500)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertTrue("Shaders by the rail: ${focused()}", focused()?.rail == false)
+    }
+
+    /** Setup, then L1 round the end of the sections: each page opens with a focused control. */
+    @Test fun leavingEmulatorsByL1AfterARun() = device {
+        runAndOpenAnother()
+        val lost = mutableListOf<Int>()
+        repeat(8) { tap(KeyEvent.KEYCODE_BUTTON_L1); frames(500); runCatching { until("focus") { focused() != null } }.onFailure { _ -> lost += it + 1 } }
+        assertEquals("pages opened with nothing focused", emptyList<Int>(), lost)
+    }
+
+    @Test fun leavingBiosAfterACopy() = device {
+        rail(BIOS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("BIOS opens") { focused()?.rail == false }
+        settle()
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.ExtrasUi>>(
+            androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.ExtrasViewModel::class.java], "_ui")
+        val file = com.brumeh.pocketbolts.bios.EmuFile(
+            com.brumeh.pocketbolts.bios.EmuFileKind.PS1_BIOS, com.brumeh.pocketbolts.emulators.Standalone.DUCKSTATION, com.brumeh.pocketbolts.bios.EmuFileState.READY, "/nowhere/scph5501.bin", "/nowhere/else/scph5501.bin",
+        )
+        ui.value = ui.value.copy(emuFiles = listOf(file))
+        frames(500)
+        goTo("emufile_place")
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("it runs and ends") { ui.value.busy == null }
+        frames(1500)
+        assertTrue("after the copy: ${focused()}", focused() != null)
+        val lost = mutableListOf<Int>()
+        repeat(6) { tap(KeyEvent.KEYCODE_BUTTON_L1); frames(500); runCatching { until("focus") { focused() != null } }.onFailure { _ -> lost += it + 1 } }
+        assertEquals("pages opened with nothing focused", emptyList<Int>(), lost)
+    }
+
+    /** The page left and opened again while an emulator's action runs: what runs is said on screen. */
+    @Test fun aRunIsSeenWhenThePageIsOpenedAgain() = device {
+        openArmsx2()
+        val ui = emuUi()
+        val e = com.brumeh.pocketbolts.emulators.Standalone.ARMSX2
+        ui.value = ui.value.cleared().copy(busy = text("busy_applying"), busyFor = e)
+        frames(1000)
+        press(KeyEvent.KEYCODE_BUTTON_L1)
+        tap(KeyEvent.KEYCODE_BUTTON_R1)
+        frames(2000)
+        assertTrue("on Emulators: ${page()}", page().any { it.label.startsWith("PlayStation 2") })
+        assertTrue("what runs, focus ${focused()}", shows(text("busy_applying")) && whole(text("busy_applying")))
     }
 
     /** An installed emulator's card: every button is as tall as its label needs, no more. */
