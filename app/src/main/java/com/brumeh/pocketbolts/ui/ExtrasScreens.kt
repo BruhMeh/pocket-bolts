@@ -111,6 +111,7 @@ fun ShadersScreen(vm: ExtrasViewModel) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BiosScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -146,7 +147,11 @@ fun BiosScreen(vm: ExtrasViewModel) {
             // page's entry, so arrival and the refocus after a scan land on it, not on a tile.
             val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
             com.brumeh.pocketbolts.ui.PageEntry(first, ui.busy == null && blocked == null)
-            Row(horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap)) {
+            // Under each other where both do not fit: beside a long label the second one's words broke.
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
+                verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.focusGap),
+            ) {
                 val copyIn = ui.bios.any { it.state == BiosState.FOUND_ELSEWHERE }
                 if (copyIn) AppButton(stringResource(R.string.bios_copy_in), { placing = false; vm.copyBiosIn() }, Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null, primary = true)
                 AppButton(stringResource(R.string.look_again), { placing = false; vm.scanBios() }, if (copyIn) Modifier else Modifier.focusRequester(first), enabled = ui.busy == null && blocked == null)
