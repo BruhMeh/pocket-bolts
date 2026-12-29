@@ -523,7 +523,7 @@ class Handheld(
             if (b.boundsInRoot.height < b.size.height - 1 || label in SELF_EXPLAINED.map(::text) || !judged.add(label)) continue
             // In amber or red; or the buttons above it that give the missing access, which say it themselves; on Setup's step
             // cards, a grey line above the button names the step to do first.
-            val offers = listOf(text("ra_folder_allow"), text("files_access_allow"))
+            val offers = listOf(text("setup_access_go"), text("ra_folder_allow"), text("files_access_allow"))
             val first = text("setup_first").substringBefore('%')
             val reasons = said.filter { it.color == WarnColor || it.color == ERROR || it.text in offers || it.text.startsWith(first) && kotlin.math.abs(it.node.positionInRoot.x - b.positionInRoot.x) <= STILL }
             if (reasons.none { it.text in read }) fault("$screen: \"$label\" is off and its reason is not in view: " +
