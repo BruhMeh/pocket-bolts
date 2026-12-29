@@ -207,7 +207,6 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
         val tx = AppTexts.armsx(context, pkg)
         val saved = tx.pattern("app.backup.exported", "Backup saved: %s.")
         val failed = tx.pattern("app.backup.failed", "Backup failed: %s")
-        val restored = tx.pattern("app.backup.imported", "Restored %s. Restarting…")
         val dir = java.io.File(folder)
         val before = dir.listFiles().orEmpty().map { it.name }.toSet()
         settings(pkg, tx)
@@ -221,33 +220,41 @@ class ArmsxPrefsRoute(private val context: Context, private val screen: Screen) 
         val ours = java.io.File(dir, "Bolts-$pkg.zip")
         try {
             restoreZip(backup, ours, edit)
-            val restore = screen.findScrolling(tx.t("app.backup.import", "Restore app data"), tries = 15) { screen.declineDriverOffer(tx) } ?: throw GuidedSetupStopped("no 'Restore app data'")
-            val window = screen.window(pkg)
-            screen.click(restore)
-            picker.open(ours.path)
-            // The app sets "Restored … Restarting" and quits in the same step, so the text is seldom drawn:
-            // a new window of the app (its restart) is the sign the restore went through.
-            fun outcome() = when {
-                screen.findWhere(failed::matches) != null -> FAILED
-                screen.findWhere(restored::matches) != null -> RESTORED
-                window != null && screen.window(pkg).let { it != null && it != window } -> RESTORED
-                else -> null
-            }
-            // ARMSX2 3.0.6 and later ask first, with a title the same as the Restore row: press the confirm button.
-            val asks = tx.pattern(ASKS.first, ASKS.second)
-            var end = screen.wait(30_000) { outcome() ?: ASKED.takeIf { screen.findWhere(asks::matches) != null } }
-            if (end == ASKED) {
-                val confirm = tx.t(CONFIRM.first, CONFIRM.second)
-                if (!screen.click(confirm)) throw GuidedSetupStopped("no '$confirm'")
-                end = screen.wait(30_000) { outcome() }
-            }
-            if (end == FAILED) throw GuidedSetupStopped("the restore failed")
-            // ARMSX1 can quit after a good restore without coming back up: only an app still on screen has not finished.
-            if (end == null && screen.window(pkg) != null) throw GuidedSetupStopped("the restore did not finish")
-            delay(4_000)
+            restore(pkg, tx) { picker.open(ours.path) }
         } finally {
             com.brumeh.pocketbolts.retroarch.deleteShared(context, backup, ours)
         }
+    }
+
+    /** Presses "Restore app data", has [pick] choose the zip, and waits until the restore went through; stops when it did not. */
+    internal suspend fun restore(pkg: String, tx: AppTexts, pick: suspend () -> Unit) {
+        val failed = tx.pattern("app.backup.failed", "Backup failed: %s")
+        val restored = tx.pattern("app.backup.imported", "Restored %s. Restarting…")
+        val restore = screen.findScrolling(tx.t("app.backup.import", "Restore app data"), tries = 15) { screen.declineDriverOffer(tx) } ?: throw GuidedSetupStopped("no 'Restore app data'")
+        // From the row itself: right after the save picker closes, the app's window may not be listed yet.
+        val window = restore.windowId
+        screen.click(restore)
+        pick()
+        // The app sets "Restored … Restarting" and quits in the same step, so the text is seldom drawn:
+        // a new window of the app (its restart) is the sign the restore went through.
+        fun outcome() = when {
+            screen.findWhere(failed::matches) != null -> FAILED
+            screen.findWhere(restored::matches) != null -> RESTORED
+            screen.window(pkg).let { it != null && it != window } -> RESTORED
+            else -> null
+        }
+        // ARMSX2 3.0.6 and later ask first, with a title the same as the Restore row: press the confirm button.
+        val asks = tx.pattern(ASKS.first, ASKS.second)
+        var end = screen.wait(30_000) { outcome() ?: ASKED.takeIf { screen.findWhere(asks::matches) != null } }
+        if (end == ASKED) {
+            val confirm = tx.t(CONFIRM.first, CONFIRM.second)
+            if (!screen.click(confirm)) throw GuidedSetupStopped("no '$confirm'")
+            end = screen.wait(30_000) { outcome() }
+        }
+        if (end == FAILED) throw GuidedSetupStopped("the restore failed")
+        // ARMSX1 can quit after a good restore without coming back up: only an app still on screen has not finished.
+        if (end == null && screen.window(pkg) != null) throw GuidedSetupStopped("the restore did not finish")
+        delay(4_000)
     }
 
     /**
