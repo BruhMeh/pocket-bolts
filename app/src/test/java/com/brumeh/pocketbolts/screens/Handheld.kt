@@ -394,9 +394,9 @@ class Handheld(
         return out
     }
 
-    private fun roots(): List<SemanticsNode> {
+    private fun roots(merged: Boolean = true): List<SemanticsNode> {
         fun under(v: android.view.View): List<SemanticsNode> = when (v) {
-            is androidx.compose.ui.platform.ViewRootForTest -> listOf(v.semanticsOwner.rootSemanticsNode)
+            is androidx.compose.ui.platform.ViewRootForTest -> listOf(if (merged) v.semanticsOwner.rootSemanticsNode else v.semanticsOwner.unmergedRootSemanticsNode)
             is android.view.ViewGroup -> (0 until v.childCount).flatMap { under(v.getChildAt(it)) }
             else -> emptyList()
         }
@@ -493,6 +493,28 @@ class Handheld(
     /** Texts on the page broken inside a word, as "SeedlessD|S". */
     fun brokenWords(): List<String> = said().flatMap { it.broken }
 
+    /** Texts that end in dots or break inside a word, each line of a tile or a button by itself: a control as a whole answers only for its first text. */
+    fun cutTexts(): List<String> {
+        val out = mutableListOf<String>()
+        fun look(n: SemanticsNode) {
+            val t = mutableListOf<androidx.compose.ui.text.TextLayoutResult>().also { n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(it) }.firstOrNull()
+            if (t != null) {
+                if ((0 until t.lineCount).any(t::isLineEllipsized)) out += t.layoutInput.text.text + " ..."
+                out += breaks(t)
+            }
+            n.children.forEach(::look)
+        }
+        roots(merged = false).forEach(::look)
+        return out
+    }
+
+    /** Where [t]'s lines end inside a word. */
+    private fun breaks(t: androidx.compose.ui.text.TextLayoutResult): List<String> {
+        val s = t.layoutInput.text.text
+        return (1 until t.lineCount).map(t::getLineStart)
+            .filter { it in 1 until s.length && s[it - 1].isLetterOrDigit() && s[it].isLetterOrDigit() && !mayBreak(s, it) }.map { s.take(it) + "|" + s.drop(it) }
+    }
+
     // --- what every page is checked for as it settles ---
 
     private fun fault(what: String) {
@@ -520,9 +542,7 @@ class Handheld(
             if (ask != null && text != null) {
                 val (color, broken) = laidOut.getOrPut(listOf(n.id, text, n.size)) {
                     val t = mutableListOf<androidx.compose.ui.text.TextLayoutResult>().also { ask(it) }.firstOrNull() ?: return@getOrPut Color.Unspecified to emptyList()
-                    val s = t.layoutInput.text.text
-                    t.layoutInput.style.color to (1 until t.lineCount).map(t::getLineStart)
-                        .filter { it in 1 until s.length && s[it - 1].isLetterOrDigit() && s[it].isLetterOrDigit() && !mayBreak(s, it) }.map { s.take(it) + "|" + s.drop(it) }
+                    t.layoutInput.style.color to breaks(t)
                 }
                 out += Said(text, color, broken, n)
             }

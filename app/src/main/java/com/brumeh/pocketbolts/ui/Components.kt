@@ -157,7 +157,7 @@ fun ScreenFrame(
     BoxWithConstraints(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
         val small = maxHeight < 520.dp
         Column(Modifier.fillMaxSize()) {
-            top?.invoke() ?: Text(title, style = if (small) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, maxLines = 1)
+            top?.invoke() ?: Text(title, style = if (small) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             BoxWithConstraints(Modifier.weight(1f).padding(top = 4.dp)) {
                 // Side by side with room for both; the side column takes about a third.
                 val wide = side != null && (sideFrom?.let { maxWidth >= it } ?: (maxWidth > maxHeight && maxWidth >= 480.dp))
@@ -178,12 +178,17 @@ fun ScreenFrame(
                     }
                 }
                 if (wide) {
-                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(
-                            Modifier.width(sideWidth).fillMaxHeight().pane().dpadScroll(sideState).verticalScroll(sideState).padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
-                        ) { side!!() }
-                        list(Modifier.weight(1f))
+                    // A failure from the side column, which is too narrow for its words: over both, always in view.
+                    val failed = remember { mutableStateOf<com.brumeh.pocketbolts.Failure?>(null) }
+                    Column(Modifier.fillMaxSize()) {
+                        failed.value?.let { androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp)) { ErrorNote(it) } }
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(
+                                Modifier.width(sideWidth).fillMaxHeight().pane().dpadScroll(sideState).verticalScroll(sideState).padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(Dimens.focusGap),
+                            ) { androidx.compose.runtime.CompositionLocalProvider(LocalPageError provides failed) { side!!() } }
+                            list(Modifier.weight(1f))
+                        }
                     }
                 } else list(Modifier.fillMaxSize())
             }
@@ -277,7 +282,7 @@ private fun isConfirm(k: Key) = k == Key.ButtonA || k == Key.DirectionCenter || 
 /** A choice as a tile: violet and outlined when it is the one in use. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, dim: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, dim: Boolean = false, side: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides com.brumeh.pocketbolts.ui.theme.ChipRipple) {
     Card(
@@ -295,21 +300,33 @@ fun ChoiceTile(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modi
         ),
     ) {
         // Fills a grid row's height (CardRow), content centred: the tile is the control.
-        Column(Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = Dimens.tile).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center, content = content)
+        Column(Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = Dimens.tile).padding(horizontal = side, vertical = 8.dp), verticalArrangement = Arrangement.Center, content = content)
     }
     }
 }
 
+/** The name on a tile of a side list, over as many lines as it needs: cut, two systems could read the same. */
+@Composable
+fun TileName(text: String) = Text(breakable(text), style = MaterialTheme.typography.titleSmall)
+
+/** The line under a [TileName], whole too. */
+@Composable
+fun TileLine(text: String, color: Color = Color.Unspecified, modifier: Modifier = Modifier) = Text(breakable(text), modifier, color, style = MaterialTheme.typography.bodySmall)
+
+/** Android ends no line after a hyphen by itself, and a name longer than the tile ("Mupen64Plus-Next") would break inside a word. */
+private fun breakable(name: String) = name.replace("-", "-\u200B")
+
 /**
  * How many [ChoiceTile]s (at most [max]) fit side by side in [maxWidth] so the longest word of
- * [labels], set in [style], fits on one line: a label wraps at its spaces, never inside a word.
+ * [labels], set in [style], fits on one line: a label wraps at its spaces and slashes (or a zero-width space, after a
+ * hyphen, where Android breaks no line by itself), never inside a word.
  */
 @Composable
-fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, style: androidx.compose.ui.text.TextStyle, max: Int, gap: androidx.compose.ui.unit.Dp = Dimens.focusGap): Int {
+fun tilesPerRow(maxWidth: androidx.compose.ui.unit.Dp, labels: List<String>, style: androidx.compose.ui.text.TextStyle, max: Int, gap: androidx.compose.ui.unit.Dp = Dimens.focusGap, side: Dp = 16.dp): Int {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val word = labels.flatMap { it.split(' ') }.maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width } ?: return max
-    // The tile's 16 dp padding on each side, plus a little for rounding.
-    val need = with(androidx.compose.ui.platform.LocalDensity.current) { word.toDp() } + 34.dp
+    val word = labels.flatMap { it.split(' ', '/', '\u200B') }.maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width } ?: return max
+    // The tile's padding on each side, plus a little for rounding.
+    val need = with(androidx.compose.ui.platform.LocalDensity.current) { word.toDp() } + side * 2 + 2.dp
     return (max downTo 2).firstOrNull { n -> (maxWidth - gap * (n - 1)) / n >= need } ?: 1
 }
 
@@ -510,6 +527,7 @@ fun confirmSideBySide(width: Int, need: Int, gap: Int) = (width - gap) / 2 >= ne
  * Every chip: 48 dp, stadium, centred label, [Dimens.focusGap] apart. One-choice groups give each
  * `weight(1f)` in a Row. The selected chip always shows a leading check besides its fill, so a row of
  * names reads as a choice. Focus never fills a chip: the ring shows it, and the label brightens.
+ * A label too long for its line goes on to a second, or in large text a third, and the chip grows with it.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -519,8 +537,8 @@ fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Mod
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides com.brumeh.pocketbolts.ui.theme.ChipRipple) {
         androidx.compose.material3.FilterChip(
             selected, onClick,
-            { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
-            Modifier.focusRing(24).then(modifier).height(Dimens.control),
+            { Text(label, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+            Modifier.focusRing(24).then(modifier).heightIn(min = Dimens.control),
             enabled = enabled,
             leadingIcon = if (selected) ({ CheckMark() }) else null,
             shape = androidx.compose.foundation.shape.CircleShape,

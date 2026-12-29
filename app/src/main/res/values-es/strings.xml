@@ -193,9 +193,9 @@
     <string name="controls_previous">Anterior</string>
     <string name="controls_no_left">Mi dispositivo no tiene stick izquierdo</string>
     <string name="controls_no_right">Mi dispositivo no tiene stick derecho</string>
-    <string name="controls_intro">Pulsa Empezar para asignar tus botones. Pulsas cada botón una vez, según su posición.</string>
+    <string name="controls_intro">Elige Mapear botones y pulsa cada botón una vez, según su posición.</string>
     <string name="controls_test">Pulsa cualquier botón para probarlo: se ilumina en el dibujo.</string>
-    <string name="controls_start">Empezar</string>
+    <string name="controls_start">Mapear botones</string>
     <string name="controls_map_again">Asignar de nuevo</string>
     <string name="controls_sticks">Sticks analógicos</string>
     <string name="sticks_none">Ninguno</string>
@@ -363,6 +363,7 @@
     <string name="shaders_size">Unos 55 MB de libretro y Retro Crisis, una sola vez.</string>
     <string name="shaders_done">Hecho. RetroArch carga estos filtros para cada sistema.</string>
     <string name="bios_intro">Algunos sistemas necesitan la BIOS de la propia consola. Los archivos se reconocen por su contenido, estén donde estén y se llamen como se llamen. Carpeta de BIOS: %1$s</string>
+    <string name="bios_look">Buscar BIOS</string>
     <string name="bios_copy_in">Copiarlas a la carpeta de BIOS</string>
     <string name="bios_found">Encontrada: %1$s</string>
     <string name="bios_found_elsewhere">Encontrada en %1$s, fuera de la carpeta de BIOS</string>
@@ -814,9 +815,9 @@
     <string name="ach_hardcore">Modo hardcore</string>
     <string name="ach_hardcore_detail">Se aplica la próxima vez que abras un juego. Los logros valen el doble, pero los estados guardados, rebobinar y cámara lenta se bloquean. Activado en un emulador que RetroAchievements no aprobó, tus logros cuentan como casual. En ARMSX2 se activa dentro de ARMSX2.</string>
     <string name="ach_on">Logros activados</string>
-    <string name="ach_not_yet">Aún no configurado: Aplicar de nuevo</string>
-    <string name="ach_missing">Sin archivo de ajustes: abre %1$s una vez y luego Aplicar de nuevo</string>
-    <string name="ach_stale">Desactivado desde la última aplicación (sus datos se borraron o cambiaron): Aplicar de nuevo</string>
+    <string name="ach_not_yet">Aún no configurado</string>
+    <string name="ach_missing">Sin archivo de ajustes: abre %1$s una vez antes de aplicar</string>
+    <string name="ach_stale">Desactivado desde la última aplicación (sus datos se borraron o cambiaron)</string>
     <string name="ach_inside">%1$s guarda la sesión para sí: inicia sesión dentro de %1$s</string>
     <string name="ach_failed">No se pudo configurar. %1$s</string>
     <string name="ach_signing_in">Iniciando sesión…</string>
@@ -1056,9 +1057,9 @@
     <string name="power_warn_lower">Por debajo de la potencia de este chip: todo funciona, pero este chip admite mejores opciones, como cores más precisos y rebobinado.</string>
     <string name="power_follow">Los sistemas que dejaste en lo sugerido siguen las opciones y ajustes de potencia %1$s; los que cambiaste se quedan como están.</string>
     <plurals name="recommended_yours">
-        <item quantity="one">Tu elección en 1 sistema, las nuestras en el resto.</item>
-        <item quantity="many">Tus elecciones en %1$d sistemas, las nuestras en el resto.</item>
-        <item quantity="other">Tus elecciones en %1$d sistemas, las nuestras en el resto.</item>
+        <item quantity="one">1 sistema distinto de nuestras elecciones</item>
+        <item quantity="many">%1$d sistemas distintos de nuestras elecciones</item>
+        <item quantity="other">%1$d sistemas distintos de nuestras elecciones</item>
     </plurals>
     <plurals name="systems_changed_count">
         <item quantity="one">1 sistema cambiado por ti</item>

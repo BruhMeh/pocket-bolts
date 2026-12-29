@@ -867,7 +867,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         val f = java.io.File(activity.cacheDir, "test-${System.nanoTime()}.zip")
         java.util.zip.ZipOutputStream(f.outputStream()).use { z ->
             fun put(name: String, text: String) { z.putNextEntry(java.util.zip.ZipEntry(name)); z.write(text.toByteArray()); z.closeEntry() }
-            val manifest = com.brumeh.pocketbolts.backup.Manifest(app = "0.9.11", device = "Other", created = "2026-12-20T10:00:00",
+            val manifest = com.brumeh.pocketbolts.backup.Manifest(app = "0.9.11", device = "AYANEO Pocket Micro Classic", created = "2026-12-20T10:00:00",
                 prefs = prefs.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) })
             put(com.brumeh.pocketbolts.backup.Backup.MANIFEST, kotlinx.serialization.json.Json.encodeToString(com.brumeh.pocketbolts.backup.Manifest.serializer(), manifest))
             put(com.brumeh.pocketbolts.backup.Backup.CFG, "sort_savefiles_by_content_enable = \"false\"\nsort_savestates_by_content_enable = \"false\"\nvideo_smooth = \"true\"\n")
@@ -954,6 +954,8 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         goTo("backup_import")
         settle()
         assertEquals(emptyList<String>(), names.filter { shows(it) && ellipsized(it) })
+        // The page's title, with the backup's date and time.
+        assertEquals(emptyList<String>(), cutTexts().filter { "10:00:00" in it })
         assertEquals(emptyList<String>(), brokenWords())
     }
 
@@ -1512,6 +1514,17 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         }
     }
 
+    /** The systems at the left, on the two pages that list them: "Game Boy Adv..." could be either of two. */
+    @Test fun theSideListShowsWholeNames() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
+        rail(EMULATORS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        settle()
+        assertEquals(emptyList<String>(), cutTexts())
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        openSystems()
+        assertEquals(emptyList<String>(), cutTexts())
+    }
+
     @Test fun noWordBreaksInAChoiceWithATag() = device(cfg = profileCfg(emptyMap()), settingsDone = true, setupPrefs = oldPicks) {
         openSystems()
         val name = "Nintendo DS"
@@ -1560,7 +1573,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             flow.value = com.brumeh.pocketbolts.controls.HotkeysUi(open = true, saved = saved, selected = a)
             settle()
             assertTrue("not on the page: $a", page().isNotEmpty())
-            assertEquals("$a", emptyList<String>(), brokenWords())
+            assertEquals("$a", emptyList<String>(), cutTexts())
         }
     }
 
@@ -1622,6 +1635,36 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         }
     }
 
+    /** Filters and Looks failed: the reason is as wide as the page, not the column beside the preview or the options, with the button in view. */
+    @Test fun aFailedLookIsSaidAtThePagesWidth() = device {
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.ui.ExtrasViewModel::class.java]
+        val flow = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.ExtrasUi>>(vm, "_ui")
+        val hint = com.brumeh.pocketbolts.R.string.err_no_space_hint
+        // Looks is one below Filters, where the rail is by then.
+        for ((down, page, button) in listOf(Triple(FILTERS_DOWN, com.brumeh.pocketbolts.ui.ExtrasViewModel.FILTERS, "shaders_download"), Triple(1, com.brumeh.pocketbolts.ui.ExtrasViewModel.LOOKS, "looks_apply"))) {
+            rail(down)
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            settle()
+            goTo(button)
+            // Past the time in which a new page takes no click.
+            frames(600)
+            // Pressed, not let go: the real action would download the shaders. Then the states of a run that fails.
+            activity.window.decorView.dispatchKeyEvent(android.os.SystemClock.uptimeMillis().let { KeyEvent(it, it, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A, 0) })
+            flow.value = flow.value.copy(busy = text("busy_applying_looks"))
+            settle()
+            flow.value = flow.value.copy(busy = null, error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_space_missing, hint, "1.5 GB"), failedOn = page)
+            settle()
+            assertEquals(text(button), focused()?.label)
+            assertTrue("the button: ${focused()}", focused()!!.whole)
+            val (shown, full) = place(activity.getString(hint))
+            assertTrue("the reason: $shown of $full", whole(activity.getString(hint)))
+            // One line, or more than half the window's width.
+            assertTrue("narrow: $full", lines(activity.getString(hint)).size == 1 || full.width > activity.window.decorView.width / 2)
+            flow.value = flow.value.copy(error = null, failedOn = null)
+            settle()
+        }
+    }
+
     /** "Apply recommended" stands on one line, on two at most with large text. */
     @Test fun applyRecommendedIsAShortLabel() = device {
         openArmsx2()
@@ -1680,6 +1723,22 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         until("the copies") { shows(old[0]) }
         settle()
         listOf(names[0], old[0], "ROMs/gba/unsorted downloads", text("dup_stays"), text("dup_goes")).forEach { assertEquals("shortened: $it", false, shortened(it)) }
+        assertEquals(emptyList<String>(), cutTexts().filter { it.replace("|", "") == text("dup_has_save") })
+    }
+
+    /** What to do with the copies: both answers whole. */
+    @Test fun theDuplicatesAnswersShowWhole() = device(setupPrefs = mapOf("roms" to "/storage/emulated/0/ROMs", "folders_applied" to true)) {
+        rail(FOLDERS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        val finder = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.folders.DuplicatesViewModel::class.java]
+        val found = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.folders.DuplicatesUi>>(finder, "_ui")
+        val copies = listOf("a.zip", "b.zip").map { com.brumeh.pocketbolts.folders.Copy("/storage/emulated/0/ROMs/gba/$it", listOf(com.brumeh.pocketbolts.folders.Part("/storage/emulated/0/ROMs/gba/$it", 8L shl 20, 0)), "gba") }
+        found.value = found.value.copy(open = true, tile = null, groups = listOf(com.brumeh.pocketbolts.folders.Group(copies, 0)))
+        until("Duplicates") { shows(text("dup_summary")) }
+        settle()
+        goTo("dup_to_holding")
+        assertTrue("whole: ${focused()}", focused()!!.whole)
+        assertEquals(emptyList<String>(), cutTexts().filter { text("dup_to_holding").take(8) in it || text("dup_delete_now") in it })
     }
 
     // --- a page's entry: only a control this window still has ---

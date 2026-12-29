@@ -193,26 +193,23 @@ fun SystemsScreen(vm: SetupViewModel, onSetUp: () -> Unit, onApply: () -> Unit, 
 private const val POWER = -1
 
 /** A system in the side list: its name, then what plays it; violet with a pencil when the user changed it. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SystemTile(selected: Boolean, title: String, line: String, changed: Boolean, modifier: Modifier, isNew: Boolean = false, onClick: () -> Unit) {
     ChoiceTile(selected, onClick, modifier) {
-        Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        TileName(title)
+        // The line beside its marks, or under them where it does not fit.
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (isNew) {
                 Text(
                     stringResource(R.string.systems_new), style = MaterialTheme.typography.labelSmall, color = com.brumeh.pocketbolts.ui.theme.OkColor,
-                    modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(com.brumeh.pocketbolts.ui.theme.OkColor.copy(alpha = 0.18f)).padding(horizontal = 6.dp),
+                    modifier = Modifier.align(Alignment.CenterVertically).clip(androidx.compose.foundation.shape.CircleShape).background(com.brumeh.pocketbolts.ui.theme.OkColor.copy(alpha = 0.18f)).padding(horizontal = 6.dp),
                 )
-                Spacer(Modifier.width(6.dp))
             }
             if (changed) {
-                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.systems_changed), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
+                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.systems_changed), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp).align(Alignment.CenterVertically))
             }
-            Text(
-                line, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            TileLine(line, MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
