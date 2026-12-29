@@ -2157,6 +2157,51 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals(copy, focused()?.label)
     }
 
+    /**
+     * Filters and Looks: under the last option, where the preview and Apply on top are far off, Apply once more; its
+     * progress, error and result by it, and never two in view. Beside the options (two columns) there is one alone.
+     */
+    @Test fun applyIsAlsoAtTheEndOfTheOptions() = device(cfg = "x = \"1\"\n", setupPrefs = foldersSet) {
+        val vm = extras()
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.ExtrasUi>>(vm, "_ui")
+        val on = com.brumeh.pocketbolts.ui.ExtrasViewModel
+        for (looks in listOf(false, true)) {
+            if (looks) press(KeyEvent.KEYCODE_BUTTON_R1) else { rail(FILTERS_DOWN); press(KeyEvent.KEYCODE_BUTTON_A) }
+            until("the page opens") { focused()?.rail == false }
+            settle()
+            val apply = text(if (looks) "looks_apply" else "shaders_download")
+            fun shown() = page().filter { it.label == apply && it.shown.height > 1 }
+            if (size in setOf(Size.MICRO, Size.PAM, Size.WIDE)) {
+                val w = walk()
+                assertEquals("two columns: one Apply", 1, w.stops.count { it.endsWith(apply) })
+                continue
+            }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            repeat(60) { if (focused()?.label != apply) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+            assertEquals("Down ends on Apply", apply, focused()?.label)
+            assertTrue("cut: ${focused()}", focused()!!.whole)
+            assertEquals("two in view", 1, shown().size)
+            for (failed in listOf(true, false)) {
+                frames(1000)
+                tap(KeyEvent.KEYCODE_BUTTON_A)
+                until("it runs and ends") { ui.value.busy == null }
+                ui.value = ui.value.copy(busy = text("busy_applying"), progress = null, error = null)
+                frames(1000)
+                assertTrue("running: ${place(text("busy_applying"))}", whole(text("busy_applying")))
+                // The packs are there once the filters are applied: the button says so.
+                val applied = ui.value.copy(busy = null, looksApplied = looks, shadersApplied = !looks && !failed, packsInstalled = !failed)
+                ui.value = if (failed) applied.copy(error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_copy, com.brumeh.pocketbolts.R.string.err_copy_hint), failedOn = if (looks) on.LOOKS else on.FILTERS) else applied
+                frames(1500)
+                val said = text(if (failed) "err_copy" else if (looks) "done_short" else "shaders_done")
+                assertTrue("$said: ${place(said)}, focus ${focused()}", whole(said))
+                val apply = if (looks || failed) apply else text("shaders_apply")
+                assertEquals("focus back on the button", apply, focused()?.label)
+                assertTrue("cut: ${focused()}", focused()!!.whole)
+                assertEquals("two in view", 1, page().count { it.label == apply && it.shown.height > 1 })
+            }
+        }
+    }
+
     companion object {
         const val AUTO_LOAD = "savestate_auto_load = \"true\"\n"
 

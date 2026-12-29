@@ -129,6 +129,8 @@ fun ScreenFrame(
     modifier: Modifier = Modifier,
     /** The arrival rule below; off for a page that lands below the fold on purpose (Folders' apply button). */
     arrival: Boolean = true,
+    /** The page's action again after [content], where [side] is stacked on top, far from the last options. */
+    end: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     // Arrival: until the first key, a control already whole in view does not scroll the page, so it opens at
@@ -172,6 +174,7 @@ fun ScreenFrame(
                         introItem()
                         if (side != null && !wide) item { Column(verticalArrangement = Arrangement.spacedBy(Dimens.focusGap)) { side() } }
                         content()
+                        if (side != null && !wide && end != null) item { Column(verticalArrangement = Arrangement.spacedBy(Dimens.gap)) { end() } }
                     }
                 }
                 if (wide) {
