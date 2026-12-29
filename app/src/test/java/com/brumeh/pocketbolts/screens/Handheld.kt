@@ -551,6 +551,8 @@ class Handheld(
         val said = said()
         said.flatMap { it.broken }.forEach { fault("$screen: a word broken: $it") }
         val off = mainButtonsOff()
+        // Organize's count says why it is off, and the line that asks for each game's console is over the list.
+        val noneToPlace = listOf(com.brumeh.pocketbolts.R.string.organizer_move_n, com.brumeh.pocketbolts.R.string.organizer_copy_n).map { activity.getString(it, 0) }
         // Another page, or another card after an A: its buttons are new.
         if (judgedOn != screen) judged.clear() else if (acted) judged.retainAll(off.map { (label, b) -> "$label#${b.id}" }.toSet())
         if (judgedOn != screen || acted) read.clear()
@@ -559,7 +561,7 @@ class Handheld(
         read += said.filter { it.inView(large) }.map { it.text }
         if (running) return
         for ((label, b) in off) {
-            if (b.boundsInRoot.height < b.size.height - 1 || label in SELF_EXPLAINED.map(::text) || !judged.add("$label#${b.id}")) continue
+            if (b.boundsInRoot.height < b.size.height - 1 || label in SELF_EXPLAINED.map(::text) || label in noneToPlace || !judged.add("$label#${b.id}")) continue
             // In amber or red; or the buttons above it that give the missing access, which say it themselves; on Setup's step
             // cards, a grey line above the button names the step to do first.
             val offers = listOf(text("setup_access_go"), text("ra_folder_allow"), text("files_access_allow"))
