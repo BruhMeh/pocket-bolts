@@ -3141,6 +3141,21 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         }
     }
 
+    /** The status line of another page's run (a BIOS search) holds the focus on arrival; the run over, the page's first control has it. */
+    @Test fun aRunFromAnotherPageThatEndsHereLeavesTheFocusOnThePage() = device(cfg = "x = \"1\"\n") {
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.ExtrasUi>>(extras(), "_ui")
+        ui.value = ui.value.copy(busy = text("busy_looking_bios"))
+        open(LOOKS)
+        for (apply in listOf("looks_apply", "shaders_download")) {
+            if (apply == "shaders_download") { ui.value = ui.value.copy(busy = text("busy_looking_bios")); press(KeyEvent.KEYCODE_BUTTON_L1) }
+            assertTrue("running", shows(text("busy_looking_bios")))
+            ui.value = ui.value.copy(busy = null)
+            settle()
+            assertEquals(text(apply), focused()?.label)
+            assertTrue("cut: ${focused()}", focused()!!.whole)
+        }
+    }
+
     companion object {
         const val AUTO_LOAD = "savestate_auto_load = \"true\"\n"
 

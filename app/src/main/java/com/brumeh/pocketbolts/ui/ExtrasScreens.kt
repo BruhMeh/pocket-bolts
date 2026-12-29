@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -313,10 +314,21 @@ fun Busy(busy: String?, progress: Float?, error: com.brumeh.pocketbolts.Failure?
  */
 @Composable
 fun ActionStatus(busy: String?, progress: Float?, error: com.brumeh.pocketbolts.Failure?, done: String?, gated: Boolean = false, warn: List<String> = emptyList()) {
+    // The run over while this held the focus: the button that started it takes it back, but a page opened during another
+    // page's run (Looks while BIOS looks for files) has none that will, so the page takes it. A no-op once anything has it.
+    val refocusPage = LocalRefocusPage.current
+    val runs by androidx.compose.runtime.rememberUpdatedState(busy != null)
+    val held = androidx.compose.runtime.remember { booleanArrayOf(false) }
+    LaunchedEffect(runs) {
+        if (runs || !held[0]) return@LaunchedEffect
+        held[0] = false
+        androidx.compose.runtime.withFrameNanos { }
+        refocusPage()
+    }
     if (busy == null && error == null && done == null && warn.isEmpty()) return
     val running = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     PageEntry(running, on = busy != null)
-    Column(Modifier.focusRequester(running).focusable(busy != null), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.focusRequester(running).onFocusChanged { if (runs) held[0] = it.isFocused }.focusable(busy != null), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Busy(busy, progress, error, gated)
         done?.let { Text(it, color = OkColor) }
         warn.forEach { WarnLine(it) }
