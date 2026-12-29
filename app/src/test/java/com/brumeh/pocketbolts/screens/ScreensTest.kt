@@ -1936,6 +1936,29 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         check("recommended_go", "recommended_choose", "cores_install", "profile_apply", "profile_restore", "open")
     }
 
+    /** A run of Setup that fails: the reason above the button that was pressed, which has the focus, scrolling with the page. */
+    @Test fun setupSaysWhyByTheButtonThatFailed() = device(cfg = "x = \"1\"\n") {
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        val error = limit()
+        for (button in listOf("recommended_go", "cores_install")) {
+            goTo(button)
+            frames(1000)
+            val page = list()
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            until("$button runs and ends") { ui.value.busy == null }
+            val idle = ui.value.copy(error = null, keepAsk = null, settingsAsk = null, coresDone = false)
+            ui.value = idle.copy(busy = text("busy_setting_up"))
+            frames(700)
+            ui.value = idle.copy(error = error)
+            frames(1500)
+            assertEquals(text(button), focused()?.label)
+            assertTrue("cut: ${focused()}", focused()!!.whole)
+            // On a step's narrow card the reason can be taller than the page: its end at least, next to the button.
+            if (button == "recommended_go") inView(said(error)) else reasonsEnd()
+            assertEquals("the reason takes room from the page", page, list())
+        }
+    }
+
     @Test fun setupRestoreConfirm() = device(cfgBackup = true) {
         confirms("profile_restore")
     }
