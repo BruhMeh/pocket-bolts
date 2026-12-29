@@ -2053,6 +2053,8 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             assertTrue("one=$one failed=$failed: focus $f", f != null && !f.rail && f.whole)
             if (one && failed) { assertEquals(button, f!!.label); inView(said(error)) }
             if (!one) inView(sum)
+            // Only the one over the button names the app.
+            if (!one && failed) inView("${all.last().label}: ${said(error)}")
         }
     }
 
