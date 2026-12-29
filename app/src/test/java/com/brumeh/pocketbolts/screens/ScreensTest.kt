@@ -2021,7 +2021,9 @@ open class ScreensTest(private val size: Size, private val lang: String, private
     @Test fun anInstalledEmulatorsButtonsAreAsTallAsTheirLabels() = device {
         openArmsx2()
         val seen = HashMap<String, Float>()
-        fun look() = page().filter { it.clickable && !it.rail }.forEach { seen[it.label] = maxOf(seen[it.label] ?: 0f, it.full.height / activity.resources.displayMetrics.density) }
+        // Beside the tiles: those are as tall as their texts.
+        val tiles = page().first { it.clickable && it.label.startsWith("PlayStation 2") }.full.right
+        fun look() = page().filter { it.clickable && it.full.left > tiles }.forEach { seen[it.label] = maxOf(seen[it.label] ?: 0f, it.full.height / activity.resources.displayMetrics.density) }
         look()
         repeat(6) { press(KeyEvent.KEYCODE_DPAD_DOWN); look() }
         assertTrue("its card: $seen", text("emu_guided") in seen)
