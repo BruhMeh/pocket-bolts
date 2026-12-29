@@ -1405,6 +1405,18 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertTrue("still whole once picked: ${focused()}", focused()!!.whole)
     }
 
+    /** The longest undo question: Cancel is whole with its ring, whatever of the text the page has no room for. */
+    @Test fun aLongUndoQuestionHasItsCancelWhole() = device(undoImport = true) {
+        open(BACKUP)
+        goTo("backup_undo")
+        state<com.brumeh.pocketbolts.backup.BackupUi>(backup()).let { it.value = it.value.copy(undoChanged = 38) }
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        frames(1000)
+        assertEquals(text("cancel"), focused()?.label)
+        val end = focused()!!.full.bottom + 12 * activity.resources.displayMetrics.density
+        assertTrue("cut: ${focused()} in ${list()}", focused()!!.whole && end <= list().bottom + 1)
+    }
+
     @Test fun backupUndoConfirm() = device(undoImport = true) {
         open(BACKUP)
         confirms("backup_undo")

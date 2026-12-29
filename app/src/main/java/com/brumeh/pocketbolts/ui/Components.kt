@@ -419,6 +419,10 @@ fun ConfirmBlock(
     val openedAt = remember { android.os.SystemClock.uptimeMillis() }
     val cancel = remember { androidx.compose.ui.focus.FocusRequester() }
     val whole = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    // The block and its answers, to know how far down the answers end.
+    val placed = remember { arrayOfNulls<LayoutCoordinates>(2) }
+    val list = LocalPageList.current
+    val ring = with(LocalDensity.current) { FocusLook.REACH.dp.toPx() }
     // Opened by a tap, the focus request below is dropped (touch mode): the first pad press then
     // gives the page focus, and it must land on Cancel, not on the page's first control.
     val entry = LocalPageEntry.current
@@ -446,7 +450,7 @@ fun ConfirmBlock(
     // the tabs neither); Up and Down at its ends scroll the page instead (dpadScroll), so a long question can be read. B cancels.
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     Column(
-        Modifier.fillMaxWidth().bringIntoViewRequester(whole).focusBand()
+        Modifier.fillMaxWidth().bringIntoViewRequester(whole).onGloballyPositioned { placed[0] = it }.focusBand()
             .focusProperties { exit = { d -> if (d in CONFIRM_HELD) androidx.compose.ui.focus.FocusRequester.Cancel else androidx.compose.ui.focus.FocusRequester.Default } }
             .focusGroup(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -461,7 +465,7 @@ fun ConfirmBlock(
         androidx.compose.ui.layout.Layout({
             AppButton(cancelText, first?.second ?: { c.cancel(); onCancel() }, Modifier.focusRequester(cancel))
             AppButton(action, { if (android.os.SystemClock.uptimeMillis() - openedAt >= CONFIRM_TAP_GUARD_MS) c.confirm(onConfirm) }, danger = danger)
-        }, Modifier.fillMaxWidth().padding(top = Dimens.focusGap - 8.dp)) { buttons, constraints ->
+        }, Modifier.fillMaxWidth().padding(top = Dimens.focusGap - 8.dp).onGloballyPositioned { placed[1] = it }) { buttons, constraints ->
             val gap = Dimens.focusGap.roundToPx()
             // Measured for its intrinsic size the width can be unbounded: then side by side at their need.
             val width = if (constraints.hasBoundedWidth) constraints.maxWidth else 2 * need + gap
@@ -488,9 +492,14 @@ fun ConfirmBlock(
     LaunchedEffect(Unit) {
         runCatching { cancel.requestFocus() }
         // After the focus move's own scroll and the band's (which stops at its reach): the whole question and its buttons, or,
-        // taller than the page, its first line at the top (marginScroll), with Up and Down to scroll the rest.
+        // with the answers too far down for the page, as much of the text above them as leaves them whole with their ring.
         repeat(2) { androidx.compose.runtime.withFrameNanos { } }
-        whole.bringIntoView()
+        val block = placed[0]?.takeIf { it.isAttached }
+        val answers = placed[1]?.takeIf { it.isAttached }
+        val pane = list.value?.layoutInfo?.viewportSize?.height ?: 0
+        val end = if (block != null && answers != null) block.localBoundingBoxOf(answers, clipBounds = false).bottom + ring else 0f
+        if (block != null && pane > 0 && end > pane) whole.bringIntoView(androidx.compose.ui.geometry.Rect(0f, end - pane, block.size.width.toFloat(), end))
+        else whole.bringIntoView()
     }
 }
 
