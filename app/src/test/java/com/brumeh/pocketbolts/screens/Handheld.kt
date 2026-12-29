@@ -460,6 +460,15 @@ class Handheld(
         it.boundsInRoot to Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()))
     }
 
+    /** What the outside ring of the focused control goes around: the control with any padding given to it, which the ring takes in. */
+    fun ringed(): Rect {
+        fun find(n: SemanticsNode): SemanticsNode? = if (n.config.getOrNull(SemanticsProperties.Focused) == true) n else n.children.firstNotNullOfOrNull(::find)
+        val c = roots().firstNotNullOf(::find).layoutInfo.getModifierInfo().first().coordinates
+        val half = Offset(c.size.width / 2f, c.size.height / 2f)
+        val centre = c.localToRoot(half)
+        return Rect(centre - half, centre + half)
+    }
+
     /** Whether the label [text] lost its end (an ellipsis): its spot can be whole on screen and still be cut. */
     fun ellipsized(text: String): Boolean {
         val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()

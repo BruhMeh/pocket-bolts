@@ -78,7 +78,10 @@ fun HotkeysPage(vm: HotkeysViewModel, ui: HotkeysUi, onMap: () -> Unit) {
                         Info(stringResource(R.string.hk_needs_profile))
                         val map = remember { FocusRequester() }
                         PageEntry(map)
-                        AppButton(stringResource(R.string.hk_map), onMap, Modifier.padding(top = Dimens.focusGap - Dimens.gap).focusRequester(map), primary = true)
+                        // Outside the button: a padding given to it would be inside its ring.
+                        androidx.compose.foundation.layout.Box(Modifier.padding(top = Dimens.focusGap - Dimens.gap)) {
+                            AppButton(stringResource(R.string.hk_map), onMap, Modifier.focusRequester(map), primary = true)
+                        }
                     }
                 }
             }

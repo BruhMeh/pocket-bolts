@@ -1915,8 +1915,11 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         settle()
         arrived("hk_map")
         assertTrue("cut: ${focused()}", focused()!!.whole && whole(text("hk_needs_profile")))
-        val gap = focused()!!.full.top - place(text("hk_needs_profile")).second.bottom
-        assertTrue("the ring is at the text: $gap px", gap >= 16 * activity.resources.displayMetrics.density - 1)
+        val dp = activity.resources.displayMetrics.density
+        val ringed = ringed()
+        assertEquals("the ring is not around the button", focused()!!.full.height, ringed.height, 1f)
+        val gap = ringed.top - com.brumeh.pocketbolts.ui.FocusLook.REACH * dp - place(text("hk_needs_profile")).second.bottom
+        assertTrue("the ring is at the text: $gap px", gap >= 4 * dp - 1)
         // Past the time a new page takes no A.
         frames(1000)
         press(KeyEvent.KEYCODE_BUTTON_A)
