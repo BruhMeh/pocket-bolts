@@ -2025,10 +2025,10 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         for (one in listOf(true, false)) for (failed in listOf(true, false)) {
             until("nothing runs") { ui.value.busy == null }
             val base = ui.value.copy(updates = all, rowErrors = emptyMap(), updated = emptySet(), updateSummary = null, error = null, checkedAt = 1L, loaded = true)
-            // One row's second run is a retry: pressed with the first one's reason still there.
-            if (failed || !one) ui.value = base
+            // The second run is a retry: pressed with the first one's reason still there.
+            if (failed) ui.value = base
             settle()
-            val button = if (one) text("emu_update") else activity.getString(com.brumeh.pocketbolts.R.string.upd_all, all.size)
+            val button = if (one) text("emu_update") else activity.getString(com.brumeh.pocketbolts.R.string.upd_all, ui.value.updates.count { it.newer })
             // Into the updates, from the tiles beside them; a first press may only bring the focus back.
             repeat(2) { if ((focused()?.full?.left ?: 0f) < activity.window.decorView.width * 0.27f) press(KeyEvent.KEYCODE_DPAD_RIGHT) }
             repeat(12) { if (focused()?.label != button) press(KeyEvent.KEYCODE_DPAD_DOWN) }

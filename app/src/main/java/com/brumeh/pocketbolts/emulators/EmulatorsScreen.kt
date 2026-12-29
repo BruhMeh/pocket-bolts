@@ -488,7 +488,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
             // The summary counts the failures; the first one's reason is here too, as its row can be far down the list.
             ActionStatus(ui.busy.takeIf { all }, ui.progress, (error ?: ui.rowErrors.values.firstOrNull()?.takeIf { idle }).takeIf { all }, ui.updateSummary)
             if (newer.isNotEmpty()) {
-                AppButton(stringResource(R.string.upd_all, newer.size), { update(ALL_ROWS, newer) }, Modifier.fillMaxWidth().focusRequester(first), primary = true, enabled = idle && gate == null, around = 220.dp)
+                AppButton(stringResource(R.string.upd_all, newer.size), { update(ALL_ROWS, newer) }, Modifier.fillMaxWidth().focusRequester(first), primary = true, enabled = idle && gate == null, around = com.brumeh.pocketbolts.ui.ERROR_ROOM)
             }
         }
     }
@@ -537,7 +537,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.updatesPane(
                     if (maxWidth < both) Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
                         Column { texts() }
                         status()
-                        button(Modifier.fillMaxWidth(), 220.dp)
+                        button(Modifier.fillMaxWidth(), com.brumeh.pocketbolts.ui.ERROR_ROOM)
                     } else Column(verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
                             Column(Modifier.weight(1f)) { texts() }
