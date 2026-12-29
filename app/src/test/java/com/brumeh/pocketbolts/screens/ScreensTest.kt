@@ -2225,8 +2225,9 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             frames(1500)
             assertEquals(text(button), focused()?.label)
             assertTrue("cut: ${focused()}", focused()!!.whole)
-            // On a step's narrow card the reason can be taller than the page: its end at least, next to the button.
-            if (button == "recommended_go") inView(said(error)) else reasonsEnd()
+            // From its first line to its end, next to the button.
+            inView(said(error))
+            reasonsEnd()
             assertEquals("the reason takes room from the page", page, list())
         }
     }
