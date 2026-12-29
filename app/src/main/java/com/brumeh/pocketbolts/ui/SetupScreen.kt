@@ -347,7 +347,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                         null -> true
                         Ran.NEWS -> news.isEmpty()
                         Ran.AUTO_LOAD -> !ui.autoLoadOn
-                        Ran.EVERYTHING -> !recommended
+                        Ran.EVERYTHING -> !recommended && (ui.padCheck != null || !ui.autoDone)
                         else -> false
                     }
                     ui.error?.takeIf { gone }?.let { ErrorNote(it); Spacer(Modifier.size(8.dp)) }
@@ -359,7 +359,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                         ui.padCheck != null -> Unit
                         // Set up everything's folders question, in its card whichever card showed before.
                         asking -> everything()
-                        ui.autoDone -> Picked(ui, idle, news.isNotEmpty(), onOpen, onEmulator, { onSystems(null) }, systemsButton, tiles)
+                        ui.autoDone -> Picked(ui, idle, news.isNotEmpty(), failed(Ran.EVERYTHING), onOpen, onEmulator, { onSystems(null) }, systemsButton, tiles)
                         !ui.manual -> everything()
                         done == total -> AllSet()
                     }
@@ -555,12 +555,13 @@ private fun Modifier.cutGuard(): Modifier {
 /** After the setup: what was picked, a way to change each part, and what still needs the user. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Picked(ui: SetupUi, idle: Boolean, notice: Boolean, onOpen: (Screen, String) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone, String) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester, tiles: Tiles) {
+private fun Picked(ui: SetupUi, idle: Boolean, notice: Boolean, error: com.brumeh.pocketbolts.Failure?, onOpen: (Screen, String) -> Unit, onEmulator: (com.brumeh.pocketbolts.emulators.Standalone, String) -> Unit, onSystems: () -> Unit, systemsFocus: androidx.compose.ui.focus.FocusRequester, tiles: Tiles) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 170).dp
-        Column(Modifier.fillMaxWidth().focusBand(room).padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
+        Column(Modifier.fillMaxWidth().focusBand(room, partly = error != null).padding(com.brumeh.pocketbolts.ui.theme.Dimens.group), verticalArrangement = Arrangement.spacedBy(com.brumeh.pocketbolts.ui.theme.Dimens.gap)) {
             Text(stringResource(R.string.picked_title), style = MaterialTheme.typography.titleMedium)
             Text(ui.picks.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+            error?.let { ErrorNote(it) }
             // Equal widths, two a row (one when a word would not fit); the optional sign-in takes the last row.
             // Screen null: the Systems and cores page.
             val padSet = ui.controlsSaved || ui.padAuto
@@ -578,8 +579,9 @@ private fun Picked(ui: SetupUi, idle: Boolean, notice: Boolean, onOpen: (Screen,
                 stringResource(R.string.picked_achievements) to Screen.ACHIEVEMENTS,
             )
             // Where a finished setup, and arrival, put the focus: what is left to do, else the first (a notice's above, while it shows).
+            // After a failure the first, right under the reason.
             val main = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-            val lead = buttons.firstOrNull { it.second in next } ?: buttons.first()
+            val lead = buttons.firstOrNull { it.second in next && error == null } ?: buttons.first()
             com.brumeh.pocketbolts.ui.PageEntry(main, on = idle && !ui.autoLoadOn && !notice)
             ButtonGroup(buttons.map { it.first }) {
                 buttons.forEach { b ->
