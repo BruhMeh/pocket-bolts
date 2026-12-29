@@ -2456,6 +2456,138 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         }
     }
 
+    /**
+     * Filters and Looks: under the last option, where the preview and Apply on top are far off, Apply once more; its
+     * progress, error and result by it, and never two in view. Beside the options (two columns) there is one alone.
+     */
+    @Test fun applyIsAlsoAtTheEndOfTheOptions() = device(cfg = "x = \"1\"\n", setupPrefs = foldersSet) {
+        val vm = extras()
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.ExtrasUi>>(vm, "_ui")
+        val on = com.brumeh.pocketbolts.ui.ExtrasViewModel
+        for (looks in listOf(false, true)) {
+            if (looks) press(KeyEvent.KEYCODE_BUTTON_R1) else { rail(FILTERS_DOWN); press(KeyEvent.KEYCODE_BUTTON_A) }
+            until("the page opens") { focused()?.rail == false }
+            settle()
+            val apply = text(if (looks) "looks_apply" else "shaders_download")
+            fun shown() = page().filter { it.label == apply && it.shown.height > 1 }
+            if (size in setOf(Size.MICRO, Size.PAM, Size.WIDE)) {
+                val w = walk()
+                assertEquals("two columns: one Apply", 1, w.stops.count { it.endsWith(apply) })
+                continue
+            }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            repeat(60) { if (focused()?.label != apply) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+            assertEquals("Down ends on Apply", apply, focused()?.label)
+            assertTrue("cut: ${focused()}", focused()!!.whole)
+            assertEquals("two in view", 1, shown().size)
+            for (failed in listOf(true, false)) {
+                frames(1000)
+                tap(KeyEvent.KEYCODE_BUTTON_A)
+                until("it runs and ends") { ui.value.busy == null }
+                ui.value = ui.value.copy(busy = text("busy_applying"), progress = null, error = null)
+                frames(1000)
+                assertTrue("running: ${place(text("busy_applying"))}", whole(text("busy_applying")))
+                // The packs are there once the filters are applied: the button says so.
+                val applied = ui.value.copy(busy = null, looksApplied = looks, shadersApplied = !looks && !failed, packsInstalled = !failed)
+                ui.value = if (failed) applied.copy(error = com.brumeh.pocketbolts.Failure(com.brumeh.pocketbolts.R.string.err_copy, com.brumeh.pocketbolts.R.string.err_copy_hint), failedOn = if (looks) on.LOOKS else on.FILTERS) else applied
+                frames(1500)
+                val said = text(if (failed) "err_copy" else if (looks) "done_short" else "shaders_done")
+                assertTrue("$said: ${place(said)}, focus ${focused()}", whole(said))
+                val apply = if (looks || failed) apply else text("shaders_apply")
+                assertEquals("focus back on the button", apply, focused()?.label)
+                assertTrue("cut: ${focused()}", focused()!!.whole)
+                assertEquals("two in view", 1, page().count { it.label == apply && it.shown.height > 1 })
+            }
+        }
+    }
+
+    /** Opens Filters, or Looks from it, and goes down to Apply at the end of the options: its label. */
+    private fun Handheld.applyAtTheEnd(looks: Boolean): String {
+        if (looks) press(KeyEvent.KEYCODE_BUTTON_R1) else { rail(FILTERS_DOWN); press(KeyEvent.KEYCODE_BUTTON_A) }
+        until("the page opens") { focused()?.rail == false }
+        settle()
+        val apply = text(if (looks) "looks_apply" else "shaders_download")
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        repeat(60) { if (focused()?.label != apply) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        assertEquals("Down ends on Apply", apply, focused()?.label)
+        return apply
+    }
+
+    /** One column, where the end of the options has its own Apply. */
+    private val stacked = size !in setOf(Size.MICRO, Size.PAM, Size.WIDE)
+
+    /** RetroArch's folder allowed and no shell: Bolts can't see a game open, and the Apply at the end says so too. */
+    @Test fun applyAtTheEndSaysToCloseTheGameWithoutAShell() = device(root = false, cfg = AUTO_LOAD, setupPrefs = foldersSet) {
+        if (!stacked) return@device
+        filesAccess(true)
+        for (looks in listOf(false, true)) {
+            applyAtTheEnd(looks)
+            assertTrue("on: ${focused()}", focused()!!.enabled && focused()!!.whole)
+            assertTrue("not by the button", shows(text("close_game_no_access")) && whole(text("close_game_no_access")))
+        }
+    }
+
+    /** No access at all: the end offers the same two buttons as the top, and each is reached. */
+    @Test fun applyAtTheEndOffersTheAccesses() = device(root = false, setupPrefs = foldersSet) {
+        if (!stacked) return@device
+        filesAccess(false)
+        for (looks in listOf(false, true)) {
+            if (looks) press(KeyEvent.KEYCODE_BUTTON_R1) else { rail(FILTERS_DOWN); press(KeyEvent.KEYCODE_BUTTON_A) }
+            until("the page opens") { focused()?.rail == false }
+            settle()
+            // Past the offers on top, down to the page's end.
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 40)
+            assertEquals("the last stop", text("files_access_allow"), focused()?.label)
+            val offers = page().filter { it.whole && it.label in listOf(text("ra_folder_allow"), text("files_access_allow")) }.map { it.label }
+            assertEquals(listOf(text("ra_folder_allow"), text("files_access_allow")), offers)
+            assertTrue("the reason", whole(text("gate_allow_below")))
+        }
+    }
+
+    /** Applied before, then Apply at the end and Cancel at the close-the-game question: nothing was written, so nothing says Done. */
+    @Test fun cancelAtTheEndSaysNothingWasDone() = device(
+        cfg = "x = \"1\"\n",
+        setupPrefs = foldersSet + mapOf("shaders_applied" to true, "looks_applied" to true, com.brumeh.pocketbolts.shaders.ShaderPlan.KEY_PLAN to com.brumeh.pocketbolts.shaders.ShaderPlan.PLAN),
+    ) {
+        if (!stacked) return@device
+        FakeShell.activities = retroArchOpen
+        val saved = activity.getSharedPreferences("setup", 0)
+        for (looks in listOf(false, true)) {
+            applyAtTheEnd(looks)
+            assertTrue("applied before", extras().ui.value.let { if (looks) it.looksApplied else it.shadersApplied })
+            val writes = cfgWrites()
+            frames(1000)
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            until("the close-the-game question") { shows(text("close_game_ask")) }
+            press(KeyEvent.KEYCODE_BUTTON_B)
+            until("the question closed") { !shows(text("close_game_ask")) && extras().ui.value.busy == null }
+            settle()
+            assertEquals(writes, cfgWrites())
+            assertTrue("a result with nothing done", !shows(text(if (looks) "done_short" else "shaders_done")))
+            assertTrue("the earlier one still counts in Setup", saved.getBoolean(if (looks) "looks_applied" else "shaders_applied", false))
+        }
+    }
+
+    /** Pressed at the end, then the window turns to two columns, where the end has no Apply: the top one says it. */
+    @Test fun aRunFromTheEndIsSaidOnTopOnceTheWindowIsWide() = device(cfg = "x = \"1\"\n", setupPrefs = foldersSet) {
+        if (!stacked) return@device
+        val vm = extras()
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.ExtrasUi>>(vm, "_ui")
+        for (looks in listOf(false, true)) {
+            window(size)
+            applyAtTheEnd(looks)
+            frames(1000)
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            until("it runs and ends") { ui.value.busy == null }
+            ui.value = ui.value.copy(busy = text("busy_applying"), progress = null, error = null)
+            window(Size.WIDE)
+            assertTrue("running", shows(text("busy_applying")))
+            ui.value = ui.value.copy(busy = null, looksApplied = looks, shadersApplied = !looks)
+            settle()
+            assertTrue("done", shows(text(if (looks) "done_short" else "shaders_done")))
+        }
+    }
+
     companion object {
         const val AUTO_LOAD = "savestate_auto_load = \"true\"\n"
 

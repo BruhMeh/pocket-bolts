@@ -258,6 +258,13 @@ class Handheld(
 
     fun destroyOlder() { older!!.destroy(); older = null; settle() }
 
+    /** The window takes another size, as when the screen turns: the same activity goes on in it. */
+    fun window(to: Size) {
+        RuntimeEnvironment.setQualifiers("+w${to.w}dp-h${to.h}dp")
+        controller.configurationChange(app.resources.configuration)
+        settle()
+    }
+
     override fun close() {
         older?.destroy()
         controller.pause().stop().destroy()

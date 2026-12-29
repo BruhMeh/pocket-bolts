@@ -193,7 +193,11 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun applyShaders() = run(getApplication<Application>().getString(R.string.busy_installing_shaders), FILTERS) {
-        if (!com.brumeh.pocketbolts.ui.CloseGame.pass(getApplication<com.brumeh.pocketbolts.PocketBoltsApp>().shell)) return@run
+        if (!com.brumeh.pocketbolts.ui.CloseGame.pass(getApplication<com.brumeh.pocketbolts.PocketBoltsApp>().shell)) {
+            // Nothing written: an earlier apply's result would read as this press's. The saved mark stays.
+            _ui.update { it.copy(shadersApplied = false) }
+            return@run
+        }
         shadersNow(page = true) { label, p -> _ui.update { it.copy(busy = label, progress = p) } }
     }
 
@@ -231,6 +235,7 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     /** Aspect and menu go to retroarch.cfg; the palette to the Game Boy folder's core options. */
     fun applyLooks() = run(getApplication<Application>().getString(R.string.busy_applying), LOOKS) {
         if (com.brumeh.pocketbolts.ui.CloseGame.pass(getApplication<com.brumeh.pocketbolts.PocketBoltsApp>().shell)) applyLooksNow()
+        else _ui.update { it.copy(looksApplied = false) }
     }
 
     /**

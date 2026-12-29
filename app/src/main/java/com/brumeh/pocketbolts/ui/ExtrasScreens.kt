@@ -65,10 +65,32 @@ private fun PreviewBlock(preview: @Composable () -> Unit, rest: @Composable andr
     }
 }
 
+/**
+ * A page's action at the end of its options, the same as beside the preview on top. [told]: the press was here, so what it
+ * does ([error], [done]) is said here, above the button.
+ */
+@Composable
+private fun EndAction(text: String, onClick: () -> Unit, ui: ExtrasUi, error: com.brumeh.pocketbolts.Failure?, told: Boolean, done: String?, note: String? = null) {
+    val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
+    if (told) ActionStatus(ui.busy, ui.progress, error, done.takeIf { ui.busy == null && error == null }, gated = blocked)
+    note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    AppButton(text, onClick, enabled = ui.busy == null && !blocked, primary = true, around = 180.dp)
+}
+
+/** Whether the last press was the button at the end of the page. A window of another size starts over: with two columns there is none. */
+@Composable
+private fun pressedAtEnd(): androidx.compose.runtime.MutableState<Boolean> {
+    val window = androidx.compose.ui.platform.LocalConfiguration.current
+    return androidx.compose.runtime.remember(window.screenWidthDp, window.screenHeightDp) { androidx.compose.runtime.mutableStateOf(false) }
+}
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ShadersScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    var atEnd by pressedAtEnd()
+    val error = ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS }
+    val apply = stringResource(if (ui.packsInstalled) R.string.shaders_apply else R.string.shaders_download)
     val gbc = ui.choice["gbc"]
     ScreenFrame(
         stringResource(R.string.step_shaders),
@@ -87,13 +109,17 @@ fun ShadersScreen(vm: ExtrasViewModel) {
             }
             // retroarch.cfg through the shell or RetroArch's folder grant; presets need file access.
             val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
-            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS }, gated = blocked)
-            Button(onClick = vm::applyShaders, enabled = ui.busy == null && !blocked, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && !blocked)) {
-                Text(if (ui.packsInstalled) stringResource(R.string.shaders_apply) else stringResource(R.string.shaders_download))
+            if (!atEnd) Busy(ui.busy, ui.progress, error, gated = blocked)
+            Button(onClick = { atEnd = false; vm.applyShaders() }, enabled = ui.busy == null && !blocked, modifier = Modifier.focusRing().keepsFocus(ui.busy == null && !blocked)) {
+                Text(apply)
             }
             if (!ui.packsInstalled) Text(stringResource(R.string.shaders_size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (ui.shadersApplied) ResultLine(stringResource(R.string.shaders_done), ui.busy, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS })
+            if (ui.shadersApplied && !atEnd) ResultLine(stringResource(R.string.shaders_done), ui.busy, error)
         } },
+        end = {
+            EndAction(apply, { atEnd = true; vm.applyShaders() }, ui, error, atEnd, stringResource(R.string.shaders_done).takeIf { ui.shadersApplied },
+                stringResource(R.string.shaders_size).takeIf { !ui.packsInstalled })
+        },
     ) {
         item {
             val labels = ShaderStyle.entries.map { stringResource(it.label) }
@@ -323,6 +349,8 @@ fun ErrorNote(failure: com.brumeh.pocketbolts.Failure) {
 fun LooksScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.readMenu() }
+    var atEnd by pressedAtEnd()
+    val error = ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS }
     // The SNES look has focus or was just changed: the preview shows an SNES game in it.
     var snesChosen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(ui.frame) { snesChosen = false }
@@ -338,10 +366,11 @@ fun LooksScreen(vm: ExtrasViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val blocked = gated(Need.RA_CFG, Need.FILES, Need.RETROARCH)
-            Busy(ui.busy, ui.progress, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS }, gated = blocked)
-            AppButton(stringResource(R.string.looks_apply), vm::applyLooks, enabled = ui.busy == null && !blocked, primary = true)
-            if (ui.looksApplied) ResultLine(stringResource(R.string.done_short), ui.busy, ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS })
+            if (!atEnd) Busy(ui.busy, ui.progress, error, gated = blocked)
+            AppButton(stringResource(R.string.looks_apply), { atEnd = false; vm.applyLooks() }, enabled = ui.busy == null && !blocked, primary = true)
+            if (ui.looksApplied && !atEnd) ResultLine(stringResource(R.string.done_short), ui.busy, error)
         } },
+        end = { EndAction(stringResource(R.string.looks_apply), { atEnd = true; vm.applyLooks() }, ui, error, atEnd, stringResource(R.string.done_short).takeIf { ui.looksApplied }) },
     ) {
         item {
             Text(stringResource(R.string.looks_shape), style = MaterialTheme.typography.titleMedium)

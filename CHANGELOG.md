@@ -25,6 +25,7 @@
 - Move my library: the room needed, a notice when the new place already has files, and the Copy button now come first on
   the page.
 - Organize ROMs: the consoles to choose from stand side by side, so there is less to scroll.
+- Filters and Looks: on small screens the button to apply is also at the end of the options.
 - Folders and Move my library say when RetroArch keeps using your own games folder.
 - Controls: a double tap no longer confirms an action, the focus stays where it was after a touch, B in a side pane goes
   back to its list, and GameCube, Wii and PS2 can be turned on and off with the D-pad.
