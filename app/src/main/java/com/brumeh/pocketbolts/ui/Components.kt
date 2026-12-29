@@ -516,15 +516,14 @@ fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Mod
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides com.brumeh.pocketbolts.ui.theme.ChipRipple) {
         androidx.compose.material3.FilterChip(
             selected, onClick,
-            { Text(label, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
-            Modifier.focusRing(24).then(modifier).heightIn(min = Dimens.control),
+            { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+            Modifier.focusRing(24).then(modifier).height(Dimens.control),
             enabled = enabled,
             leadingIcon = if (selected) ({ CheckMark() }) else null,
             shape = androidx.compose.foundation.shape.CircleShape,
             colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
                 labelColor = if (focused) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             ),
- * A label too long for its line goes on to a second one, and the chip grows with it.
             interactionSource = source,
         )
     }
