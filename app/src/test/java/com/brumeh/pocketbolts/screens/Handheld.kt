@@ -493,14 +493,14 @@ class Handheld(
     /** Texts on the page broken inside a word, as "SeedlessD|S". */
     fun brokenWords(): List<String> = said().flatMap { it.broken }
 
-    /** Texts that end in dots or break inside a word, each line of a tile or a button by itself: a control as a whole answers only for its first text. */
-    fun cutTexts(): List<String> {
+    /** Texts that end in dots or break inside a word, each line of a tile or a button by itself: a control as a whole answers only for its first text. [long]: long words too. */
+    fun cutTexts(long: Boolean = false): List<String> {
         val out = mutableListOf<String>()
         fun look(n: SemanticsNode) {
             val t = mutableListOf<androidx.compose.ui.text.TextLayoutResult>().also { n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(it) }.firstOrNull()
             if (t != null) {
                 if ((0 until t.lineCount).any(t::isLineEllipsized)) out += t.layoutInput.text.text + " ..."
-                out += breaks(t)
+                out += breaks(t, long)
             }
             n.children.forEach(::look)
         }
@@ -509,10 +509,10 @@ class Handheld(
     }
 
     /** Where [t]'s lines end inside a word. */
-    private fun breaks(t: androidx.compose.ui.text.TextLayoutResult): List<String> {
+    private fun breaks(t: androidx.compose.ui.text.TextLayoutResult, long: Boolean = false): List<String> {
         val s = t.layoutInput.text.text
         return (1 until t.lineCount).map(t::getLineStart)
-            .filter { it in 1 until s.length && s[it - 1].isLetterOrDigit() && s[it].isLetterOrDigit() && !mayBreak(s, it) }.map { s.take(it) + "|" + s.drop(it) }
+            .filter { it in 1 until s.length && s[it - 1].isLetterOrDigit() && s[it].isLetterOrDigit() && (long || !mayBreak(s, it)) }.map { s.take(it) + "|" + s.drop(it) }
     }
 
     // --- what every page is checked for as it settles ---

@@ -1538,6 +1538,13 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         rail(EMULATORS_DOWN)
         press(KeyEvent.KEYCODE_BUTTON_A)
         settle()
+        // The drivers tile with no pick for the chip: no word of its line is wider than the tile, in large text either.
+        val ui = state<com.brumeh.pocketbolts.emulators.EmulatorsUi>(vm)
+        ui.value = ui.value.copy(gpu = null, loaded = true)
+        settle()
+        val line = text("drv_tile_unknown")
+        assertTrue("the tile doesn't say it", shows(line))
+        assertEquals(emptyList<String>(), cutTexts(long = true).filter { it.replace("|", "") == line })
         val rows = listOf(
             Triple(com.brumeh.pocketbolts.emulators.Standalone.DOLPHIN, "2609b", "2612"),
             Triple(com.brumeh.pocketbolts.emulators.Standalone.SEEDLESSDS, "1.0.3", "1.0.4"),
