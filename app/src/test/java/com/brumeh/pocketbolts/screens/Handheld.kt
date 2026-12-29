@@ -405,6 +405,13 @@ class Handheld(
     /** Whether [text] is on screen with nothing cut. */
     fun whole(text: String) = place(text).let { (shown, full) -> shown.height >= full.height - 1 && shown.width >= full.width - 1 }
 
+    /** Whether [text] ends in dots or is cut by its own box. */
+    fun shortened(text: String): Boolean {
+        val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        node(text).config[SemanticsActions.GetTextLayoutResult].action!!(laid)
+        return laid[0].hasVisualOverflow || laid[0].isLineEllipsized(laid[0].lineCount - 1)
+    }
+
     /** The lines of the text [text], or of the one it ends; true: that line is on screen, not cut. */
     fun lines(text: String): List<Boolean> {
         val n = node(text)

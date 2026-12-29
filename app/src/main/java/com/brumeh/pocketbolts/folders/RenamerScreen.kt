@@ -230,12 +230,9 @@ private fun GameTile(vm: RenamerViewModel, index: Int, g: RenameGame, idle: Bool
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tick(g.selected)
             Column {
-                // The name ellipsizes, the extension stays: it tells .sfc from .smc or .zip.
-                Row {
-                    Text(g.newFile.substringBeforeLast('.'), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if ('.' in g.newFile) Text("." + g.newFile.substringAfterLast('.'), style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                }
-                Text(stringResource(R.string.ren_was, g.path.substringAfterLast('/')), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Both names whole: games of a series differ only at the end (volume, region, revision, extension).
+                Text(g.newFile, style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.ren_was, g.path.substringAfterLast('/')), style = MaterialTheme.typography.bodySmall)
                 if (skipped) WarnLine(stringResource(R.string.ren_skip_taken, g.plan.taken!!), style = MaterialTheme.typography.bodySmall)
                 else {
                     val follow = followText(listOf(g.plan))

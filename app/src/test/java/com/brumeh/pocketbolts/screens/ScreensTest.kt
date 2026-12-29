@@ -1628,6 +1628,43 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         assertEquals("the open system moved", before, place("ARMSX2").second.top, 4f)
     }
 
+    /** Names of one series that differ only at the end, on the two pages that pick files by name. */
+    @Test fun renameAndDuplicatesShowWholeFileNames() = device(setupPrefs = mapOf("roms" to "/storage/emulated/0/ROMs", "folders_applied" to true)) {
+        rail(FOLDERS_DOWN)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        val roms = "/storage/emulated/0/ROMs"
+        val names = listOf(1, 2).map { "Star Courier Chronicles - Volume $it (USA) (Rev $it).zip" }
+        val old = listOf(1, 2).map { "star_courier_chronicles_volume_${it}_usa_rev_$it.zip" }
+        val renamer = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.folders.RenamerViewModel::class.java]
+        val rename = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.folders.RenamerUi>>(renamer, "_ui")
+        // One at a time: the list only holds what fits.
+        for (i in names.indices) {
+            rename.value = rename.value.copy(open = true, tile = "gba", games = listOf(i).map {
+                val move = com.brumeh.pocketbolts.folders.Move("$roms/gba/${old[it]}", "$roms/gba/${names[it]}", com.brumeh.pocketbolts.folders.Follow.OTHER)
+                com.brumeh.pocketbolts.folders.RenameGame(move.from, "gba", names[it], com.brumeh.pocketbolts.folders.GamePlan(move, emptyList(), emptyList()), selected = true)
+            })
+            // The page opens on the summary; its console is the tile below.
+            if (i == 0) { until("Rename") { shows(text("ren_title")) }; settle(); press(KeyEvent.KEYCODE_DPAD_DOWN) }
+            until("the game") { shows(names[i].dropLast(4)) }
+            settle()
+            listOf(names[i], activity.getString(com.brumeh.pocketbolts.R.string.ren_was, old[i])).forEach { assertEquals("shortened: $it", false, shortened(it)) }
+        }
+        rename.value = rename.value.copy(open = false)
+        frames(500)
+        val finder = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketbolts.folders.DuplicatesViewModel::class.java]
+        val found = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.folders.DuplicatesUi>>(finder, "_ui")
+        val copies = listOf("$roms/gba/${names[0]}", "$roms/gba/unsorted downloads/${old[0]}").map {
+            com.brumeh.pocketbolts.folders.Copy(it, listOf(com.brumeh.pocketbolts.folders.Part(it, 8L shl 20, 0)), "gba", hasSave = true)
+        }
+        found.value = found.value.copy(open = true, tile = "gba", groups = listOf(com.brumeh.pocketbolts.folders.Group(copies, 0)))
+        until("Duplicates") { shows(text("dup_summary")) && !shows(names[1]) }
+        settle()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        until("the copies") { shows(old[0]) }
+        settle()
+        listOf(names[0], old[0], "ROMs/gba/unsorted downloads", text("dup_stays"), text("dup_goes")).forEach { assertEquals("shortened: $it", false, shortened(it)) }
+    }
+
     /** Restore my settings, confirmed: the same lines, by the buttons at the card's end. */
     @Test fun restoringAnEmulatorsSettingsSaysHowItWent() = device {
         openArmsx2()

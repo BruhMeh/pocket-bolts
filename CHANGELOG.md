@@ -31,6 +31,7 @@
   importing and undoing a backup, an emulator's setup and settings, BIOS copies and Systems and cores.
 - Small screens: names and versions no longer break in the middle of a word in Updates, Systems and cores and Hotkeys, a
   backup's sections show their whole names, and an emulator's page opens with the reason its buttons are off.
+- Rename games and Duplicates show whole file names, so the volumes, regions and revisions of one game can be told apart.
 - "Apply recommended settings" on an emulator's page is now "Apply recommended".
 - Long button labels show in full, and a long question in Setup scrolls.
 - AYANEO Pocket S2 (not the Pro) is recognized by name. Added from a user's device report; we have not tested it on one.
