@@ -155,7 +155,7 @@ fun ScreenFrame(
     BoxWithConstraints(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
         val small = maxHeight < 520.dp
         Column(Modifier.fillMaxSize()) {
-            top?.invoke() ?: Text(title, style = if (small) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, maxLines = 1)
+            top?.invoke() ?: Text(title, style = if (small) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             BoxWithConstraints(Modifier.weight(1f).padding(top = 4.dp)) {
                 // Side by side with room for both; the side column takes about a third.
                 val wide = side != null && (sideFrom?.let { maxWidth >= it } ?: (maxWidth > maxHeight && maxWidth >= 480.dp))

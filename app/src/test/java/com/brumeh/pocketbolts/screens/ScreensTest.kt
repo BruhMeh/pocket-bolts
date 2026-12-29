@@ -867,7 +867,7 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         val f = java.io.File(activity.cacheDir, "test-${System.nanoTime()}.zip")
         java.util.zip.ZipOutputStream(f.outputStream()).use { z ->
             fun put(name: String, text: String) { z.putNextEntry(java.util.zip.ZipEntry(name)); z.write(text.toByteArray()); z.closeEntry() }
-            val manifest = com.brumeh.pocketbolts.backup.Manifest(app = "0.9.11", device = "Other", created = "2026-12-20T10:00:00",
+            val manifest = com.brumeh.pocketbolts.backup.Manifest(app = "0.9.11", device = "AYANEO Pocket Micro Classic", created = "2026-12-20T10:00:00",
                 prefs = prefs.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) })
             put(com.brumeh.pocketbolts.backup.Backup.MANIFEST, kotlinx.serialization.json.Json.encodeToString(com.brumeh.pocketbolts.backup.Manifest.serializer(), manifest))
             put(com.brumeh.pocketbolts.backup.Backup.CFG, "sort_savefiles_by_content_enable = \"false\"\nsort_savestates_by_content_enable = \"false\"\nvideo_smooth = \"true\"\n")
@@ -954,6 +954,8 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         goTo("backup_import")
         settle()
         assertEquals(emptyList<String>(), names.filter { shows(it) && ellipsized(it) })
+        // The page's title, with the backup's date and time.
+        assertEquals(false, shortened(activity.getString(com.brumeh.pocketbolts.R.string.backup_from, "AYANEO Pocket Micro Classic", "2026-12-20 10:00:00")))
         assertEquals(emptyList<String>(), brokenWords())
     }
 
