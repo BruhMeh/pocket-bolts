@@ -1457,6 +1457,20 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         assertTrue("B on the page goes to Setup", shows(text("setup_title")))
     }
 
+    /** The same over a page opened inside a section, which has its own way back. */
+    @Test fun bClosesTheRailBeforeAPageInsideASection() = device(setupPrefs = foldersSet) {
+        val ui = state<com.brumeh.pocketbolts.folders.RenamerUi>(model<com.brumeh.pocketbolts.folders.RenamerViewModel>())
+        open(FOLDERS)
+        ui.value = ui.value.copy(open = true)
+        frames(1000)
+        rail(0)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        assertTrue("B left the page", ui.value.open)
+        assertTrue("the rail is still open: ${focused()}", focused()?.rail != true)
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        assertTrue("B on the page closes it", !ui.value.open)
+    }
+
     @Test fun folders() = device {
         open(FOLDERS)
         arrived("folders_apply")
@@ -2193,6 +2207,24 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         inView(text("picked_title"))
     }
 
+    /** Set up everything that fails with every step done: the reason is in the card that took its place. */
+    @Test fun aFinishedSetupSaysWhyInItsCard() = device(cfg = "x = \"1\"\n") {
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        val before = ui.value
+        goTo("recommended_go")
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        until("it runs and ends") { ui.value.busy == null }
+        ui.value = before.copy(busy = text("busy_setting_up"))
+        frames(1000)
+        ui.value = before.copy(error = limit(), picks = listOf("36 cores", "/storage/emulated/0/ROMs"), coresDone = true, foldersApplied = true, shadersApplied = true, looksApplied = true, profileApplied = true)
+        frames(1500)
+        assertTrue("cut: ${focused()}", focused()!!.whole)
+        inView(said(limit()))
+        reasonsEnd()
+        assertTrue("above the card", place(said(limit())).second.top > place(text("picked_title")).second.top)
+    }
+
     /** A finished setup opened after our picks changed: the notice above its card keeps the focus. */
     @Test fun aFinishedSetupWithNewPicksOpensOnTheNotice() = device(
         cfg = "x = \"1\"\n", settingsDone = true,
@@ -2201,6 +2233,21 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         until("the finished setup") { shows(text("picked_title")) }
         settle()
         arrived("curation_apply")
+        // Applying them fails: why, in the notice, with the button to try again.
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        val before = ui.value
+        frames(1000)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        ends { ui.value.busy == null }
+        ui.value = before.copy(busy = text("busy_setting_up"))
+        frames(700)
+        ui.value = before.copy(error = limit())
+        frames(1500)
+        assertEquals(text("curation_apply"), focused()?.label)
+        assertTrue("cut: ${focused()}", focused()!!.whole)
+        inView(said(limit()))
+        reasonsEnd()
+        assertTrue("not in the notice", place(said(limit())).second.top > place(text("curation_title")).second.top)
     }
 
     @Test fun setupReady() = device(cfgBackup = true) {
@@ -2560,6 +2607,30 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             press(KeyEvent.KEYCODE_BUTTON_A)
         }
         assertEquals(listOf(keep), clicked)
+    }
+
+    /** Turning it off fails: why, in the notice; and gone with it when the state is kept on. */
+    @Test fun noticeSaysWhyUntilItIsKept() = notice {
+        noticeIn(false)
+        frames(1000)
+        val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
+        val before = ui.value
+        // While the button is cut the first A only brings it in.
+        if (!focused()!!.whole) press(KeyEvent.KEYCODE_BUTTON_A)
+        tap(KeyEvent.KEYCODE_BUTTON_A)
+        ends { ui.value.busy == null }
+        ui.value = before.copy(busy = text("busy_setting_up"))
+        frames(700)
+        ui.value = before.copy(error = limit())
+        frames(1500)
+        assertEquals(text("autoload_off"), focused()?.label)
+        assertTrue("cut: ${focused()}", focused()!!.whole)
+        reasonsEnd()
+        assertTrue("not in the notice", place(said(limit())).second.top > place(text("autoload_title")).second.top)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertTrue("the notice stayed", !shows(text("autoload_title")))
+        assertTrue("its reason stayed", !shows(said(limit())))
     }
 
     @Test fun noticeKeepFirstA() = notice { noticeKeepFirstA(false) }
