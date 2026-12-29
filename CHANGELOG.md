@@ -22,6 +22,9 @@
   emulator in Systems or set it up, ES-DE opens that one, unless you chose another in ES-DE or saves could go out of sight.
 - Move my library: Stop answers at once, the delete question names every old folder, and a place that is too small says
   how much room is missing. A cancelled move keeps your choices.
+- Move my library: the room needed, a notice when the new place already has files, and the Copy button now come first on
+  the page.
+- Organize ROMs: the consoles to choose from stand side by side, so there is less to scroll.
 - Folders and Move my library say when RetroArch keeps using your own games folder.
 - Controls: a double tap no longer confirms an action, the focus stays where it was after a touch, B in a side pane goes
   back to its list, and GameCube, Wii and PS2 can be turned on and off with the D-pad.

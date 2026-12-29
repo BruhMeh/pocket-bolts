@@ -203,15 +203,8 @@ private const val PREVIEW_TWO = 700
 private fun Status(ui: BackupUi, gated: Boolean = false) = com.brumeh.pocketbolts.ui.ActionStatus(ui.busy, ui.progress, ui.error, ui.done, gated, ui.warn)
 
 /**
- * Whether the two backup kinds fit side by side in [width]: each half holds the wider label on one line with a selected
- * chip's frame (Material 3's filter chip: 8 dp, the 18 dp check, the label padded 8 dp on each side, 8 dp: 50 dp) and
- * 6 dp for rounding. Otherwise they stack, never cut short.
+ * Whether chips of equal width fit side by side in [width], each with its label whole. Otherwise they stack, never cut short.
  */
 @Composable
-private fun chipsSideBySide(width: androidx.compose.ui.unit.Dp, vararg labels: String): Boolean {
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelLarge
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val need = with(density) { labels.maxOf { measurer.measure(it, style, softWrap = false).size.width }.toDp() } + 56.dp
-    return (width - com.brumeh.pocketbolts.ui.theme.Dimens.focusGap) / 2 >= need
-}
+private fun chipsSideBySide(width: androidx.compose.ui.unit.Dp, vararg labels: String): Boolean =
+    (width - com.brumeh.pocketbolts.ui.theme.Dimens.focusGap) / 2 >= labels.map { com.brumeh.pocketbolts.ui.chipWidth(it) }.max()

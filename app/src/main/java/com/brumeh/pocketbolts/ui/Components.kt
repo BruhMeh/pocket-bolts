@@ -529,6 +529,16 @@ fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Mod
     }
 }
 
+/**
+ * The width [label] takes whole, on one line, in an [AppChip], selected or not, so a chip keeps its size and place when
+ * chosen: Material 3's filter chip (8 dp, the 18 dp check, the label padded 8 dp on each side, 8 dp: 50 dp) and 6 dp for rounding.
+ */
+@Composable
+fun chipWidth(label: String): Dp {
+    val width = androidx.compose.ui.text.rememberTextMeasurer().measure(label, MaterialTheme.typography.labelLarge, softWrap = false).size.width
+    return with(LocalDensity.current) { width.toDp() } + 56.dp
+}
+
 /** The mark of a selected choice, on chips and option tiles alike. */
 @Composable
 fun CheckMark() = androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
