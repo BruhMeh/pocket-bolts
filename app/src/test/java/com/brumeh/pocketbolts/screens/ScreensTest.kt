@@ -2248,9 +2248,13 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         // Applying them fails: why, in the notice, with the button to try again.
         val ui = state<com.brumeh.pocketbolts.ui.SetupUi>(model<com.brumeh.pocketbolts.ui.SetupViewModel>())
         val before = ui.value
+        val prefs = activity.getSharedPreferences("setup", 0)
+        val old = prefs.getString("curation_applied", null)
         frames(1000)
         tap(KeyEvent.KEYCODE_BUTTON_A)
-        ends { ui.value.busy == null }
+        until("it runs and ends") { ui.value.busy == null }
+        // This run may have applied them: the news is there again, as after one that failed.
+        prefs.edit().putString("curation_applied", old).commit()
         ui.value = before.copy(busy = text("busy_setting_up"))
         frames(700)
         ui.value = before.copy(error = limit())
@@ -2284,8 +2288,13 @@ open class ScreensTest(private val size: Size, private val lang: String, private
             frames(1500)
             assertEquals(text(button), focused()?.label)
             assertTrue("cut: ${focused()}", focused()!!.whole)
-            // From its first line to its end, next to the button.
-            inView(said(error))
+            // From its first line (but for the empty space over it, 4 dp) to its end, next to the button.
+            val (shown, full) = place(said(error))
+            val over = (full.height - shown.height) / activity.resources.displayMetrics.density
+            // Large text on the smallest page: from its first line to the button's end it can be taller than the page itself.
+            val room = (focused()!!.full.bottom - full.top - list().height) / activity.resources.displayMetrics.density
+            println("REASON $size $lang x$scale $button: $over dp of its title out of view, $room dp taller than the page")
+            assertTrue("the reason's first line is cut: $shown of $full", over <= 4 || scale > 1f && room > 0)
             reasonsEnd()
             assertEquals("the reason takes room from the page", page, list())
         }
