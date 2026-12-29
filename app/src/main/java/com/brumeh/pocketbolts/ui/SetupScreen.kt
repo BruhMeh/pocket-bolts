@@ -270,6 +270,8 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
         )
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f)) {
             val columns = com.brumeh.pocketbolts.ui.columnsFor(maxWidth - 16.dp, 200.dp)
+            // The list's height, less a focused control's ring.
+            val room = maxHeight - com.brumeh.pocketbolts.ui.FocusLook.REACH.dp
             // What is left first (open steps, then the tools), then the done steps under a heading.
             val (finished, rest) = steps.partition { it.first == true }
             val open = rest.sortedBy { it.first == null }
@@ -309,7 +311,10 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                 listState.scrollToItem(0)
                 androidx.compose.runtime.withFrameNanos { }
                 if (com.brumeh.pocketbolts.ui.KeyPresses.count != opened) return@LaunchedEffect
-                entry.value?.let { runCatching { it.requestFocus() } } ?: run { focusManager.clearFocus(); androidx.compose.runtime.withFrameNanos { }; refocus() }
+                // Let go first, once the last read is in: a control that has the focus already would not be brought back into view.
+                // Never with the older-save card, which brings itself in from its first line.
+                if (entry.value == null || ui.coresChecked && !ui.autoLoadOn) { focusManager.clearFocus(); androidx.compose.runtime.withFrameNanos { } }
+                entry.value?.let { runCatching { it.requestFocus() } } ?: refocus()
             }
             // The check asks for presses: its card is first and in view, whatever was scrolled to.
             androidx.compose.runtime.LaunchedEffect(ui.padCheck != null) { if (ui.padCheck != null) listState.animateScrollToItem(0) }
@@ -353,7 +358,7 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
                     }
                     ui.error?.takeIf { gone }?.let { ErrorNote(it); Spacer(Modifier.size(8.dp)) }
                     val everything: @Composable () -> Unit = {
-                        Recommended(access, idle, { ran = Ran.EVERYTHING; onRecommended() }, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm, failed(Ran.EVERYTHING))
+                        Recommended(room, access, idle, { ran = Ran.EVERYTHING; onRecommended() }, { onSystems(null) }, vm.systemPicks().changedCount(), systemsButton, ui, vm, failed(Ran.EVERYTHING))
                     }
                     when {
                         // The run's two-press check (above) takes the place of this card while the run lasts.
@@ -383,9 +388,10 @@ fun SetupScreen(vm: SetupViewModel, onOpen: (Screen, String) -> Unit, onEmulator
 }
 
 @Composable
-private fun Recommended(access: Boolean, idle: Boolean, onRecommended: () -> Unit, onChoose: () -> Unit, changed: Int, chooseFocus: androidx.compose.ui.focus.FocusRequester, ui: SetupUi, vm: SetupViewModel, error: com.brumeh.pocketbolts.Failure?) {
+private fun Recommended(room: androidx.compose.ui.unit.Dp, access: Boolean, idle: Boolean, onRecommended: () -> Unit, onChoose: () -> Unit, changed: Int, chooseFocus: androidx.compose.ui.focus.FocusRequester, ui: SetupUi, vm: SetupViewModel, error: com.brumeh.pocketbolts.Failure?) {
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.fillMaxWidth().focusBand().padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The title with its buttons wherever both and the ring fit the page: past the usual band in large text.
+        Column(Modifier.fillMaxWidth().focusBand(room).padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.recommended_title), style = MaterialTheme.typography.titleMedium)
             // Short screens (DMG, VERT, Air Mini) get one short line, so more step tiles show.
             val short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 520

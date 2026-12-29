@@ -2203,8 +2203,8 @@ open class ScreensTest(private val size: Size, private val lang: String, private
     }
 
     @Test fun setupNoAccess() = device(root = false, retroArch = false) {
-        arrived("recommended_choose")
-        listOf("recommended_title", "recommended_needs_access").forEach { assertTrue("$it is cut", whole(text(it))) }
+        atTop("recommended_choose")
+        assertTrue("the reason is cut", whole(text("recommended_needs_access")))
         check("setup_access_go", "recommended_choose")
     }
 
@@ -2497,9 +2497,11 @@ open class ScreensTest(private val size: Size, private val lang: String, private
     @org.junit.Ignore("Setup passes disabled steps without showing them")
     @Test fun setupNoAccessDisabledShown() = device(root = false, retroArch = false) { assertEquals(emptyList<String>(), walk().disabledCut()) }
 
+    /** Setup as it opens: focus on [control], whole, and the card's title over it, wherever the page has room for both and the ring. */
     private fun Handheld.atTop(control: String) {
-        assertTrue("the Recommended card's title is cut", whole(text("recommended_title")))
         arrived(control)
+        val height = place(text(control)).second.bottom - place(text("recommended_title")).second.top + com.brumeh.pocketbolts.ui.FocusLook.REACH * size.dpi / 160
+        if (height <= list().height) assertTrue("the Recommended card's title is cut", whole(text("recommended_title")))
     }
 
     @Test fun setupOpensAtItsTopWhileItsReadsAreSlow() = device(cfgBackup = true, slow = "retroarch.cfg") {
