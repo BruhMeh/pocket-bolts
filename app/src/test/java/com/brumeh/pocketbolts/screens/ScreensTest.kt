@@ -2269,6 +2269,26 @@ class ScreensTest(private val size: Size, private val lang: String, private val 
         }
     }
 
+    /** Pressed at the end, then the window turns to two columns, where the end has no Apply: the top one says it. */
+    @Test fun aRunFromTheEndIsSaidOnTopOnceTheWindowIsWide() = device(cfg = "x = \"1\"\n", setupPrefs = foldersSet) {
+        if (!stacked) return@device
+        val vm = extras()
+        val ui = org.robolectric.util.ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketbolts.ui.ExtrasUi>>(vm, "_ui")
+        for (looks in listOf(false, true)) {
+            window(size)
+            applyAtTheEnd(looks)
+            frames(1000)
+            tap(KeyEvent.KEYCODE_BUTTON_A)
+            until("it runs and ends") { ui.value.busy == null }
+            ui.value = ui.value.copy(busy = text("busy_applying"), progress = null, error = null)
+            window(Size.WIDE)
+            assertTrue("running", shows(text("busy_applying")))
+            ui.value = ui.value.copy(busy = null, looksApplied = looks, shadersApplied = !looks)
+            settle()
+            assertTrue("done", shows(text(if (looks) "done_short" else "shaders_done")))
+        }
+    }
+
     companion object {
         const val AUTO_LOAD = "savestate_auto_load = \"true\"\n"
 

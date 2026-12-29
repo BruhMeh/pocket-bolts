@@ -77,12 +77,18 @@ private fun EndAction(text: String, onClick: () -> Unit, ui: ExtrasUi, error: co
     AppButton(text, onClick, enabled = ui.busy == null && !blocked, primary = true, around = 180.dp)
 }
 
+/** Whether the last press was the button at the end of the page. A window of another size starts over: with two columns there is none. */
+@Composable
+private fun pressedAtEnd(): androidx.compose.runtime.MutableState<Boolean> {
+    val window = androidx.compose.ui.platform.LocalConfiguration.current
+    return androidx.compose.runtime.remember(window.screenWidthDp, window.screenHeightDp) { androidx.compose.runtime.mutableStateOf(false) }
+}
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ShadersScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    // The last press was the button at the end of the page.
-    var atEnd by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var atEnd by pressedAtEnd()
     val error = ui.error?.takeIf { ui.failedOn == ExtrasViewModel.FILTERS }
     val apply = stringResource(if (ui.packsInstalled) R.string.shaders_apply else R.string.shaders_download)
     val gbc = ui.choice["gbc"]
@@ -343,8 +349,7 @@ fun ErrorNote(failure: com.brumeh.pocketbolts.Failure) {
 fun LooksScreen(vm: ExtrasViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.readMenu() }
-    // The last press was the button at the end of the page.
-    var atEnd by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var atEnd by pressedAtEnd()
     val error = ui.error?.takeIf { ui.failedOn == ExtrasViewModel.LOOKS }
     // The SNES look has focus or was just changed: the preview shows an SNES game in it.
     var snesChosen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
