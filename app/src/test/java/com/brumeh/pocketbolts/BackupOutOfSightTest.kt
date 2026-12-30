@@ -16,7 +16,7 @@ class BackupOutOfSightTest {
     private val saves = File(dir, "Saves").apply { mkdirs() }
     private val states = File(dir, "States").apply { mkdirs() }
     private val count = { p: String -> Folders.countFiles(p, access = true) }
-    private val brings = Backup.brings(listOf("saves/gba/Game.srm", "states/gba/Game.state1"), saves = true)
+    private val brings = Backup.brings(listOf("saves/gba/Game.srm", "states/gba/Game.state1"), saves = true, here(true))
     private fun here(sorted: Boolean) = mapOf(
         "savefile_directory" to saves.path, "savestate_directory" to states.path,
         "sort_savefiles_by_content_enable" to "$sorted", "sort_savestates_by_content_enable" to "$sorted",
@@ -44,8 +44,8 @@ class BackupOutOfSightTest {
     @Test fun noLineWhenNothingWouldBeHidden() {
         File(saves, "A.srm").writeText("a")
         assertNull("same sorting", Backup.outOfSight(backup(true), brings, here(true), count))
-        assertNull("the backup brings no saves", Backup.outOfSight(backup(false), Backup.brings(listOf("config/x.cfg"), saves = true), here(true), count))
-        assertNull("Saves and states unticked", Backup.outOfSight(backup(false), Backup.brings(listOf("saves/A.srm"), saves = false), here(true), count))
+        assertNull("the backup brings no saves", Backup.outOfSight(backup(false), Backup.brings(listOf("config/x.cfg"), saves = true, here(true)), here(true), count))
+        assertNull("Saves and states unticked", Backup.outOfSight(backup(false), Backup.brings(listOf("saves/A.srm"), saves = false, here(true)), here(true), count))
         File(saves, "A.srm").delete()
         assertNull("the folder is empty", Backup.outOfSight(backup(false), brings, here(true), count))
         assertNull("the file has no sorting", Backup.outOfSight(emptyMap(), brings, here(true), count))

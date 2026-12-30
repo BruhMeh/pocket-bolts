@@ -203,9 +203,12 @@ object Backup {
     /** This device's saves and states an import would put out of RetroArch's sight: how many, in which [folders]. */
     data class OutOfSight(val count: Int, val bySystem: Boolean, val folders: List<String>)
 
-    /** The sort keys whose kind of file the settings file [names] brings (saves, states), when [saves] are imported. */
-    fun brings(names: List<String>, saves: Boolean): Set<String> = if (!saves) emptySet() else
-        com.brumeh.pocketbolts.retroarch.SortKeys.FOLDER.filterValues { dirKey -> names.any { it.startsWith(if (dirKey == "savefile_directory") SAVES else STATES) } }.keys
+    /**
+     * The sort keys whose kind of file the settings file [names] brings (saves, states), when [saves] are imported and [cfg]
+     * has a folder to put them in: files that are skipped bring no sorting.
+     */
+    fun brings(names: List<String>, saves: Boolean, cfg: Map<String, String>): Set<String> = if (!saves) emptySet() else
+        com.brumeh.pocketbolts.retroarch.SortKeys.FOLDER.filterValues { dirKey -> dirKey in cfg && names.any { it.startsWith(if (dirKey == "savefile_directory") SAVES else STATES) } }.keys
 
     /**
      * Files already in this device's saves and states folders ([cfgNow], RetroArch's config now) that RetroArch stops seeing

@@ -63,8 +63,8 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** The person's kept marks for this install of RetroArch: marks from another install no longer count. */
     fun kept(): Map<String, Set<String>> = written.load().takeIf { it.installTime == installTime() }?.kept.orEmpty()
 
-    /** What [written] holds for retroarch.cfg, for this install: an import's undo puts it back with the file ([restoreSnapshot]). */
-    fun cfgRecord(): WrittenRecord? = written.load().takeIf { it.installTime == installTime() }?.only(WrittenRecord.CFG)
+    /** What [written] holds for this install, empty when nothing: an import's undo puts it back with the files ([restoreSnapshot]). */
+    fun recordNow(): WrittenRecord = (written.load().takeIf { it.installTime == installTime() } ?: WrittenRecord(installTime())).withoutSignIns()
 
     /** [keys] of [target] are the person's from now on, for this install. */
     fun keep(target: String, keys: Set<String>) = written.keep(target, keys, installTime())
@@ -421,12 +421,20 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         check(r.ok) { r.output.takeLast(200) }
     }
 
-    /** Puts back the copy [snapshotConfig] made and [record], what [cfgRecord] gave then (null: none, or an older log). */
-    suspend fun restoreSnapshot(record: WrittenRecord? = null) {
+    /**
+     * Puts back the copy [snapshotConfig] made, and from [record] ([recordNow] then; null: an older log) what it holds for
+     * retroarch.cfg and for the config files among [filesBack], the paths already put back. The copy goes last, so a stop
+     * half way can be tried again.
+     */
+    suspend fun restoreSnapshot(record: WrittenRecord?, filesBack: Set<String>) {
         stop()
-        val r = shell.exec(Privilege.SHELL, "[ -f ${sq(SNAPSHOT)} ] && ${putBack(sq(SNAPSHOT))} && rm ${sq(SNAPSHOT)}")
+        val r = shell.exec(Privilege.SHELL, "[ -f ${sq(SNAPSHOT)} ] && ${putBack(sq(SNAPSHOT))}")
         check(r.ok) { "no copy of retroarch.cfg from before the import" }
-        if (record != null) withContext(Dispatchers.IO) { written.putBack(WrittenRecord.CFG, record, installTime()) }
+        if (record != null) {
+            val dir = configDir()
+            withContext(Dispatchers.IO) { written.putBack(record, installTime()) { it == WrittenRecord.CFG || File(dir, it).path in filesBack } }
+        }
+        shell.exec(Privilege.SHELL, "rm ${sq(SNAPSHOT)}")
     }
 
     /**

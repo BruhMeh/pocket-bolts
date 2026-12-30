@@ -37,7 +37,7 @@ internal data class ImportLog(
     /** Looks' run count at the import (null: an older log), and whether Looks was applied before it. */
     val looksRuns: Int? = null,
     val looksBefore: Boolean = false,
-    /** What Bolts last wrote into retroarch.cfg and the keys kept in it, at the import (null: none, or an older log). */
+    /** What Bolts had written last and the keys kept, at the import (null: an older log). */
     val record: com.brumeh.pocketbolts.retroarch.WrittenRecord? = null,
 )
 
@@ -221,7 +221,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                 if (keys.keys.any { Backup.sectionOf(it) == Section.SIGN_INS }) put(Section.SIGN_INS, context.getString(R.string.backup_signins_detail))
             }
             val cfgNow = runCatching { RetroArchCfg.parse(retroArch.readConfig()) }.getOrNull()
-            val hidden = cfgNow?.let { Backup.outOfSight(keys, Backup.brings(names, saves = true), it) { d -> Folders.countFiles(d) } }
+            val hidden = cfgNow?.let(::inFolders)?.let { Backup.outOfSight(keys, Backup.brings(names, saves = true, it), it) { d -> Folders.countFiles(d) } }
             BackupPreview(file, manifest, sections, here.firstOrNull()?.name?.takeIf { Backup.padsDiffer(profiles, here) }, hidden)
         }
     }
@@ -239,7 +239,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
         var frame = false
         retroArch.grantOwnStorage()
         retroArch.snapshotConfig()
-        val record = withContext(Dispatchers.IO) { retroArch.cfgRecord() }
+        val record = withContext(Dispatchers.IO) { retroArch.recordNow() }
         val written = mutableListOf<Written?>()
         val prefsBefore = Backup.exportPrefs(prefs.all)
         val frameBefore = prefs.all["frame_style"]
@@ -278,12 +278,12 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             val cfgNow = RetroArchCfg.parse(retroArch.readConfig())
             // The sorting of saves and states too: a file's value never hides the saves already in the folder the import keeps,
             // unless the import brings saves (or states) itself, laid out by the file's own value.
-            val brings = Backup.brings(entries.map { it.name }, Section.SAVES in sections)
+            val brings = Backup.brings(entries.map { it.name }, Section.SAVES in sections, inFolders(cfgNow + values.filterKeys { it in com.brumeh.pocketbolts.retroarch.SortKeys.FOLDER.values }))
             val fileCfg = RetroArchCfg.parse(zip.getEntry(Backup.CFG)?.let { zip.text(it) }.orEmpty())
             // Their sorting comes with them even when the file's settings are not chosen.
             val sorting = fileCfg.filterKeys { it in brings }
             // Counted before anything is written: the device's own files that the new sorting hides.
-            hidden = withContext(Dispatchers.IO) { Backup.outOfSight(fileCfg, brings, cfgNow) { Folders.countFiles(it) } }
+            hidden = withContext(Dispatchers.IO) { Backup.outOfSight(fileCfg, brings, inFolders(cfgNow)) { Folders.countFiles(it) } }
             val auto = withContext(Dispatchers.IO) {
                 com.brumeh.pocketbolts.retroarch.SortKeys.respect(
                     com.brumeh.pocketbolts.retroarch.AutoLoad.respect(values + sorting, prefs.getBoolean(com.brumeh.pocketbolts.retroarch.AutoLoad.KEEP, false), cfgNow),
@@ -348,7 +348,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
         val log = json.decodeFromString(ImportLog.serializer(), logFile.readText())
         val left = withContext(Dispatchers.IO) { ImportFiles.undo(log.files) }
         if (!log.filesOnly) {
-            retroArch.restoreSnapshot(log.record)
+            retroArch.restoreSnapshot(log.record, log.files.filter { it !in left }.map { it.path }.toSet())
             val frameBefore = prefs.all["frame_style"]
             prefs.edit().apply { prefs.all.keys.filter { Backup.prefSection(it) != null }.forEach { remove(it) } }.apply()
             putPrefs(log.prefs)
@@ -372,6 +372,12 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
         }
         return left.map { File(it.path).name }
     }
+
+    /** [cfg] with the folders saves and states are really in ([Backup.saveFolder]); a kind with none has no key. */
+    private fun inFolders(cfg: Map<String, String>) = cfg - com.brumeh.pocketbolts.retroarch.SortKeys.FOLDER.values.toSet() +
+        com.brumeh.pocketbolts.retroarch.SortKeys.FOLDER.values.mapNotNull { k ->
+            Backup.saveFolder(k, cfg[k]?.trim(), prefs.getString(if (k == "savefile_directory") "saves" else "states", null))?.let { k to it }
+        }
 
     /** Frames are drawn for this panel and never travel: Setup and Looks then ask for Looks again. */
     private fun framesToDraw(before: Any?) {
