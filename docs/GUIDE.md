@@ -51,6 +51,12 @@ emulators keep to themselves.
 **Skip for now** works too: in limited mode Pocket Bolts shows the steps instead of doing them, and
 you can set up access later from the first row of **Setup**.
 
+**Without Shizuku or root**, the pages that write RetroArch's files, such as **Filters** and **Looks**, have
+buttons for the access they are missing. **Allow access to RetroArch's folder** opens Android's folder
+picker: press **Use this folder**, then **Allow**. **Allow access to all files** opens Android's own page:
+turn the switch on and go back. When nothing is missing, the buttons go away and the page can be applied.
+Installing apps and setting up most emulators still needs system access.
+
 ## 2. Set up everything
 
 <p align="center"><img src="media/set-up-everything.gif" width="640" alt="Set up everything on a Pocket S2 Pro: one press, the progress, then what was picked"></p>
@@ -81,6 +87,12 @@ To set up only some parts, press **Choose what to set up** instead: each part ha
 (**RetroArch**, **Cores**, **Folders**, **Controls**, **Screen filters**, **Looks**, **BIOS**,
 **Settings**). **Restore my config** on the **Settings** tile puts back the RetroArch config you had
 before.
+
+**Your own RetroArch settings stay if you want them to.** When you set up again or apply a change, and
+RetroArch has settings you chose yourself, Pocket Bolts asks **Keep the settings RetroArch has now?** and
+lists each one with the value it would write. **Keep these** leaves them as they are; **Use Bolts'**
+replaces them. Everything else is applied either way. If you change your mind later, open **Systems and
+cores** and press **Use Bolts' values**.
 
 **Automatic resume is off.** RetroArch could resume a game where you stopped, but after it was closed
 by force that brought back an older point, and your newer save could be replaced, with some cores even
@@ -130,7 +142,7 @@ driver change, pick the system driver again in the same menu.
 
 <p align="center"><img src="media/controls.png" width="800" alt="Controls: the pad drawing, Analog sticks, Bottom button confirms, the hotkey and the hotkey list"></p>
 
-Open **Controls** and press **Start**. You press each button once, by its position (**Bottom face
+Open **Controls** and press **Map buttons**. You press each button once, by its position (**Bottom face
 button**, **Top face button**, **L1**…). **Skip** leaves one out, and **Previous** goes back one.
 While it listens every button counts, so use touch for Skip, Previous or Cancel. On a device without
 sticks, choose **My device has no left stick**.
@@ -270,6 +282,12 @@ Corwin (art CC BY-SA 4.0), [Tetrade](https://github.com/Logan-Campbell/Tetrade) 
 - **Game Boy colours:** the palette for original Game Boy games, such as **Game Boy green** or
   **Game Boy Pocket**.
 - **RetroArch menu:** its colours.
+- **Frame:** a picture around games that leave empty space on the screen. It never covers or stretches the
+  game, and your own overlays stay. **Pattern** gives each system its own pattern and colour, **Console**
+  looks like each system's machine (with **SNES look** for **US** or **Super Famicom, PAL**), **Wood TV** and
+  **Black TV** put the game in a TV, and **Black lens** gives handhelds a plain black lens and the other
+  systems the black TV. It is **Off** until you choose one. If games already fill the screen with your
+  screen shape, the page says that no frame fits.
 
 Press **Use these looks**.
 
