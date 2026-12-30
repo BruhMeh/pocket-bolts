@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.12
 
 - Looks: a new Frame setting puts a frame around games that leave empty space on the screen: a pattern and colour
   for each system, the console itself, a wood or black TV, or a black lens with two thin colour lines and a red light
@@ -35,6 +35,8 @@
   fewer columns.
 - Set it up for me never presses Pocket Bolts' own page, ARMSX2's setup gets file access before it looks for the BIOS,
   and PPSSPP's setup works again when the folder it used before was deleted.
+- ARMSX1 and ARMSX2, without root: Set it up for me no longer stops now and then with "the restore did not finish" after a
+  restore that went through.
 - Filters and Looks: when it fails, the reason takes the whole width of the page instead of a narrow column.
 - Joey64 0.3.0: Set it up for me goes past its "New controller" window, which now needs Done, and finds About in its new
   place in Joey64's Settings when it has to turn Send reports off. If an earlier setup stopped at the reports
