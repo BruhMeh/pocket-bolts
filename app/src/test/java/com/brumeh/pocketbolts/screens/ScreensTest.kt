@@ -2959,6 +2959,9 @@ open class ScreensTest(private val size: Size, private val lang: String, private
         repeat(4) { press(KeyEvent.KEYCODE_DPAD_UP) }
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        // With one other volume, Right lands on Another folder, under it: the volume is the place to pick.
+        if (focused()?.label == text("move_other_folder")) press(KeyEvent.KEYCODE_DPAD_UP)
+        assertTrue("not on a volume: ${focused()}", focused()!!.label != text("move_other_folder") && !focused()!!.rail)
         press(KeyEvent.KEYCODE_BUTTON_A)
         until("measured") { mover.state.value.phase != com.brumeh.pocketbolts.folders.MoveRunner.Phase.MEASURING }
         mover._state.value = short.copy(target = mover.state.value.target)
