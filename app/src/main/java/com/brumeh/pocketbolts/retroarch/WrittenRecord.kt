@@ -28,6 +28,9 @@ data class WrittenRecord(
         return ours.isEmpty() || ours.any { (k, v) -> cfg[k]?.trim() == v.trim() }
     }
 
+    /** Without sign-in keys, which an older version could record from an import. */
+    fun withoutSignIns() = copy(files = files.mapValues { it.value - com.brumeh.pocketbolts.backup.Backup.SIGN_IN_KEYS })
+
     companion object {
         const val CFG = "retroarch.cfg"
     }
@@ -83,8 +86,8 @@ class WrittenRecords(private val file: File) {
      * A record from another install starts again. Sign-in keys are never recorded.
      */
     fun remember(target: String, values: Map<String, String>, installTime: Long, whole: Boolean = false) {
-        val old = load().let { if (it.installTime == installTime) it else WrittenRecord(installTime) }
-        val written = values - SIGN_INS
+        val old = load().let { if (it.installTime == installTime) it.withoutSignIns() else WrittenRecord(installTime) }
+        val written = values - com.brumeh.pocketbolts.backup.Backup.SIGN_IN_KEYS
         val next = old.copy(files = old.files + (target to (if (whole) written else old.files[target].orEmpty() + written)))
         file.parentFile?.mkdirs()
         writeSafely(file, json.encodeToString(WrittenRecord.serializer(), next).toByteArray(), theirs = false)
@@ -108,6 +111,15 @@ class WrittenRecords(private val file: File) {
         })
     }
 
+    /** The values and marks of every file [back] names as [old] holds them, the others' as they are now. Nothing when [old] is of another install. */
+    fun putBack(old: WrittenRecord, installTime: Long, back: (String) -> Boolean) {
+        if (old.installTime != installTime) return
+        update { now ->
+            val r = if (now.installTime == installTime) now else WrittenRecord(installTime)
+            r.copy(files = r.files.filterKeys { !back(it) } + old.files.filterKeys(back), kept = r.kept.filterKeys { !back(it) } + old.kept.filterKeys(back))
+        }
+    }
+
     private fun update(change: (WrittenRecord) -> WrittenRecord) {
         val next = change(load())
         file.parentFile?.mkdirs()
@@ -119,7 +131,4 @@ class WrittenRecords(private val file: File) {
         file.delete()
     }
 
-    private companion object {
-        val SIGN_INS = setOf("cheevos_username", "cheevos_password", "cheevos_token")
-    }
 }

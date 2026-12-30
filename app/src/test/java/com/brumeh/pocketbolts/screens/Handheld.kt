@@ -62,6 +62,9 @@ class FakeShell {
         commands += command
         // retroarch.cfg written from the app's staging copy: the next read sees what was written.
         Regex("""cp '([^']+)' '[^']*/retroarch\.cfg'$""").find(command.trim())?.let { m -> java.io.File(m.groupValues[1]).takeIf { it.isFile }?.let { cfg = it.readText() } }
+        // The copy an import makes of retroarch.cfg, and its undo.
+        if (command.startsWith("cp '${RetroArch.CFG}' '${RetroArch.CFG}.before-import'")) beforeImport = cfg
+        if (command.startsWith("[ -f '${RetroArch.CFG}.before-import' ] &&")) cfg = beforeImport
         // On the app's clock, as this runs on its main thread.
         if (slow.isNotEmpty() && slow in command) kotlinx.coroutines.delay(SLOW_MS)
         return ShellResult(0, when {
@@ -77,6 +80,7 @@ class FakeShell {
         var on = true
         var cfgBackup = false
         var cfg = ""
+        private var beforeImport = ""
         /** Commands with this text take [SLOW_MS]; empty: none does. */
         var slow = ""
         const val SLOW_MS = 3000L
