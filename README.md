@@ -21,7 +21,7 @@ includes games, BIOS files or any copyrighted material.
 
 <p align="center"><img src="docs/media/set-up-everything.gif" width="640" alt="Set up everything on a Pocket S2 Pro: one press, the progress, then what was picked"></p>
 
-**New here? Read the [user guide](docs/GUIDE.md): how to do each thing, with short clips.**
+**New here? Watch the [video](https://youtu.be/85L4GkdenOU), from no emulators to playing on a Pocket S, or read the [user guide](docs/GUIDE.md): how to do each thing, with short clips.**
 
 > **Unofficial community tool. Not affiliated with or endorsed by AYANEO or Konkr.** The same goes for
 > RetroArch, RetroAchievements and the emulators' authors. It installs apps and changes their

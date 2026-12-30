@@ -61,6 +61,8 @@ Installing apps and setting up most emulators still needs system access.
 
 <p align="center"><img src="media/set-up-everything.gif" width="640" alt="Set up everything on a Pocket S2 Pro: one press, the progress, then what was picked"></p>
 
+Prefer to watch? [This video](https://youtu.be/85L4GkdenOU) shows it on a Pocket S, in real time.
+
 On **Setup**, the **Recommended for this device** card has **Set up everything**. One press:
 
 - installs RetroArch (the stable build from libretro), opens it once, and installs the cores picked
