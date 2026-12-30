@@ -31,7 +31,7 @@ body:
         - Root
         - Shizuku
         - AYANEO's own service
-        - None
+        - No system access
         - Not sure
   - type: dropdown
     id: area
