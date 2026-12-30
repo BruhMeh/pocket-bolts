@@ -23,6 +23,9 @@ jobs:
       # The versions app/build.gradle.kts asks for; the runner image may carry others.
       - name: Install NDK and CMake
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
+      # The screen tests register Android's storage folders, which the runner's user may not create at the root.
+      - name: Make /storage writable
+        run: sudo install -d -o "$USER" /storage
       - name: Build debug APK and run unit tests
         run: bash ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
       - name: Upload test reports on failure
