@@ -28,6 +28,9 @@ data class WrittenRecord(
         return ours.isEmpty() || ours.any { (k, v) -> cfg[k]?.trim() == v.trim() }
     }
 
+    /** Only what it holds for [target]. */
+    fun only(target: String) = copy(files = files.filterKeys { it == target }, kept = kept.filterKeys { it == target })
+
     companion object {
         const val CFG = "retroarch.cfg"
     }
@@ -106,6 +109,15 @@ class WrittenRecords(private val file: File) {
             keys == null -> r.kept - target
             else -> (r.kept + (target to (r.kept[target].orEmpty() - keys))).filterValues { it.isNotEmpty() }
         })
+    }
+
+    /** [target]'s values and marks as [old] holds them, the other files' as they are now. Nothing when [old] is of another install. */
+    fun putBack(target: String, old: WrittenRecord, installTime: Long) {
+        if (old.installTime != installTime) return
+        update { now ->
+            val r = if (now.installTime == installTime) now else WrittenRecord(installTime)
+            old.only(target).let { r.copy(files = r.files - target + it.files, kept = r.kept - target + it.kept) }
+        }
     }
 
     private fun update(change: (WrittenRecord) -> WrittenRecord) {

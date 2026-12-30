@@ -63,6 +63,9 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
     /** The person's kept marks for this install of RetroArch: marks from another install no longer count. */
     fun kept(): Map<String, Set<String>> = written.load().takeIf { it.installTime == installTime() }?.kept.orEmpty()
 
+    /** What [written] holds for retroarch.cfg, for this install: an import's undo puts it back with the file ([restoreSnapshot]). */
+    fun cfgRecord(): WrittenRecord? = written.load().takeIf { it.installTime == installTime() }?.only(WrittenRecord.CFG)
+
     /** [keys] of [target] are the person's from now on, for this install. */
     fun keep(target: String, keys: Set<String>) = written.keep(target, keys, installTime())
 
@@ -194,10 +197,11 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
 
     /**
      * Merges [values] into retroarch.cfg; the first change keeps the original as [BACKUP]. Keys the person kept are left
-     * as RetroArch has them, unless [taken] back: the person picked them on Bolts' own page, and their marks go.
+     * as RetroArch has them, unless [taken] back: the person picked them on Bolts' own page, and their marks go. With
+     * [overKept] they are written too and stay marked: a settings file the person loads is their own choice.
      */
-    suspend fun applyConfig(values: Map<String, String>, taken: Set<String> = emptySet()) {
-        val kept = withContext(Dispatchers.IO) { kept()[WrittenRecord.CFG].orEmpty() } - taken
+    suspend fun applyConfig(values: Map<String, String>, taken: Set<String> = emptySet(), overKept: Boolean = false) {
+        val kept = if (overKept) emptySet() else withContext(Dispatchers.IO) { kept()[WrittenRecord.CFG].orEmpty() } - taken
         applyConfigAll(values - kept)
         // Only once written: a press that failed leaves the marks.
         if (taken.isNotEmpty()) withContext(Dispatchers.IO) { written.unkeep(WrittenRecord.CFG, taken) }
@@ -417,11 +421,12 @@ class RetroArch(private val context: Context, private val shell: ShellManager) {
         check(r.ok) { r.output.takeLast(200) }
     }
 
-    /** Puts back the copy [snapshotConfig] made. */
-    suspend fun restoreSnapshot() {
+    /** Puts back the copy [snapshotConfig] made and [record], what [cfgRecord] gave then (null: none, or an older log). */
+    suspend fun restoreSnapshot(record: WrittenRecord? = null) {
         stop()
         val r = shell.exec(Privilege.SHELL, "[ -f ${sq(SNAPSHOT)} ] && ${putBack(sq(SNAPSHOT))} && rm ${sq(SNAPSHOT)}")
         check(r.ok) { "no copy of retroarch.cfg from before the import" }
+        if (record != null) withContext(Dispatchers.IO) { written.putBack(WrittenRecord.CFG, record, installTime()) }
     }
 
     /**

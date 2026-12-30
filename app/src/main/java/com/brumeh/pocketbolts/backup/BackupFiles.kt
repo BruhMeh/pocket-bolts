@@ -37,6 +37,8 @@ internal data class ImportLog(
     /** Looks' run count at the import (null: an older log), and whether Looks was applied before it. */
     val looksRuns: Int? = null,
     val looksBefore: Boolean = false,
+    /** What Bolts last wrote into retroarch.cfg and the keys kept in it, at the import (null: none, or an older log). */
+    val record: com.brumeh.pocketbolts.retroarch.WrittenRecord? = null,
 )
 
 /**
@@ -237,6 +239,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
         var frame = false
         retroArch.grantOwnStorage()
         retroArch.snapshotConfig()
+        val record = withContext(Dispatchers.IO) { retroArch.cfgRecord() }
         val written = mutableListOf<Written?>()
         val prefsBefore = Backup.exportPrefs(prefs.all)
         val frameBefore = prefs.all["frame_style"]
@@ -287,7 +290,8 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
                     cfgNow + values.filterKeys { it in com.brumeh.pocketbolts.retroarch.SortKeys.FOLDER.values }, brings,
                 ) { Folders.countFiles(it) }
             }
-            if (auto.isNotEmpty()) retroArch.applyConfig(auto)
+            // Loading a file is the person's choice: its values replace kept ones too, and those stay kept.
+            if (auto.isNotEmpty()) retroArch.applyConfig(auto, overKept = true)
 
             if (Section.FILES in sections) {
                 val configDir = File(retroArch.configDir())
@@ -324,7 +328,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
             frame = Backup.bringsFrame(chosen)
         } } finally {
             withContext(Dispatchers.IO) {
-                logFile.writeText(json.encodeToString(ImportLog.serializer(), ImportLog(written.filterNotNull(), prefsBefore, looksRuns = looksRuns, looksBefore = looksBefore)))
+                logFile.writeText(json.encodeToString(ImportLog.serializer(), ImportLog(written.filterNotNull(), prefsBefore, looksRuns = looksRuns, looksBefore = looksBefore, record = record)))
             }
             if (Section.SETTINGS in sections) framesToDraw(frameBefore)
         }
@@ -344,7 +348,7 @@ class BackupFiles(private val context: Context, private val retroArch: RetroArch
         val log = json.decodeFromString(ImportLog.serializer(), logFile.readText())
         val left = withContext(Dispatchers.IO) { ImportFiles.undo(log.files) }
         if (!log.filesOnly) {
-            retroArch.restoreSnapshot()
+            retroArch.restoreSnapshot(log.record)
             val frameBefore = prefs.all["frame_style"]
             prefs.edit().apply { prefs.all.keys.filter { Backup.prefSection(it) != null }.forEach { remove(it) } }.apply()
             putPrefs(log.prefs)
