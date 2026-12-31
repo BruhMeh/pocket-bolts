@@ -501,8 +501,8 @@
     <string name="emu_armsx2_rec_default">sus valores por defecto (renderizador automático, resolución nativa), controles táctiles nunca visibles</string>
     <string name="bios_ps2">BIOS de PlayStation 2</string>
     <string name="emu_dolphin_steps">En Dolphin, toca Add Games y elige la carpeta de GameCube (%1$s), y otra vez para la de Wii (%2$s). Asigna el Wii Remote en sus ajustes de mando.</string>
-    <string name="emu_dolphin_rec_high">Vulkan, resolución 2x, shaders compilados en segundo plano, sin overlay táctil y tu mando asignado para GameCube</string>
-    <string name="emu_dolphin_rec_default">Vulkan, resolución nativa, shaders compilados en segundo plano, sin overlay táctil y tu mando asignado para GameCube</string>
+    <string name="emu_dolphin_rec_high">Vulkan, resolución 2x, sin overlay táctil y tu mando asignado para GameCube</string>
+    <string name="emu_dolphin_rec_default">Vulkan, resolución nativa, sin overlay táctil y tu mando asignado para GameCube</string>
     <string name="ui_steps_done">%1$d de %2$d pasos listos</string>
     <string name="ui_ready">Listo</string>
     <string name="ui_to_do">Pendiente</string>

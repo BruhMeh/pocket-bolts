@@ -26,8 +26,9 @@ object Dolphin {
 
     /**
      * Vulkan everywhere; 2x on strong chips (Geist ran at 60 fps on the Pocket S), native elsewhere.
-     * Shaders compile in the background with ubershaders; weak chips skip drawing until ready.
-     * shortcut: MID and LOW are not measured yet.
+     * Shaders compile when first needed (0): short hitches the first time something is drawn. In the background with
+     * ubershaders (2), Dolphin 2612 froze the picture for good on Adreno 750 and sometimes stayed at "Compiling
+     * shaders" on a Snapdragon G3x Gen 2. Weak chips skip drawing until ready (3).
      */
     fun recommended(tier: Tier): Map<String, Map<String, Map<String, String>>> = mapOf(
         // The handhelds have physical controls: no touch overlay.
@@ -35,7 +36,7 @@ object Dolphin {
         "GFX.ini" to mapOf(
             "Settings" to mapOf(
                 "InternalResolution" to if (tier >= Tier.HIGH) "2" else "1",
-                "ShaderCompilationMode" to if (tier == Tier.LOW) "3" else "2",
+                "ShaderCompilationMode" to if (tier == Tier.LOW) "3" else "0",
                 "WaitForShadersBeforeStarting" to "True",
             ),
         ),
