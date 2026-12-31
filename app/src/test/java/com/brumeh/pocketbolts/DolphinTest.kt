@@ -2,6 +2,7 @@ package com.brumeh.pocketbolts
 
 import com.brumeh.pocketbolts.emulators.Dolphin
 import com.brumeh.pocketbolts.emulators.Ini
+import com.brumeh.pocketbolts.retroarch.Tier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -52,6 +53,14 @@ class DolphinTest {
         assertEquals("`Axis 15-`", pad["Main Stick/Left"])
         assertNull(pad["D-Pad/Left"])
         assertNull(pad["C-Stick/Up"])
+    }
+
+    /** Applied over what 0.9.12 wrote: mode 2 (background ubershaders) froze the picture; the owner's other lines stay. */
+    @Test fun applyingAgainTakesTheFreezingShaderModeAway() {
+        val before = "[Settings]\nInternalResolution = 2\nShaderCompilationMode = 2\nWaitForShadersBeforeStarting = True\nMSAA = 4\n"
+        fun mode(t: Tier) = Ini.merge(before, Dolphin.recommended(t).getValue("GFX.ini")).lines().filter { it.startsWith("ShaderCompilationMode") }
+        for (t in Tier.entries) assertEquals("$t", listOf("ShaderCompilationMode = " + if (t == Tier.LOW) "3" else "0"), mode(t))
+        assertEquals(true, "MSAA = 4" in Ini.merge(before, Dolphin.recommended(Tier.HIGH).getValue("GFX.ini")).lines())
     }
 
     @Test fun armsxTouchControlsHidden() {

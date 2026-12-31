@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.13
+
+- Dolphin: Apply recommended no longer picks compiling shaders in the background, which could freeze the picture in
+  Dolphin 2612: every time on a Pocket S2 Pro, and sometimes before the game started on a Pocket DMG. Shaders are now
+  compiled when first needed, which can bring a short hitch the first time something appears. If you used Apply
+  recommended before, press it once more: the update alone does not change Dolphin's settings.
+
 ## 0.9.12
 
 - Looks: a new Frame setting puts a frame around games that leave empty space on the screen: a pattern and colour
